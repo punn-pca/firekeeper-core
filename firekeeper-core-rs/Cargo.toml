@@ -1,0 +1,13 @@
+[package]
+name = "firekeeper-core"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic governance and evidence core for FIREKEEPER"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
