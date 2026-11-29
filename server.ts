@@ -3390,6 +3390,10 @@ MEMORY GOVERNANCE:
 
     // Generic governed evidence, hypotheses and risks were intentionally removed
     // from the system instruction. Send their compact runtime representation once.
+    // Generation context is a projection of PCA state, not a dump of the internal audit graph.
+    // Keep the LLM-facing payload limited to fields that can materially affect generation.
+    // Bayesian/ACH internals (prior, likelihood, posterior, rationale, quarantine, etc.)
+    // remain in PCA state and audit storage.
     const compactGovernedContext = {
       evidence: governedEvidence
         .filter((item) => !item.content)
@@ -3397,11 +3401,15 @@ MEMORY GOVERNANCE:
           id: item.id,
           claim: item.claim,
           source: item.source,
-          credibility: item.credibility,
           status: item.status,
           ...(item.url ? { url: item.url } : {}),
         })),
-      claims: hypotheses_v2,
+      claims: hypotheses_v2.map((h: any) => ({
+        id: h?.id,
+        claim: h?.claim,
+        status: h?.status,
+        evidenceIds: Array.isArray(h?.evidenceIds) ? h.evidenceIds : [],
+      })),
       risks: state.conflicts.map((conflict, index) => ({ id: `risk-${index + 1}`, text: conflict })),
     };
     if (compactGovernedContext.evidence.length > 0 || compactGovernedContext.claims.length > 0 || compactGovernedContext.risks.length > 0) {
