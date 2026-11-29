@@ -10,13 +10,10 @@ import { User, Flame, ChevronDown, ChevronUp, Clock, ShieldCheck, Activity, Time
 import { AttachedFile, ConversationTurn, ความมั่นใจCalibration } from '../types';
 import { formatFileSize, getFileCategory, copyToClipboard } from '../utils/fileUtils';
 import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } from '../utils/tokenUtils';
-import { extractExecutiveSummary } from '../utils/executiveSummary';
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
 import { generateการตัดสินใจExecutionTrace } from '../utils/executionTraceEngine';
 import { ExecutionTraceModal } from './ExecutionTraceModal';
-import { ความมั่นใจCard } from './ความมั่นใจCard';
-import { การตัดสินใจGovernanceViewer } from './การตัดสินใจGovernanceViewer';
 import { useTheme } from '../context/ThemeContext';
 import { useModel } from '../context/ModelContext';
 import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
@@ -345,8 +342,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   const markdownComponents = useMemo(() => createMarkdownComponents(isLight), [isLight]);
 
   const isUser = turn.role === 'user';
-  const [showInspector, setShowInspector] = useState(false);
-  const [showExecSummary, setShowExecSummary] = useState(false);
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
@@ -407,8 +402,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   const calculatedTokens = turn.pcaState?.telemetry?.totalTokens ?? turn.pcaState?.executive_dashboard?.tokenUsage?.totalTokens ?? (inputTokensVal !== null && outputTokensVal !== null ? inputTokensVal + outputTokensVal : 0);
   const isEstimated = turn.isTokenEstimated ?? false;
 
-  // Extract structured executive summary
-  const execSummary = !isUser ? extractExecutiveSummary(turn.content, turn.pcaState) : null;
   const analysisSeqNum = typeof turnIndex === 'number' ? Math.floor(turnIndex / 2) + 1 : ((turn.pcaState as any)?.cycle_count || 1);
   const turnElementId = `turn-container-${turn.timestamp || (typeof turnIndex === 'number' ? `idx-${turnIndex}` : 'current')}`;
 
@@ -899,20 +892,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
               ))}
             </div>
           </details>
-        )}
-
-        {/* Epistemic Calibration Box */}
-        {!isUser && confidenceData && (
-          <div className="mt-4 min-w-0" data-export-ignore="false">
-            <ความมั่นใจCard confidence={confidenceData} />
-          </div>
-        )}
-
-        {/* การตัดสินใจ Governance Layer */}
-        {!isUser && turn.pcaState?.decision_governance && (
-          <div className="mt-4 min-w-0" data-export-ignore="false">
-            <การตัดสินใจGovernanceViewer decision={turn.pcaState.decision_governance} />
-          </div>
         )}
 
         {/* Verification status is rendered by ความมั่นใจCard only.
