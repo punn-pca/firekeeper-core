@@ -353,6 +353,22 @@ function run() {
   assert(failedRetrieval.evidenceAvailability === 'PROCESS_FAILED',
     'N. retrieval failure is not misreported as a successful search with no results');
 
+  const successfulEmptyRetrieval = transitionVerificationState({
+    retrievalStatus: 'SUCCEEDED', isTemporalSensitive: false, temporalRetrievalVerified: false,
+    rawSearchSources: [], attachments: [], memories: [], missingSignalsCount: 0,
+    conflictCount: 0, isCutoffOutdated: false
+  });
+  assert(successfulEmptyRetrieval.evidenceAvailability === 'NO_EVIDENCE',
+    'N. successful retrieval with zero results is NO_EVIDENCE, not PROCESS_FAILED');
+
+  const notAttemptedRetrieval = transitionVerificationState({
+    retrievalStatus: 'NOT_ATTEMPTED', isTemporalSensitive: false, temporalRetrievalVerified: false,
+    rawSearchSources: [], attachments: [], memories: [], missingSignalsCount: 0,
+    conflictCount: 0, isCutoffOutdated: false
+  });
+  assert(notAttemptedRetrieval.evidenceAvailability === 'NO_EVIDENCE',
+    'N. retrieval not attempted is not falsely reported as a process failure');
+
   const verifiedWithoutLocator = transitionVerificationState({
     isTemporalSensitive: false, temporalRetrievalVerified: false,
     rawSearchSources: [{ id: 'claimed-verified', source: 'Publisher label only', isVerified: true,
