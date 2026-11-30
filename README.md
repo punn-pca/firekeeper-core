@@ -67,14 +67,14 @@ FIRE KEEPER enforces an **evidence-aligned governance model** built upon a stric
 IMPLEMENTED  ≠  VERIFIED  ≠  CERTIFIED
 ```
 
-A capability may exist in the codebase without having empirical verification or independent certification. The system therefore enforces explicit, inspectable capability states:
+A capability may exist in the codebase without having empirical verification or independent certification. The project defines explicit capability-state vocabulary. This is not a claim that every stage currently emits a complete runtime attestation:
 
 | State | Definition | System Action |
 | --- | --- | --- |
 | `VERIFIED` / `EMPIRICAL_VERIFIED` | Verified for a specific claim and scope using a documented method | Not a blanket product status or a guarantee of answer correctness |
 | `IMPLEMENTED` | Code exists and functions, pending empirical benchmark validation | Qualified with epistemic limitation notice |
-| `NOT_VERIFIED` | Heuristic evaluation only; unverified external assertions | Confidence capped; warnings displayed |
-| `INSUFFICIENT_EVIDENCE` | No authoritative sources or measurable evidence found | Score evaluated as `N/A`; halts autonomous overclaims |
+| `NOT_VERIFIED` | Heuristic evaluation only; unverified external assertions | Qualify the claim; do not present it as verified fact |
+| `INSUFFICIENT_EVIDENCE` | No authoritative sources or measurable evidence found | Preserve UNKNOWN / N/A; do not fabricate evidence or confidence |
 | `THEORETICAL` | Conceptual design or architectural proposal only | Strictly informational |
 
 ---
