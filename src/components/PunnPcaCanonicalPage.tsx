@@ -263,7 +263,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
           </div>
         </section>
 
-        {/* Section 3: The 12 Canonical Stages */}
+        {/* Section 3: Five v1.0 Operating Responsibilities */}
         <section className="space-y-6">
           <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
             <h2 className="text-2xl font-bold font-sans flex items-center gap-2.5">
