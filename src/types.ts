@@ -627,10 +627,17 @@ export interface StageAttestationItem {
   supporting_runtime_events: StageRuntimeEventEvidence[];
 }
 
+export interface DeferredCapabilityAttestation {
+  capability_id: string;
+  status: 'NOT_IMPLEMENTED';
+  reason: string;
+}
+
 export interface StageAttestationReport {
   version: '1.0';
   source: 'PCA_RUNTIME_TRACE';
   stages: StageAttestationItem[];
+  deferred_capabilities: DeferredCapabilityAttestation[];
   user_facing_disclosures: string[];
   limitations: string[];
 }
