@@ -1,7 +1,7 @@
 /**
  * Shared Information Taxonomy Design Tokens & Utility for FIRE KEEPER
  * 
- * Standard 14-Primary Taxonomy Architecture organized into 4 Epistemic Pillars:
+ * V1.0 active user-facing vocabulary: six labels. Legacy types remain for stored-record compatibility.
  * 
  * 1. WHAT IS KNOWN (สิ่งที่ทราบ / ยืนยันแล้ว):
  *    - [FACT]             = Emerald     (#34D399 dark / #047857 light)
@@ -29,19 +29,11 @@
 
 export const PRIMARY_TAXONOMY_TAGS = [
   'FACT',
-  'EVIDENCE',
   'USER_CLAIM',
-  'INFERENCE',
-  'ASSUMPTION',
-  'UNCERTAINTY',
-  'HYPOTHESIS',
   'UNKNOWN',
-  'CONTRADICTION',
-  'CONSTRAINT',
-  'DECISION_GAP',
+  'INFERENCE',
+  'RISK',
   'TRADE_OFF',
-  'SCENARIO',
-  'ESTIMATE',
 ] as const;
 
 export type PrimaryTaxonomyTag = typeof PRIMARY_TAXONOMY_TAGS[number];
