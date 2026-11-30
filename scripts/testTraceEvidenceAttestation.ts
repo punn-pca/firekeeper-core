@@ -36,6 +36,14 @@ const trace = buildRealDecisionExecutionTrace({
       rejected_count: 3,
       verified_count: 0,
       status: 'ALL_REJECTED',
+      rejected_items: [{
+        id: 'ev-attachment-chunk-1',
+        source: 'unrelated.txt',
+        locator: 'unrelated.txt (Chunk 1)',
+        reason: 'No sufficient lexical overlap.',
+        matched_terms: 0,
+        query_terms: 5,
+      }],
     },
   } as any,
 });
@@ -59,5 +67,8 @@ assert.equal(trace.steps[5].input_payload.admitted_count, 0);
 assert.equal(trace.steps[5].input_payload.rejected_count, 3);
 assert.equal(trace.steps[5].input_payload.assessment_status, 'ALL_REJECTED');
 assert.ok(trace.steps[5].summary.includes('Rejected: 3'));
+assert.equal(trace.steps[5].status_badge, 'NO_ADMISSIBLE_EVIDENCE');
+assert.equal(trace.steps[5].data.rejected_evidence.length, 1);
+assert.equal(trace.steps[5].data.rejected_evidence[0].source, 'unrelated.txt');
 
 console.log('Trace evidence and context attestation tests passed.');
