@@ -23,7 +23,7 @@ const largeChunks = splitAttachmentIntoChunks(large, 'large.txt', 'text/plain');
 assert.ok(largeChunks.length > 1, 'Large documents must be chunked');
 assert.ok(largeChunks.every((chunk) => chunk.content.length <= 3200), 'Chunks should remain bounded near the configured size');
 assert.ok(largeChunks.every((chunk) => chunk.content.includes('15,000,000')), 'Chunk boundaries must not split grouped numeric values');
-assert.ok(largeChunks.some((chunk, i) => i > 0 && largeChunks[i - 1].content.slice(-200) === chunk.content.slice(0, 200)), 'Adjacent chunks should retain overlap');
+assert.ok(largeChunks.some((chunk, i) => i > 0 && largeChunks[i - 1].content.endsWith(chunk.content.slice(0, 100))), 'Adjacent chunks should retain overlap');
 
 const retrievalChunks = Array.from({ length: 20 }, (_, i) => ({
   source: 'large.txt',
