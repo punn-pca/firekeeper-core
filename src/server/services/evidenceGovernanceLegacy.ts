@@ -66,6 +66,7 @@ export interface ClaimValidationResult {
 }
 
 export interface CalibratedConfidenceResult {
+  evidenceAvailability: 'NO_EVIDENCE' | 'INCONCLUSIVE' | 'PROCESS_FAILED' | 'EVIDENCE_AVAILABLE';
   scorePercent: number | null | 'N/A';
   label: 'สูง' | 'ปานกลาง' | 'ต่ำ' | 'ไม่สามารถประเมินได้' | 'N/A';
   evidenceSufficiency: 'เพียงพอ' | 'ปานกลาง' | 'จำกัด' | 'ไม่เพียงพอ';
@@ -649,6 +650,7 @@ export function calculateStrictCalibratedConfidence(
       ];
 
   return {
+    evidenceAvailability: stateTransition.evidenceAvailability,
     scorePercent,
     label,
     evidenceSufficiency,
