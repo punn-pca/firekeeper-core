@@ -144,6 +144,19 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     return source !== 'UNAVAILABLE' && !/ไม่สามารถดึงหลักฐานจากแหล่งข้อมูลภายนอกได้/.test(content);
   });
 
+  // Compare attachment-derived evidence against metadata from this request.
+  // A missing attachment array is UNKNOWN, not an implicit zero.
+  const declaredAttachmentCount = Array.isArray((pcaState as any)?.attachments)
+    ? (pcaState as any).attachments.length
+    : null;
+  const attachmentEvidenceCount = rawEvidences.filter((ev: any) =>
+    String(ev?.source || '').toLowerCase().includes('attachment') ||
+    /chunk/i.test(String(ev?.locator || '')) ||
+    String(ev?.id || '').startsWith('ev-attachment-')
+  ).length;
+  const attachmentCountMismatch = declaredAttachmentCount !== null &&
+    attachmentEvidenceCount > declaredAttachmentCount;
+
   if (rawEvidences.length > 0) {
     rawEvidences.forEach((ev: any, idx: number) => {
       const evId = `E-${String(idx + 1).padStart(3, '0')}`;
@@ -1020,6 +1033,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       logical_soundness: logicalValidation.soundness,
       evidence_sources_count: actualEvidenceLineage.length,
       verified_evidence_count: verifiedItems,
+      declared_attachment_count: declaredAttachmentCount,
+      attachment_evidence_count: attachmentEvidenceCount,
+      attachment_count_mismatch: attachmentCountMismatch,
       empirical_verification_status: verifiedItems > 0 ? 'PARTIAL_OR_VERIFIED' : 'NOT_VERIFIED',
       bayesian_status: hypothesesNodes.length === 0 ? 'NOT_APPLICABLE' : (topH && typeof topH.likelihood === 'number' ? 'COMPUTED' : 'INCONCLUSIVE'),
     },
@@ -1046,10 +1062,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       ...verificationResult.details.filter(d => d.startsWith('FAIL') || d.startsWith('WARNING')),
       ...(hypothesisRequirementStatus === 'FAILED' ? ['WARNING: User requested hypothesis analysis but the pipeline generated fewer hypotheses than required.'] : []),
       ...(actualEvidenceLineage.length === 0 ? ['WARNING: No retrievable evidence source was available; empirical claims remain unverified.'] : []),
+      ...(attachmentCountMismatch ? [`WARNING: Request reports ${declaredAttachmentCount} attachments but evidence lineage contains ${attachmentEvidenceCount} attachment-derived chunks; quarantine this evidence and inspect request/session provenance.`] : []),
       ...(hypothesesNodes.length === 0 ? ['INFO: Bayesian calibration is NOT_APPLICABLE because no hypothesis was generated.'] : [])
     ],
     process_integrity: verificationResult.overall_verified
-      ? (hypothesisRequirementStatus === 'FAILED' ? 'FAILED' : 'VERIFIED')
+      ? (hypothesisRequirementStatus === 'FAILED' || attachmentCountMismatch ? 'FAILED' : 'VERIFIED')
       : 'FAILED',
     chain_integrity: verificationResult.checks.event_hashes_valid && verificationResult.checks.previous_hash_linkage_valid ? 'VALID' : 'BROKEN',
     epistemic_validity: evidenceLineage.some(e => e.evidence_status === 'CONFLICTING') ? 'CONFLICTED' : (verifiedItems > 0 ? 'VERIFIED' : 'UNVERIFIED'),
