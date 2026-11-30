@@ -79,6 +79,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   const modelName = formatModelTag(rawModelName || pcaState?.llm_model, pcaState?.llm_provider) || 'unknown';
   const detectedLanguage: 'th' | 'en' = /[\u0E00-\u0E7F]/.test(userInput) ? 'th' : 'en';
+  const attachmentMetadata = (pcaState as any)?.attachment_metadata || {};
+  const documentRetrievalMetadata = (pcaState as any)?.document_retrieval_metadata || {};
+  const evidenceAssessmentMetadata = (pcaState as any)?.evidence_assessment_metadata || {};
 
   const measuredDuration = typeof options.totalDurationMs === 'number' && options.totalDurationMs > 0
     ? options.totalDurationMs
@@ -346,7 +349,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       inputPayloadGen: () => ({
         raw_query: userInput,
         user_role: userRole,
-        attachments_count: (pcaState as any)?.attachments?.length || 0,
+        attachments_count: Number(attachmentMetadata.request_attachment_count) || 0,
+        parsed_attachment_chunks: Number(attachmentMetadata.parsed_chunk_count) || 0,
+        admitted_attachment_chunks: Number(attachmentMetadata.admitted_chunk_count) || 0,
+        rejected_attachment_chunks: Number(attachmentMetadata.rejected_chunk_count) || 0,
         request_id: requestId,
       }),
       outputPayloadGen: () => ({
@@ -367,6 +373,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           { label: 'User Role', value: userRole },
           { label: 'Language', value: detectedLanguage === 'th' ? 'Thai (th-TH)' : 'English (en-US)' },
           { label: 'Input Length', value: `${userInput.length} chars` },
+          { label: 'Attachments Received', value: String(Number(attachmentMetadata.request_attachment_count) || 0) },
+          { label: 'Attachment Chunks Parsed', value: String(Number(attachmentMetadata.parsed_chunk_count) || 0) },
+          { label: 'Attachment Chunks Admitted', value: String(Number(attachmentMetadata.admitted_chunk_count) || 0) },
+          { label: 'Attachment Chunks Rejected', value: String(Number(attachmentMetadata.rejected_chunk_count) || 0) },
         ],
       }),
     },
@@ -387,16 +397,21 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       execution_type: 'SEMANTIC_RERANKER',
       timeFractionStart: 0.05,
       timeFractionEnd: 0.14,
-      summaryGen: () => `ดึงหน่วยความจำ ${pcaState?.memories?.length || 0} โหนด และคัดกรองสัญญาณรบกวน`,
+      summaryGen: () => `โหลดหน่วยความจำ ${pcaState?.memories?.length || 0} โหนด; การแยก Session ยังไม่มีผล attestation อิสระ`,
       inputPayloadGen: () => ({
-        user_id_context: 'session-user',
+        memory_scope: 'USER_SCOPED',
         active_memory_bank_size: pcaState?.memories?.length || 0,
+        persistent_documents_requested: Boolean(documentRetrievalMetadata.explicitly_requested),
+        persistent_document_chunks_retrieved: Number(documentRetrievalMetadata.retrieved_chunk_count) || 0,
+        persistent_document_chunks_admitted: Number(documentRetrievalMetadata.admitted_chunk_count) || 0,
+        persistent_document_chunks_rejected: Number(documentRetrievalMetadata.rejected_chunk_count) || 0,
         query_terms: userInput.slice(0, 100),
       }),
       outputPayloadGen: () => ({
         context_nodes_selected: pcaState?.memories?.length || 0,
-        context_coverage: 'SUFFICIENT_CONTEXT',
-        cross_topic_risk: 'LOW',
+        context_coverage: (pcaState?.memories?.length || 0) > 0 ? 'MEMORY_ITEMS_PRESENT' : 'NO_MEMORY_ITEMS',
+        episodic_isolation_status: 'NOT_ASSESSED',
+        cross_topic_risk: 'NOT_ASSESSED',
       }),
       dataGen: () => ({
         title: 'Context Engine & Memory Assembly',
@@ -405,8 +420,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         items: [
           { label: 'Memory Engine Version', value: versionManifest.knowledge_memory_version },
           { label: 'Memory Nodes Loaded', value: `${pcaState?.memories?.length || 0} nodes` },
-          { label: 'Episodic Isolation', value: 'VERIFIED (Zero Contamination)', highlight: true },
-          { label: 'Working Memory State', value: 'Synced' },
+          { label: 'Persistent Document Retrieval', value: documentRetrievalMetadata.explicitly_requested ? 'EXPLICITLY_REQUESTED' : 'NOT_REQUESTED' },
+          { label: 'Persistent Document Chunks Retrieved', value: String(Number(documentRetrievalMetadata.retrieved_chunk_count) || 0) },
+          { label: 'Episodic Isolation', value: 'NOT_ASSESSED (no independent runtime attestation)' },
+          { label: 'Working Memory State', value: 'NOT_REPORTED' },
         ],
       }),
     },
@@ -520,12 +537,17 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       timeFractionEnd: 0.50,
       summaryGen: () => {
         const verifiedCount = actualEvidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
-        if (actualEvidenceLineage.length === 0) return 'ไม่พบหลักฐานที่ดึงมาได้จริง (Retrieved: 0, Verified: 0) — INCONCLUSIVE';
-        return `ประเมินหลักฐานที่ดึงมาได้จริง ${actualEvidenceLineage.length} รายการ (Verified: ${verifiedCount})`;
+        const rejectedCount = Number(evidenceAssessmentMetadata.rejected_count) || 0;
+        if (actualEvidenceLineage.length === 0) return `ไม่มีหลักฐานที่ผ่านเกณฑ์เข้าสู่ Evidence Set (Admitted: 0, Rejected: ${rejectedCount}, Verified: 0) — INCONCLUSIVE`;
+        return `รับหลักฐานเข้าสู่ Evidence Set ${actualEvidenceLineage.length} รายการ; ปฏิเสธ ${rejectedCount} รายการ (Verified: ${verifiedCount})`;
       },
       inputPayloadGen: () => ({
         evidence_count: actualEvidenceLineage.length,
         attempted_evidence_count: evidenceLineage.length,
+        admitted_count: Number(evidenceAssessmentMetadata.admitted_count) || actualEvidenceLineage.length,
+        rejected_count: Number(evidenceAssessmentMetadata.rejected_count) || 0,
+        verified_count: Number(evidenceAssessmentMetadata.verified_count) || 0,
+        assessment_status: evidenceAssessmentMetadata.status || 'NOT_REPORTED',
       }),
       outputPayloadGen: () => ({
         verified_count: verifiedItems,
