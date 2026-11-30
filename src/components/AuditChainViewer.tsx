@@ -25,7 +25,8 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
     if (fullTrace?.steps && fullTrace.steps.length > 0) {
       return fullTrace.steps.map((s, idx) => {
         const isTampered = verificationResult?.tampered_step_indices?.includes(idx);
-        let mappedExecType: AuditBlock['executionType'] = s.execution_type ? 'LLM_GENERATION' : 'NOT_REPORTED';
+        let mappedExecType: AuditBlock['executionType'] = 'NOT_REPORTED';
+        if (s.execution_type === 'LLM_GENERATION') mappedExecType = 'LLM_GENERATION';
         if (s.execution_type === 'BAYESIAN_COMPUTATION') mappedExecType = 'BAYESIAN_COMPUTATION';
         else if (s.execution_type === 'SEMANTIC_RERANKER') mappedExecType = 'SEMANTIC_RERANKER';
         else if (s.execution_type === 'HEURISTIC_EVAL') mappedExecType = 'HEURISTIC_EVAL';
@@ -42,7 +43,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
           executionType: mappedExecType,
           inputs_summary: s.status === 'SKIPPED' ? 'NOT_ASSESSED — no matching runtime event was recorded.' : (s.input_ref ? `[Input Ref]: ${s.input_ref}` : '[Input Ref]: No explicit input reference.'),
           outputs_summary: s.status === 'SKIPPED' ? 'NOT_ASSESSED — no runtime output is attributed to this step.' : (s.output_ref ? `[Output Ref]: ${s.output_ref} | Summary: ${s.summary}` : s.summary),
-          verification_status: isTampered ? 'TAMPERED' : s.status === 'SKIPPED' ? 'NOT_ASSESSED' : s.status === 'WARNING' ? 'FAILED' : 'EXECUTED_IN_RUNTIME',
+          verification_status: isTampered ? 'TAMPERED' : s.status_badge === 'STUB' ? 'STUB' : s.status === 'SKIPPED' ? 'NOT_ASSESSED' : s.status === 'WARNING' ? 'FAILED' : 'EXECUTED_IN_RUNTIME',
           tamperCheckPassed: !isTampered,
         };
       });
@@ -229,7 +230,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
                       ? 'bg-rose-900/60 text-rose-200 border border-rose-600'
                       : 'text-slate-500'
                   }`}>
-                    {isTampered ? 'TAMPERED' : b.verification_status === 'NOT_ASSESSED' ? 'NOT_ASSESSED' : b.verification_status === 'FAILED' ? 'FAILED' : 'HASHED'}
+                    {isTampered ? 'TAMPERED' : b.verification_status === 'NOT_ASSESSED' ? 'NOT_ASSESSED' : b.verification_status === 'STUB' ? 'STUB' : b.verification_status === 'FAILED' ? 'FAILED' : 'HASHED'}
                   </span>
                 </div>
                 <div className="font-sans font-medium text-white truncate">{b.stage_name}</div>
