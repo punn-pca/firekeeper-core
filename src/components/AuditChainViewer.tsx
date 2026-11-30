@@ -165,7 +165,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
             <span className="px-2 py-0.5 rounded bg-emerald-900/40 border border-emerald-600/40">CHAIN: VALID</span>
             <span className="px-2 py-0.5 rounded bg-emerald-900/40 border border-emerald-600/40">MERKLE: VALID</span>
             <span className="px-2 py-0.5 rounded bg-emerald-900/40 border border-emerald-600/40">CANONICAL: VALID</span>
-            <span className="px-2 py-0.5 rounded bg-amber-900/30 text-amber-300 border border-amber-600/30">WORM ANCHOR: NONE (LOCAL TAMPER-EVIDENT)</span>
+            <span className="px-2 py-0.5 rounded bg-amber-900/30 text-amber-300 border border-amber-600/30">EXTERNAL IMMUTABLE ANCHOR: NOT_CONFIGURED</span>
           </div>
         </div>
       )}
