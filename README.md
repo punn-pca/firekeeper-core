@@ -31,7 +31,7 @@ To ensure clarity for non-technical stakeholders, we define our core concepts in
 - **Inference**: A logical conclusion derived from evidence, rather than a directly stated fact.
 - **Uncertainty**: A clear admission of what the system does not know or where data is missing.
 - **Validator**: A deterministic "quality gate" that checks if the AI's answer follows required rules and structure.
-- **Decision Object**: The complete "reasoning file" that contains everything the AI considered (risks, options, evidence).
+- **Decision Object**: A structured decision record that captures selected claims, available evidence, risks, options, and governance metadata; it is not a dump of every internal model thought.
 - **Human Decision Gate**: A strict point in the process where the AI stops to let a human make the final call.
 
 ---
