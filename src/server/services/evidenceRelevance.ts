@@ -52,8 +52,8 @@ export function assessEvidenceRelevance(
   // that attachment in-scope by user selection, not by semantic relevance.
   // Keep this distinct from HIGH/MEDIUM so clients cannot present it as a
   // query-match or factual verification.
-  const genericDocumentRequest = /^(?:\\s*)(?:please\\s+)?(?:summari[sz]e|review|analy[sz]e|read|explain)\\s+(?:this\\s+)?(?:file|document)(?:\\s+please)?[.!?\\s]*$/i.test(query)
-    || /^(?:\\s*)(?:ช่วย)?(?:สรุป|วิเคราะห์|อ่าน|อธิบาย)(?:เนื้อหา)?(?:ไฟล์|เอกสาร)(?:นี้)?(?:ให้หน่อย|ด้วย)?[.!?\\s]*$/u.test(query.trim());
+  const genericDocumentRequest = /^\s*(?:please\s+)?(?:summari[sz]e|review|analy[sz]e|read|explain)\s+(?:this\s+)?(?:file|document)(?:\s+please)?[.!?\s]*$/i.test(query.trim())
+    || /^\s*(?:ช่วย)?(?:สรุป|วิเคราะห์|อ่าน|อธิบาย)(?:เนื้อหา)?(?:ไฟล์|เอกสาร)(?:นี้)?(?:ให้หน่อย|ด้วย)?[.!?\s]*$/u.test(query.trim());
   if (intentType === 'DOCUMENT_ANALYSIS' && sourceScope === 'USER_ATTACHMENT' && genericDocumentRequest) {
     return { relevance: 'USER_SELECTED_SCOPE', reason: 'The user explicitly selected this attachment for a generic document-analysis request; no semantic relevance is claimed.', matched_terms: matched, query_terms: queryTerms.size, coverage: queryTerms.size ? matched / queryTerms.size : 0 };
   }
