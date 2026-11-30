@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildStageAttestation } from '../src/utils/stageAttestation';
 import { buildRealDecisionExecutionTrace, verifyDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
 
@@ -71,6 +72,8 @@ const noRuntimeTrace = buildRealDecisionExecutionTrace({
   } as any,
 });
 assert.equal(noRuntimeTrace.overall_confidence, 'UNKNOWN');
+assert.equal(noRuntimeTrace.summary_metrics.bayesian_status, 'NOT_IMPLEMENTED');
+assert.equal(noRuntimeTrace.bayesian_proof.probability_status, 'NOT_IMPLEMENTED');
 assert.equal(noRuntimeTrace.integrity_report.process_integrity, 'NOT_ASSESSED');
 assert.equal(noRuntimeTrace.integrity_report.epistemic_validity, 'UNVERIFIED');
 assert.equal(noRuntimeTrace.integrity_report.execution_status, 'PARTIAL');
@@ -113,5 +116,18 @@ assert.equal(verifyDecisionExecutionTrace(withRuntimeTrace).overall_verified, tr
 const tampered = structuredClone(withRuntimeTrace);
 tampered.stage_attestation!.stages[0].reason = 'tampered';
 assert.equal(verifyDecisionExecutionTrace(tampered).overall_verified, false, 'Canonical trace hash must cover stage attestation.');
+
+const serverSource = readFileSync('server.ts', 'utf8');
+assert.ok(!serverSource.includes('buildDynamicACH('), 'The active v1.0 request path must not run legacy full ACH.');
+assert.ok(!serverSource.includes('calculateStrictCalibratedConfidence('), 'The active v1.0 request path must not run Bayesian confidence calibration.');
+assert.ok(serverSource.includes("status: 'STUB'"), 'Explicit hypothesis requests must record the deferred stage as STUB.');
+assert.ok(serverSource.includes("bayesian_status: 'NOT_IMPLEMENTED'"), 'Strategic options must disclose that Bayesian scoring is not implemented.');
+assert.ok(serverSource.includes('buildStageAttestation(state.trace'), 'Final response disclosures must derive from runtime stage attestation.');
+
+const traceUiSource = readFileSync('src/components/ExecutionTraceModal.tsx', 'utf8');
+assert.ok(traceUiSource.includes('Stage Attestation'), 'Trace UI must expose stage attestation.');
+assert.ok(traceUiSource.includes('Probability & Calibration Status'), 'Trace UI must show deferred probability capability status.');
+assert.ok(!traceUiSource.includes('WORM (Write Once, Read Many)'), 'Trace UI must not claim WORM storage.');
+assert.ok(!traceUiSource.includes('Exact Mathematical Bayesian Proof'), 'Trace UI must not present deferred Bayesian math as active.');
 
 console.log('Runtime stage attestation tests passed.');
