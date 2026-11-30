@@ -425,14 +425,14 @@ export interface AuditBlock {
   index: number;
   stage_id: string;
   stage_name: string;
-  timestamp_ns: number;
-  iso_timestamp: string;
+  timestamp_ns: number | null;
+  iso_timestamp: string | null;
   prev_hash: string;
   block_hash: string;
-  executionType: 'LLM_GENERATION' | 'SEMANTIC_RERANKER' | 'BAYESIAN_COMPUTATION' | 'HEURISTIC_EVAL' | 'RULE_CHECK';
+  executionType: 'NOT_REPORTED' | 'LLM_GENERATION' | 'SEMANTIC_RERANKER' | 'BAYESIAN_COMPUTATION' | 'HEURISTIC_EVAL' | 'RULE_CHECK';
   inputs_summary: string;
   outputs_summary: string;
-  verification_status: 'EXECUTED_IN_RUNTIME' | 'AUDITED_AND_VERIFIED' | 'TAMPERED' | 'FAILED';
+  verification_status: 'EXECUTED_IN_RUNTIME' | 'NOT_ASSESSED' | 'TAMPERED' | 'FAILED';
   tamperCheckPassed: boolean;
 }
 
