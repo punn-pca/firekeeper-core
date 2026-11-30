@@ -279,6 +279,9 @@ FIRE KEEPER is designed with alignment to international AI governance and securi
 
 ## Documentation Index
 
+- [`docs/FIREKEEPER_V1_SCOPE.md`](docs/FIREKEEPER_V1_SCOPE.md) — v1.0 target operating model and deferred capabilities
+- [`docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md`](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md) — canonical public claims and capability boundary
+
 - [`README.th.md`](README.th.md) — คู่มือและภาพรวมโครงการฉบับภาษาไทย (Thai Overview)
 - [`docs/`](docs/) — Cognitive Architecture & Epistemic Documentation
 - [`docs/developers/`](docs/developers/) — Developer Portal, Decision Object & JSON Schema
