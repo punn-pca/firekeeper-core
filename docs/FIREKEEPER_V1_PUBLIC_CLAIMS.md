@@ -45,6 +45,14 @@ The target vocabulary is:
 
 A stage must not be labelled PROVEN based only on a hash, a log record, a model-generated explanation, or the presence of a function name. Stage-level attestation must be derived from actual runtime records. The generic attestation contract is a target; do not imply that all stages currently emit a complete attestation object.
 
+### User-facing and API behavior required by the contract
+
+- Only PROVEN and PARTIAL stages may be listed as active capabilities. PARTIAL must show its limitation and scope.
+- STUB and NOT_IMPLEMENTED must not appear as active product features. They remain visible in diagnostic trace data.
+- When a STUB, NOT_IMPLEMENTED, NOT_ATTEMPTED, NOT_APPLICABLE, or NOT_ASSESSED stage materially affects the answer, the response summary must disclose it.
+- Example: if competing-hypothesis analysis is a STUB or was not run, disclose: “This response did not compare alternative hypotheses; it is a direct model-generated analysis for this request.”
+- A future attestation record should carry the runtime operation identifier and supporting test/evidence reference. A status string without an observable operation is not proof.
+
 ## Evidence admission rules
 
 1. Evidence candidate retrieval, lexical relevance, claim support, verification, and truth are separate states.
