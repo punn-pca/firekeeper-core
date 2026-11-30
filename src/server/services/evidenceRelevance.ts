@@ -90,3 +90,12 @@ export function assessEvidenceRelevance(
 export function isAdmissibleEvidenceRelevance(relevance: EvidenceRelevance): boolean {
   return relevance === 'HIGH' || relevance === 'MEDIUM' || relevance === 'USER_SELECTED_SCOPE';
 }
+/**
+ * Persistent user-owned documents are a separate memory surface. They are
+ * retrieved only when the user explicitly requests their saved document
+ * library; ordinary questions and current-turn attachments do not opt in.
+ */
+export function isExplicitDocumentLibraryRequest(query: string): boolean {
+  return /(?:ค้นหา|ค้น|ดึง|อ้างอิง|ใช้ข้อมูลจาก|จาก).{0,36}(?:เอกสาร(?:ของฉัน|ที่บันทึกไว้|ในคลัง)|คลังเอกสาร|ไฟล์ที่เคยอัปโหลด|ฐานเอกสาร)/i.test(String(query || ''))
+    || /(?:search|retrieve|look up|use|from).{0,48}(?:my documents|document library|uploaded files|knowledge base)/i.test(String(query || ''));
+}
