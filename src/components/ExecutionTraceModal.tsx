@@ -115,12 +115,12 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const decisionLineage = trace.decision_lineage;
   const versionManifest = trace.version_manifest;
   const integrity = trace.integrity_report || {
-    overall_integrity: 'VERIFIED',
-    event_chain_status: 'VALID',
-    evidence_links_status: 'VALID',
-    checksum_status: 'VALID',
+    overall_integrity: 'FAILED',
+    event_chain_status: 'BROKEN',
+    evidence_links_status: 'UNRESOLVED_LINKS',
+    checksum_status: 'MISMATCH',
     schema_compliance: 'PUNN-PCA-v3.0',
-    execution_status: 'COMPLETE',
+    execution_status: 'FAILED',
     integrity_notes: [],
     tamper_detected: false,
     warnings: [],
@@ -263,7 +263,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               <div className="flex items-center gap-1.5 font-mono text-xs font-bold">
                 <span className={`w-2 h-2 rounded-full ${isVerified ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
                 <span className={isVerified ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                  {isVerified ? 'EXECUTION INTEGRITY: VERIFIED' : '⚠ INTEGRITY WARNING DETECTED'}
+                  {isVerified ? 'TRACE HASH INTEGRITY: VERIFIED' : '⚠ INTEGRITY WARNING DETECTED'}
                 </span>
               </div>
 
