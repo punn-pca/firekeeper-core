@@ -2,6 +2,8 @@
 
 สถานะการจัดกลุ่มโค้ดเพื่อแยกแกนระบบออกจากฟีเจอร์เฉพาะทาง การลดระบบเริ่มดำเนินการแล้วแบบ reversible: specialized surfaces ถูกถอนจาก Core ก่อน และ dead runtime code จะถูกลบเมื่อยืนยันว่าไม่มี caller
 
+> **v1.0 capability boundary (30 November 2026):** This file contains historical module classification and reduction notes. It is not a current public capability list. Follow [FIREKEEPER_V1_SCOPE.md](FIREKEEPER_V1_SCOPE.md) and [FIREKEEPER_V1_PUBLIC_CLAIMS.md](FIREKEEPER_V1_PUBLIC_CLAIMS.md). Full ACH/Bayesian, Admiralty A–F, and full relationship DAG are deferred from verified v1.0 claims; modules may remain in the repository for compatibility or experiments.
+
 ## Core
 
 ส่วนที่ต้องคงไว้สำหรับระบบหลัก:
@@ -68,7 +70,7 @@ Evidence → Reasoning → Governance → Accountability
 
 Decisions from the current repository audit:
 
-- **KEEP:** evidence/provenance, claim verification, ACH where diagnostically activated, probability provenance, confidence/uncertainty, policy controls, human approval, decision records, audit integrity, conversation isolation, secure retrieval.
+- **KEEP:** evidence/provenance, claim verification, uncertainty disclosure, policy controls, human approval, decision records, audit integrity, and secure retrieval. Full ACH/Bayesian extensions remain experimental/deferred and must not be described as verified v1.0 capabilities.
 - **MERGE:** Memory is context support rather than an independent reasoning authority. AI Passport should reuse the same evidence/verification primitives instead of becoming a parallel governance stack. Publication retrieval should be context/evidence, not system-policy identity.
 - **OPTIONAL:** Publication reader, Whitepaper, Team workspace UI, Billing/Plans, Admin surfaces, advanced exports, BYOK configuration and specialized document/vision tools.
 - **EXTRACT:** Flood AI Lab is a domain demo/lab. It is no longer exposed in the core navigation; its direct route remains available while extraction is staged.
@@ -145,3 +147,8 @@ Verification status at closure:
 - `.github/workflows/verify.yml` is configured to run core invariants, TypeScript checking, production build, the full regression suite, and Publication RAG regression.
 - Static source inspection found and corrected the verification-method mismatch and attachment-strength enum mismatch introduced during consolidation.
 - Actual runner execution of `npm run test:core`, `npm run lint`, `npm run build`, and the full regression suite has not been independently observed in this audit session. Do not describe the reduction as runtime-verified until those commands complete successfully in CI or a trusted local runner.
+
+
+## v1.0 public capability boundary — 2026-11-30
+
+The module inventory above is a repository classification, not proof of runtime execution. Current public claims are limited by the v1.0 scope and public-claims documents. In particular, a module being classified as Core or KEEP does not mean it is PROVEN, active for every request, or production-ready.
