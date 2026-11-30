@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildCanonicalReasoningObject } from '../src/utils/canonicalReasoning';
+import { buildRealDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
 
 const aligned = buildCanonicalReasoningObject({
   hypotheses: [{ claim: 'H1 claim' }, { claim: 'H2 claim' }, { claim: 'H3 claim' }],
@@ -20,6 +21,19 @@ const mismatch = buildCanonicalReasoningObject({
 });
 assert.equal(mismatch.answer_alignment_status, 'MISMATCH');
 assert.deepEqual(mismatch.unresolved_answer_hypothesis_refs, ['H-002', 'H-003']);
+const mismatchTrace = buildRealDecisionExecutionTrace({
+  userInput: 'ตรวจสอบ H1, H2 และ H3',
+  assistantOutput: 'เปรียบเทียบ H1, H2 และ H3',
+  pcaState: {
+    canonical_reasoning: mismatch,
+    hypotheses_v2: [{ claim: 'Only H1 exists', evidenceIds: [] }],
+    evidence_explorer: [],
+    logical_argument_extraction: { status: 'NOT_ATTEMPTED', premises: [], inference_steps: [] },
+  } as any,
+});
+assert.equal(mismatchTrace.summary_metrics.generated_hypotheses, 1);
+assert.equal(mismatchTrace.steps[10].output_payload.answer_alignment_status, 'MISMATCH');
+assert.deepEqual(mismatchTrace.steps[10].output_payload.unresolved_answer_hypothesis_refs, ['H-002', 'H-003']);
 
 const noHypothesisRefs = buildCanonicalReasoningObject({
   hypotheses: [],
