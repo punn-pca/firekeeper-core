@@ -3965,6 +3965,12 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       pcaState: {
         ...state,
         evidence_explorer,
+        // Pass request-scoped parsed attachment metadata into the trace builder.
+        // This is metadata only; file contents remain in the governed evidence collection.
+        attachments: parsedAttachmentChunks.map((chunk: any) => ({
+          source: chunk.source || 'attachment',
+          locator: chunk.locator || null,
+        })),
         sources_used,
         hypotheses_v2,
         knowledge_router: routerResult,
