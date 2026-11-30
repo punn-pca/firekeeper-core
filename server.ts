@@ -3667,6 +3667,24 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
     // published so accidental CJK leakage can never bypass the output boundary.
     const finalRequestedLanguage = detectUserRequestedLanguage(question);
     if (!finalResponse.startsWith('### ❌ [FIRE KEEPER') && finalResponse.trim()) {
+      const hasUserSelectedScope = evidence_explorer.some((item: any) => item.relevance === 'USER_SELECTED_SCOPE');
+      if (hasUserSelectedScope) {
+        finalResponse += finalRequestedLanguage === 'en'
+          ? '\\n\\n[Evidence scope] The attached file was included because you selected it for analysis. This is not a semantic relevance assessment or factual verification.'
+          : '\\n\\n[ขอบเขตหลักฐาน] ระบบนำไฟล์แนบมาวิเคราะห์ตามที่คุณเลือก ไม่ใช่ผลยืนยันความเกี่ยวข้องเชิงความหมายหรือการตรวจสอบความถูกต้องของข้อกล่าวอ้าง';
+      }
+      if (rejectedEvidence.length > 0) {
+        const disclosure = evidence_explorer.length === 0
+          ? (finalRequestedLanguage === 'en'
+            ? `[Evidence limitation] ${rejectedEvidence.length} retrieved item(s) were rejected as irrelevant. No retrieved evidence passed the relevance gate; this answer is not supported by those sources.`
+            : `[ข้อจำกัดด้านหลักฐาน] ระบบปฏิเสธหลักฐาน ${rejectedEvidence.length} รายการว่าไม่เกี่ยวข้อง และไม่มีหลักฐานที่ผ่านเกณฑ์รองรับคำตอบนี้`)
+          : (finalRequestedLanguage === 'en'
+            ? `[Evidence limitation] ${rejectedEvidence.length} retrieved item(s) were excluded as irrelevant. Remaining items passed only a relevance filter; this does not mean their claims are verified.`
+            : `[ข้อจำกัดด้านหลักฐาน] ระบบคัดหลักฐานที่ไม่เกี่ยวข้องออก ${rejectedEvidence.length} รายการ ส่วนหลักฐานที่เหลือผ่านเพียงการคัดกรองความเกี่ยวข้อง ไม่ได้หมายความว่าข้อกล่าวอ้างได้รับการยืนยันแล้ว`);
+        finalResponse += `\\n\\n${disclosure}`;
+      }
+    }
+    if (!finalResponse.startsWith('### ❌ [FIRE KEEPER') && finalResponse.trim()) {
       let finalLanguageValidation = validateOutputLanguage(finalResponse, finalRequestedLanguage);
       if (!finalLanguageValidation.isValid) {
         console.warn(`[FINAL LANGUAGE GATE]: Non-compliant final output detected (${finalLanguageValidation.reason}). Repairing before publication...`);
