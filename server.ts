@@ -3088,6 +3088,16 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       };
     });
 
+    // Surface the actual Stage 2 outcome to the caller; a rejected/stubbed
+    // capability must not remain visible only in an internal trace.
+    sendSSE('evidence_assessment', {
+      status: rejectedEvidence.length > 0 ? 'PARTIAL' : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
+      accepted_count: evidence_explorer.length,
+      rejected_count: rejectedEvidence.length,
+      rejected_evidence: rejectedEvidence,
+      verification_note: 'Relevance admission does not establish factual verification; admitted evidence retains its explicit verification status.',
+    });
+
     // Stage 7: Hypothesis Formation
     if (intent !== 'GREETING' && intent !== 'SIMPLE_QUERY') {
       sendSSE('pipeline_stage', { stage: 'Reasoning', detail: 'STAGE 07: การสร้างสมมติฐานทางเลือกคู่ขนาน ACH (Hypothesis Formation)...' });
