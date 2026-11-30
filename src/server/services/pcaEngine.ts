@@ -184,6 +184,66 @@ export async function runStage(
   }
 }
 
+/**
+ * Conservative token estimate for routing small attachments through full-document
+ * injection. ASCII text is estimated at 4 chars/token; non-ASCII text at 1 char/token
+ * to avoid under-counting Thai and other CJK scripts.
+ */
+export function estimateAttachmentTokens(text: string): number {
+  const value = String(text || '');
+  const ascii = (value.match(/[\x00-\x7F]/g) || []).length;
+  const nonAscii = value.length - ascii;
+  return Math.ceil(ascii / 4 + nonAscii);
+}
+
+/** Preserve extracted text; small files bypass chunking, large files split on boundaries. */
+export function splitAttachmentIntoChunks(
+  text: string,
+  filename: string,
+  mimeType: string,
+  options: { maxChars?: number; overlapRatio?: number; fullDocumentTokenLimit?: number } = {}
+): ParsedAttachmentChunk[] {
+  const sourceText = String(text || '').replace(/\r\n?/g, '\n').trim();
+  if (!sourceText) return [];
+  if (estimateAttachmentTokens(sourceText) <= (options.fullDocumentTokenLimit ?? 4000)) {
+    return [{ source: filename, content: sourceText, mimeType, chunkIndex: 0, locator: filename }];
+  }
+
+  const maxChars = Math.max(500, options.maxChars ?? 2500);
+  const overlap = Math.min(maxChars - 1, Math.max(0, Math.floor(maxChars * (options.overlapRatio ?? 0.18))));
+  const chunks: ParsedAttachmentChunk[] = [];
+  let start = 0;
+  while (start < sourceText.length) {
+    let end = Math.min(sourceText.length, start + maxChars);
+    if (end < sourceText.length) {
+      const minBoundary = start + Math.floor(maxChars * 0.6);
+      const candidates = [
+        sourceText.lastIndexOf('\n\n', end), sourceText.lastIndexOf('\n', end),
+        sourceText.lastIndexOf('. ', end), sourceText.lastIndexOf('? ', end),
+        sourceText.lastIndexOf('! ', end), sourceText.lastIndexOf('。', end),
+        sourceText.lastIndexOf('？', end), sourceText.lastIndexOf('！', end),
+        sourceText.lastIndexOf(' ', end)
+      ].filter((position) => position >= minBoundary);
+      if (candidates.length) end = candidates.reduce((best, value) => Math.max(best, value), -1) + 1;
+      // Do not split a grouped number such as 15,000,000 or a lexical token.
+      while (end < sourceText.length && /[\d,]/.test(sourceText[end - 1] || '') && /[\d,]/.test(sourceText[end] || '')) end++;
+      if (end < sourceText.length && !/\s/.test(sourceText[end - 1] || '') && !/\s/.test(sourceText[end] || '')) {
+        while (end < sourceText.length && !/\s/.test(sourceText[end])) end++;
+      }
+    }
+    const chunkIndex = chunks.length;
+    chunks.push({
+      source: filename, content: sourceText.slice(start, end), mimeType, chunkIndex,
+      locator: `${filename} (Chunk ${chunkIndex + 1}, chars ${start + 1}-${end})`
+    });
+    if (end >= sourceText.length) break;
+    let nextStart = Math.max(start + 1, end - overlap);
+    while (nextStart > start && !/\s/.test(sourceText[nextStart - 1] || '')) nextStart--;
+    start = Math.max(start + 1, nextStart);
+  }
+  return chunks;
+}
+
 export function rerankAndFilterEvidence(
   chunks: ParsedAttachmentChunk[],
   query: string,
@@ -192,7 +252,7 @@ export function rerankAndFilterEvidence(
   const totalRetrieved = chunks.length;
   if (totalRetrieved <= maxTop) return { selected: chunks, totalRetrieved, totalSelected: totalRetrieved };
   const queryLower = query.toLowerCase();
-  const terms = queryLower.replace(/[.,\/#!$%\^&\*;:{}=\-_\`~()?"']/g, ' ').split(/\s+/).filter((term) => term.length > 1);
+  const terms = queryLower.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, ' ').split(/\s+/).filter((term) => term.length > 1);
   const thaiKeywords = ['พ.ร.บ.', 'กฎหมาย', 'pdpa', 'iso', 'nist', 'มาตรฐาน', 'ระเบียบ', 'สิทธิ์', 'ลงทะเบียน', 'สำเร็จ', 'วันที่', 'เปิดระบบ', 'ราคา', 'ค่า', 'บาท', 'tor', 'pay', 'nvidia', 'pathumma', 'learn', 'earn', 'plern'];
   const matchedThaiKeywords = thaiKeywords.filter((keyword) => queryLower.includes(keyword));
   const allSearchTerms = Array.from(new Set([...terms, ...matchedThaiKeywords]));
@@ -207,9 +267,24 @@ export function rerankAndFilterEvidence(
     });
     return { chunk, score };
   });
-  scoredChunks.sort((a, b) => b.score - a.score);
-  const selected = scoredChunks.slice(0, maxTop).map(({ chunk }) => chunk);
-  return { selected, totalRetrieved, totalSelected: selected.length };
+  scoredChunks.sort((a, b) => b.score - a.score || a.chunk.chunkIndex - b.chunk.chunkIndex);
+  const seedLimit = Math.max(1, Math.ceil(maxTop * 0.67));
+  const selected = new Map<string, ParsedAttachmentChunk>();
+  const add = (chunk: ParsedAttachmentChunk) => selected.set(`${chunk.source}::${chunk.chunkIndex}`, chunk);
+  const seeds = scoredChunks.slice(0, seedLimit).map(({ chunk }) => chunk);
+  seeds.forEach(add);
+  for (const seed of seeds) {
+    for (const neighborIndex of [seed.chunkIndex - 1, seed.chunkIndex + 1]) {
+      if (selected.size >= maxTop) break;
+      const neighbor = chunks.find((candidate) => candidate.source === seed.source && candidate.chunkIndex === neighborIndex);
+      if (neighbor) add(neighbor);
+    }
+    if (selected.size >= maxTop) break;
+  }
+  const ordered = Array.from(selected.values()).sort((a, b) =>
+    a.source.localeCompare(b.source) || a.chunkIndex - b.chunkIndex
+  );
+  return { selected: ordered, totalRetrieved, totalSelected: ordered.length };
 }
 
 export async function parseAttachmentSingle(att: any): Promise<AttachmentParseResult> {
@@ -266,15 +341,7 @@ export async function parseAttachmentSingle(att: any): Promise<AttachmentParseRe
     } else if (att.textContent) { text = att.textContent; }
     else { throw new Error('Missing file data (neither base64 nor textContent is provided)'); }
     if (!text || text.trim().length === 0) throw new Error('No readable text content extracted from file');
-    const chunks: ParsedAttachmentChunk[] = [];
-    const normalizedText = text.replace(/\s+/g, ' ').trim();
-    const chunkSize = 800;
-    const overlap = 150;
-    let index = 0; let chunkIdx = 0;
-    while (index < normalizedText.length) {
-      chunks.push({ source: filename, content: normalizedText.slice(index, index + chunkSize), mimeType, chunkIndex: chunkIdx, locator: `${filename} (Chunk ${chunkIdx + 1})` });
-      index += chunkSize - overlap; chunkIdx++;
-    }
+    const chunks = splitAttachmentIntoChunks(text, filename, mimeType);
     return { success: true, filename, mimeType, chunks };
   } catch (err: any) { return { success: false, filename, mimeType, chunks: [], error: err.message }; }
 }
