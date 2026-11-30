@@ -101,7 +101,8 @@ assert.equal(trace.steps[10].output_payload.runtime_event_recorded, false, 'An u
 assert.equal(trace.steps[10].output_payload.status, 'NOT_ASSESSED');
 assert.equal(trace.steps[10].data.runtime_event_recorded, false);
 assert.equal(trace.completed_at, '2026-11-27T04:00:10.000Z');
-assert.equal(trace.steps[11].completed_at, trace.completed_at, 'Final stage must not exceed execution completion time.');
+assert.equal(trace.steps[11].completed_at, null, 'An unrecorded final stage must not receive a synthetic completion timestamp.');
+assert.equal(trace.steps[11].duration_ms, null, 'An unrecorded final stage must not receive a synthetic duration.');
 assert.equal(trace.total_duration_ms, 10000, 'Canonical timestamps must determine elapsed duration.');
 
 console.log('Logical validity and soundness tests passed.');
