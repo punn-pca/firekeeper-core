@@ -36,7 +36,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
           index: s.step_number,
           stage_id: s.event_id,
           stage_name: s.stage_label_th || s.stage_label_en,
-          timestamp_ns: s.started_at ? Date.parse(s.started_at) * 1000000 : null,
+          timestamp_ms: s.started_at ? Date.parse(s.started_at) : null,
           iso_timestamp: s.started_at || null,
           prev_hash: s.previous_event_hash,
           block_hash: s.event_hash,
@@ -274,8 +274,8 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
                 <span className="text-sky-400 break-all">{activeBlock.prev_hash}</span>
               </div>
               <div>
-                <span className="text-slate-500">Runtime Timestamp (ns):</span>{' '}
-                <span className="text-amber-300">{activeBlock.timestamp_ns === null ? 'NOT_MEASURED' : activeBlock.timestamp_ns}</span>
+                <span className="text-slate-500">Runtime Timestamp (ms):</span>{' '}
+                <span className="text-amber-300">{activeBlock.timestamp_ms === null ? 'NOT_MEASURED' : activeBlock.timestamp_ms}</span>
               </div>
               <div>
                 <span className="text-slate-500">Execution Type:</span>{' '}
