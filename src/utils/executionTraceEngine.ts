@@ -843,6 +843,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       ? matchingTrace.output
       : {};
     const runtimeOutputHash = matchingTrace ? sha256(JSON.stringify(runtimeOutput)) : undefined;
+    const runtimeOperationStatus = String((runtimeOutput as any)?.status || '').toUpperCase();
 
     const inPayload = matchingTrace
       ? {
@@ -862,6 +863,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           runtime_event_recorded: true,
           runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
           runtime_output_sha256: runtimeOutputHash,
+          runtime_operation_status: runtimeOperationStatus || 'NOT_REPORTED',
           runtime_output_keys: Object.keys(runtimeOutput).sort(),
         }
       : {
@@ -882,7 +884,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: cfg.stage_key,
       stage_label_th: cfg.stage_label_th,
       stage_label_en: cfg.stage_label_en,
-      status_badge: matchingTrace ? cfg.status_badge : 'NOT_ASSESSED',
+      status_badge: !matchingTrace
+        ? 'NOT_ASSESSED'
+        : runtimeOperationStatus === 'STUB'
+          ? 'STUB'
+          : (runtimeOutput as any)?.error
+            ? 'RUNTIME_ERROR'
+            : cfg.status_badge,
       started_at: stepStartIso,
       completed_at: stepEndIso,
       duration_ms,
@@ -894,9 +902,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       schema_version: 'PUNN-PCA-v3.0',
       event_hash: currentEventHash,
       previous_event_hash: thisPrevHash,
-      summary: matchingTrace
-        ? cfg.summaryGen()
-        : 'No matching backend runtime event was recorded for this step; status is NOT_ASSESSED.',
+      summary: !matchingTrace
+        ? 'No matching backend runtime event was recorded for this step; status is NOT_ASSESSED.'
+        : runtimeOperationStatus === 'STUB'
+          ? String((runtimeOutput as any)?.reason || 'The runtime recorded this operation as a STUB.')
+          : cfg.summaryGen(),
       status: matchingTrace
         ? (runtimeOutput && typeof runtimeOutput === 'object' && 'error' in runtimeOutput ? 'WARNING' : 'COMPLETED')
         : 'SKIPPED',
@@ -911,6 +921,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
             runtime_event_recorded: true,
             runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
             runtime_output_sha256: runtimeOutputHash,
+            runtime_operation_status: runtimeOperationStatus || 'NOT_REPORTED',
           }
         : {
             title: 'Stage Not Attested',
