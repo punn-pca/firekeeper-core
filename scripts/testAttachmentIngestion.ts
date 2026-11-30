@@ -15,7 +15,7 @@ assert.equal(smallChunks.length, 1, 'Small documents must bypass RAG chunking');
 assert.equal(smallChunks[0].content, small, 'Full-document injection must preserve all source text and line breaks');
 assert.ok(smallChunks[0].content.includes('15,000,000'), 'Grouped numbers must remain intact');
 
-const large = Array.from({ length: 90 }, (_, i) =>
+const large = Array.from({ length: 140 }, (_, i) =>
   `ข้อ ${i + 1} การตรวจสอบเอกสารและวงเงิน 15,000,000 บาท ต้องดำเนินการตามขั้นตอนที่กำหนด\\n`
 ).join('');
 assert.ok(estimateAttachmentTokens(large) > 4000, 'Large fixture must exceed the full-document threshold');
