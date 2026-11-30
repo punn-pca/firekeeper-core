@@ -38,6 +38,73 @@ function spkiToPem(spkiBuffer: ArrayBuffer): string {
   return `-----BEGIN PUBLIC KEY-----\n${formatted}\n-----END PUBLIC KEY-----`;
 }
 
+export interface AuditSignatureVerificationInput {
+  algorithm: string;
+  signature_status: string;
+  signature_base64: string | null;
+  canonical_payload: string;
+  public_key_pem: string | null;
+}
+
+export type AuditSignatureVerificationResult =
+  | { status: 'VALID_UNTRUSTED_KEY'; integrity_valid: true; signer_trusted: false; algorithm: string }
+  | { status: 'INVALID_SIGNATURE'; integrity_valid: false; signer_trusted: false; algorithm: string }
+  | { status: 'MISSING_SIGNATURE' | 'UNSUPPORTED_ALGORITHM' | 'CRYPTO_UNAVAILABLE'; integrity_valid: false; signer_trusted: false; algorithm: string };
+
+/**
+ * Verifies the package's self-contained signature. A valid result proves that
+ * the payload matches the supplied public key; it does NOT establish who owns
+ * that key. Trust requires an independently provisioned/pinned public key.
+ */
+export async function verifyAuditSignature(
+  input: AuditSignatureVerificationInput
+): Promise<AuditSignatureVerificationResult> {
+  const algorithm = typeof input?.algorithm === 'string' ? input.algorithm : 'NONE';
+  if (
+    input?.signature_status !== 'DIGITALLY_SIGNED' ||
+    !input.signature_base64 ||
+    !input.canonical_payload ||
+    !input.public_key_pem
+  ) {
+    return { status: 'MISSING_SIGNATURE', integrity_valid: false, signer_trusted: false, algorithm };
+  }
+  if (!isSubtleCryptoAvailable()) {
+    return { status: 'CRYPTO_UNAVAILABLE', integrity_valid: false, signer_trusted: false, algorithm };
+  }
+
+  try {
+    const pemBody = input.public_key_pem
+      .replace(/-----BEGIN PUBLIC KEY-----/g, '')
+      .replace(/-----END PUBLIC KEY-----/g, '')
+      .replace(/\\s+/g, '');
+    const binary = atob(pemBody);
+    const keyBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const signatureBinary = atob(input.signature_base64);
+    const signatureBytes = Uint8Array.from(signatureBinary, (character) => character.charCodeAt(0));
+    const payloadBytes = new TextEncoder().encode(input.canonical_payload);
+
+    let importAlgorithm: AlgorithmIdentifier | EcKeyImportParams | RsaHashedImportParams;
+    let verifyAlgorithm: AlgorithmIdentifier | EcdsaParams | RsaPssParams;
+    if (algorithm.startsWith('ECDSA-P256')) {
+      importAlgorithm = { name: 'ECDSA', namedCurve: 'P-256' };
+      verifyAlgorithm = { name: 'ECDSA', hash: 'SHA-256' };
+    } else if (algorithm.startsWith('RSA-PSS-2048')) {
+      importAlgorithm = { name: 'RSA-PSS', hash: 'SHA-256' };
+      verifyAlgorithm = { name: 'RSA-PSS', saltLength: 32 };
+    } else {
+      return { status: 'UNSUPPORTED_ALGORITHM', integrity_valid: false, signer_trusted: false, algorithm };
+    }
+
+    const publicKey = await crypto.subtle.importKey('spki', keyBytes, importAlgorithm, false, ['verify']);
+    const valid = await crypto.subtle.verify(verifyAlgorithm, publicKey, signatureBytes, payloadBytes);
+    return valid
+      ? { status: 'VALID_UNTRUSTED_KEY', integrity_valid: true, signer_trusted: false, algorithm }
+      : { status: 'INVALID_SIGNATURE', integrity_valid: false, signer_trusted: false, algorithm };
+  } catch {
+    return { status: 'INVALID_SIGNATURE', integrity_valid: false, signer_trusted: false, algorithm };
+  }
+}
+
 /**
  * Safely check if subtle crypto is available in a sandboxed/non-secure context
  */
@@ -497,6 +564,9 @@ export async function generateCryptographicAuditPackage(
     signature_status: signatureStatus,
     signature_base64: signatureBase64,
     signature_hex: signatureHex,
+    signature_key_origin: publicKeyPem ? 'EPHEMERAL_PER_EXPORT' : 'NONE',
+    signature_trust_status: publicKeyPem ? 'SELF_SIGNED_UNTRUSTED' : 'UNSIGNED',
+    signature_scope: 'CONTENT_INTEGRITY_ONLY_NOT_SIGNER_IDENTITY',
     canonical_payload: canonicalSignaturePayload,
     worm_ledger_chain: [genesisBlock, executionBlock],
     hash_chain: [genesisBlock, executionBlock],
@@ -509,7 +579,11 @@ export async function generateCryptographicAuditPackage(
     audit_id: auditId,
     run_id: runId,
     canonical_artifact_sha256: finalizedReportSha256,
-    public_key_id: publicKeyPem ? 'PUBKEY-FK-RUNTIME-GENUINE' : 'NONE',
+    public_key_id: publicKeyPem ? `EPHEMERAL-SHA256-${(await computeSha256Hex(publicKeyPem)).slice(0, 16)}` : 'NONE',
+    public_key_key_origin: publicKeyPem ? 'EPHEMERAL_PER_EXPORT' : 'NONE',
+    signer_identity_status: 'NOT_ESTABLISHED',
+    trust_model: 'SELF_CONTAINED_PUBLIC_KEY_UNTRUSTED',
+    verification_scope: 'CONTENT_INTEGRITY_ONLY_NOT_SIGNER_IDENTITY',
     algorithm: algorithmName,
     signature_status: signatureStatus,
     signature_base64: signatureBase64,
