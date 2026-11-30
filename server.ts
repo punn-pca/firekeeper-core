@@ -3671,7 +3671,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       if (hasUserSelectedScope) {
         finalResponse += finalRequestedLanguage === 'en'
           ? '\n\n[Evidence scope] The attached file was included because you selected it for analysis. This is not a semantic relevance assessment or factual verification.'
-          : '\\n\\n[ขอบเขตหลักฐาน] ระบบนำไฟล์แนบมาวิเคราะห์ตามที่คุณเลือก ไม่ใช่ผลยืนยันความเกี่ยวข้องเชิงความหมายหรือการตรวจสอบความถูกต้องของข้อกล่าวอ้าง';
+          : '\n\n[ขอบเขตหลักฐาน] ระบบนำไฟล์แนบมาวิเคราะห์ตามที่คุณเลือก ไม่ใช่ผลยืนยันความเกี่ยวข้องเชิงความหมายหรือการตรวจสอบความถูกต้องของข้อกล่าวอ้าง';
       }
       if (rejectedEvidence.length > 0) {
         const disclosure = evidence_explorer.length === 0
