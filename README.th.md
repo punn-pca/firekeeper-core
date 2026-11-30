@@ -12,57 +12,34 @@
 
 FIRE KEEPER คือระบบที่นำแนวคิดการกำกับดูแลของ PUNN Predictive Cognitive Architecture มาพัฒนาใช้งานจริง มีเป้าหมายเพื่อให้การให้เหตุผลที่ขับเคลื่อนด้วย AI มี**โครงสร้างชัดเจน ตรวจสอบย้อนกลับได้ อิงหลักฐานเชิงประจักษ์ และมีความรับผิดชอบ** โดยไม่ปล่อยให้คำตอบดิบจากโมเดลภาษาขนาดใหญ่ (LLM) ถูกนำมาใช้เป็นข้อสรุปที่ปราศจากการตรวจสอบ
 
-โปรเจกต์นี้ประกอบด้วยแอปพลิเคชัน Full-Stack สมบูรณ์แบบ: หน้าจอโต้ตอบ React สำหรับพื้นที่ปฏิบัติการ, รันไทม์ API ด้วย Express, ระบบ State Machine ด้านการกำกับดูแล, ระบบบันทึกการตรวจสอบย้อนกลับด้วยการเข้ารหัสลับ (Cryptographic Audit Logging), ระบบคำนวณและสอบเทียบความเชื่อมั่นทางคณิตศาสตร์ และชุดทดสอบความปลอดภัย (Regression Test Suites)
+โปรเจกต์นี้ประกอบด้วยแอปพลิเคชัน Full-Stack สมบูรณ์แบบ: หน้าจอโต้ตอบ React สำหรับพื้นที่ปฏิบัติการ, รันไทม์ API ด้วย Express, ระบบ State Machine ด้านการกำกับดูแล, ระบบบันทึกการตรวจสอบย้อนกลับด้วยการเข้ารหัสลับ (Cryptographic Audit Logging), กลไกด้านหลักฐานและ Governance และชุดทดสอบ Regression โดยบางโมดูลด้าน Reasoning และ Calibration ยังอยู่ในสถานะทดลองหรือพักการใช้งานตามขอบเขต v1.0
 > **สถานะใบอนุญาต:** เวอร์ชันปัจจุบันของ repository เป็น source-available ภายใต้ Business Source License 1.1 (BSL 1.1) ไม่ใช่ Open Source license อนุญาตให้ใช้แบบ non-production; การใช้ใน production ต้องมี commercial license แยกต่างหาก เว้นแต่ `LICENSE` จะระบุ Additional Use Grant ไว้ โปรดดู [`LICENSE`](LICENSE) และ [`NOTICE`](NOTICE) ส่วนเวอร์ชันเก่าที่เคยเผยแพร่ภายใต้ Apache License 2.0 ยังคงอยู่ภายใต้สิทธิ์เดิมของเวอร์ชันนั้น
 
 ---
 
-## สถาปัตยกรรมทางปัญญา PUNN (PCA)
-PUNN Predictive Cognitive Architecture ทำหน้าที่เป็นกรอบการให้เหตุผลเบื้องหลัง FIRE KEEPER โดยกำหนดกระบวนการทำงานแบบ **12-Stage Orchestration Pipeline** เพื่อประสานบริบท ผู้มีส่วนได้ส่วนเสีย ตรรกะ หลักฐาน สมมติฐานคู่แข่ง ความเชื่อมั่น การวิพากษ์ความเปราะบาง ข้อเสนอแนะ แผนปฏิบัติการ การทบทวนตัวเอง และด่านการอนุมัติโดยมนุษย์ ทั้ง 12 ขั้นคือขั้น orchestration และ control gate ของแอป ไม่ใช่การเรียกให้ LLM reasoning แยกกัน 12 รอบ:
+## รูปแบบการทำงาน FIRE KEEPER v1.0
 
-```text
-คำถามหรือโจทย์การตัดสินใจเชิงกลยุทธ์
-                 │
-                 ▼
-1.  Intent Definition (`INTENT_DEFINITION`) — การระบุเจตนาและความต้องการ
-                 ↓
-2.  Context Understanding (`CONTEXT_UNDERSTANDING`) — การทำความเข้าใจบริบทและข้อจำกัด
-                 ↓
-3.  Purpose & Scope (`PURPOSE_SCOPE`) — การกำหนดเป้าหมายและขอบเขต
-                 ↓
-4.  Data Structuring (`DATA_STRUCTURING`) — การจัดโครงสร้างข้อมูล
-                 ↓
-5.  Relationship Modeling (`RELATIONSHIP_MODELING`) — การจำลองความสัมพันธ์
-                 ↓
-6.  Evidence Evaluation (`EVIDENCE_EVALUATION`) — การประเมินหลักฐาน
-                 ↓
-7.  Hypothesis Formation (`HYPOTHESIS_FORMATION`) — การตั้งสมมติฐานและทางเลือก (ทำตามเงื่อนไข)
-                 ↓
-8.  Risk & Critique Analysis (`RISK_CRITIQUE_ANALYSIS`) — การวิเคราะห์ความเสี่ยงและวิพากษ์
-                 ↓
-9.  Strategic Options (`STRATEGIC_OPTIONS`) — การสังเคราะห์ทางเลือกเชิงกลยุทธ์ (ทำตามเงื่อนไข)
-                 ↓
-9.5 Decision Governance (`DECISION_GOVERNANCE`) — ขั้นกำกับดูแลการตัดสินใจเพิ่มเติมใน runtime
-                 ↓
-10. Analysis Communication (`ANALYSIS_COMMUNICATION`) — การสื่อสารบทวิเคราะห์
-                 ↓
-11. Review & Verification (`REVIEW_VERIFICATION`) — การทบทวนและตรวจสอบ
-                 ↓
-12. Continuous Improvement & Human Agency (`CONTINUOUS_IMPROVEMENT`) — การบันทึกการเรียนรู้และตรวจสอบ Human Agency
-                 │
-                 ▼
-[Decision Governance Gate: Schema Check, Semantic Audit, Policy Check]
-                 │
-                 ▼
-   ผลลัพธ์การตัดสินใจที่ตรวจสอบได้และโปร่งใส (Verifiable Decision Output)
-```
+FIRE KEEPER v1.0 กำหนดขอบเขตการทำงานที่ผู้ใช้มองเห็นเป็น 5 กระบวนการหลัก นี่คือขอบเขตเป้าหมายของ v1.0 ไม่ใช่การรับรองว่าทุกขั้นผ่านการพิสูจน์ใน Production แล้ว รายละเอียดการย้าย Runtime และเกณฑ์ Release อยู่ใน [`docs/FIREKEEPER_V1_SCOPE.md`](docs/FIREKEEPER_V1_SCOPE.md)
 
-ภาพนี้แสดงลำดับและชื่อ 12 PCA stages ที่ตรงกับ orchestration ใน `server.ts` และ `ExecutionStepStageKey` ใน `src/types.ts` แล้ว โดยมี `DECISION_GOVERNANCE` เป็น governance stage เพิ่มเติมที่ 9.5 นอกชุด 12 stages ส่วน Human Approval ที่บังคับใช้จริงอยู่ใน account policy และ workspace approval workflow เมื่อ policy กำหนด โปรดดู `docs/FIRE_KEEPER_SPEC.md`
+1. **Intent & Scope** — ระบุเจตนา เป้าหมาย ข้อจำกัด และผลกระทบของการตัดสินใจ
+2. **Evidence & Context** — รวบรวมหลักฐานที่ผูกกับ Request พร้อมที่มา ตำแหน่ง ความเกี่ยวข้อง และสถานะการตรวจสอบ
+3. **Competing Hypotheses** — สร้างสมมติฐานทางเลือก 2–3 ข้อเมื่อโจทย์มีคำอธิบายแข่งขันกันจริง หากไม่จำเป็นให้ระบุว่าไม่ต้องใช้
+4. **Risk & Options** — แสดงความเสี่ยง ทางเลือก ความเชื่อมโยง และข้อแลกเปลี่ยน โดยไม่สร้างค่าความน่าจะเป็นขึ้นเอง
+5. **Human Boundary** — ให้คำแนะนำพร้อมข้อจำกัด โดยมนุษย์ยังคงเป็นผู้มีอำนาจตัดสินใจ และต้องผ่าน Approval Workflow เมื่อมีนโยบายกำหนด
 
-สำหรับทฤษฎีเชิงลึกและข้อกำหนดทางเทคนิค สามารถอ่านเพิ่มเติมได้ที่ [`WHITEPAPER.md`](WHITEPAPER.md) และ [`docs/FIRE_KEEPER_SPEC.md`](docs/FIRE_KEEPER_SPEC.md)
+Repository ยังคงมีชื่อ Stage ภายในจาก PCA รุ่นเดิมเพื่อรองรับความเข้ากันได้ระหว่างการย้ายระบบ การมีชื่อ Stage ในโค้ดหรือ Trace ไม่ได้พิสูจน์ว่ามีการประมวลผลจริง ต้องยึดสถานะที่มาจาก Runtime เท่านั้น
+
+### ขอบเขตความสามารถ v1.0
+
+- Epistemic Tags ที่ใช้แสดงผลมี 6 รายการ: `[FACT]`, `[USER_CLAIM]`, `[UNKNOWN]`, `[INFERENCE]`, `[RISK]`, `[TRADE_OFF]`
+- พักการอ้าง Bayesian posterior/calibration จนกว่าจะมีที่มาของค่าความน่าจะเป็นและชุดข้อมูลสอบเทียบเชิงประจักษ์
+- พัก Full MECE/ACH, Admiralty A–F และ Relationship DAG เต็มรูปแบบ
+- Memory ใช้เป็นบริบทเท่านั้น ไม่ถือเป็นหลักฐานประกอบการตัดสินใจโดยอัตโนมัติ
+- คง SHA-256 event chain และ hash สำหรับตรวจสอบความถูกต้องไว้ก่อน จนกว่าจะมีผลวัดประสิทธิภาพรองรับการเปลี่ยนแปลง
+
+**สถานะผลิตภัณฑ์:** Working AI Governance MVP — ยังไม่ใช่ Proven Enterprise AI Governance Platform
 
 ---
-
 ## รูปแบบการกำกับดูแล (Governance Model)
 
 FIRE KEEPER ยึดมั่นในหลักการ **การกำกับดูแลที่สอดคล้องกับหลักฐานเชิงประจักษ์ (Evidence-Aligned Governance)** ภายใต้กฎพื้นฐานที่เข้มงวด:
