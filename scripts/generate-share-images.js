@@ -124,11 +124,11 @@ const svgLandscape = `<svg width="1200" height="630" viewBox="0 0 1200 630" xmln
   <!-- Subtitle: Executive Decision Intelligence -->
   <text x="600" y="338" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', sans-serif" font-weight="500" font-size="16" fill="#cbd5e1" letter-spacing="0.26em">EXECUTIVE DECISION INTELLIGENCE &amp; AI GOVERNANCE</text>
 
-  <!-- Architecture Pill (PCA v3.0) -->
+  <!-- Architecture Pill (v1.0 target operating model) -->
   <g transform="translate(600, 388)">
     <rect x="-260" y="-18" width="520" height="36" rx="18" fill="#0b1329" fill-opacity="0.9" stroke="url(#borderGrad)" stroke-width="1"/>
     <circle cx="-230" cy="0" r="4.5" fill="#f59e0b" filter="url(#softGlow)"/>
-    <text x="10" y="5" text-anchor="middle" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="12" font-weight="700" fill="#f8fafc" letter-spacing="0.22em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA v3.0)</text>
+    <text x="10" y="5" text-anchor="middle" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="12" font-weight="700" fill="#f8fafc" letter-spacing="0.22em">PUNN PCA · FIVE-RESPONSIBILITY v1.0 TARGET</text>
   </g>
 
   <!-- Three Epistemic Pillars -->
