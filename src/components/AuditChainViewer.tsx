@@ -25,7 +25,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
     if (fullTrace?.steps && fullTrace.steps.length > 0) {
       return fullTrace.steps.map((s, idx) => {
         const isTampered = verificationResult?.tampered_step_indices?.includes(idx);
-        let mappedExecType: AuditBlock['executionType'] = 'LLM_GENERATION';
+        let mappedExecType: AuditBlock['executionType'] = s.execution_type ? 'LLM_GENERATION' : 'NOT_REPORTED';
         if (s.execution_type === 'BAYESIAN_COMPUTATION') mappedExecType = 'BAYESIAN_COMPUTATION';
         else if (s.execution_type === 'SEMANTIC_RERANKER') mappedExecType = 'SEMANTIC_RERANKER';
         else if (s.execution_type === 'HEURISTIC_EVAL') mappedExecType = 'HEURISTIC_EVAL';
@@ -35,14 +35,14 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
           index: s.step_number,
           stage_id: s.event_id,
           stage_name: s.stage_label_th || s.stage_label_en,
-          timestamp_ns: Date.parse(s.started_at || new Date().toISOString()) * 1000000 + idx * 100,
-          iso_timestamp: s.started_at || new Date().toISOString(),
+          timestamp_ns: s.started_at ? Date.parse(s.started_at) * 1000000 : null,
+          iso_timestamp: s.started_at || null,
           prev_hash: s.previous_event_hash,
           block_hash: s.event_hash,
           executionType: mappedExecType,
-          inputs_summary: s.input_ref ? `[Input Ref]: ${s.input_ref}` : '[Input Ref]: None',
-          outputs_summary: s.output_ref ? `[Output Ref]: ${s.output_ref} | Summary: ${s.summary}` : s.summary,
-          verification_status: isTampered ? 'TAMPERED' : 'AUDITED_AND_VERIFIED',
+          inputs_summary: s.status === 'SKIPPED' ? 'NOT_ASSESSED — no matching runtime event was recorded.' : (s.input_ref ? `[Input Ref]: ${s.input_ref}` : '[Input Ref]: No explicit input reference.'),
+          outputs_summary: s.status === 'SKIPPED' ? 'NOT_ASSESSED — no runtime output is attributed to this step.' : (s.output_ref ? `[Output Ref]: ${s.output_ref} | Summary: ${s.summary}` : s.summary),
+          verification_status: isTampered ? 'TAMPERED' : s.status === 'SKIPPED' ? 'NOT_ASSESSED' : s.status === 'WARNING' ? 'FAILED' : 'EXECUTED_IN_RUNTIME',
           tamperCheckPassed: !isTampered,
         };
       });
@@ -114,13 +114,13 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
           </div>
           <div>
             <h3 className="font-bold text-white text-base flex items-center gap-2">
-              Pipeline Execution Trace & Human Agency Audit Log
+              Trace Integrity & Human Agency Record
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 Cryptographically Tamper-Evident
               </span>
             </h3>
             <p className="text-xs text-slate-400">
-              บันทึกร่องรอยการประมวลผล 10 ขั้นตอนตามลำดับเวลาจริง พร้อมตรวจสอบกรอบการกำกับดูแลโดยมนุษย์ (Advisory Mode)
+              บันทึก hash-linked trace และแสดง runtime stage attestation แยกต่างหาก บางขั้นตอนอาจเป็น NOT_ASSESSED; hash validity ไม่ได้ยืนยันว่ากระบวนการทำงานครบหรือถูกต้อง
             </p>
           </div>
         </div>
@@ -131,7 +131,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
             className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 hover:from-amber-500/35 hover:to-orange-500/35 text-amber-300 border border-amber-500/50 text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
           >
             <Layers className="w-3.5 h-3.5 text-amber-400" />
-            <span>View 10-Step Execution Trace</span>
+            <span>View Trace & Stage Attestation</span>
           </button>
 
           <button
@@ -140,7 +140,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
             className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isVerifying ? 'animate-spin' : ''}`} />
-            <span>{isVerifying ? 'กำลังตรวจสอบ...' : 'Verify Execution Log'}</span>
+            <span>{isVerifying ? 'กำลังตรวจสอบ...' : 'Verify Trace Hashes'}</span>
           </button>
         </div>
       </div>
@@ -152,11 +152,11 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
             <div className="flex items-center space-x-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
-                <strong>VERIFIED: Tamper-Evident Cryptographic Chain Validated</strong>
+                <strong>TRACE HASH INTEGRITY VERIFIED: Recorded hash relationships are valid</strong>
               </span>
             </div>
             <span className="text-[10px] bg-emerald-900/60 px-2 py-0.5 rounded border border-emerald-700/60 font-bold">
-              PASS: Cryptographically Verified
+              PASS: TRACE HASH INTEGRITY
             </span>
           </div>
           <div className="flex flex-wrap gap-2 text-[10px] pt-1">
@@ -229,7 +229,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
                       ? 'bg-rose-900/60 text-rose-200 border border-rose-600'
                       : 'text-slate-500'
                   }`}>
-                    {isTampered ? 'TAMPERED' : (b.executionType.includes('BAYESIAN') ? 'BAYES' : b.executionType.includes('EVAL') ? 'EVAL' : 'EXEC')}
+                    {isTampered ? 'TAMPERED' : b.verification_status === 'NOT_ASSESSED' ? 'NOT_ASSESSED' : b.verification_status === 'FAILED' ? 'FAILED' : 'HASHED'}
                   </span>
                 </div>
                 <div className="font-sans font-medium text-white truncate">{b.stage_name}</div>
@@ -274,7 +274,7 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
               </div>
               <div>
                 <span className="text-slate-500">Runtime Timestamp (ns):</span>{' '}
-                <span className="text-amber-300">{activeBlock.timestamp_ns}</span>
+                <span className="text-amber-300">{activeBlock.timestamp_ns === null ? 'NOT_MEASURED' : activeBlock.timestamp_ns}</span>
               </div>
               <div>
                 <span className="text-slate-500">Execution Type:</span>{' '}
