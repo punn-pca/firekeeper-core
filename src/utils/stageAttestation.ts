@@ -136,29 +136,48 @@ export function buildStageAttestation(
 
   const stages: StageAttestationItem[] = STAGE_GROUPS.map((group) => {
     const matched = events.filter((event) => group.runtime_ids.includes(String(event.stage || '') as never));
+    const outputStatuses = matched.map((event) => {
+      const output = event.output && typeof event.output === 'object'
+        ? event.output as Record<string, unknown>
+        : {};
+      return String(output.status || '').toUpperCase();
+    });
     const failed = matched.some((event) => {
       const output = event.output && typeof event.output === 'object'
         ? event.output as Record<string, unknown>
         : {};
       return Boolean(output.error);
     });
+    const explicitStub = outputStatuses.includes('STUB');
+    const explicitNotImplemented = outputStatuses.includes('NOT_IMPLEMENTED');
+    const explicitNotApplicable = outputStatuses.includes('NOT_APPLICABLE');
     const applicable = group.stage_id === 'COMPETING_HYPOTHESES'
       ? options.hypothesesRequired !== false
       : group.applicable;
-    const execution_status: StageExecutionStatus = matched.length > 0
-      ? (failed ? 'FAILED' : 'EXECUTED')
-      : (applicable ? 'NOT_ATTEMPTED' : 'NOT_APPLICABLE');
-    const status: CapabilityAttestationStatus = matched.length > 0
-      ? 'PARTIAL'
-      : 'NOT_ASSESSED';
+    const execution_status: StageExecutionStatus = explicitNotApplicable
+      ? 'NOT_APPLICABLE'
+      : matched.length > 0
+        ? (failed ? 'FAILED' : 'EXECUTED')
+        : (applicable ? 'NOT_ATTEMPTED' : 'NOT_APPLICABLE');
+    const status: CapabilityAttestationStatus = explicitNotImplemented
+      ? 'NOT_IMPLEMENTED'
+      : explicitStub
+        ? 'STUB'
+        : matched.length > 0
+          ? 'PARTIAL'
+          : 'NOT_ASSESSED';
 
-    const reason = matched.length > 0
-      ? failed
-        ? 'A runtime event was recorded, but at least one mapped operation reported an error. This is not proof of successful stage completion.'
-        : `${matched.length} runtime event(s) were recorded. This confirms recorded execution only; independent stage correctness is not established.`
-      : applicable
-        ? 'No mapped runtime event was recorded for this request. Capability status is NOT_ASSESSED, not NOT_IMPLEMENTED.'
-        : 'This request did not require competing-hypothesis analysis.';
+    const reason = explicitStub
+      ? 'The runtime explicitly recorded this operation as a STUB; no substantive alternative-hypothesis analysis was performed.'
+      : explicitNotImplemented
+        ? 'The runtime explicitly recorded this capability as NOT_IMPLEMENTED.'
+        : matched.length > 0
+          ? failed
+            ? 'A runtime event was recorded, but at least one mapped operation reported an error. This is not proof of successful stage completion.'
+            : `${matched.length} runtime event(s) were recorded. This confirms recorded execution only; independent stage correctness is not established.`
+          : applicable
+            ? 'No mapped runtime event was recorded for this request. Capability status is NOT_ASSESSED, not NOT_IMPLEMENTED.'
+            : 'This request did not require competing-hypothesis analysis.';
 
     return {
       stage_id: group.stage_id,
@@ -171,6 +190,10 @@ export function buildStageAttestation(
   });
 
   const user_facing_disclosures = stages.flatMap((stage) => {
+    if (stage.status === 'STUB' || stage.status === 'NOT_IMPLEMENTED') {
+      const group = STAGE_GROUPS.find((item) => item.stage_id === stage.stage_id);
+      return group ? [group.missing_disclosure] : [`${stage.label} is ${stage.status}; do not treat it as an executed capability.`];
+    }
     if (stage.execution_status === 'NOT_ATTEMPTED') {
       const group = STAGE_GROUPS.find((item) => item.stage_id === stage.stage_id);
       return group ? [group.missing_disclosure] : [];
