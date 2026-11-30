@@ -1,81 +1,87 @@
+# FIRE KEEPER AI Governance — v1.0 Public Scope
 
-## สถานะ implementation ล่าสุด — 25 กันยายน 2026
+**Version:** 1.0  
+**Status:** Working AI Governance MVP — not a proven enterprise AI governance platform  
+**Principle:** AI assists. Humans decide.
 
-FIREKEEPER Core ปัจจุบันมี controls สำหรับ **claim-to-evidence gate**, self-audit, conditional recommendation, consistency check, human-approval boundary และ **Decision Record**. สำหรับงานที่ซับซ้อน ระบบมีโครงสร้าง action impact, sequential evidence plan, การแยกสมมติฐานที่ซ้อนทับกัน และ recommendation change tracking.
+This publication describes the current public scope and limitations. It is not a certification, independent audit, or guarantee that every defined stage is active in every deployment.
 
-Audit trace มี identifiers, สรุป evidence/risk/conflict, governance status และ SHA-256 integrity hashes. สามารถตั้งค่าให้ส่ง metadata audit ไป Azure Monitor / Log Analytics ได้; ไม่ส่ง prompt, คำตอบเต็ม, email หรือ secret. Trace ดังกล่าวเป็น **tamper-evident ตามขอบเขต deployment** ไม่ใช่ WORM immutable, RFC 3161 trusted timestamp หรือ external certification.
-# FIRE KEEPER AI Governance
+## 1. Governance principle
 
-**กรอบการกำกับดูแล AI สำหรับ Decision Intelligence**  
-Version: 2026.09 - อิง FIRE KEEPER Core ปัจจุบัน
+FIRE KEEPER separates model-generated recommendations from human decision authority. A recommendation is not an approval. Where policy requires approval, the authorized human workflow determines the approver and final state.
 
-## 1. หลักการ
-FIRE KEEPER แยก model inference ออกจาก governance authority และรักษาอำนาจตัดสินใจขั้นสุดท้ายไว้กับมนุษย์
+## 2. Five-responsibility target operating model
 
-## 2. Human Agency
-Recommendation ไม่ใช่ Approval งานที่มีความเสี่ยง นโยบายขัดแย้ง หรือหลักฐานไม่พอ ต้องเปิดเผยข้อจำกัดและใช้ Human Approval / escalation ตามกฎ
+The v1.0 target scope groups work into:
 
-## 3. Epistemic Governance
-รักษาความต่างระหว่าง FACT, INFERENCE, HYPOTHESIS, UNCERTAINTY และ UNKNOWN
+1. Intent & Scope
+2. Evidence & Context
+3. Competing Hypotheses
+4. Risk & Options
+5. Human Boundary
 
-```text
-UNKNOWN != FALSE
-UNVERIFIED != FACT
-RETRIEVED != VERIFIED
-```
+This is a target operating model, not proof that all five responsibilities are independently runtime-verified. Legacy PCA stage identifiers may remain in source code and historical documents.
 
-## 4. Capability States
-- VERIFIED / EMPIRICAL_VERIFIED
-- IMPLEMENTED
-- NOT_VERIFIED
-- INSUFFICIENT_EVIDENCE
-- THEORETICAL
+## 3. Active epistemic labels
 
-```text
-IMPLEMENTED != VERIFIED != CERTIFIED
-```
+The active v1.0 vocabulary is:
 
-การอ้าง alignment กับมาตรฐานไม่ใช่ certification หากไม่มีการรับรองภายนอก
+- [FACT]
+- [USER_CLAIM]
+- [UNKNOWN]
+- [INFERENCE]
+- [RISK]
+- [TRADE_OFF]
 
-## 5. Evidence และ Confidence
-Evidence ต้องเชื่อมกับ claim และ provenance ระบบไม่ควรสร้าง confidence เมื่อไม่มี measured evidence
+[FACT] requires explicitly verified evidence. A label is not proof by itself. User assertions remain USER_CLAIM until independently verified. Missing information remains UNKNOWN.
 
-สูตรเอกสารปัจจุบัน:
-```text
-0.40 * Coverage + 0.35 * Reliability + 0.25 * Quality - Penalties
-```
+## 4. Evidence admission
 
-## 6. Probability Governance
-Credibility, relevance, authority และ LLM confidence ไม่ใช่ Bayesian likelihood
+The current evidence-relevance increment uses a conservative lexical overlap filter. It is not semantic entailment, factual verification, or a source-authority assessment.
 
-Probability provenance boundary ใช้ป้องกันค่าตัวเลขที่ไม่มี evidence linkage จากการสร้าง quantitative evidentiary effect
+- Current-turn attachments are request-scoped.
+- Persistent document-library retrieval requires explicit user intent.
+- Rejected candidates are excluded from the admitted evidence set and should not appear as sources supporting the answer.
+- Retrieved or admitted material is not automatically VERIFIED.
+- User-selected files can be analyzed within the selected scope without claiming semantic relevance.
 
-## 7. Bayesian Quarantine
-เมื่อ probability admission ไม่ผ่าน ระบบ neutralize likelihood ใน Bayesian boundary เพื่อไม่ให้ synthetic probability ขยับ posterior อย่างมีอำนาจเชิงหลักฐาน
+End-to-end tests for real document formats and exhaustive cross-session isolation remain release requirements.
 
-## 8. Decision Governance
-Decision Object ครอบคลุม options, risks, uncertainties, consequences, evidence, assumptions, recommendation, confidence, policies, conflicts, escalation และ control level
+## 5. Confidence and probability
 
-Validator:
-- PASS
-- REPAIR_REQUIRED
-- ESCALATE
+Bayesian posterior and empirical confidence calibration are deferred from v1.0 public capability claims until probability provenance and calibration data are demonstrated. Heuristic relevance or source credibility must not be represented as statistical probability.
 
-Critical policy conflict ต้อง ESCALATE
+## 6. Audit integrity
 
-## 9. Auditability
-Runtime trace และ cryptographic audit mechanisms ช่วยให้ตรวจสอบกระบวนการได้ แต่ต้องแยก implementation, deployment guarantee และ external certification ออกจากกัน
+FIRE KEEPER retains SHA-256 integrity mechanisms for recorded events and evidence metadata. A valid hash chain means the recorded data matches the hash relationship being checked. It does not establish that:
 
-## 10. Security
-ใช้ authentication/authorization ตาม boundary, redact secrets/tokens/PII, ห้าม commit credentials และต้อง rotate credential ที่รั่ว
+- the source information is true;
+- a stage performed its intended substantive work;
+- the evidence semantically supports a claim;
+- the final answer is correct;
+- storage is WORM immutable or independently timestamped.
 
-## 11. Governance Checklist
-ก่อนใช้ผลลัพธ์สำคัญ ให้ถาม:
-1. Claim นี้มี evidence อะไร?
-2. Evidence verified แค่ไหน?
-3. มี uncertainty/conflict หรือไม่?
-4. ตัวเลข probability มี provenance หรือไม่?
-5. มี policy conflict/escalation หรือไม่?
-6. ใครเป็นผู้อนุมัติ?
+Process attestation and cryptographic integrity are separate dimensions. The generic stage-attestation contract is a target and should not be represented as implemented across all stages until runtime evidence exists.
 
-**AI assists. Human decides.**
+## 7. Deferred capabilities
+
+The following are not active verified v1.0 claims:
+
+- Full ACH / MECE
+- Admiralty A–F scoring
+- Bayesian calibration
+- Full causal/relationship DAG
+- Zero contamination or absolute isolation without scope-specific tests
+- Enterprise certification, compliance assurance, WORM immutability, or trusted timestamping without separate evidence
+
+## 8. Standards references
+
+ISO/IEC 42001 and NIST AI RMF may be used as design references. Reference or alignment does not mean certification or proof of compliance.
+
+## 9. Source of truth
+
+- [v1.0 scope](../docs/FIREKEEPER_V1_SCOPE.md)
+- [public claims boundary](../docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md)
+- [product specification](../docs/FIRE_KEEPER_SPEC.md)
+
+**AI assists. Humans decide.**
