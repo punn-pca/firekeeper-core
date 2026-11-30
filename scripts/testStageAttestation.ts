@@ -74,6 +74,7 @@ const noRuntimeTrace = buildRealDecisionExecutionTrace({
 assert.equal(noRuntimeTrace.overall_confidence, 'UNKNOWN');
 assert.equal(noRuntimeTrace.summary_metrics.bayesian_status, 'NOT_IMPLEMENTED');
 assert.equal(noRuntimeTrace.bayesian_proof.probability_status, 'NOT_IMPLEMENTED');
+assert.equal(noRuntimeTrace.integrity_report.overall_integrity, 'VERIFIED', 'Trace hash integrity may be valid independently of process execution.');
 assert.equal(noRuntimeTrace.integrity_report.process_integrity, 'NOT_ASSESSED');
 assert.equal(noRuntimeTrace.integrity_report.epistemic_validity, 'UNVERIFIED');
 assert.equal(noRuntimeTrace.integrity_report.execution_status, 'PARTIAL');
@@ -111,6 +112,10 @@ const withRuntimeTrace = buildRealDecisionExecutionTrace({
 assert.equal(withRuntimeTrace.stage_attestation?.stages.find((stage) => stage.stage_id === 'COMPETING_HYPOTHESES')?.status, 'STUB');
 assert.equal(withRuntimeTrace.steps[0].status, 'COMPLETED');
 assert.equal(withRuntimeTrace.steps[0].duration_ms, 100);
+assert.equal(withRuntimeTrace.steps[6].status_badge, 'STUB');
+assert.equal(withRuntimeTrace.integrity_report.process_integrity, 'NOT_ASSESSED');
+assert.equal(withRuntimeTrace.bayesian_proof.prior, null);
+assert.equal(withRuntimeTrace.bayesian_proof.posterior, null);
 assert.equal(verifyDecisionExecutionTrace(withRuntimeTrace).overall_verified, true);
 
 const tampered = structuredClone(withRuntimeTrace);
@@ -129,5 +134,9 @@ assert.ok(traceUiSource.includes('Stage Attestation'), 'Trace UI must expose sta
 assert.ok(traceUiSource.includes('Probability & Calibration Status'), 'Trace UI must show deferred probability capability status.');
 assert.ok(!traceUiSource.includes('WORM (Write Once, Read Many)'), 'Trace UI must not claim WORM storage.');
 assert.ok(!traceUiSource.includes('Exact Mathematical Bayesian Proof'), 'Trace UI must not present deferred Bayesian math as active.');
+const auditUiSource = readFileSync('src/components/AuditChainViewer.tsx', 'utf8');
+assert.ok(!auditUiSource.includes('AUDITED_AND_VERIFIED'), 'Hash validity must not be labelled as process audit verification.');
+assert.ok(!auditUiSource.includes("Date.parse(s.started_at || new Date().toISOString())"), 'Missing stage timestamps must not be replaced with current time.');
+assert.ok(auditUiSource.includes('NOT_ASSESSED'), 'Audit viewer must show missing runtime events as NOT_ASSESSED.');
 
 console.log('Runtime stage attestation tests passed.');
