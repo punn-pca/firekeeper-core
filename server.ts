@@ -311,7 +311,8 @@ import { buildOptimizedSystemPrompt, cleanAiResponseStyle } from './src/server/s
 import { 
   calculateRuntimeResponseDepth, 
   filterMemoriesByRelevance, 
-  validateModelOutput, 
+  validateModelOutput,
+  runBoundedValidationRepair,
   routeOrchestrationLanguage,
   getTaxonomyActivationPlan,
   RuntimeTrace
@@ -3753,19 +3754,66 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
     if (finalCitationCheck.invalidIds.length > 0) {
       sendSSE('publication_citation_warning', { invalidIds: finalCitationCheck.invalidIds });
     }
+
+    // Re-run deterministic validation against the exact post-governance text.
+    // At most one deterministic repair is applied, then the repaired text is checked again.
+    const boundedFinalValidation = runBoundedValidationRepair(
+      finalResponse,
+      (candidate) => validateModelOutput(candidate, {
+        query: question,
+        expectedDepth: runtimeConfig.depth,
+        expectedLanguage: DEFAULT_LANGUAGE_POLICY.outputLanguage,
+        activationPlan,
+      }),
+      1
+    );
+    finalResponse = boundedFinalValidation.text;
+    (state as any).runtime_validation = {
+      isValid: boundedFinalValidation.isValid,
+      repairApplied: boundedFinalValidation.repairApplied,
+      repairAttempts: boundedFinalValidation.attempts,
+      violations: boundedFinalValidation.violations,
+      trace: boundedFinalValidation.trace,
+    };
+    if (!boundedFinalValidation.isValid) {
+      state.audit_trail_flow.push({
+        step: 'FINAL_RUNTIME_VALIDATION',
+        description: 'Final deterministic validation remains unresolved after bounded repair.',
+        status: 'REVIEW_REQUIRED',
+        timestamp: new Date().toISOString(),
+        metadata: {
+          repair_attempts: boundedFinalValidation.attempts,
+          violations: boundedFinalValidation.violations,
+        },
+      });
+    } else if (boundedFinalValidation.repairApplied) {
+      state.audit_trail_flow.push({
+        step: 'FINAL_RUNTIME_VALIDATION',
+        description: 'Deterministic repair applied and final output revalidated.',
+        status: 'REPAIRED',
+        timestamp: new Date().toISOString(),
+        metadata: {
+          repair_attempts: boundedFinalValidation.attempts,
+          violations: boundedFinalValidation.violations,
+        },
+      });
+    }
+
     // Hash the exact response that is about to be streamed, after every repair.
     state.audit_trail_flow.push({
       step: 'PRE_OUTPUT_GOVERNANCE_GATE',
-      description: `Pre-Output Governance Gate: ${govReport.decisionState} | Runtime Validation: ${runtimeValidation.isValid ? 'PASS' : 'REPAIRED'}`,
+      description: `Pre-Output Governance Gate: ${govReport.decisionState} | Final Runtime Validation: ${boundedFinalValidation.isValid ? 'PASS' : 'REVIEW_REQUIRED'}`,
       status: govReport.decisionState === 'BLOCK' ? 'BLOCKED' : 'COMPLETED',
       timestamp: new Date().toISOString(),
       metadata: {
         governance_decision: govReport.decisionState,
         activation_plan: activationPlan,
-        violations: [...govReport.violations, ...runtimeValidation.violations],
-        repair_applied: originalModelResponse !== finalResponse,
+        violations: [...govReport.violations, ...runtimeValidation.violations, ...boundedFinalValidation.violations],
+        repair_applied: originalModelResponse !== finalResponse || boundedFinalValidation.repairApplied,
         publication_blocked: publicationBlocked,
-        runtime_validation_trace: runtimeValidation.trace,
+        runtime_validation_trace: boundedFinalValidation.trace,
+        runtime_validation_repair_attempts: boundedFinalValidation.attempts,
+        runtime_validation_final_status: boundedFinalValidation.isValid ? 'PASS' : 'REVIEW_REQUIRED',
         original_response_hash: crypto.createHash('sha256').update(originalModelResponse).digest('hex'),
         published_response_hash: crypto.createHash('sha256').update(finalResponse).digest('hex'),
         publication_status: publicationBlocked ? 'SAFE_BLOCKED_RESPONSE' :
@@ -3897,14 +3945,15 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       const reviewStatus =
         publicationBlocked ? 'BLOCKED' :
         canonicalReasoning.answer_alignment_status === 'MISMATCH' ? 'REVIEW_REQUIRED' :
+        !boundedFinalValidation.isValid ? 'REVIEW_REQUIRED' :
         p0Quality.report.publicationStatus === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' :
-        govReport.decisionState === 'REVISE' || !runtimeValidation.isValid || originalModelResponse !== finalResponse ? 'REPAIRED' :
+        govReport.decisionState === 'REVISE' || !runtimeValidation.isValid || boundedFinalValidation.repairApplied || originalModelResponse !== finalResponse ? 'REPAIRED' :
         'PASS';
       state.reflection = [
         `Publication review: ${reviewStatus}`,
         `Governance: ${govReport.decisionState}`,
         `P0 quality: ${p0Quality.report.publicationStatus}`,
-        `Runtime validation: ${runtimeValidation.isValid ? 'PASS' : 'REPAIRED'}`,
+        `Final runtime validation: ${boundedFinalValidation.isValid ? 'PASS' : 'REVIEW_REQUIRED'}`,
         `Canonical answer/hypothesis alignment: ${canonicalReasoning.answer_alignment_status}`,
       ];
       return { reflection: state.reflection, review_status: reviewStatus, canonical_reasoning: canonicalReasoning };
