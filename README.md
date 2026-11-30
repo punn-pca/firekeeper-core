@@ -12,11 +12,13 @@
 
 FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture. It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
 
-The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
+The repository contains the full-stack application codebase under active development: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
 
 ---
 
 ## Executive Glossary (Simplified)
+
+See [v1.0 public claims](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md) for the current allowed product wording.
 
 See [v1.0 scope](docs/FIREKEEPER_V1_SCOPE.md) and [public claims boundary](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md) before interpreting capability names.
 
@@ -69,7 +71,7 @@ A capability may exist in the codebase without having empirical verification or 
 
 | State | Definition | System Action |
 | --- | --- | --- |
-| `VERIFIED` / `EMPIRICAL_VERIFIED` | Formally proven via deterministic test suites or empirical evidence | Allowed for high-confidence decisions |
+| `VERIFIED` / `EMPIRICAL_VERIFIED` | Verified for a specific claim and scope using a documented method | Not a blanket product status or a guarantee of answer correctness |
 | `IMPLEMENTED` | Code exists and functions, pending empirical benchmark validation | Qualified with epistemic limitation notice |
 | `NOT_VERIFIED` | Heuristic evaluation only; unverified external assertions | Confidence capped; warnings displayed |
 | `INSUFFICIENT_EVIDENCE` | No authoritative sources or measurable evidence found | Score evaluated as `N/A`; halts autonomous overclaims |
