@@ -6,8 +6,6 @@ COPY package.json package-lock.json* ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
-# Regenerate social-share PNGs from the versioned SVG sources during each image build.
-RUN npm run generate-assets
 ARG VITE_ENTERPRISE_OIDC_PROVIDER_ID
 ENV VITE_ENTERPRISE_OIDC_PROVIDER_ID=${VITE_ENTERPRISE_OIDC_PROVIDER_ID}
 RUN npm run lint && npm test && npm run test:publication-rag
