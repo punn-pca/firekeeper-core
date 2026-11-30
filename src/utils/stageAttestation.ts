@@ -79,7 +79,7 @@ const STAGE_GROUPS = [
     label: 'Competing Hypotheses',
     runtime_ids: ['HYPOTHESIS_FORMATION'],
     applicable: true,
-    missing_disclosure: 'The runtime did not record competing-hypothesis analysis for this request; the response may be direct model-generated analysis rather than a comparison of alternatives.',
+    missing_disclosure: 'Dedicated competing-hypothesis analysis was not performed for this request; any alternatives in the response are direct model-generated analysis, not an independently compared result.',
   },
   {
     stage_id: 'RISK_OPTIONS',
