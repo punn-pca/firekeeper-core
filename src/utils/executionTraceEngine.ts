@@ -230,7 +230,12 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
               const index = rawEvidences.findIndex((ev: any) => ev.id === id);
               return index >= 0 ? [`E-${String(index + 1).padStart(3, '0')}`] : [];
             })
-          : [],
+          : Array.isArray(h.evidence_ids)
+            ? h.evidence_ids.flatMap((id: string) => {
+                const index = rawEvidences.findIndex((ev: any) => ev.id === id);
+                return index >= 0 ? [`E-${String(index + 1).padStart(3, '0')}`] : [];
+              })
+            : [],
       }))
     : []; // A direct answer has no ACH hypotheses; the trace must not invent any.
 
