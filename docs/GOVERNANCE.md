@@ -50,7 +50,7 @@ Integrity, process execution, epistemic validity, and answer correctness must be
 
 ## 8. Deferred capabilities
 
-Bayesian posterior and empirical confidence calibration, Full ACH / MECE, Admiralty A–F scoring, and full relationship DAG modeling are deferred from v1.0 verified public claims. Do not market them as active capabilities.
+Bayesian posterior and empirical confidence calibration, The dedicated competing-hypothesis stage is a STUB when explicitly requested. Full ACH / MECE, Bayesian posterior and empirical confidence calibration, Admiralty A–F scoring, and full relationship DAG modeling are deferred from v1.0 verified public claims. Do not market them as active capabilities.
 
 ## 9. Standards and certification
 
