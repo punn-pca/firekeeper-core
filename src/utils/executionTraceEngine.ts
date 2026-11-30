@@ -7,7 +7,8 @@ import {
   ExecutionVersionManifest,
   ExecutionIntegrityReport,
   TraceVerificationResult,
-  PCAState
+  PCAState,
+  TraceEntry
 } from '../types';
 
 import { buildClaimEvidenceMatrix, ClaimEvidenceMatrixResult } from './claimEvidenceMatrix';
@@ -834,7 +835,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           },
         }
       : null;
-    const matchingTrace = recordedTrace || evidenceGateMetadataTrace;
+    type RuntimeTraceMatch = Pick<TraceEntry, 'stage' | 'executionType' | 'output' | 'start_time_ms' | 'end_time_ms' | 'duration_ms'> & {
+      record_source?: 'PCA_STAGE_TRACE' | 'REQUEST_METADATA';
+    };
+    const matchingTrace = (recordedTrace || evidenceGateMetadataTrace) as RuntimeTraceMatch | null;
     const hasMeasuredTiming = Boolean(
       matchingTrace &&
       typeof matchingTrace.start_time_ms === 'number' &&
