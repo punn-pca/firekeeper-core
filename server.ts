@@ -2720,9 +2720,6 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Relevance is not verification: admitted items remain UNVERIFIED unless
     // a separate claim-verification process supplies an explicit status.
     const rejectedEvidence: Array<{ id: string; source: string; locator: string; reason: string; matched_terms: number; query_terms: number }> = [];
-    const validateEvidenceRelevance = (content: string, query: string, intentType: string) =>
-      assessEvidenceRelevance(content, query, intentType);
-
     const computeCanonicalHash = (content: string): string => {
       if (!content) return 'INVALID_EMPTY_CONTENT';
       // Canonicalization: Trim, remove extra spaces, standard encoding
