@@ -425,7 +425,7 @@ export interface AuditBlock {
   index: number;
   stage_id: string;
   stage_name: string;
-  timestamp_ns: number | null;
+  timestamp_ms: number | null;
   iso_timestamp: string | null;
   prev_hash: string;
   block_hash: string;
