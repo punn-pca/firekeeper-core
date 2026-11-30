@@ -33,10 +33,17 @@ export interface StageAttestationItem {
   supporting_runtime_events: StageRuntimeEventEvidence[];
 }
 
+export interface DeferredCapabilityAttestation {
+  capability_id: string;
+  status: 'NOT_IMPLEMENTED';
+  reason: string;
+}
+
 export interface StageAttestationReport {
   version: '1.0';
   source: 'PCA_RUNTIME_TRACE';
   stages: StageAttestationItem[];
+  deferred_capabilities: DeferredCapabilityAttestation[];
   user_facing_disclosures: string[];
   limitations: string[];
 }
@@ -208,6 +215,13 @@ export function buildStageAttestation(
     version: '1.0',
     source: 'PCA_RUNTIME_TRACE',
     stages,
+    deferred_capabilities: [
+      { capability_id: 'FULL_ACH_MECE', status: 'NOT_IMPLEMENTED', reason: 'Deferred from active v1.0 runtime capability claims; legacy code may remain for compatibility.' },
+      { capability_id: 'BAYESIAN_POSTERIOR_CALIBRATION', status: 'NOT_IMPLEMENTED', reason: 'No active v1.0 posterior or empirical confidence calibration is performed.' },
+      { capability_id: 'SEMANTIC_EVIDENCE_VERIFICATION', status: 'NOT_IMPLEMENTED', reason: 'The current admission gate is lexical and does not perform semantic entailment or factual verification.' },
+      { capability_id: 'ADMIRALTY_A_F_SCORING', status: 'NOT_IMPLEMENTED', reason: 'Deferred from the v1.0 public operating model.' },
+      { capability_id: 'FULL_RELATIONSHIP_DAG', status: 'NOT_IMPLEMENTED', reason: 'Deferred from the v1.0 public operating model.' },
+    ],
     user_facing_disclosures,
     limitations: [
       'A runtime event proves that a wrapper recorded an operation; it does not prove the operation was correct, complete, or epistemically valid.',
