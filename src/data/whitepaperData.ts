@@ -17,36 +17,38 @@ export interface WhitepaperSection {
 }
 
 export const WHITEPAPER_METADATA = {
-  version: '3.2',
+  version: '1.0',
   title: 'FIRE KEEPER & PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA)',
-  subtitle: 'Enterprise Whitepaper v3.2: Product Boundary, Decision Quality Controls, Evidence Governance, and Auditability',
-  lastUpdated: 'September 30, 2026',
-  classification: 'Enterprise Public Technical Specification & Governance Standard',
+  subtitle: 'v1.0 Public Whitepaper: Product Boundary, Evidence Admission, Uncertainty, and Human Authority',
+  lastUpdated: 'November 30, 2026',
+  classification: 'Working AI Governance MVP — Public Scope and Claims Boundary',
   authors: 'Firekeeper Core Engineering & AI Cognitive Architecture Working Group',
-  citation: 'Firekeeper Project — Enterprise Whitepaper v3.2 (2026)',
+  citation: 'FIRE KEEPER Project — v1.0 Public Whitepaper (2026)',
 };
 
 export const FULL_WHITEPAPER_MARKDOWN = `# FIRE KEEPER Enterprise Whitepaper
 ## Decision Quality Controls, Evidence Governance & Auditable AI
 
-*Release Version: 3.2 (2026 Edition) · Product/Technical Whitepaper*
+*Release Version: 1.0 (2026 Edition) · Working MVP Scope*
 
-> **Documentation boundary:** เอกสารนี้อธิบายว่า FIRE KEEPER คืออะไร ทำอะไรได้ และขอบเขต implementation ปัจจุบันเท่านั้น รายละเอียด PCA 12 stages มีเจ้าของเนื้อหาเพียงแห่งเดียวที่ **PUNN PCA Specification (/punn-pca)**; วิธีใช้งานอยู่ที่ **Getting Started (/guide)**; API และ integration อยู่ที่ **Developer Docs (/developers)**; หนังสือ/บทความอยู่ที่ **Publication (/publication)**.
+> **Documentation boundary:** เอกสารนี้อธิบายว่า FIRE KEEPER คืออะไร ทำอะไรได้ และขอบเขต implementation ปัจจุบันเท่านั้น รายละเอียดกรอบเป้าหมาย 5 responsibilities และขอบเขต capability อยู่ใน **PUNN PCA Specification (/punn-pca)**; วิธีใช้งานอยู่ที่ **Getting Started (/guide)**; API และ integration อยู่ที่ **Developer Docs (/developers)**; หนังสือ/บทความอยู่ที่ **Publication (/publication)**.
 
 ---
 
 ## Executive Summary
 
-FIRE KEEPER เป็น decision-quality และ AI-governance layer ที่ช่วยแยก Fact, Source Claim, Interpretation, Hypothesis, Recommendation และ Decision ออกจากกัน เชื่อม claim กับ evidence ตรวจความขัดแย้งและความเสี่ยง และเก็บ Decision Record กับ tamper-evident audit trace เพื่อให้มนุษย์ตรวจสอบก่อนตัดสินใจ
+FIRE KEEPER เป็น Working AI Governance MVP และ Decision Intelligence Workspace ที่ช่วยจัดโครงสร้างข้อกล่าวอ้าง หลักฐานที่ผ่านการคัดกรอง ความไม่แน่นอน ความเสี่ยง และการทบทวนโดยมนุษย์
 
 หลักสำคัญคือ **AI assists; human decides.** ระบบไม่ถือว่าคำตอบจากโมเดลเป็นข้อเท็จจริงโดยอัตโนมัติ และไม่สร้าง confidence, verification หรือ Bayesian probability เมื่อไม่มี measurement/provenance ที่รองรับ
 
 ## What the Product Provides
 
 - Multi-provider AI runtime และ BYOK ตาม provider ที่ deployment เปิดใช้
-- Evidence/claim separation, competing hypotheses, risk & critique และ recommendation governance
-- Human approval boundary, workspace และ decision history ตาม entitlement
-- Hosted/Offline modes, memory/context services และ audit metadata
+- Evidence candidate admission with a conservative lexical relevance filter; this is not semantic verification
+- Six active epistemic labels and explicit unknown / evidence-gap disclosure
+- Task-dependent alternatives, risk and trade-off framing; not full ACH / MECE
+- Human decision authority; approval state depends on the configured governance workflow
+- Request-scoped attachments; persistent document-library retrieval requires explicit user intent
 - Decision Record และ SHA-256 based tamper-evident trace ตามขอบเขต runtime
 
 ## Evidence & Confidence Boundary
@@ -57,7 +59,7 @@ Evidence kind, verification status, source credibility, authority, quality, rele
 - VERIFIED ไม่ได้แปลว่า quality = 100%
 - Credibility ไม่ใช่ Authority และไม่ใช่ Bayesian likelihood
 - Heuristic relevance ใช้ช่วย ranking ได้ แต่ไม่ถือเป็น empirical measurement
-- Bayesian posterior อัปเดตได้เมื่อมี explicit probability provenance สำหรับ P(E|H) และ P(E|¬H) เท่านั้น
+- Bayesian posterior and empirical confidence calibration are deferred from v1.0 public capability claims until probability provenance and calibration data are demonstrated
 
 รายละเอียด taxonomy, stage gates และ canonical architecture ให้ยึด **/punn-pca** เป็น source of truth
 
@@ -77,7 +79,7 @@ FIRE KEEPER เป็นระบบสนับสนุนการตัด�
 
 ## Current vs Planned
 
-**Current implementation scope:** claim/evidence governance, consistency checks, conditional recommendations, decision records, audit trace, human-approval boundaries และ runtime controls ที่มีอยู่ใน repository/deployment
+**Current implementation increment:** conservative lexical evidence admission, exclusion of rejected candidates from the admitted evidence path, explicit opt-in for persistent document retrieval, trace diagnostics for evidence counts, and regression coverage. End-to-end session isolation and semantic relevance are not yet proven.
 
 **Planned / requires separate validation:** storage-enforced immutability, external trusted timestamping, broader multimodal evidence anchoring, cross-organization verification และ integrations ที่ยังไม่มี deployment evidence
 
@@ -90,7 +92,7 @@ Roadmap ไม่ใช่คำรับประกันกำหนดส่
 | ต้องการอ่านเรื่อง | Source of truth |
 | --- | --- |
 | เริ่มใช้งาน | **/guide** |
-| PCA architecture, 12 stages, taxonomy, stage gates | **/punn-pca** |
+| PCA v1.0 target operating model, six active tags, and capability boundaries | **/punn-pca** |
 | Product/technical overview และ implementation boundary | **/whitepaper** (หน้านี้) |
 | API, contracts, integration | **/developers** |
 | Privacy, security, governance disclosures | **/privacy** |
@@ -116,18 +118,20 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     ]
   },
   {
-    id: 'sec-pipeline', secNumber: 'SEC 2', titleTh: 'PCA 12-Stage Pipeline', titleEn: 'Structured Decision Quality Pipeline', badge: 'Architecture',
-    summary: 'โครงสร้างการวิเคราะห์ตั้งแต่บริบท หลักฐาน ความเสี่ยง ทางเลือก จนถึง human approval',
+    id: 'sec-pipeline', secNumber: 'SEC 2', titleTh: 'กรอบการทำงาน 5 ด้าน v1.0', titleEn: 'Five-Responsibility Target Operating Model', badge: 'Architecture',
+    summary: 'กรอบเป้าหมาย 5 ด้าน ไม่ใช่การรับรองว่าทุก stage ผ่านการพิสูจน์ใน runtime',
     content: [
-      'Pipeline ช่วยจัดโครงสร้างการตรวจ ไม่รับประกันความถูกต้องของคำตอบ และต้องใช้หลักฐานกับการทบทวนตามบริบท',
+      'Intent & Scope, Evidence & Context, Competing Hypotheses, Risk & Options และ Human Boundary เป็น operating model เป้าหมายของ v1.0',
+      'การมี stage ในเอกสาร โค้ด หรือ trace ไม่ใช่หลักฐานว่ามี substantive operation ทำงานจริง ต้องอาศัย runtime attestation และ end-to-end tests',
       'งานผลกระทบสูงต้องผ่าน human approval boundary และระบุข้อจำกัดให้ผู้มีอำนาจตัดสินใจเห็น'
     ]
   },
   {
-    id: 'sec-confidence', secNumber: 'SEC 3', titleTh: 'Confidence และ Hypothesis Governance', titleEn: 'Evidence-Grounded Confidence & Hypotheses', badge: 'Evidence Boundary',
+    id: 'sec-confidence', secNumber: 'SEC 3', titleTh: 'ขอบเขตหลักฐานและความไม่แน่นอน', titleEn: 'Evidence Admission & Uncertainty Boundary', badge: 'Evidence Boundary',
     summary: 'ไม่เปลี่ยน heuristic เป็น probability หรือความแม่นยำที่ยืนยันไม่ได้',
     content: [
-      'หากไม่มี measured evidence วิธีสอบเทียบ และ provenance ที่ตรวจสอบได้ ระบบควรใช้ N/A/null แทน confidence หรือ probability แบบตัวเลข',
+      'ตัวกรอง relevance ปัจจุบันเป็น lexical filter ไม่ใช่ semantic entailment หรือ factual verification; การถูก admit ไม่ได้ทำให้ evidence กลายเป็น VERIFIED',
+      'Bayesian posterior และ empirical confidence calibration ถูกพักจาก public v1.0 capability claims จนกว่าจะมี probability provenance และ calibration dataset',
       'Hypotheses ต้องแยกว่าแข่งขันกันจริงหรือเป็นคนละมิติ และต้องมีหลักฐานที่ช่วยแยกความต่าง'
     ]
   },
@@ -141,7 +145,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
   },
   {
     id: 'sec-audit', secNumber: 'SEC 5', titleTh: 'Audit Trace และความสมบูรณ์ของข้อมูล', titleEn: 'Tamper-Evident Audit Trace', badge: 'Auditability',
-    summary: 'Decision Record, audit metadata และ SHA-256 integrity hashes พร้อมขอบเขต deployment ที่ชัดเจน',
+    summary: 'Integrity hash ช่วยตรวจการเปลี่ยนแปลงของข้อมูล ไม่ได้พิสูจน์ process หรือ answer correctness',
     content: [
       'Runtime บันทึก identifiers, governance/evidence/risk/conflict summaries, Decision Record และ SHA-256 integrity hashes ตามระดับ log ที่กำหนด',
       'Azure Monitor / Log Analytics เป็น optional integration ที่ส่ง metadata เท่านั้น ไม่ส่ง prompt, คำตอบเต็ม, email หรือ secret',
@@ -150,9 +154,9 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
   },
   {
     id: 'sec-roadmap', secNumber: 'SEC 6', titleTh: 'สถานะและทิศทาง', titleEn: 'Current Controls & Planned Work', badge: 'Roadmap',
-    summary: 'แยก controls ที่ทำงานแล้วออกจากทิศทางที่ยังต้องพิสูจน์',
+    summary: 'แยก implementation, runtime verification และ certification ออกจากกัน',
     content: [
-      'ปัจจุบันมี claim-to-evidence gate, self-audit, conditional recommendation, consistency check, human approval boundary, action impact, sequential evidence plan และ recommendation change tracking',
+      'PR v1.0 increment มี lexical evidence admission, request-scoped attachment diagnostics, explicit document-library opt-in และ trace disclosure; ยังต้องทดสอบ end-to-end กับไฟล์จริงและ cross-session cases',
       'Multi-modal evidence, graph retrieval, storage-enforced immutability, trusted timestamping และ cross-organization verification ยังเป็นงานที่จะต้องทดสอบและมี deployment evidence ก่อนประกาศใช้'
     ]
   }
