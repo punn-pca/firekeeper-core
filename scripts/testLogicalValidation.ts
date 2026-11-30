@@ -85,7 +85,7 @@ const trace = buildRealDecisionExecutionTrace({
 });
 assert.equal(trace.evidence_lineage.length, 0, 'Unavailable retrieval sentinels must not be emitted as evidence.');
 assert.equal(trace.version_manifest.unverified_items, 0);
-assert.equal(trace.bayesian_proof?.probability_status, 'NOT_APPLICABLE');
+assert.equal(trace.bayesian_proof?.probability_status, 'NOT_IMPLEMENTED');
 assert.equal(trace.bayesian_proof?.prior, null, 'No hypothesis must not emit a synthetic prior.');
 assert.equal(trace.bayesian_proof?.bayes_factor, null, 'No hypothesis must not emit a synthetic Bayes factor.');
 assert.equal(trace.steps.length, 12, 'The canonical 12 PCA stages must remain intact.');
