@@ -603,6 +603,52 @@ export interface ValidationResult {
   trace: RuntimeValidationTrace;
 }
 
+
+export interface BoundedValidationRepairResult {
+  text: string;
+  isValid: boolean;
+  repairApplied: boolean;
+  attempts: number;
+  violations: string[];
+  trace: RuntimeValidationTrace;
+}
+
+/**
+ * Applies only deterministic validator-provided repairs and verifies the repaired
+ * text again. It never asks the model to grade or approve its own output.
+ */
+export function runBoundedValidationRepair(
+  rawOutput: string,
+  validate: (candidate: string) => ValidationResult,
+  maxRepairAttempts = 1
+): BoundedValidationRepairResult {
+  const limit = Math.max(0, Math.min(2, Math.floor(maxRepairAttempts)));
+  let text = rawOutput;
+  let result = validate(text);
+  let attempts = 0;
+
+  while (
+    !result.isValid &&
+    attempts < limit &&
+    typeof result.repairedText === 'string' &&
+    result.repairedText.length > 0 &&
+    result.repairedText !== text
+  ) {
+    text = result.repairedText;
+    attempts += 1;
+    result = validate(text);
+  }
+
+  return {
+    text,
+    isValid: result.isValid,
+    repairApplied: attempts > 0,
+    attempts,
+    violations: result.violations,
+    trace: result.trace,
+  };
+}
+
 export function validateModelOutput(
   rawOutput: string,
   context: {
