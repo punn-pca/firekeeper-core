@@ -819,7 +819,22 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   const steps: ExecutionStepRecord[] = stepConfigs.map((cfg) => {
     // A step is considered executed only when the backend runtime emitted a matching trace event.
-    const matchingTrace = findTrace(cfg.stage_key, cfg.step_number);
+    const recordedTrace = findTrace(cfg.stage_key, cfg.step_number);
+    const evidenceGateMetadataTrace = !recordedTrace && cfg.stage_key === 'EVIDENCE_EVALUATION' && evidenceAssessmentMetadata.status && evidenceAssessmentMetadata.status !== 'NOT_REPORTED'
+      ? {
+          stage: 'EVIDENCE_EVALUATION',
+          stage_number: 6,
+          executionType: 'LEXICAL_FILTER',
+          record_source: 'REQUEST_METADATA',
+          output: {
+            status: evidenceAssessmentMetadata.status,
+            admitted_count: Number(evidenceAssessmentMetadata.admitted_count) || 0,
+            rejected_count: Number(evidenceAssessmentMetadata.rejected_count) || 0,
+            verified_count: Number(evidenceAssessmentMetadata.verified_count) || 0,
+          },
+        }
+      : null;
+    const matchingTrace = recordedTrace || evidenceGateMetadataTrace;
     const hasMeasuredTiming = Boolean(
       matchingTrace &&
       typeof matchingTrace.start_time_ms === 'number' &&
@@ -847,6 +862,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           runtime_event_recorded: true,
           runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
           runtime_execution_type: matchingTrace.executionType || 'NOT_REPORTED',
+          runtime_record_source: matchingTrace.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
         }
       : {
           runtime_event_recorded: false,
@@ -860,6 +876,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
           runtime_output_sha256: runtimeOutputHash,
           runtime_operation_status: runtimeOperationStatus || 'NOT_REPORTED',
+          runtime_record_source: matchingTrace.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
           runtime_output_keys: Object.keys(runtimeOutput).sort(),
         }
       : {
@@ -918,6 +935,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
             runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
             runtime_output_sha256: runtimeOutputHash,
             runtime_operation_status: runtimeOperationStatus || 'NOT_REPORTED',
+            runtime_record_source: matchingTrace.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
           }
         : {
             title: 'Stage Not Attested',
