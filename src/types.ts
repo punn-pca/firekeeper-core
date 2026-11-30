@@ -456,7 +456,9 @@ export interface EvidenceLineageItem {
   source_type: 'official' | 'institutional' | 'primary' | 'news' | 'general' | 'attachment' | 'database';
   document_url_or_locator: string;
   retrieved_at: string;
-  content_hash: string; // SHA-256 of text snippet
+  content_hash: string; // Canonical SHA-256 of evidence content
+  source_integrity_hash?: string; // Original source-provided hash, when available
+  source_integrity_status?: 'MATCH' | 'MISMATCH' | 'NOT_SUPPLIED';
   evidence_status: 'VERIFIED' | 'PARTIALLY_VERIFIED' | 'UNVERIFIED' | 'CONFLICTING';
   credibility_score: number | null; // null = UNMEASURED
   verification_blocked?: boolean;
