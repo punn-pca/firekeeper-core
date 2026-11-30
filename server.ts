@@ -2749,7 +2749,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       const processEvidence = (rawEv: any, retrievalReason: string) => {
         if (!rawEv || !rawEv.content) return;
         
-        const assessment = validateEvidenceRelevance(rawEv.content, state.user_input, intent);
+        const sourceScope = String(rawEv.id || '').startsWith('ev-attachment-')
+          ? 'USER_ATTACHMENT'
+          : 'RETRIEVED';
+        const assessment = assessEvidenceRelevance(rawEv.content, state.user_input, intent, sourceScope);
         const { relevance, reason: relReason } = assessment;
         const cHash = computeCanonicalHash(rawEv.content);
         
@@ -3091,7 +3094,9 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Surface the actual Stage 2 outcome to the caller; a rejected/stubbed
     // capability must not remain visible only in an internal trace.
     sendSSE('evidence_assessment', {
-      status: rejectedEvidence.length > 0 ? 'PARTIAL' : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
+      status: rejectedEvidence.length > 0
+        ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
+        : (evidence_explorer.some((item: any) => item.relevance === 'USER_SELECTED_SCOPE') ? 'USER_SELECTED_SCOPE' : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE')),
       accepted_count: evidence_explorer.length,
       rejected_count: rejectedEvidence.length,
       rejected_evidence: rejectedEvidence,
