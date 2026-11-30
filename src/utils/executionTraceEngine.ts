@@ -158,7 +158,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         String(ev.documentId || '').trim()
       );
       const isExternal = ev.isExternal !== false;
-      const isAtt = String(ev.source || '').toLowerCase().includes('attachment') || String(ev.locator || '').includes('Chunk');
+      const isAtt = ev.sourceType === 'USER_ATTACHMENT' || String(ev.source || '').toLowerCase().includes('attachment') || String(ev.locator || '').includes('Chunk');
 
       let sType: EvidenceLineageItem['source_type'] = 'general';
       if (isAtt) sType = 'attachment';
