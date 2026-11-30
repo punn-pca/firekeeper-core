@@ -26,7 +26,7 @@ export const WHITEPAPER_METADATA = {
   citation: 'FIRE KEEPER Project — v1.0 Public Whitepaper (2026)',
 };
 
-export const FULL_WHITEPAPER_MARKDOWN = `# FIRE KEEPER Enterprise Whitepaper
+export const FULL_WHITEPAPER_MARKDOWN = `# FIRE KEEPER v1.0 Public Whitepaper
 ## Decision Quality Controls, Evidence Governance & Auditable AI
 
 *Release Version: 1.0 (2026 Edition) · Working MVP Scope*
@@ -103,9 +103,9 @@ Roadmap ไม่ใช่คำรับประกันกำหนดส่
 export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
   {
     id: 'sec-exec', secNumber: 'SEC 0', titleTh: 'บทคัดย่อเชิงผู้บริหาร', titleEn: 'Executive Summary & Current Status', badge: 'Current Status',
-    summary: 'ภาพรวมความสามารถปัจจุบันและขอบเขตการอ้างอิงของ FIREKEEPER PCA v3.1',
+    summary: 'ภาพรวมขอบเขตผลิตภัณฑ์ v1.0 และสถานะ Working AI Governance MVP',
     content: [
-      'FIREKEEPER PCA v3.1 ช่วยแยกหลักฐาน การตีความ สมมติฐาน คำแนะนำ และการตัดสินใจ เพื่อให้การใช้ AI มีร่องรอยการทบทวนที่ชัดเจน',
+      'FIRE KEEPER v1.0 เป็น Working AI Governance MVP ที่ช่วยจัดโครงสร้างข้อกล่าวอ้าง หลักฐานที่ผ่านการคัดกรอง ความไม่แน่นอน ความเสี่ยง และการทบทวนโดยมนุษย์',
       'สถานะที่กล่าวอ้างได้คือ Decision Record และ SHA-256 tamper-evident audit trace ตามขอบเขต deployment ไม่ใช่ WORM immutable, trusted timestamp หรือ certification ภายนอก'
     ]
   },
@@ -113,7 +113,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     id: 'sec-philosophy', secNumber: 'SEC 1', titleTh: 'ปรัชญาญาณวิทยาและผู้รักษาไฟ', titleEn: 'Epistemic Philosophy & Human Agency', badge: 'Core Philosophy',
     summary: 'AI สนับสนุนการคิด แต่มนุษย์ยังเป็นผู้มีอำนาจตัดสินใจ',
     content: [
-      'PUNN คือผู้สร้างและเจ้าของแนวคิดของ Firekeeper ไม่ใช่ชื่อ AI. ระบบแสดงผลการตรวจเชิงโครงสร้างที่ตรวจสอบได้ แต่ไม่เปิดเผย hidden chain-of-thought ของโมเดล',
+      'PUNN คือผู้สร้างแนวคิดและสถาปัตยกรรม ไม่ใช่ชื่อ AI. ระบบจัดรูปแบบข้อมูลเพื่อให้ผู้ใช้ทบทวนได้ แต่ไม่เปิดเผย hidden chain-of-thought และไม่รับประกันความถูกต้องของคำตอบ',
       'No evidence is not a fact; plausible is not true; unknown is not false.'
     ]
   },
@@ -123,7 +123,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     content: [
       'Intent & Scope, Evidence & Context, Competing Hypotheses, Risk & Options และ Human Boundary เป็น operating model เป้าหมายของ v1.0',
       'การมี stage ในเอกสาร โค้ด หรือ trace ไม่ใช่หลักฐานว่ามี substantive operation ทำงานจริง ต้องอาศัย runtime attestation และ end-to-end tests',
-      'งานผลกระทบสูงต้องผ่าน human approval boundary และระบุข้อจำกัดให้ผู้มีอำนาจตัดสินใจเห็น'
+      'งานที่ policy หรือ deployment กำหนดให้อนุมัติต้องผ่าน workflow ของผู้มีอำนาจ โดย recommendation ไม่ใช่ approval'
     ]
   },
   {
@@ -148,7 +148,7 @@ export const WHITEPAPER_SECTIONS: WhitepaperSection[] = [
     summary: 'Integrity hash ช่วยตรวจการเปลี่ยนแปลงของข้อมูล ไม่ได้พิสูจน์ process หรือ answer correctness',
     content: [
       'Runtime บันทึก identifiers, governance/evidence/risk/conflict summaries, Decision Record และ SHA-256 integrity hashes ตามระดับ log ที่กำหนด',
-      'Azure Monitor / Log Analytics เป็น optional integration ที่ส่ง metadata เท่านั้น ไม่ส่ง prompt, คำตอบเต็ม, email หรือ secret',
+      'การส่งออกหรือเชื่อมต่อ audit metadata ขึ้นอยู่กับ integration และ configuration ของ deployment; ไม่ควรอนุมานว่ามีการเปิดใช้ในทุก deployment',
       'Trace เป็น tamper-evident control ไม่ใช่ storage-enforced WORM, RFC 3161 trusted timestamp หรือ external certification'
     ]
   },
