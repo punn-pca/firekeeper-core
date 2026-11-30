@@ -20,7 +20,7 @@ The v1.0 target scope groups work into:
 4. Risk & Options
 5. Human Boundary
 
-This is a target operating model, not proof that all five responsibilities are independently runtime-verified. Legacy PCA stage identifiers may remain in source code and historical documents.
+This is a target operating model, not proof that all five responsibilities are independently runtime-verified. The dedicated Competing Hypotheses runtime stage is currently a STUB when requested; any alternatives in the answer are direct LLM-generated text, not independently compared hypotheses. Legacy PCA stage identifiers may remain in source code and historical documents.
 
 ## 3. Active epistemic labels
 
