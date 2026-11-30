@@ -4020,6 +4020,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
           status: rejectedEvidence.length > 0
             ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
             : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
+          rejected_items: rejectedEvidence,
         },
       } as any,
       modelName: model,
@@ -4065,6 +4066,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         status: rejectedEvidence.length > 0
           ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
           : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
+        rejected_items: rejectedEvidence,
       },
       logical_argument_extraction: argumentExtraction,
       logical_argument: (state as any).logical_argument,
