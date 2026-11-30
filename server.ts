@@ -3,7 +3,7 @@ import { buildRuntimeGrounding } from './src/server/services/runtimeGrounding';
 import { checkTemporalResponse } from './src/server/services/temporalResponseCheck';
 import { checkFinalClaimRedFlags } from './src/server/services/finalClaimGuard';
 import { classifyEvidence, type EvidenceOrigin } from './src/server/services/evidenceOrigin';
-import { assessEvidenceRelevance, isAdmissibleEvidenceRelevance } from './src/server/services/evidenceRelevance';
+import { assessEvidenceRelevance, isAdmissibleEvidenceRelevance, isExplicitDocumentLibraryRequest } from './src/server/services/evidenceRelevance';
 import path from 'path';
 import cors from 'cors';
 import crypto from 'crypto';
@@ -2397,9 +2397,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Persistent user documents are NOT ambient evidence. Retrieve them only
     // when the user explicitly asks to search/use their saved document library.
     // Current-turn attachments remain available through parsedAttachmentChunks.
-    const explicitlyRequestedDocumentLibrary =
-      /(?:ค้นหา|ค้น|ดึง|อ้างอิง|ใช้ข้อมูลจาก|จาก).{0,36}(?:เอกสาร(?:ของฉัน|ที่บันทึกไว้|ในคลัง)|คลังเอกสาร|ไฟล์ที่เคยอัปโหลด|ฐานเอกสาร)/i.test(question || '')
-      || /(?:search|retrieve|look up|use|from).{0,48}(?:my documents|document library|uploaded files|knowledge base)/i.test(question || '');
+    const explicitlyRequestedDocumentLibrary = isExplicitDocumentLibraryRequest(question || '');
     let internalDocumentChunks: any[] = [];
     if (explicitlyRequestedDocumentLibrary) {
       try {
