@@ -147,7 +147,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
         <section className="space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-medium border bg-amber-500/10 border-amber-500/30 text-amber-500">
             <Flame className="w-3.5 h-3.5 text-[#FF8A00]" />
-            <span>Canonical Architecture Knowledge Base · PUNN Predictive Cognitive Architecture (PCA v3.0)</span>
+            <span>Canonical Architecture Knowledge Base · PUNN Predictive Cognitive Architecture (PCA)</span>
           </div>
 
           <div className="space-y-3">
@@ -203,7 +203,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               Entity Hierarchy &amp; Architectural Lineage
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              โครงสร้างความสัมพันธ์เชิงภววิทยาและสายวิวัฒนาการ 6 ขั้นตอน จาก Reference Prototype สู่ Enterprise Decision Intelligence
+              แสดงที่มาของแนวคิดและขอบเขต v1.0 โดยไม่ถือเป็นหลักฐานว่า capability ทุกส่วนผ่านการพิสูจน์แล้ว
             </p>
           </div>
 
@@ -222,7 +222,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               <div className="text-xs font-mono text-sky-400 font-bold">2. HISTORICAL PROTOTYPE</div>
               <h3 className="text-base font-bold text-sky-400">punn-pca Prototype</h3>
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Reference Prototype &amp; Cognitive DNA 12 ขั้นตอน บันทึกใน repository <code>punn-pca/punn-cognitive-architecture</code>
+                Historical reference prototype: 12 conceptual steps, not the active v1.0 runtime operating model. See repository <code>punn-pca/punn-cognitive-architecture</code>
               </p>
             </div>
 
