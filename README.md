@@ -42,7 +42,7 @@ FIRE KEEPER v1.0 is scoped around five user-facing responsibilities. This is the
 
 1. **Intent & Scope** — identify the request, objective, constraints, and decision impact.
 2. **Evidence & Context** — assemble request-scoped evidence with source, locator, relevance, and verification status.
-3. **Competing Hypotheses** — generate 2–3 distinct alternatives only when the task genuinely requires them; otherwise mark the step not required.
+3. **Competing Hypotheses** — target behavior is 2–3 distinct alternatives when needed; current runtime is STUB when requested, and any alternatives are direct LLM-generated text, not independently compared.
 4. **Risk & Options** — expose material risks, feasible options, dependencies, and trade-offs without inventing probabilities.
 5. **Human Boundary** — present advice and uncertainty while preserving human decision authority and any required approval workflow.
 
