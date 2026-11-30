@@ -175,6 +175,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         document_url_or_locator: ev.sourceUrl || ev.locator || ev.documentId || '',
         retrieved_at: ev.retrievedAt || startIso,
         content_hash: contentHash,
+        source_integrity_hash: ev.source_integrity_hash || undefined,
+        source_integrity_status: ev.source_integrity_status || 'NOT_SUPPLIED',
         evidence_status: ev.evidence_status === 'CONFLICTING' || ev.verificationStatus === 'CONFLICTING' ? 'CONFLICTING' :
           ev.source && ev.content && hasTraceableLocator && ev.evidence_status === 'VERIFIED' ? 'VERIFIED' :
           ev.source && ev.content && hasTraceableLocator && ev.evidence_status === 'PARTIALLY_VERIFIED' ? 'PARTIALLY_VERIFIED' : 'UNVERIFIED',
