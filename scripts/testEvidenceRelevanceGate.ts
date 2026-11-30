@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assessEvidenceRelevance, isAdmissibleEvidenceRelevance } from '../src/server/services/evidenceRelevance';
+import { assessEvidenceRelevance, isAdmissibleEvidenceRelevance, isExplicitDocumentLibraryRequest } from '../src/server/services/evidenceRelevance';
 
 const relevant = assessEvidenceRelevance(
   'AI customer analytics platform: customer segmentation, retention, purchase behavior and churn prediction.',
@@ -47,5 +47,10 @@ assert.equal(unrelatedAttachment.relevance, 'IRRELEVANT', 'A topic-specific requ
 
 const empty = assessEvidenceRelevance('', 'customer analytics', 'DOCUMENT_ANALYSIS');
 assert.equal(empty.relevance, 'IRRELEVANT', 'Empty evidence must never be admitted.');
+
+assert.equal(isExplicitDocumentLibraryRequest('ช่วยค้นหาเอกสารของฉันเกี่ยวกับนโยบาย'), true, 'Explicit Thai document-library requests should enable persistent retrieval.');
+assert.equal(isExplicitDocumentLibraryRequest('Search my documents for the procurement policy.'), true, 'Explicit English document-library requests should enable persistent retrieval.');
+assert.equal(isExplicitDocumentLibraryRequest('ช่วยสรุปไฟล์นี้ให้หน่อย'), false, 'Current-turn file analysis must not retrieve unrelated persistent documents.');
+assert.equal(isExplicitDocumentLibraryRequest('What is AI governance?'), false, 'Ordinary questions must not retrieve persistent user documents.');
 
 console.log('Evidence relevance gate tests passed.');
