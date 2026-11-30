@@ -378,7 +378,11 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                         <span className="font-mono text-[10.5px] font-bold text-amber-600 dark:text-amber-400">
                           {step.event_id}
                         </span>
-                        <span className="text-[9.5px] font-mono font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className={`text-[9.5px] font-mono font-semibold px-1.5 py-0.2 rounded border ${
+                          step.status_badge === 'NOT_ASSESSED'
+                            ? 'bg-slate-500/10 text-slate-500 border-slate-500/20'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                        }`}>
                           {step.status_badge}
                         </span>
                       </div>
@@ -521,7 +525,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       </div>
                     )}
 
-                    {stageAttestation?.user_facing_disclosures?.length > 0 && (
+                    {(stageAttestation?.user_facing_disclosures?.length || 0) > 0 && (
                       <div className={`rounded-xl border p-4 ${isLight ? 'border-orange-200 bg-orange-50' : 'border-orange-500/20 bg-orange-500/[.05]'}`}>
                         <h4 className="text-xs font-bold uppercase tracking-wide text-orange-600 dark:text-orange-400">Required disclosures</h4>
                         <ul className="mt-2 space-y-2 text-xs leading-5">
