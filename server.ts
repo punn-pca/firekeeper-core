@@ -3129,6 +3129,8 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     const hypothesisAnalysisRequested =
       requestedHypothesisCount(state.user_input) > 0 ||
       /สมมติฐาน|hypoth(?:esis|eses)|alternative explanation|competing hypotheses/i.test(state.user_input || '');
+    const probabilityAnalysisRequested =
+      /ความน่าจะเป็น|probability|likelihood|bayesian|posterior|calibrat(?:ed|ion)|ความมั่นใจเชิงสถิติ/i.test(state.user_input || '');
     hypotheses_v2 = [];
     state.hypotheses_v2 = [];
     state.hypotheses = [];
@@ -3776,6 +3778,24 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
     if (finalCitationCheck.invalidIds.length > 0) {
       sendSSE('publication_citation_warning', { invalidIds: finalCitationCheck.invalidIds });
     }
+
+    // v1.0 capability disclosures are appended after response governance so they
+    // cannot be silently removed by the model or mistaken for model-generated proof.
+    const capabilityDisclosures: string[] = [];
+    if (hypothesisAnalysisRequested) {
+      capabilityDisclosures.push(state.language === 'en'
+        ? 'Limitation: Dedicated competing-hypothesis / ACH analysis was not performed in this v1.0 request. Any alternatives in the answer are direct LLM-generated text, not independently compared or validated hypotheses.'
+        : 'ข้อจำกัด: คำขอนี้ยังไม่ได้ผ่านการเปรียบเทียบสมมติฐานทางเลือกด้วย ACH ใน v1.0 หากมีการกล่าวถึงทางเลือกในคำตอบ เป็นข้อความที่ LLM สร้างโดยตรง ไม่ใช่ผลการเปรียบเทียบสมมติฐานที่ผ่านการตรวจสอบ');
+    }
+    if (probabilityAnalysisRequested) {
+      capabilityDisclosures.push(state.language === 'en'
+        ? 'Probability limitation: Bayesian posterior and empirical confidence calibration were not performed. Do not interpret model-generated confidence language or numbers as calibrated statistical probabilities.'
+        : 'ข้อจำกัดด้านความน่าจะเป็น: รอบนี้ไม่ได้คำนวณ Bayesian posterior หรือ empirical confidence calibration จึงไม่ควรตีความระดับความมั่นใจหรือตัวเลขที่โมเดลสร้างเป็นความน่าจะเป็นเชิงสถิติที่ผ่านการสอบเทียบ');
+    }
+    if (capabilityDisclosures.length > 0 && !publicationBlocked && !finalResponse.startsWith('### ❌')) {
+      finalResponse = `${finalResponse.trim()}\n\n${capabilityDisclosures.join('\n\n')}`;
+    }
+
     // Hash the exact response that is about to be streamed, after every repair.
     state.audit_trail_flow.push({
       step: 'PRE_OUTPUT_GOVERNANCE_GATE',
