@@ -4000,6 +4000,18 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         sources_used,
         hypotheses_v2,
         knowledge_router: routerResult,
+        attachment_metadata: {
+          request_attachment_count: Array.isArray(attachments) ? attachments.length : 0,
+          parsed_chunk_count: parsedAttachmentChunks.length,
+          admitted_chunk_count: evidence_explorer.filter((item: any) => String(item.id || '').startsWith('ev-attachment-')).length,
+          rejected_chunk_count: rejectedEvidence.filter((item) => item.id.startsWith('ev-attachment-')).length,
+        },
+        document_retrieval_metadata: {
+          explicitly_requested: explicitlyRequestedDocumentLibrary,
+          retrieved_chunk_count: internalDocumentChunks.length,
+          admitted_chunk_count: evidence_explorer.filter((item: any) => String(item.id || '').startsWith('ev-internal-document-')).length,
+          rejected_chunk_count: rejectedEvidence.filter((item) => item.id.startsWith('ev-internal-document-')).length,
+        },
       } as any,
       modelName: model,
       userRole: 'Authenticated Decision Maker',
@@ -4025,6 +4037,18 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         Boolean(e?.sourceUrl || e?.provenance || e?.locator)
       ),
       evidence_explorer,
+      attachment_metadata: {
+        request_attachment_count: Array.isArray(attachments) ? attachments.length : 0,
+        parsed_chunk_count: parsedAttachmentChunks.length,
+        admitted_chunk_count: evidence_explorer.filter((item: any) => String(item.id || '').startsWith('ev-attachment-')).length,
+        rejected_chunk_count: rejectedEvidence.filter((item) => item.id.startsWith('ev-attachment-')).length,
+      },
+      document_retrieval_metadata: {
+        explicitly_requested: explicitlyRequestedDocumentLibrary,
+        retrieved_chunk_count: internalDocumentChunks.length,
+        admitted_chunk_count: evidence_explorer.filter((item: any) => String(item.id || '').startsWith('ev-internal-document-')).length,
+        rejected_chunk_count: rejectedEvidence.filter((item) => item.id.startsWith('ev-internal-document-')).length,
+      },
       logical_argument_extraction: argumentExtraction,
       logical_argument: (state as any).logical_argument,
       logical_validation: logicalValidation,
