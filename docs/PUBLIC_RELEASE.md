@@ -1,154 +1,79 @@
-# FIRE KEEPER — Public Release & Security Boundary Specification
+# FIRE KEEPER — Public Release & Security Boundary Specification v1.0
 
-**Specification Version:** 1.0  
-**Classification:** Public Release Specification  
-**Architecture:** PUNN Cognitive Architecture (PCA) / FIRE KEEPER Core  
-**Date:** September 2026
+**Date:** 30 November 2026  
+**Product qualification:** Working AI Governance MVP — not a proven enterprise AI governance platform  
+**Repository status:** Source-available under Business Source License 1.1 (BSL 1.1); not an Open Source license. See LICENSE and NOTICE for exact terms.
 
----
+## 1. Overview
 
-## 1. Overview & Purpose
+This document defines the public release boundary and the claims that may be made about FIRE KEEPER Core.
 
-This document defines the boundary, public structure, security policies, and excluded components for the public release of **FIRE KEEPER Core**.
+FIRE KEEPER is a Model-Agnostic AI Governance & Decision Intelligence Workspace. It helps structure AI-assisted analysis while preserving human decision authority. It does not guarantee correctness, provide independent certification, or replace expert review.
 
-FIRE KEEPER is an open research, engineering, and decision-intelligence platform built on the **PUNN Cognitive Architecture (PCA)**. It provides structured 12-stage epistemic reasoning, evidence classification, risk critique, and human-in-the-loop decision governance.
+The v1.0 target operating model has five responsibilities: Intent & Scope, Evidence & Context, Competing Hypotheses, Risk & Options, and Human Boundary. This is a target scope, not a claim that all five responsibilities are independently runtime-verified. Legacy 12-stage identifiers and older taxonomy labels may remain for compatibility and historical reference.
 
-> **Core Principle:** AI supports the decision. Humans retain decision authority.
+## 2. Public and excluded assets
 
----
+The repository includes application source, documentation, public UI assets, governance and evidence models, and regression tests. Secrets, production credentials, private user data, service-account keys, and runtime-generated private state must not be committed.
 
-## 2. Release Scope & Asset Classification
+## 3. Product and capability boundary
 
-The repository is divided strictly into public and private/excluded classifications.
+Allowed v1.0 claims:
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                    FIRE KEEPER REPOSITORY                   │
-├──────────────────────────────┬──────────────────────────────┤
-│         PUBLIC ASSETS        │      EXCLUDED / PRIVATE      │
-│                              │                              │
-│ • Source Code (React/Express)│ • API Keys & Secrets         │
-│ • Architecture Documentation │ • .env / Local Configurations│
-│ • Whitepaper & Governance    │ • .data/ Runtime State       │
-│ • Evidence & Decision Models │ • Ticks Logs (*.jsonl)       │
-│ • Public Branding & UI Assets│ • User Personal Data         │
-│ • .env.example (Placeholders)│ • Internal Service Accounts  │
-└──────────────────────────────┴──────────────────────────────┘
-```
+- Six active user-facing labels: [FACT], [USER_CLAIM], [UNKNOWN], [INFERENCE], [RISK], [TRADE_OFF].
+- Request-scoped current-turn attachments.
+- Explicit opt-in before persistent document-library retrieval.
+- Conservative lexical evidence relevance filtering, not semantic verification.
+- Decision Record and SHA-256 integrity metadata within the deployed runtime boundary.
+- Human decision authority; recommendation is not approval.
 
-### 2.1 What is Public (Included in Repository)
+Do not claim as verified v1.0 capabilities:
 
-The public release contains:
+- Twelve-stage or five-stage independently proven runtime execution.
+- Bayesian posterior or empirical confidence calibration.
+- Full ACH / MECE, Admiralty A–F, or full relationship DAG.
+- Zero contamination or absolute session isolation without exact end-to-end tests.
+- Enterprise readiness, certification, WORM immutability, or trusted timestamping without separate evidence.
 
-- **Core Application Source Code**:
-  - React 18 + Vite frontend interface
-  - Express backend server and streaming SSE pipeline
-  - 12-stage PCA epistemic engine implementation
-  - Evidence classification and dynamic ACH (Analysis of Competing Hypotheses) modules
-  - Audit log sanitization and export utilities
-- **Canonical Architecture & Governance Specifications**:
-  - `README.md` — Product and executive overview
-  - `WHITEPAPER.md` — Canonical architecture and theoretical design specification
-  - `CHANGES.md` — Hardening, remediation, and verification history
-  - `SECURITY_AUDIT.md` — Security posture and self-assessment
-  - `docs/FIRE_KEEPER_SPEC.md` — Product and system requirements
-  - `docs/ARCHITECTURE.md` — System architecture specification
-  - `docs/EVIDENCE_MODEL.md` — Epistemic states and evidence lifecycle
-  - `docs/GOVERNANCE.md` — AI governance and human oversight policies
-  - `docs/PUBLIC_RELEASE.md` — This release and security boundary specification
-- **Public Assets & Configuration**:
-  - Public UI screenshots (`docs/screenshots/`)
-  - Icons, favicons, and vector branding (`public/`)
-  - Web client Firebase configuration (`firebase-applet-config.json`)
-  - Firestore security rules (`firestore.rules`)
-  - Environment variable template with empty placeholders (`.env.example`)
+See [FIREKEEPER_V1_PUBLIC_CLAIMS.md](FIREKEEPER_V1_PUBLIC_CLAIMS.md).
 
-### 2.2 What is Intentionally Excluded (Never in Public Release)
+## 4. Evidence and retrieval boundary
 
-The following items are permanently excluded via `.gitignore` and must never be committed to the repository:
+- Retrieved content is not automatically verified.
+- The relevance filter is lexical; admission does not prove semantic entailment or factual truth.
+- Rejected candidates must not enter the admitted evidence set or appear as supporting sources.
+- Persistent document-library retrieval requires explicit user intent.
+- Cross-user, cross-workspace, cross-session, and orphan-attachment isolation remain subject to dedicated end-to-end validation.
 
-- **API Keys & Credentials**:
-  - `DEEPSEEK_API_KEY` (Primary execution engine under DEEPSEEK_ONLY policy)
-  - `GEMINI_API_KEY` (Optional / legacy)
-  - `OPENAI_API_KEY` (Optional fallback, currently inactive under DEEPSEEK_ONLY policy)
-  - `FIREKEEPER_ADMIN_PASSWORD`
-  - `SERVICE_SECRET`
-  - `ADMIN_UID`
-- **Runtime-Generated & Operational State**:
-  - `.data/` directory and subdirectories
-  - Historical autonomous/social runtime files, if present from older deployments
-  - System runtime logs (`*.log`, `logs/`)
-- **Private Data & Internal Infrastructure**:
-  - User records, personal emails, personal UIDs
-  - Firebase Admin service-account private keys (`*.json`, `*.pem`, `*.p12`)
-  - Production database connection strings or credentials
+## 5. Security and credentials
 
----
+Secrets must be injected through deployment configuration or managed secret stores. Do not place API keys, passwords, tokens, private keys, or personal user data in source files, examples, or documentation. Provider selection and enabled credentials depend on the deployment configuration; this document does not declare a universal default provider.
 
-## 3. Security Boundary & Credential Handling
+Hosted identity, authorization, ownership checks, and Firestore rules are part of the security boundary. Their existence does not remove the need for scope-specific isolation tests.
 
-### 3.1 Zero Hardcoded Secrets Policy
+## 6. Integrity, process, and verification
 
-- No secret, token, password, or private key is embedded in any source file, template, or documentation.
-- All secrets are injected strictly via environment variables at runtime (`process.env`) or managed through secret stores (e.g., Google Cloud Secret Manager / AI Studio Secrets).
-- In-memory state objects never serialize or persist authentication secrets to disk or cloud databases.
+SHA-256 hash chains and Merkle-related mechanisms can provide tamper-evident integrity checks over recorded data. They do not prove that a stage performed its intended operation, that evidence is true, or that the answer is correct. This is not storage-enforced WORM or trusted timestamping.
 
-### 3.2 Audit Log Sanitization
+Implementation, verification, and certification are separate states:
 
-All telemetry, audit exports, and execution traces pass through `sanitizeAuditPayload()` to redact any occurrence of keys matching sensitive patterns (passwords, tokens, API keys, secrets, authorization headers).
-
-### 3.3 Role-Based Access Control & Rules
-
-- Protected endpoints require cryptographically verified Firebase ID tokens (verified against Google X.509 certificates).
-- Administrative capabilities require explicit role claims (`admin: true`), document-based admin registry checks, or `ADMIN_UID` environment configuration.
-- Firestore security rules (`firestore.rules`) enforce a default-deny posture and strict user data isolation.
-
----
-
-## 4. Implementation vs. Verification Distinction
-
-FIRE KEEPER adheres strictly to an evidence-aligned capability model:
-
-```text
 IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED
-```
 
-| State | Definition | Public Interpretation |
-| :--- | :--- | :--- |
-| `THEORETICAL` | Conceptual or algorithmic model described in whitepaper | Research concept; not implemented |
-| `IMPLEMENTED` | Executable code exists in the repository | Functional in codebase; pending empirical benchmark |
-| `VERIFIED` | Validated by empirical tests, benchmarks, or operational trials | Evidence-supported capability |
-| `CERTIFIED` | Independently audited and certified by an accredited third party | Only claimed when formal third-party certification exists |
+A verification claim must name its exact scope, method, and supporting tests. A successful CI run does not prove every production behavior or establish certification.
 
-References in the documentation to standards (such as **ISO/IEC 42001**, **NIST AI RMF**, **NIST CSF**, **NIST SP 800-61**) describe **design alignment and governance targets**, not third-party compliance certificates.
+## 7. Standards references
 
----
+ISO/IEC 42001, NIST AI RMF, NIST CSF, and other frameworks may be used as design references. Such references are not third-party compliance or certification.
 
-## 5. Compromised Credential Handling & Incident Policy
+## 8. Release gates
 
-In accordance with security best practices:
+Before describing the product as production-proven, retain end-to-end evidence for real document ingestion, relevance and conflict cases, rejected-evidence exclusion, user/workspace/session isolation, stage attestation, measured trace timing, human approval states, and full regression/build/type-check results.
 
-1. Any credential discovered in historical local runtime artifacts is treated as **COMPROMISED**.
-2. Compromised credentials must be revoked and rotated immediately in the relevant provider console.
-3. The retired social/OAuth runtime must not be reintroduced with embedded credentials or persisted tokens.
+## 9. Canonical documents
 
----
-
-## 6. Pre-Publish Checklist for Contributors
-
-Before pushing changes to a public repository:
-
-- [ ] `.env` and `.env.*` files are excluded from Git (`git status` confirms untracked).
-- [ ] `.data/` directory does not exist or is ignored by `.gitignore`.
-- [ ] No API keys, tokens, or passwords are hardcoded in source code or documentation.
-- [ ] `.env.example` contains only empty string placeholders or descriptive guidance.
-- [ ] `npm run lint` (`tsc --noEmit`) passes with zero errors.
-- [ ] `npm run build` succeeds cleanly.
-
-
-## 7. Core Reduction Status — 1 October 2026
-
-- Flood AI remains a specialized lab/direct route and is no longer part of the Core navigation.
-- Legacy Instagram/X OAuth and autonomous social-publishing TypeScript runtime files have been removed.
-- Historical Firestore autonomous collections/rules are retained pending an explicit migration/data-retention decision.
-- The active Core security boundary is conversation isolation, evidence/retrieval safety, governance, human approval, and audit integrity.
+- [v1.0 scope](FIREKEEPER_V1_SCOPE.md)
+- [public claims boundary](FIREKEEPER_V1_PUBLIC_CLAIMS.md)
+- [product specification](FIRE_KEEPER_SPEC.md)
+- [architecture](ARCHITECTURE.md)
+- [evidence model](EVIDENCE_MODEL.md)
+- [governance](GOVERNANCE.md)
