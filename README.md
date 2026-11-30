@@ -18,11 +18,13 @@ The repository contains the complete full-stack application: an interactive Reac
 
 ## Executive Glossary (Simplified)
 
+See [v1.0 scope](docs/FIREKEEPER_V1_SCOPE.md) and [public claims boundary](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md) before interpreting capability names.
+
 To ensure clarity for non-technical stakeholders, we define our core concepts in plain language:
 
 - **LLM (Large Language Model)**: The "language engine" that generates and understands text.
-- **PCA (Cognitive Architecture)**: The structured "thinking process" the AI follows before it answers, ensuring logic and safety.
-- **Evidence**: Verified facts or data from external sources used to support a conclusion.
+- **PCA (Cognitive Architecture)**: A framework for organizing AI-assisted analysis; it does not guarantee correct reasoning or make every defined stage independently verified.
+- **Evidence**: A sourced information item with provenance and an explicit verification status; retrieved material is not automatically verified.
 - **Hypothesis**: A possible explanation or answer being considered.
 - **Inference**: A logical conclusion derived from evidence, rather than a directly stated fact.
 - **Uncertainty**: A clear admission of what the system does not know or where data is missing.
@@ -75,23 +77,16 @@ A capability may exist in the codebase without having empirical verification or 
 
 ---
 
-## Calibrated Confidence Engine
+## Confidence & Probability Boundary
 
-FIRE KEEPER treats uncertainty and evidence quality as mathematical first-class concerns:
+Bayesian posterior and empirical confidence calibration are deferred from v1.0 public capability claims until probability provenance and a suitable calibration dataset are available.
 
-- **No evidence does not become fact:** Unsupported claims remain inferences or hypotheses.
-- **Plausibility is not truth:** Fluent or persuasive language is not a substitute for verified evidence.
-- **Unknowns remain unknowns:** Epistemic gaps are explicitly exposed rather than filled with probabilistic guesses.
+- No evidence does not become fact.
+- Plausibility, source credibility, relevance, and claim support are separate dimensions.
+- Unknowns remain unknown; do not manufacture a probability or confidence percentage.
+- If no validated measurement and calibration basis exists, confidence is N/A / null.
 
-### Mathematical Scoring Formulation
-
-When verified evidence is present, the Calibrated Confidence Engine computes an empirical score using multi-criteria weighted synthesis:
-
-Confidence is calculated only when the runtime has measured evidence and a stated calibration basis; otherwise it returns `null` / `N/A`. Heuristic signals are not statistical probabilities.
-
-- **Measured basis required:** coverage, source reliability, evidence quality, relevance/directness, and applicable penalties are evaluated only within the implemented calibration boundary.
-- **Conflict rule:** conflicting or unmeasured evidence can require `null` / `N/A` rather than a numeric score.
-- **Invariant Rule:** A score of `null` (`N/A`) is returned whenever evidence is absent or unmeasured, strictly preventing synthetic certainty.
+See [FIRE KEEPER v1.0 Public Claims](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md) for the complete capability boundary.
 
 ---
 
