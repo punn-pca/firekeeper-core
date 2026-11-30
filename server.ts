@@ -359,6 +359,7 @@ import { auditAndEnforcePunnPersona } from './src/server/services/punnPersonaGov
 import { enforcePreOutputQuality, validateThaiArticlePurity, validateArticleTaxonomy } from './src/server/services/preOutputQualityGate';
 import { resolveContextualSearchAsync, ContextualSearchResolution } from './src/server/services/contextualSearchResolver';
 import { buildRealDecisionExecutionTrace } from './src/utils/executionTraceEngine';
+import { buildStageAttestation } from './src/utils/stageAttestation';
 import {
   ARGUMENT_EXTRACTION_SYSTEM_PROMPT,
   parseNaturalLanguageArgument,
@@ -3779,14 +3780,15 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       sendSSE('publication_citation_warning', { invalidIds: finalCitationCheck.invalidIds });
     }
 
-    // v1.0 capability disclosures are appended after response governance so they
-    // cannot be silently removed by the model or mistaken for model-generated proof.
-    const capabilityDisclosures: string[] = [];
-    if (hypothesisAnalysisRequested) {
-      capabilityDisclosures.push(state.language === 'en'
-        ? 'Limitation: Dedicated competing-hypothesis / ACH analysis was not performed in this v1.0 request. Any alternatives in the answer are direct LLM-generated text, not independently compared or validated hypotheses.'
-        : 'ข้อจำกัด: คำขอนี้ยังไม่ได้ผ่านการเปรียบเทียบสมมติฐานทางเลือกด้วย ACH ใน v1.0 หากมีการกล่าวถึงทางเลือกในคำตอบ เป็นข้อความที่ LLM สร้างโดยตรง ไม่ใช่ผลการเปรียบเทียบสมมติฐานที่ผ่านการตรวจสอบ');
-    }
+    // v1.0 capability disclosures are derived from the same runtime records
+    // that are attached to the execution trace.
+    const responseStageAttestation = buildStageAttestation(state.trace, {
+      hypothesesRequired: hypothesisAnalysisRequested,
+      evidenceRequired: intent !== 'GREETING',
+      riskOptionsRequired: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
+      humanBoundaryRequired: intent !== 'GREETING',
+    });
+    const capabilityDisclosures: string[] = [...responseStageAttestation.user_facing_disclosures];
     if (probabilityAnalysisRequested) {
       capabilityDisclosures.push(state.language === 'en'
         ? 'Probability limitation: Bayesian posterior and empirical confidence calibration were not performed. Do not interpret model-generated confidence language or numbers as calibrated statistical probabilities.'
