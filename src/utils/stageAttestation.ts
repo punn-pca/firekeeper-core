@@ -135,7 +135,12 @@ function outputEvidence(event: RuntimeStageEvent): StageRuntimeEventEvidence {
  */
 export function buildStageAttestation(
   runtimeTrace: unknown,
-  options: { hypothesesRequired?: boolean } = {},
+  options: {
+    hypothesesRequired?: boolean;
+    evidenceRequired?: boolean;
+    riskOptionsRequired?: boolean;
+    humanBoundaryRequired?: boolean;
+  } = {},
 ): StageAttestationReport {
   const events: RuntimeStageEvent[] = Array.isArray(runtimeTrace)
     ? runtimeTrace.filter((item): item is RuntimeStageEvent => Boolean(item && typeof item === 'object'))
@@ -160,7 +165,13 @@ export function buildStageAttestation(
     const explicitNotApplicable = outputStatuses.includes('NOT_APPLICABLE');
     const applicable = group.stage_id === 'COMPETING_HYPOTHESES'
       ? options.hypothesesRequired !== false
-      : group.applicable;
+      : group.stage_id === 'EVIDENCE_CONTEXT'
+        ? options.evidenceRequired !== false
+        : group.stage_id === 'RISK_OPTIONS'
+          ? options.riskOptionsRequired !== false
+          : group.stage_id === 'HUMAN_BOUNDARY'
+            ? options.humanBoundaryRequired !== false
+            : group.applicable;
     const execution_status: StageExecutionStatus = explicitNotApplicable
       ? 'NOT_APPLICABLE'
       : matched.length > 0
