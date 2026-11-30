@@ -3541,8 +3541,8 @@ MEMORY GOVERNANCE:
       console.warn(`[Unified LLM Stream Error (${resolvedProvider} / ${model})]:`, sanitizeErrorForLog(llmErr));
       const providerLabel = (resolvedProvider || 'AI').toUpperCase();
       const providerErrorMessage = String(llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint ได้');
-      const isRateLimitError = /\\b429\\b|rate_limit_exceeded|tokens per minute|requests per minute/i.test(providerErrorMessage);
-      const retryAfter = providerErrorMessage.match(/try again in ([0-9.]+\\s*(?:seconds?|secs?|s))/i)?.[1];
+      const isRateLimitError = /\b429\b|rate_limit_exceeded|tokens per minute|requests per minute/i.test(providerErrorMessage);
+      const retryAfter = providerErrorMessage.match(/try again in ([0-9.]+\s*(?:seconds?|secs?|s))/i)?.[1];
       generatedText = isRateLimitError
         ? `### ⚠️ [FIRE KEEPER ${providerLabel} RATE LIMIT]
 ขณะนี้โควตาการใช้งานของผู้ให้บริการเต็มชั่วคราว (${model})
