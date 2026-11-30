@@ -925,8 +925,12 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const outputHash = sha256(assistantOutput || 'EMPTY_OUTPUT');
   const allHashesConcatenated = steps.map(s => s.event_hash).join('');
   const merkleRootHash = sha256(allHashesConcatenated);
+  const stageAttestationContext = (pcaState as any)?.stage_attestation_context || {};
   const stageAttestation = buildStageAttestation(traceArr, {
-    hypothesesRequired: requestedMinHypotheses > 0 || hypothesesNodes.length > 0,
+    hypothesesRequired: stageAttestationContext.hypotheses_required ?? (requestedMinHypotheses > 0 || hypothesesNodes.length > 0),
+    evidenceRequired: stageAttestationContext.evidence_required,
+    riskOptionsRequired: stageAttestationContext.risk_options_required,
+    humanBoundaryRequired: stageAttestationContext.human_boundary_required,
   });
   const stageAttestationHash = sha256(JSON.stringify(stageAttestation));
   const canonicalHash = sha256(`${executionId}|${inputHash}|${outputHash}|${merkleRootHash}|${completedIso}|${stageAttestationHash}`);
