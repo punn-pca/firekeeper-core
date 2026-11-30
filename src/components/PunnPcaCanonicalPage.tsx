@@ -228,9 +228,9 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
 
             <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/30 space-y-2 relative">
               <div className="text-xs font-mono text-amber-500 font-bold">3. COGNITIVE ARCHITECTURE</div>
-              <h3 className="text-base font-bold text-[#FF8A00]">PUNN Predictive Cognitive Architecture (PCA v3.0)</h3>
+              <h3 className="text-base font-bold text-[#FF8A00]">PUNN Predictive Cognitive Architecture (PCA)</h3>
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                สถาปัตยกรรมปัญญาประดิษฐ์ 12 ขั้นตอน (FSM with Epistemic Gates) จัดระเบียบการให้เหตุผล (“LLMs generate language. PCA structures reasoning.”)
+                กรอบแนวคิดด้านการให้เหตุผลที่มี operating model เป้าหมาย 5 ด้านใน v1.0 โดยชื่อและขั้นตอนจากต้นแบบเดิมเป็นข้อมูลอ้างอิงทางประวัติศาสตร์ ไม่ใช่คำยืนยัน runtime ปัจจุบัน
               </p>
             </div>
 
