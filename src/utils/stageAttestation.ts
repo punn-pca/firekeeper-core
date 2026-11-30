@@ -243,9 +243,13 @@ export function buildStageAttestation(
     return [];
   });
 
+  const source: StageAttestationReport['source'] = evidenceMetadata?.status && evidenceMetadata.status !== 'NOT_REPORTED'
+    ? 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA'
+    : 'PCA_RUNTIME_TRACE';
+
   return {
     version: '1.0',
-    source: evidenceMetadata?.status && evidenceMetadata.status !== 'NOT_REPORTED' ? 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA' : 'PCA_RUNTIME_TRACE',
+    source,
     stages,
     deferred_capabilities: [
       { capability_id: 'FULL_ACH_MECE', status: 'NOT_IMPLEMENTED', reason: 'Deferred from active v1.0 runtime capability claims; legacy code may remain for compatibility.' },
