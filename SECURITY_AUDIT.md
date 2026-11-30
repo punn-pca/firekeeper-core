@@ -33,7 +33,7 @@ These statements describe code-level controls and do not replace deployment-spec
 - Current-turn attachments are handled as request-scoped inputs.
 - The evidence relevance gate is lexical, not semantic verification.
 
-**Known limitation:** do not claim zero contamination or complete session isolation until cross-user, cross-workspace, cross-session, and orphan-attachment tests pass against real runtime paths. Trace integrity does not establish context isolation.
+**Known limitation:** do not claim zero contamination or complete session isolation until cross-user, cross-workspace, cross-session, and orphan-attachment tests pass against real runtime paths. Trace integrity does not establish context isolation. The current five-responsibility stage-attestation report records runtime events but does not independently prove the quality of those operations.
 
 ### 2.3 Network and retrieval
 
