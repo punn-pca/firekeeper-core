@@ -296,8 +296,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     verified_items: verifiedItems,
     unverified_items: unverifiedItems,
     governance_rule_version: 'ISO-42001:2023 / NIST-AI-RMF-v1.0 (Human Agency Enforced)',
-    execution_version: `EXEC-RUN-${dateStr}`,
-  };
+    execution_version: `EXEC-RUN-${dateStr}`,  };
 
   // ── 4. REAL 10-STEP EVENT RECORDING & CHAINING ────────────────────────────
   // Map trace stages if available from backend runtime, or construct deterministic runtime events
@@ -346,11 +345,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       inputPayloadGen: () => ({
         raw_query: userInput,
         user_role: userRole,
-        attachments_count: (pcaState as any)?.attachments?.length || 0,
+        attachments_count: Array.isArray((pcaState as any)?.attachments) ? (pcaState as any).attachments.length : null,
+        attachments_count_source: Array.isArray((pcaState as any)?.attachments) ? 'RUNTIME_ATTACHMENT_ARRAY' : 'NOT_REPORTED_BY_RUNTIME',
         request_id: requestId,
       }),
       outputPayloadGen: () => ({
-        sanitized_query: userInput,
+        sanitized_query: (pcaState as any)?.sanitized_query ?? null,
+        sanitization_status: (pcaState as any)?.sanitized_query ? 'RUNTIME_SANITIZED_VALUE' : 'NOT_REPORTED_BY_RUNTIME',
         language: pcaState?.language || 'th',
         char_count: userInput.length,
         status: 'ACCEPTED_FOR_COGNITION',
@@ -395,8 +396,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       }),
       outputPayloadGen: () => ({
         context_nodes_selected: pcaState?.memories?.length || 0,
-        context_coverage: 'SUFFICIENT_CONTEXT',
-        cross_topic_risk: 'LOW',
+        context_coverage: Array.isArray(pcaState?.memories) && pcaState.memories.length > 0 ? 'CONTEXT_NODES_PRESENT_NOT_QUALITY_VERIFIED' : 'NO_CONTEXT_NODES_REPORTED',
+        cross_topic_risk: 'NOT_ASSESSED',
       }),
       dataGen: () => ({
         title: 'Context Engine & Memory Assembly',
@@ -405,8 +406,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         items: [
           { label: 'Memory Engine Version', value: versionManifest.knowledge_memory_version },
           { label: 'Memory Nodes Loaded', value: `${pcaState?.memories?.length || 0} nodes` },
-          { label: 'Episodic Isolation', value: 'VERIFIED (Zero Contamination)', highlight: true },
-          { label: 'Working Memory State', value: 'Synced' },
+          { label: 'Episodic Isolation', value: Array.isArray(pcaState?.memories) && pcaState.memories.length > 0 ? 'NOT_VERIFIED — no isolation audit supplied' : 'NOT_ASSESSED — no memory nodes reported' },
+          { label: 'Working Memory State', value: 'NOT_REPORTED_BY_RUNTIME' },
         ],
       }),
     },
@@ -418,7 +419,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'PURPOSE_SCOPE',
       stage_label_th: '3. การกำหนดขอบเขตและนโยบาย (Purpose & Scope)',
       stage_label_en: 'Purpose, Scope & Policy Governance',
-      status_badge: 'SCOPE_DEFINED',
+      status_badge: 'NOT_REPORTED_BY_RUNTIME',
       input_ref: 'event_002_context',
       output_ref: 'event_004_structuring',
       evidence_refs: [],
@@ -449,7 +450,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'DATA_STRUCTURING',
       stage_label_th: '4. การจัดโครงสร้างข้อมูลและหน่วยความจำ (Data Structuring)',
       stage_label_en: 'Data Structuring & Memory Retrieval',
-      status_badge: 'DATA_STRUCTURED',
+      status_badge: 'NOT_REPORTED_BY_RUNTIME',
       input_ref: 'event_003_purpose',
       output_ref: 'event_005_modeling',
       evidence_refs: [],
@@ -478,7 +479,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'RELATIONSHIP_MODELING',
       stage_label_th: '5. การสร้างแบบจำลองความสัมพันธ์ (Relationship Modeling)',
       stage_label_en: 'Logical Relationship Modeling',
-      status_badge: 'MODEL_BUILT',
+      status_badge: 'NOT_REPORTED_BY_RUNTIME',
       input_ref: 'event_004_structuring',
       output_ref: 'event_006_evaluation',
       evidence_refs: [],
@@ -509,7 +510,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'EVIDENCE_EVALUATION',
       stage_label_th: '6. การประเมินหลักฐาน (Evidence Evaluation)',
       stage_label_en: 'Empirical Evidence Evaluation',
-      status_badge: 'EVIDENCE_EVALUATED',
+      status_badge: 'EVIDENCE_INVENTORIED_NOT_VERIFIED',
       input_ref: 'event_005_modeling',
       output_ref: 'event_007_hypothesis',
       evidence_refs: allEvRefs,
@@ -585,7 +586,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'RISK_CRITIQUE_ANALYSIS',
       stage_label_th: '8. การวิเคราะห์ความเสี่ยงและจุดวิพากษ์ (Risk & Critique)',
       stage_label_en: 'Risk & Critique Analysis',
-      status_badge: 'RISK_ANALYZED',
+      status_badge: 'RISK_TEMPLATE_RECORDED_NOT_RUNTIME_VERIFIED',
       input_ref: 'event_007_hypothesis',
       output_ref: 'event_009_decision',
       evidence_refs: [],
@@ -596,8 +597,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       timeFractionEnd: 0.75,
       summaryGen: () => `ระบุความเสี่ยงและข้อจำกัด ${risksNodes.length} ด้าน พร้อมมาตรการตอบโต้`,
       inputPayloadGen: () => ({
-        potential_fail_points: ['Evidence Bias', 'Model Hallucination'],
-      }),
+        potential_fail_points: ['Evidence Bias', 'Model Hallucination'],      }),
       outputPayloadGen: () => ({
         risks: risksNodes.map(r => r.risk_id),
       }),
@@ -614,7 +614,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'STRATEGIC_OPTIONS',
       stage_label_th: '9. การสังเคราะห์ทางเลือกเชิงยุทธศาสตร์ (Strategic Options)',
       stage_label_en: 'Strategic Options & Calibrated Confidence',
-      status_badge: 'OPTIONS_READY',
+      status_badge: 'LLM_OUTPUT_RECORDED',
       input_ref: 'event_008_risk',
       output_ref: 'event_010_output',
       evidence_refs: allEvRefs,
@@ -643,7 +643,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'ANALYSIS_COMMUNICATION',
       stage_label_th: '10. การสื่อสารบทวิเคราะห์และการสร้างคำตอบ (Analysis Communication)',
       stage_label_en: 'Analysis Communication',
-      status_badge: 'RESPONSE_GENERATED',
+      status_badge: 'FINAL_RESPONSE_RECORDED',
       input_ref: 'event_009_decision',
       output_ref: 'event_011_reflection',
       evidence_refs: allEvRefs,
@@ -683,7 +683,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'REVIEW_VERIFICATION',
       stage_label_th: '11. การทบทวนและตรวจสอบความสอดคล้อง (Review & Verification)',
       stage_label_en: 'Review & Verification',
-      status_badge: 'REVIEW_COMPLETED',
+      status_badge: (pcaState as any)?.logical_argument_extraction || (pcaState as any)?.logical_argument || Array.isArray(pcaState?.reflection) ? 'REVIEW_DATA_PRESENT' : 'REVIEW_INCOMPLETE',
       input_ref: 'event_010_output',
       output_ref: 'event_012_agency',
       evidence_refs: allEvRefs,
@@ -751,7 +751,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'CONTINUOUS_IMPROVEMENT',
       stage_label_th: '12. การปรับปรุงอย่างต่อเนื่องและเคารพ Human Agency',
       stage_label_en: 'Continuous Improvement & Human Agency',
-      status_badge: 'AGENCY_PRESERVED',
+      status_badge: 'AGENCY_BOUNDARY_RECORDED',
       input_ref: 'event_011_reflection',
       output_ref: 'user_final_presentation',
       evidence_refs: allEvRefs,
@@ -789,12 +789,18 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const steps: ExecutionStepRecord[] = stepConfigs.map((cfg) => {
     // Check if real trace item exists
     const matchingTrace = findTrace(cfg.stage_key, cfg.step_number);
-    let stepStartMs = startMs + Math.round(totalDurationMs * cfg.timeFractionStart);
-    let stepEndMs = startMs + Math.round(totalDurationMs * cfg.timeFractionEnd);
-
-    if (matchingTrace && typeof matchingTrace.start_time_ms === 'number' && typeof matchingTrace.end_time_ms === 'number') {
-      stepStartMs = matchingTrace.start_time_ms;
-      stepEndMs = matchingTrace.end_time_ms;
+    // Never fabricate per-stage durations from percentages of the total request.
+    // A stage has measured timing only when the backend runtime supplied both endpoints.
+    let stepStartMs = startMs;
+    let stepEndMs = startMs;
+    const hasMeasuredTiming = Boolean(
+      matchingTrace &&
+      typeof matchingTrace.start_time_ms === 'number' &&
+      typeof matchingTrace.end_time_ms === 'number'
+    );
+    if (hasMeasuredTiming) {
+      stepStartMs = matchingTrace!.start_time_ms;
+      stepEndMs = matchingTrace!.end_time_ms;
     }
 
     stepStartMs = Math.max(startMs, Math.min(completedMs, stepStartMs));
@@ -834,7 +840,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       execution_type: cfg.execution_type,
       input_payload: inPayload,
       output_payload: outPayload,
-      data: cfg.dataGen(),
+      data: { ...cfg.dataGen(), timing_source: hasMeasuredTiming ? 'BACKEND_RUNTIME_MEASURED' : 'NOT_REPORTED_BY_RUNTIME' },
     };
   });
 
@@ -896,8 +902,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           // prevents this fallback from being misreported as factual support.
           linkedEvidenceIds: retrievedEvidenceIds,
         }))
-      : [{
-          id: 'CLM-USER-QUERY',
+      : [{          id: 'CLM-USER-QUERY',
           text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
           category: 'USER_QUERY' as const,
           confidence: 0,
@@ -1197,77 +1202,3 @@ export function verifyDecisionExecutionTrace(trace: DecisionExecutionTrace): Tra
   const recordedCanonicalHash = trace.provenance_hashes?.trace_canonical_sha256;
   const computedCanonicalHash = sha256(`${trace.execution_id}|${trace.provenance_hashes?.input_sha256}|${trace.provenance_hashes?.output_sha256}|${computedMerkleRoot}|${trace.completed_at}`);
   const canonicalTraceHashValid = recordedCanonicalHash === computedCanonicalHash;
-  if (!canonicalTraceHashValid) {
-    details.push(`FAIL: Trace canonical hash mismatch. Recorded: "${recordedCanonicalHash}", Recomputed: "${computedCanonicalHash}".`);
-  }
-
-  // 8. Evidence Refs Linkage Check
-  let evidenceRefsValid = true;
-  const knownEvidenceIds = new Set((trace.evidence_lineage || []).map(e => e.evidence_id));
-  trace.steps.forEach(s => {
-    (s.evidence_refs || []).forEach(ref => {
-      if (!knownEvidenceIds.has(ref)) {
-        evidenceRefsValid = false;
-        details.push(`WARNING: Unresolved evidence reference "${ref}" at Step ${s.step_number}.`);
-      }
-    });
-  });
-
-  const overallVerified = (
-    eventHashesValid &&
-    previousHashLinkageValid &&
-    orderingValid &&
-    executionIdConsistent &&
-    merkleRootValid &&
-    canonicalTraceHashValid &&
-    inputHashValid &&
-    outputChecksumValid
-  );
-
-  const tamperDetected = !overallVerified || tamperedStepIndices.length > 0;
-
-  if (overallVerified) {
-    details.unshift('PASS: All cryptographic checks verified successfully. SHA-256 event hashes, forward chain pointers, Merkle root, and canonical trace hash are intact.');
-  }
-
-  return {
-    overall_verified: overallVerified,
-    tamper_detected: tamperDetected,
-    status: overallVerified ? 'VERIFIED' : 'TAMPERED',
-    checks: {
-      event_hashes_valid: eventHashesValid,
-      previous_hash_linkage_valid: previousHashLinkageValid,
-      ordering_valid: orderingValid,
-      execution_id_consistent: executionIdConsistent,
-      merkle_root_valid: merkleRootValid,
-      canonical_trace_hash_valid: canonicalTraceHashValid,
-      input_hash_valid: inputHashValid,
-      output_checksum_valid: outputChecksumValid,
-      evidence_refs_valid: evidenceRefsValid,
-    },
-    details,
-    tampered_step_indices: tamperedStepIndices,
-    computed_merkle_root: computedMerkleRoot,
-    expected_merkle_root: recordedMerkleRoot,
-    computed_canonical_hash: computedCanonicalHash,
-    expected_canonical_hash: recordedCanonicalHash,
-  };
-}
-
-/**
- * Backward compatibility alias for generateDecisionExecutionTrace
- */
-export const generateDecisionExecutionTrace = (
-  userInput: string,
-  assistantOutput: string,
-  pcaState?: Partial<PCAState> | null,
-  options?: any
-) => {
-  return buildRealDecisionExecutionTrace({
-    userInput,
-    assistantOutput,
-    pcaState,
-    ...options,
-  });
-};
-export const generateการตัดสินใจExecutionTrace = buildRealDecisionExecutionTrace;
