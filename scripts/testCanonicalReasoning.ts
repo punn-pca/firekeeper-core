@@ -29,11 +29,15 @@ const mismatchTrace = buildRealDecisionExecutionTrace({
     hypotheses_v2: [{ claim: 'Only H1 exists', evidenceIds: [] }],
     evidence_explorer: [],
     logical_argument_extraction: { status: 'NOT_ATTEMPTED', premises: [], inference_steps: [] },
+    runtime_validation: { isValid: false, repairApplied: true, repairAttempts: 1, violations: ['still invalid'] },
   } as any,
 });
 assert.equal(mismatchTrace.summary_metrics.generated_hypotheses, 1);
 assert.equal(mismatchTrace.steps[10].output_payload.answer_alignment_status, 'MISMATCH');
 assert.deepEqual(mismatchTrace.steps[10].output_payload.unresolved_answer_hypothesis_refs, ['H-002', 'H-003']);
+assert.equal(mismatchTrace.steps[10].output_payload.runtime_validation_status, 'REVIEW_REQUIRED');
+assert.equal(mismatchTrace.steps[10].output_payload.deterministic_repair_applied, true);
+assert.equal(mismatchTrace.steps[10].output_payload.deterministic_repair_attempts, 1);
 
 const noHypothesisRefs = buildCanonicalReasoningObject({
   hypotheses: [],
