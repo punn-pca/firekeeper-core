@@ -2746,8 +2746,8 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       });
 
       // Process External Sources with relevance gate
-      const processEvidence = (rawEv: any, retrievalReason: string) => {
-        if (!rawEv || !rawEv.content) return;
+      const processEvidence = (rawEv: any, retrievalReason: string): boolean => {
+        if (!rawEv || !rawEv.content) return false;
         
         const sourceScope = String(rawEv.id || '').startsWith('ev-attachment-')
           ? 'USER_ATTACHMENT'
@@ -2788,6 +2788,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         // Rejected candidates remain visible as metadata-only diagnostics.
         if (isAdmissibleEvidenceRelevance(relevance)) {
           items.push(evItem);
+          return true;
         } else {
           rejectedEvidence.push({
             id: String(evItem.evidence_id || 'unknown'),
@@ -2797,6 +2798,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
             matched_terms: assessment.matched_terms,
             query_terms: assessment.query_terms,
           });
+          return false;
         }
       };
 
@@ -2811,10 +2813,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           ? evidenceResult.evidenceList
           : [];
         providerEvidence.forEach((rawEv: any, idx: number) => {
-          processEvidence(rawEv, rawEv?.source?.startsWith('X @')
+          const admitted = processEvidence(rawEv, rawEv?.source?.startsWith('X @')
             ? 'Live X API evidence retrieval.'
             : 'External governed evidence retrieval.');
-          sources.push({
+          if (admitted) sources.push({
             id: `src-provider-${idx + 1}`,
             category: rawEv?.source?.startsWith('X @') ? 'X API Source' : 'External Source',
             name: rawEv?.source || `External source ${idx + 1}`,
@@ -2851,13 +2853,13 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
 
       // 2.1 Live Temporal Evidence
       if (temporalRetrieval.verified && temporalRetrieval.evidence) {
-        processEvidence({
+        const admitted = processEvidence({
           ...temporalRetrieval.evidence,
           evidence_status: temporalRetrieval.verified ? 'VERIFIED' : 'UNVERIFIED',
           sourceUrl: temporalRetrieval.evidence?.sourceUrl || temporalRetrieval.sourceUrl,
           provenance: temporalRetrieval.evidence?.provenance || temporalRetrieval.sourceUrl,
         }, 'Verified current temporal grounding.');
-        sources.push({
+        if (admitted) sources.push({
           id: 'src-temporal-live-1',
           category: 'External Source',
           name: `แหล่งข้อมูลสดปัจจุบัน: ${temporalRetrieval.sourceTitle || 'Live Current Source'}`,
@@ -2875,7 +2877,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           const isEligible = art.summary_eligible;
           const bodyExtract = art.body && art.body.length > 50 ? art.body : art.snippet;
 
-          processEvidence({
+          const admitted = processEvidence({
             id: `ev-deepweb-${idx + 1}`,
             source: `${art.publisher} - ${art.title}`,
             content: bodyExtract,
@@ -2889,7 +2891,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
             relevance: isEligible ? 'HIGH' : 'LOW',
           }, `Deep web article extraction from ${art.publisher} (${art.evidence_state})`);
 
-          sources.push({
+          if (admitted) sources.push({
             id: `src-deepweb-${idx + 1}`,
             category: 'External Source',
             name: `ดึงเนื้อหาเว็บจริง (${art.publisher}): ${art.title}`,
@@ -2903,7 +2905,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         });
       } else if (liveWebSearchResult && liveWebSearchResult.success && liveWebSearchResult.results.length > 0) {
         liveWebSearchResult.results.forEach((webItem, idx) => {
-          processEvidence({
+          const admitted = processEvidence({
             id: `ev-websearch-${idx + 1}`,
             source: `${webItem.sourceDomain} - ${webItem.title}`,
             content: webItem.snippet,
@@ -2917,7 +2919,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
             locator: `${webItem.sourceDomain} [${webItem.sourceType}]`
           }, `Web search result from ${webItem.sourceDomain}`);
 
-          sources.push({
+          if (admitted) sources.push({
             id: `src-websearch-${idx + 1}`,
             category: 'External Source',
             name: `สืบค้นเว็บสด (${webItem.sourceType.toUpperCase()}): ${webItem.title}`,
@@ -2933,15 +2935,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
 
       // 2.3 Official Firekeeper Publications
       publicationKnowledge.forEach((chunk, idx) => {
-        // Canonical URL + content hash verify provenance/integrity only.
-        // They do NOT prove that the publication's claims are factually verified.
-        const publicationItem = {
+        const admitted = processEvidence({
           id: chunk.id,
-          evidence_id: chunk.id,
           source: `${chunk.source} — ${chunk.section}`,
           content: chunk.content,
-          content_snippet: chunk.content.slice(0, 280),
-          content_hash: chunk.hash,
           credibilityScore: undefined,
           strength: undefined,
           type: 'PrimarySource',
@@ -2949,15 +2946,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           sourceUrl: chunk.canonicalUrl,
           citationQuote: chunk.content.slice(0, 150),
           locator: chunk.section,
-          relevance: 'HIGH',
-          retrieval_reason: 'Official Firekeeper Publication retrieval.',
-          relevance_logic: 'Canonical OFFICIAL_PUBLICATION selected by Publication RAG.',
-          evidence_status: 'UNVERIFIED',
           sourceType: 'OFFICIAL_PUBLICATION',
-        };
-        items.push(publicationItem);
-
-        sources.push({
+          evidence_status: 'UNVERIFIED',
+        }, 'Official Firekeeper Publication retrieval.');
+        if (admitted) sources.push({
           id: `src-publication-${idx + 1}`,
           category: 'Official Publication',
           name: `${chunk.source}: ${chunk.section}`,
@@ -2973,7 +2965,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       });
 
       internalDocumentChunks.forEach((chunk, idx) => {
-        processEvidence({
+        const admitted = processEvidence({
           id: `ev-internal-document-${chunk.documentId}-${chunk.chunkIndex + 1}`,
           source: chunk.filename,
           content: chunk.content,
@@ -2997,7 +2989,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           sourceType: chunk.kind,
         }, 'Persistent internal document resource.');
 
-        sources.push({
+        if (admitted) sources.push({
           id: `src-internal-document-${idx + 1}`,
           category: 'External Source',
           name: `${chunk.kind}: ${chunk.filename}`,
@@ -3012,7 +3004,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       });
 
       parsedAttachmentChunks.forEach((chunk, idx) => {
-        processEvidence({
+        const admitted = processEvidence({
           id: `ev-attachment-chunk-${idx + 1}`,
           source: chunk.source || 'attachment',
           content: chunk.content,
@@ -3031,7 +3023,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           locator: chunk.locator,
         }, 'Parsed attachment content.');
 
-        sources.push({
+        if (admitted) sources.push({
           id: `src-attachment-${idx + 1}`,
           category: 'External Source',
           name: `ไฟล์แนบ: ${chunk.source || 'เอกสารแนบ'}`,
