@@ -26,7 +26,7 @@ The target stage status vocabulary is:
 - NOT_IMPLEMENTED — no implementation exists.
 - NOT_ASSESSED — no independent assessment is available.
 
-Do not infer PROVEN from a hash, log record, model-generated explanation, function name, or documentation entry. The generic stage-attestation object is a target contract; do not claim it is implemented across all stages until the runtime emits and tests it.
+Do not infer PROVEN from a hash, log record, model-generated explanation, function name, or documentation entry. The runtime now emits and tests a conservative five-responsibility stage-attestation report; this does not mean every legacy internal stage is independently attested or PROVEN.
 
 ## 5. Stub honesty
 
