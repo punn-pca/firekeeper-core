@@ -4,7 +4,7 @@
  * This is a retrieval filter, not semantic entailment or claim verification.
  * It must never promote evidence to VERIFIED.
  */
-export type EvidenceRelevance = 'HIGH' | 'MEDIUM' | 'LOW' | 'IRRELEVANT';
+export type EvidenceRelevance = 'HIGH' | 'MEDIUM' | 'USER_SELECTED_SCOPE' | 'LOW' | 'IRRELEVANT';
 
 export interface EvidenceRelevanceResult {
   relevance: EvidenceRelevance;
@@ -38,6 +38,7 @@ export function assessEvidenceRelevance(
   content: string,
   query: string,
   intentType = 'GENERAL',
+  sourceScope: 'USER_ATTACHMENT' | 'RETRIEVED' = 'RETRIEVED',
 ): EvidenceRelevanceResult {
   const queryTerms = terms(query);
   const contentTerms = terms(content);
@@ -46,6 +47,16 @@ export function assessEvidenceRelevance(
   }
 
   const matched = [...queryTerms].filter((term) => contentTerms.has(term)).length;
+
+  // A generic request to summarize/review an explicitly attached file makes
+  // that attachment in-scope by user selection, not by semantic relevance.
+  // Keep this distinct from HIGH/MEDIUM so clients cannot present it as a
+  // query-match or factual verification.
+  const genericDocumentRequest = /^(?:\\s*)(?:please\\s+)?(?:summari[sz]e|review|analy[sz]e|read|explain)\\s+(?:this\\s+)?(?:file|document)(?:\\s+please)?[.!?\\s]*$/i.test(query)
+    || /^(?:\\s*)(?:ช่วย)?(?:สรุป|วิเคราะห์|อ่าน|อธิบาย)(?:เนื้อหา)?(?:ไฟล์|เอกสาร)(?:นี้)?(?:ให้หน่อย|ด้วย)?[.!?\\s]*$/u.test(query.trim());
+  if (intentType === 'DOCUMENT_ANALYSIS' && sourceScope === 'USER_ATTACHMENT' && genericDocumentRequest) {
+    return { relevance: 'USER_SELECTED_SCOPE', reason: 'The user explicitly selected this attachment for a generic document-analysis request; no semantic relevance is claimed.', matched_terms: matched, query_terms: queryTerms.size, coverage: queryTerms.size ? matched / queryTerms.size : 0 };
+  }
   const coverage = matched / queryTerms.size;
 
   // Meta-inquiry keywords count only when they occur in BOTH the query and
@@ -77,5 +88,5 @@ export function assessEvidenceRelevance(
 }
 
 export function isAdmissibleEvidenceRelevance(relevance: EvidenceRelevance): boolean {
-  return relevance === 'HIGH' || relevance === 'MEDIUM';
+  return relevance === 'HIGH' || relevance === 'MEDIUM' || relevance === 'USER_SELECTED_SCOPE';
 }
