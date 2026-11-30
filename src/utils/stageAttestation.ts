@@ -243,7 +243,8 @@ export function buildStageAttestation(
     return [];
   });
 
-  const source: StageAttestationReport['source'] = evidenceMetadata?.status && evidenceMetadata.status !== 'NOT_REPORTED'
+  const hasEvidenceMetadata = evidenceMetadata?.status && evidenceMetadata.status !== 'NOT_REPORTED';
+  const source = hasEvidenceMetadata
     ? 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA'
     : 'PCA_RUNTIME_TRACE';
 
