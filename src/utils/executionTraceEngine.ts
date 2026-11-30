@@ -1044,7 +1044,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     user_role: userRole,
     model_name: modelName,
     overall_status: 'COMPLETED',
-    overall_confidence: pcaState?.confidence || 'ไม่สามารถประเมินได้',
+    overall_confidence: 'UNKNOWN',
     governance_status: 'ENFORCED',
     human_agency_level: 'Advisory boundary: no autonomous approval authority',
     steps,
@@ -1082,7 +1082,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       evidence_count: actualEvidenceLineage.length,
       hypotheses_count: hypothesesNodes.length,
       risks_evaluated: risksNodes.length,
-      policy_checks_passed: 4,
+      policy_checks_passed: Array.isArray((pcaState as any)?.governance_policies)
+        ? (pcaState as any).governance_policies.filter((policy: any) => policy?.status === 'PASSED').length
+        : 0,
       tokens_used: Math.round((userInput.length + assistantOutput.length) * 0.75),
       unique_sources_count: uniqueSources,
       evidence_objects_count: actualEvidenceLineage.length,
@@ -1115,12 +1117,12 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     evidence_links_status: verificationResult.checks.evidence_refs_valid ? 'VALID' : 'UNRESOLVED_LINKS',
     checksum_status: (verificationResult.checks.merkle_root_valid && verificationResult.checks.canonical_trace_hash_valid && verificationResult.checks.output_checksum_valid) ? 'VALID' : 'MISMATCH',
     schema_compliance: 'PUNN-PCA-v3.0',
-    execution_status: hypothesisRequirementStatus === 'FAILED' ? 'PARTIAL' : 'COMPLETE',
+    execution_status: stageAttestation.stages.every((stage) => stage.status === 'PROVEN') ? 'COMPLETE' : 'PARTIAL',
     integrity_notes: [
-      'Tamper-evident Cryptographic Chain verified using SHA-256 forward-chaining.',
-      `${steps.length} canonical pipeline stages executed and cryptographically accounted for.`,
-      'Local pre-image resistance verified. (Architecture note: No external hardware WORM anchor asserted).',
-      'Human Agency boundary recorded; no autonomous approval authority is asserted by this trace.',
+      'SHA-256 event-chain and canonical trace integrity checks are evaluated separately from process execution.',
+      `${steps.length} trace records were created; stage_attestation reports which backend runtime events were actually observed.`,
+      'Hash integrity does not prove stage correctness, source truth, semantic support, or answer correctness.',
+      'Human approval is not inferred from a trace hash; approval state belongs to the separate governance workflow.',
     ],
     tamper_detected: verificationResult.tamper_detected,
     warnings: [
@@ -1129,11 +1131,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       ...(actualEvidenceLineage.length === 0 ? ['WARNING: No retrievable evidence source was available; empirical claims remain unverified.'] : []),
       ...(hypothesesNodes.length === 0 ? ['INFO: Bayesian calibration is NOT_APPLICABLE because no hypothesis was generated.'] : [])
     ],
-    process_integrity: verificationResult.overall_verified
-      ? (hypothesisRequirementStatus === 'FAILED' ? 'FAILED' : 'VERIFIED')
-      : 'FAILED',
+    process_integrity: stageAttestation.stages.every((stage) => stage.status === 'PROVEN')
+      ? 'VERIFIED'
+      : (stageAttestation.stages.some((stage) => stage.execution_status === 'FAILED') ? 'FAILED' : 'NOT_ASSESSED'),
     chain_integrity: verificationResult.checks.event_hashes_valid && verificationResult.checks.previous_hash_linkage_valid ? 'VALID' : 'BROKEN',
-    epistemic_validity: evidenceLineage.some(e => e.evidence_status === 'CONFLICTING') ? 'CONFLICTED' : (verifiedItems > 0 ? 'VERIFIED' : 'UNVERIFIED'),
+    epistemic_validity: evidenceLineage.some(e => e.evidence_status === 'CONFLICTING') ? 'CONFLICTED' : (verifiedItems > 0 ? 'PARTIAL' : 'UNVERIFIED'),
     answer_correctness: 'NOT_ESTABLISHED',
   };
 
