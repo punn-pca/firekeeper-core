@@ -432,7 +432,7 @@ export interface AuditBlock {
   executionType: 'NOT_REPORTED' | 'LLM_GENERATION' | 'SEMANTIC_RERANKER' | 'BAYESIAN_COMPUTATION' | 'HEURISTIC_EVAL' | 'RULE_CHECK';
   inputs_summary: string;
   outputs_summary: string;
-  verification_status: 'EXECUTED_IN_RUNTIME' | 'NOT_ASSESSED' | 'TAMPERED' | 'FAILED';
+  verification_status: 'EXECUTED_IN_RUNTIME' | 'NOT_ASSESSED' | 'STUB' | 'TAMPERED' | 'FAILED';
   tamperCheckPassed: boolean;
 }
 
