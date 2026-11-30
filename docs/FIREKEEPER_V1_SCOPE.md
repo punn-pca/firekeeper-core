@@ -4,7 +4,7 @@
 **Product position:** Model-Agnostic AI Governance & Decision Intelligence Workspace.
 **Core rule:** AI assists. Humans decide.
 
-This document defines what v1.0 is intended to claim. It does not certify that every capability below is already production-ready. A capability may be described as active only after its runtime path and regression tests demonstrate it.
+This document defines what v1.0 is intended to claim. It does not certify that every capability below is already production-ready. A capability may be described as active only after its runtime path and regression tests demonstrate it. Public wording must also follow [FIREKEEPER_V1_PUBLIC_CLAIMS.md](FIREKEEPER_V1_PUBLIC_CLAIMS.md).
 
 ## Five-stage operating model
 
@@ -51,6 +51,12 @@ Tags are annotations, not headings and not a substitute for evidence. Legacy tag
 5. `VERIFIED` requires an explicit claim-to-evidence verification result and method.
 6. Missing runtime data is `NOT_REPORTED` or `NOT_ASSESSED`, never a fabricated success or implicit zero.
 7. No evidence means no evidence-backed fact; the model may provide general information only when clearly distinguished from evidence-based analysis.
+
+## Capability attestation and stub honesty
+
+The target stage status vocabulary is PROVEN, PARTIAL, STUB, NOT_IMPLEMENTED, and NOT_ASSESSED. Do not assign PROVEN from hashes, log records, source-code names, or model-generated explanations alone. The generic attestation contract is not yet claimed as implemented across every stage.
+
+When a stage is STUB or NOT_IMPLEMENTED and its absence affects the answer, disclose that the operation was not performed. NOT_ATTEMPTED, NOT_APPLICABLE, and NOT_ASSESSED must not be silently rendered as success. A valid event hash is an integrity signal, not process attestation or answer validation.
 
 ## Audit and cryptography
 
