@@ -30,9 +30,13 @@ const mismatchTrace = buildRealDecisionExecutionTrace({
     evidence_explorer: [],
     logical_argument_extraction: { status: 'NOT_ATTEMPTED', premises: [], inference_steps: [] },
     runtime_validation: { isValid: false, repairApplied: true, repairAttempts: 1, violations: ['still invalid'] },
+    evidence_availability: 'PROCESS_FAILED',
+    evidence_verification_state: 'UNVERIFIED',
   } as any,
 });
 assert.equal(mismatchTrace.summary_metrics.generated_hypotheses, 1);
+assert.equal(mismatchTrace.summary_metrics.evidence_acquisition_status, 'PROCESS_FAILED');
+assert.equal(mismatchTrace.summary_metrics.evidence_verification_state, 'UNVERIFIED');
 assert.equal(mismatchTrace.steps[10].output_payload.answer_alignment_status, 'MISMATCH');
 assert.deepEqual(mismatchTrace.steps[10].output_payload.unresolved_answer_hypothesis_refs, ['H-002', 'H-003']);
 assert.equal(mismatchTrace.steps[10].output_payload.runtime_validation_status, 'REVIEW_REQUIRED');
