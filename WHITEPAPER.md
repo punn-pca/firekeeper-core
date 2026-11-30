@@ -1,63 +1,75 @@
-# FIRE KEEPER & PUNN Predictive Cognitive Architecture (PCA)
-## Public Design Specification v3.1
+# FIRE KEEPER v1.0 — Public Whitepaper
 
-**Status date:** 25 September 2026
-**Classification:** Public implementation statement and governance reference
-**Citation:** Kriangkrai Kamphaen (เกรียงไกร คำแผ่น) — FIREKEEPER Design Specification v3.1 (2026)
-
----
+**Product:** Model-Agnostic AI Governance & Decision Intelligence Workspace  
+**Status:** Working AI Governance MVP — not a proven enterprise AI governance platform  
+**Status date:** 30 November 2026  
+**Principle:** AI assists. Humans decide.
 
 ## Executive summary
 
-FIRE KEEPER is a decision-quality control layer for AI-assisted work. It helps distinguish **Observed Fact**, **Source Claim**, **Interpretation**, **Hypothesis**, **Recommendation**, and **Decision**; links material claims to available evidence; exposes gaps and conflicts; and preserves human decision authority.
+FIRE KEEPER helps organize AI-assisted analysis so that claims, evidence candidates, uncertainty, risks, trade-offs, recommendations, and human decisions remain distinguishable. It is an advisory workspace. It does not guarantee correctness, replace qualified review, or approve consequential actions on behalf of a human.
 
-This specification describes current controls and their boundaries. It does not claim that every output is correct, that the system is certified, or that AI replaces a qualified human decision-maker.
+## Five-responsibility target operating model
 
-## Current implementation status
+The v1.0 target scope groups work into five responsibilities:
 
-The current implementation includes:
+1. **Intent & Scope** — interpret the request, objective, constraints, and impact.
+2. **Evidence & Context** — assemble request-scoped evidence candidates and their provenance.
+3. **Competing Hypotheses** — consider distinct alternatives only when the task genuinely requires them.
+4. **Risk & Options** — expose material risks, unknowns, options, and trade-offs.
+5. **Human Boundary** — preserve human decision authority and any policy-required approval.
 
-- claim-to-evidence checks and classification of epistemic states;
-- self-audit for unsupported claims, causal overreach, unsupported superlatives, and recommendation framing;
-- conditional recommendations with stated conditions, risks, and review triggers;
-- recommendation-consistency checks and human-review boundaries for high-impact work;
-- Decision Records with supporting and conflicting evidence, unresolved gaps, allowed actions, required approvals, and decision owner;
-- action-impact records, sequential evidence plans, hypothesis-separation checks, and recommendation change tracking;
-- audit trace identifiers, governance/evidence/risk/conflict summaries, and SHA-256 integrity hashes.
+This is a target operating model, not a claim that every stage is independently runtime-verified.
 
-## Evidence, confidence, and probability
+## Current evidence admission increment
 
-Confidence is not a universal probability. When measured evidence, source reliability, quality, and a stated calibration method are available, the runtime may calculate a bounded evidence score. When they are absent or evidence is conflicted, the correct output is `N/A` / `null`, not a fabricated percentage.
+The current v1.0 implementation increment adds a conservative lexical relevance filter and trace diagnostics.
 
-Probability values such as prior, likelihood, or posterior require explicit provenance, for example a documented source, a calibration method, or a scoped expert elicitation. Heuristic scores may help prioritize review but must not be represented as statistical probability.
+- Current-turn attachments are request-scoped.
+- Persistent user document-library retrieval requires explicit user intent.
+- Rejected candidates are excluded from the admitted evidence path and user-facing source lineage.
+- Trace metadata records attachment counts and admitted/rejected outcomes where runtime data is available.
+- Official publication source hashes are preserved separately from canonical evidence hashes and checked before admission.
 
-## Human authority and domain boundary
+Lexical overlap is not semantic entailment, claim support, source authority, or factual verification. Admission is not verification. End-to-end document-format and cross-session isolation tests remain release gates.
 
-FIRE KEEPER supports analysis; it does not approve consequential actions. Recommendations are conditional and may require an authorized human, policy owner, or domain specialist. A decision record must distinguish:
+## Active epistemic labels
 
-- actions allowed now;
-- actions requiring approval;
-- evidence that could change the recommendation; and
-- the review trigger and decision owner.
+The active v1.0 labels are [FACT], [USER_CLAIM], [UNKNOWN], [INFERENCE], [RISK], and [TRADE_OFF]. [FACT] requires explicitly verified evidence. User claims remain user claims until independently verified. Unknowns must remain unknown.
 
-## Auditability and deployment boundaries
+## Confidence and probability
 
-Runtime traces can include execution identifiers, summaries of evidence/risk/conflict/governance state, Decision Record metadata, and SHA-256 integrity hashes. These controls are **tamper-evident within their configured deployment boundary**: they help reveal an inconsistent trace but do not prove that every storage layer is immutable or that the underlying content is true.
+Bayesian posterior and empirical confidence calibration are deferred from v1.0 public capability claims until probability provenance and a suitable calibration dataset are demonstrated. Heuristic relevance, source credibility, and LLM confidence are not statistical probabilities.
 
-Azure Monitor / Log Analytics export is optional and configuration-dependent. It exports audit metadata only; it does not export prompts, full model responses, user emails, file contents, API keys, secrets, or raw audit payloads.
+## Auditability
 
-The project does **not** currently claim storage-enforced WORM, RFC 3161 trusted timestamps from an external TSA, external certification, or cross-organization cryptographic verification as implemented capabilities.
+SHA-256 integrity mechanisms help detect changes to recorded events relative to their hash relationships. They do not prove that a stage performed its intended work, that the source is true, that evidence semantically supports a claim, or that the answer is correct. Hash integrity, process execution, epistemic validity, and answer correctness are separate dimensions.
+
+The trace is not a claim of WORM storage, trusted timestamping, or external certification.
+
+## Human authority
+
+A recommendation is not an approval. Where policy requires approval, the authorized governance workflow must determine the approver and state. PENDING and REJECTED must never be treated as approved.
+
+## Deferred capabilities
+
+The following are not active verified v1.0 claims:
+
+- Full ACH / MECE
+- Admiralty A–F scoring
+- Full relationship or causal DAG modeling
+- Bayesian posterior and empirical confidence calibration
+- Zero contamination or absolute isolation without scope-specific tests
+- Enterprise certification, compliance assurance, WORM immutability, or trusted timestamping without separate evidence
 
 ## Standards references
 
-The system design may reference NIST AI RMF, NIST CSF, ISO/IEC 42001, ISO/IEC 27001, privacy requirements, and related practices. Reference or design alignment is not certification. Certification requires a separate external assessment.
+ISO/IEC 42001 and NIST AI RMF may be used as design references. Reference or alignment does not constitute certification or proof of compliance.
 
-## Direction under evaluation
+## Canonical documentation
 
-Future work may include multi-modal evidence anchoring, graph-based retrieval, storage-enforced immutability, trusted timestamping, cross-organization verification, and industry governance templates. These are directions under evaluation, not delivery promises.
-
-## Legal and operational notice
-
-FIRE KEEPER outputs are decision support. They do not replace legal, medical, financial, security, or other professional advice. Organizations remain responsible for configuration, access control, evidence selection, approvals, deployment controls, and the decisions they make.
-
-*Copyright © 2026 Kriangkrai Kamphaen (เกรียงไกร คำแผ่น). All rights reserved.*
+- [v1.0 scope](docs/FIREKEEPER_V1_SCOPE.md)
+- [public claims boundary](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md)
+- [product specification](docs/FIRE_KEEPER_SPEC.md)
+- [governance policy](docs/GOVERNANCE.md)
+- [evidence model](docs/EVIDENCE_MODEL.md)
