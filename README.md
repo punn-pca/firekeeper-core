@@ -120,14 +120,12 @@ FIRE KEEPER includes tamper-evident, audit-grade verification mechanisms:
 
 ## Multi-Provider & Model Architecture
 
-FIRE KEEPER supports unified access to global AI providers and local LLMs:
+FIRE KEEPER uses a provider-agnostic integration layer. The exact providers and model IDs available in a deployment depend on the current server configuration and environment; provider availability is not itself a governance capability claim.
 
-- **Google Gemini (Gen 3.x):** Powered by the native `@google/genai` SDK, supporting `gemini-3.8-flash` (default), `gemini-3.7-flash` (Hybrid Reasoning), `gemini-3.1-pro-preview` (deep reasoning), `gemini-3.1-flash-lite`, and `gemini-flash-latest`.
-- **DeepSeek:** Native integration with `deepseek-chat`, `deepseek-reasoner` (R1), and `deepseek-v4-flash-vision-exp` (multimodal).
-- **Ollama (Local LLM):** Run offline local models like `qwen3:4b`, `llama3.3`, or `deepseek-r1` with zero data leakage.
-- **Anthropic Claude:** `claude-3-7-sonnet-20250219` and `claude-3-5-haiku`.
-- **OpenAI:** `gpt-4o` and `o3-mini`.
-- **OpenRouter, Groq, Mistral, Perplexity & Custom Proxies:** Flexible custom Base URL support.
+- **Groq:** available through the configured OpenAI-compatible provider path where enabled.
+- **OpenAI-compatible providers:** supported through configurable provider/base-URL integration.
+- **Local / custom providers:** may be connected where the deployment configuration supports them.
+- Provider/model selection does not change the v1.0 governance boundaries: AI remains advisory, evidence status remains separate from model output, and human approval authority is not delegated to the model.
 
 ---
 
