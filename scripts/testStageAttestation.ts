@@ -107,8 +107,16 @@ const withRuntimeTrace = buildRealDecisionExecutionTrace({
       risk_options_required: true,
       human_boundary_required: true,
     },
+    evidence_assessment_metadata: {
+      status: 'PARTIAL',
+      admitted_count: 1,
+      rejected_count: 1,
+      verified_count: 0,
+    },
   } as any,
 });
+assert.equal(withRuntimeTrace.stage_attestation?.stages.find((stage) => stage.stage_id === 'EVIDENCE_CONTEXT')?.status, 'PARTIAL');
+assert.ok(withRuntimeTrace.stage_attestation?.stages.find((stage) => stage.stage_id === 'EVIDENCE_CONTEXT')?.supporting_runtime_events.some((event) => event.record_source === 'REQUEST_METADATA'));
 assert.equal(withRuntimeTrace.stage_attestation?.stages.find((stage) => stage.stage_id === 'COMPETING_HYPOTHESES')?.status, 'STUB');
 assert.equal(withRuntimeTrace.steps[0].status, 'COMPLETED');
 assert.equal(withRuntimeTrace.steps[0].duration_ms, 100);
