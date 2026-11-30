@@ -526,7 +526,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'EVIDENCE_EVALUATION',
       stage_label_th: '6. การประเมินหลักฐาน (Evidence Evaluation)',
       stage_label_en: 'Empirical Evidence Evaluation',
-      status_badge: 'EVIDENCE_EVALUATED',
+      status_badge: evidenceAssessmentMetadata.status === 'ALL_REJECTED'
+        ? 'NO_ADMISSIBLE_EVIDENCE'
+        : evidenceAssessmentMetadata.status === 'PARTIAL'
+          ? 'EVIDENCE_PARTIAL'
+          : evidenceAssessmentMetadata.status === 'ADMITTED'
+            ? 'EVIDENCE_ADMITTED'
+            : 'EVIDENCE_NOT_REPORTED',
       input_ref: 'event_005_modeling',
       output_ref: 'event_007_hypothesis',
       evidence_refs: allEvRefs,
@@ -557,6 +563,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       dataGen: () => ({
         title: 'Evidence Evaluation & Taxonomy',
         evidence: evidenceLineage,
+        rejected_evidence: Array.isArray(evidenceAssessmentMetadata.rejected_items)
+          ? evidenceAssessmentMetadata.rejected_items
+          : [],
+        assessment_status: evidenceAssessmentMetadata.status || 'NOT_REPORTED',
       }),
     },
 
