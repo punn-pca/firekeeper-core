@@ -191,7 +191,7 @@ export async function runStage(
  */
 export function estimateAttachmentTokens(text: string): number {
   const value = String(text || '');
-  const ascii = (value.match(/[\\x00-\\x7F]/g) || []).length;
+  const ascii = (value.match(/[\x00-\x7F]/g) || []).length;
   const nonAscii = value.length - ascii;
   return Math.ceil(ascii / 4 + nonAscii);
 }
@@ -203,7 +203,7 @@ export function splitAttachmentIntoChunks(
   mimeType: string,
   options: { maxChars?: number; overlapRatio?: number; fullDocumentTokenLimit?: number } = {}
 ): ParsedAttachmentChunk[] {
-  const sourceText = String(text || '').replace(/\\r\\n?/g, '\\n').trim();
+  const sourceText = String(text || '').replace(/\r\n?/g, '\n').trim();
   if (!sourceText) return [];
   if (estimateAttachmentTokens(sourceText) <= (options.fullDocumentTokenLimit ?? 4000)) {
     return [{ source: filename, content: sourceText, mimeType, chunkIndex: 0, locator: filename }];
@@ -218,7 +218,7 @@ export function splitAttachmentIntoChunks(
     if (end < sourceText.length) {
       const minBoundary = start + Math.floor(maxChars * 0.6);
       const candidates = [
-        sourceText.lastIndexOf('\\n\\n', end), sourceText.lastIndexOf('\\n', end),
+        sourceText.lastIndexOf('\n\n', end), sourceText.lastIndexOf('\n', end),
         sourceText.lastIndexOf('. ', end), sourceText.lastIndexOf('? ', end),
         sourceText.lastIndexOf('! ', end), sourceText.lastIndexOf('。', end),
         sourceText.lastIndexOf('？', end), sourceText.lastIndexOf('！', end),
@@ -226,9 +226,9 @@ export function splitAttachmentIntoChunks(
       ].filter((position) => position >= minBoundary);
       if (candidates.length) end = candidates.reduce((best, value) => Math.max(best, value), -1) + 1;
       // Do not split a grouped number such as 15,000,000 or a lexical token.
-      while (end < sourceText.length && /[\\d,]/.test(sourceText[end - 1] || '') && /[\\d,]/.test(sourceText[end] || '')) end++;
-      if (end < sourceText.length && !/\\s/.test(sourceText[end - 1] || '') && !/\\s/.test(sourceText[end] || '')) {
-        while (end < sourceText.length && !/\\s/.test(sourceText[end])) end++;
+      while (end < sourceText.length && /[\d,]/.test(sourceText[end - 1] || '') && /[\d,]/.test(sourceText[end] || '')) end++;
+      if (end < sourceText.length && !/\s/.test(sourceText[end - 1] || '') && !/\s/.test(sourceText[end] || '')) {
+        while (end < sourceText.length && !/\s/.test(sourceText[end])) end++;
       }
     }
     const chunkIndex = chunks.length;
@@ -238,7 +238,7 @@ export function splitAttachmentIntoChunks(
     });
     if (end >= sourceText.length) break;
     let nextStart = Math.max(start + 1, end - overlap);
-    while (nextStart > start && !/\\s/.test(sourceText[nextStart - 1] || '')) nextStart--;
+    while (nextStart > start && !/\s/.test(sourceText[nextStart - 1] || '')) nextStart--;
     start = Math.max(start + 1, nextStart);
   }
   return chunks;
@@ -252,7 +252,7 @@ export function rerankAndFilterEvidence(
   const totalRetrieved = chunks.length;
   if (totalRetrieved <= maxTop) return { selected: chunks, totalRetrieved, totalSelected: totalRetrieved };
   const queryLower = query.toLowerCase();
-  const terms = queryLower.replace(/[.,\\/#!$%\\^&\\*;:{}=\\-_`~()?"']/g, ' ').split(/\\s+/).filter((term) => term.length > 1);
+  const terms = queryLower.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, ' ').split(/\s+/).filter((term) => term.length > 1);
   const thaiKeywords = ['พ.ร.บ.', 'กฎหมาย', 'pdpa', 'iso', 'nist', 'มาตรฐาน', 'ระเบียบ', 'สิทธิ์', 'ลงทะเบียน', 'สำเร็จ', 'วันที่', 'เปิดระบบ', 'ราคา', 'ค่า', 'บาท', 'tor', 'pay', 'nvidia', 'pathumma', 'learn', 'earn', 'plern'];
   const matchedThaiKeywords = thaiKeywords.filter((keyword) => queryLower.includes(keyword));
   const allSearchTerms = Array.from(new Set([...terms, ...matchedThaiKeywords]));
