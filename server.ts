@@ -3540,9 +3540,26 @@ MEMORY GOVERNANCE:
       if (requestAbortController.signal.aborted) throw llmErr;
       console.warn(`[Unified LLM Stream Error (${resolvedProvider} / ${model})]:`, sanitizeErrorForLog(llmErr));
       const providerLabel = (resolvedProvider || 'AI').toUpperCase();
-      generatedText = `### ❌ [FIRE KEEPER ${providerLabel} NOTICE]
+      const providerErrorMessage = String(llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint ได้');
+      const isRateLimitError = /\\b429\\b|rate_limit_exceeded|tokens per minute|requests per minute/i.test(providerErrorMessage);
+      const retryAfter = providerErrorMessage.match(/try again in ([0-9.]+\\s*(?:seconds?|secs?|s))/i)?.[1];
+      generatedText = isRateLimitError
+        ? `### ⚠️ [FIRE KEEPER ${providerLabel} RATE LIMIT]
+ขณะนี้โควตาการใช้งานของผู้ให้บริการเต็มชั่วคราว (${model})
+${retryAfter ? `กรุณารอประมาณ ${retryAfter} แล้วลองใหม่อีกครั้ง` : 'กรุณารอสักครู่แล้วลองใหม่อีกครั้ง'}
+
+ระบบได้จำกัด Input Context สำหรับ Groq ก่อนส่งคำขอแล้ว แต่ TPM เป็นโควตารวมขององค์กรและอาจถูกใช้จากคำขออื่นพร้อมกันได้
+
+**แนวทางแก้ไข:**
+1. รอให้ช่วงเวลาจำกัดโควตารีเซ็ตก่อนส่งคำขอใหม่
+2. ลดจำนวนคำขอที่ทำงานพร้อมกัน หรือปรับ GROQ_INPUT_TOKEN_BUDGET ให้ต่ำลง
+3. หากเกิดซ้ำต่อเนื่อง ให้ตรวจสอบ TPM ของแผนบริการ Groq
+
+ไม่จำเป็นต้องเปลี่ยน API Key หรือ Base URL หากสาเหตุเป็นเพียง Rate Limit
+        `
+        : `### ❌ [FIRE KEEPER ${providerLabel} NOTICE]
 ขออภัย เกิดข้อผิดพลาดในการประมวลผลผ่าน ${providerLabel} (${model}):
-${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint ได้'}
+${providerErrorMessage}
 
 **คำแนะนำ:**
 1. ตรวจสอบ API Key และ Base URL ในการตั้งค่า (Settings)
