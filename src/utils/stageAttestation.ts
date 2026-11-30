@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import CryptoJS from 'crypto-js';
 
 export type CapabilityAttestationStatus =
   | 'PROVEN'
@@ -108,7 +108,7 @@ function outputEvidence(event: RuntimeStageEvent): StageRuntimeEventEvidence {
     ? event.output as Record<string, unknown>
     : {};
   const serialized = JSON.stringify(output);
-  const outputHash = createHash('sha256').update(serialized).digest('hex');
+  const outputHash = CryptoJS.SHA256(serialized).toString(CryptoJS.enc.Hex);
   const start = typeof event.start_time_ms === 'number' ? event.start_time_ms : null;
   const end = typeof event.end_time_ms === 'number' ? event.end_time_ms : null;
   const duration = typeof event.duration_ms === 'number'
