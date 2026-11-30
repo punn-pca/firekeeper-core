@@ -568,9 +568,9 @@ export interface ExecutionStepRecord {
   stage_label_th: string;
   stage_label_en: string;
   status_badge: string; // "INPUT_RECEIVED" | "CONTEXT_BUILT" | "EVIDENCE_RETRIEVED" | "EVIDENCE_VALIDATED" | "HYPOTHESES_GENERATED" | "REASONING_COMPLETED" | "RISK_ASSESSED" | "DECISION_FORMED" | "GOVERNANCE_CHECKED" | "OUTPUT_GENERATED"
-  started_at: string;
-  completed_at: string;
-  duration_ms: number;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
   input_ref: string; // e.g. "user_request" or "event_002_context"
   output_ref: string; // e.g. "event_004_validation" or "final_response"
   evidence_refs: string[]; // e.g. ["E-001", "E-002"]
