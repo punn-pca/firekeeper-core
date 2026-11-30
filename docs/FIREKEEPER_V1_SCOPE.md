@@ -54,11 +54,11 @@ Tags are annotations, not headings and not a substitute for evidence. Legacy tag
 
 ## Capability attestation and stub honesty
 
-The target stage status vocabulary is PROVEN, PARTIAL, STUB, NOT_IMPLEMENTED, and NOT_ASSESSED. Do not assign PROVEN from hashes, log records, source-code names, or model-generated explanations alone. The generic attestation contract is not yet claimed as implemented across every stage.
+The target stage status vocabulary is PROVEN, PARTIAL, STUB, NOT_IMPLEMENTED, and NOT_ASSESSED. Do not assign PROVEN from hashes, log records, source-code names, or model-generated explanations alone. A five-responsibility runtime attestation report is now emitted from actual PCA runtime events and included in the canonical trace hash. It does not cover every legacy internal stage, and no stage is marked PROVEN.
 
 Only PROVEN and PARTIAL stages may be listed as active capabilities in public UI/API summaries; PARTIAL must carry its scope limitation. STUB and NOT_IMPLEMENTED remain in diagnostic trace data, not the active feature list.
 
-When a stage is STUB, NOT_IMPLEMENTED, NOT_ATTEMPTED, NOT_APPLICABLE, or NOT_ASSESSED and its absence affects the answer, disclose that the operation was not performed or assessed. Do not silently render these states as success. A valid event hash is an integrity signal, not process attestation or answer validation.
+When a stage is STUB, NOT_IMPLEMENTED, NOT_ATTEMPTED, NOT_APPLICABLE, or NOT_ASSESSED and its absence affects the answer, disclose that the operation was not performed or assessed. Explicit requests for competing hypotheses now receive a STUB disclosure; Bayesian posterior and empirical confidence calibration are not run in v1.0. Do not silently render these states as success. A valid event hash is an integrity signal, not process attestation or answer validation.
 
 ## Audit and cryptography
 
