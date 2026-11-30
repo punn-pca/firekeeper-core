@@ -3,6 +3,7 @@ import { buildRuntimeGrounding } from './src/server/services/runtimeGrounding';
 import { checkTemporalResponse } from './src/server/services/temporalResponseCheck';
 import { checkFinalClaimRedFlags } from './src/server/services/finalClaimGuard';
 import { classifyEvidence, type EvidenceOrigin } from './src/server/services/evidenceOrigin';
+import { assessEvidenceRelevance, isAdmissibleEvidenceRelevance } from './src/server/services/evidenceRelevance';
 import path from 'path';
 import cors from 'cors';
 import crypto from 'crypto';
@@ -2715,31 +2716,12 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Stage 6: Evidence Evaluation
     sendSSE('pipeline_stage', { stage: 'Decision', detail: 'STAGE 06: การประเมินและจำแนกหลักฐานเชิงประจักษ์ (Evidence Evaluation & Taxonomy)...' });
     
-    // Helper for relevance validation
-    const validateEvidenceRelevance = (content: string, query: string, intentType: string): { relevance: 'HIGH' | 'MEDIUM' | 'LOW' | 'IRRELEVANT', reason: string } => {
-      const q = query.toLowerCase();
-      const text = content.toLowerCase();
-      
-      if (intentType === 'META_INQUIRY') {
-        const metaKeywords = ['trace', 'reasoning', 'stage', 'runtime', 'logic', 'confidence', 'bayesian', 'intent', 'evidence', 'governance'];
-        const matches = metaKeywords.filter(k => text.includes(k) || q.includes(k));
-        if (matches.length > 2) return { relevance: 'HIGH', reason: 'Directly relates to system runtime or reasoning logic.' };
-        if (matches.length > 0) return { relevance: 'MEDIUM', reason: 'Contains technical tokens related to system execution.' };
-      }
-
-      if (intentType === 'DOCUMENT_ANALYSIS') {
-        if (text.length > 0) return { relevance: 'HIGH', reason: 'Primary document content for analysis.' };
-      }
-
-      // Generic relevance
-      const queryWords = q.split(/\s+/).filter(w => w.length > 3);
-      const matchCount = queryWords.filter(w => text.includes(w)).length;
-      
-      if (matchCount > 3) return { relevance: 'HIGH', reason: 'Strong keyword overlap with user query.' };
-      if (matchCount > 0) return { relevance: 'MEDIUM', reason: 'Partial keyword overlap with user query.' };
-      
-      return { relevance: 'LOW', reason: 'No direct keyword overlap detected, context may be tangential.' };
-    };
+    // Stage 2 evidence relevance is a conservative admission gate.
+    // Relevance is not verification: admitted items remain UNVERIFIED unless
+    // a separate claim-verification process supplies an explicit status.
+    const rejectedEvidence: Array<{ id: string; source: string; locator: string; reason: string; matched_terms: number; query_terms: number }> = [];
+    const validateEvidenceRelevance = (content: string, query: string, intentType: string) =>
+      assessEvidenceRelevance(content, query, intentType);
 
     const computeCanonicalHash = (content: string): string => {
       if (!content) return 'INVALID_EMPTY_CONTENT';
@@ -2767,7 +2749,8 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       const processEvidence = (rawEv: any, retrievalReason: string) => {
         if (!rawEv || !rawEv.content) return;
         
-        const { relevance, reason: relReason } = validateEvidenceRelevance(rawEv.content, state.user_input, intent);
+        const assessment = validateEvidenceRelevance(rawEv.content, state.user_input, intent);
+        const { relevance, reason: relReason } = assessment;
         const cHash = computeCanonicalHash(rawEv.content);
         
         const canonicalSourceUrl = typeof rawEv.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(rawEv.sourceUrl.trim());
@@ -2798,9 +2781,19 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           evidence_status: evidenceStatus
         };
 
-        // Only add if not IRRELEVANT (or keep it but mark it)
-        if (relevance !== 'IRRELEVANT') {
+        // Only relevant candidates enter the downstream prompt/evidence set.
+        // Rejected candidates remain visible as metadata-only diagnostics.
+        if (isAdmissibleEvidenceRelevance(relevance)) {
           items.push(evItem);
+        } else {
+          rejectedEvidence.push({
+            id: String(evItem.evidence_id || 'unknown'),
+            source: String(rawEv.source || 'UNTRACEABLE'),
+            locator: String(rawEv.locator || rawEv.documentId || ''),
+            reason: relReason,
+            matched_terms: assessment.matched_terms,
+            query_terms: assessment.query_terms,
+          });
         }
       };
 
@@ -3086,10 +3079,12 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       evidence_explorer = items;
       sources_used = sources;
       state.evidence = items.map(e => `${e.source}: ${e.content}`);
-      return { 
-        evidence_explorer, 
+      return {
+        evidence_explorer,
         sources_used,
-        relevant_count: items.filter(i => i.relevance === 'HIGH' || i.relevance === 'MEDIUM').length
+        relevant_count: items.length,
+        rejected_count: rejectedEvidence.length,
+        rejected_evidence: rejectedEvidence,
       };
     });
 
