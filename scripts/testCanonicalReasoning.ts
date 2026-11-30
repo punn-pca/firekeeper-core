@@ -23,7 +23,7 @@ assert.deepEqual(mismatch.unresolved_answer_hypothesis_refs, ['H-002', 'H-003'])
 
 const noHypothesisRefs = buildCanonicalReasoningObject({
   hypotheses: [],
-  answer: 'คำตอบทั่วไป ไม่มีการอ้าง H1/H2',
+  answer: 'คำตอบทั่วไป ไม่มีการกล่าวถึงสมมติฐาน',
 });
 assert.equal(noHypothesisRefs.answer_alignment_status, 'NOT_APPLICABLE');
 assert.equal(noHypothesisRefs.logical.extraction_status, 'NOT_ATTEMPTED');
