@@ -153,7 +153,7 @@ export function fitPromptToInputBudget(
   }
 
   if (finalUser && Array.isArray(finalUser.parts)) {
-    // Context parts are optional additions; retain the latest user question intact.
+    // Context parts are optional additions; retain the first canonical source context and latest user question.
     for (let i = 0; i < finalUser.parts.length - 1; i++) {
       const part = finalUser.parts[i];
       if (typeof part?.text === 'string' && part.text.length > 2400) {
@@ -162,7 +162,7 @@ export function fitPromptToInputBudget(
       }
     }
     while (estimatePromptTokens({ system, payload }) > budget && finalUser.parts.length > 1) {
-      finalUser.parts.splice(0, 1);
+      finalUser.parts.splice(finalUser.parts.length - 2, 1);
       contextPartsRemoved++;
     }
     if (questionPart && typeof questionPart.text === 'string' && questionPart.text.length > 12000) {
