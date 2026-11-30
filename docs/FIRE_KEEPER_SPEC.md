@@ -19,7 +19,7 @@ The v1.0 target operating model groups work into five user-facing responsibiliti
 |---|---|---|
 | Intent & Scope | Interpret the request, objective, constraints, and impact | Ambiguity and missing scope remain visible |
 | Evidence & Context | Assemble request-scoped evidence candidates and provenance | Relevance filtering is lexical; retrieval is not verification |
-| Competing Hypotheses | Consider 2–3 distinct alternatives when the task genuinely requires them | Otherwise mark NOT_REQUIRED; not full ACH / MECE |
+| Competing Hypotheses | Target: consider 2–3 distinct alternatives when the task genuinely requires them | Current runtime: STUB when requested; no independently compared hypotheses are generated |
 | Risk & Options | Identify risks, unknowns, options, and trade-offs | Do not invent probabilities or calibrated confidence |
 | Human Boundary | Present advice and preserve human decision authority | Recommendation is not approval; policy approval is separate |
 
