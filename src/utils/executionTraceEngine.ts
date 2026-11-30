@@ -495,7 +495,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       }),
       outputPayloadGen: () => ({
         framework: 'PUNN Predictive Cognitive Architecture (PCA v3.0)',
-        answer_argument_audit: 'DEFERRED_TO_STAGE_11',
+        answer_argument_audit: (pcaState as any)?.logical_argument_extraction || (pcaState as any)?.logical_argument ? 'AVAILABLE_IN_STAGE_11_RUNTIME_STATE' : 'NOT_AVAILABLE_FROM_RUNTIME',
       }),
       dataGen: () => ({
         title: 'Relationship Modeling Context',
@@ -713,6 +713,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           ...(hypothesesNodes.length === 0 && hypothesisRequestedByUser ? ['NO_HYPOTHESES_GENERATED'] : []),
           ...(extraction?.status === 'INVALID_OUTPUT' ? ['LOGICAL_EXTRACTION_FAILED_CLOSED'] : []),
           ...(extraction?.status === 'AMBIGUOUS' ? ['LOGICAL_STRUCTURE_AMBIGUOUS'] : []),
+          ...(!extraction || extraction.status === 'NOT_ATTEMPTED' ? ['LOGICAL_EXTRACTION_NOT_ATTEMPTED'] : []),
         ];
         return {
           reflection_verdict: semanticIssues.length === 0 ? 'PASSED' : 'INCONCLUSIVE',
@@ -823,7 +824,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: cfg.stage_key,
       stage_label_th: cfg.stage_label_th,
       stage_label_en: cfg.stage_label_en,
-      status_badge: cfg.status_badge,
+      status_badge: matchingTrace ? cfg.status_badge : 'NOT_REPORTED_BY_RUNTIME',
       started_at: stepStartIso,
       completed_at: stepEndIso,
       duration_ms,
