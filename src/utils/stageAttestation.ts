@@ -22,6 +22,7 @@ export interface StageRuntimeEventEvidence {
   execution_type: string | null;
   output_sha256: string;
   output_keys: string[];
+  record_source: 'PCA_STAGE_TRACE' | 'REQUEST_METADATA';
 }
 
 export interface StageAttestationItem {
@@ -57,6 +58,7 @@ interface RuntimeStageEvent {
   duration_ms?: unknown;
   executionType?: unknown;
   output?: unknown;
+  record_source?: unknown;
 }
 
 const STAGE_GROUPS = [
@@ -70,7 +72,7 @@ const STAGE_GROUPS = [
   {
     stage_id: 'EVIDENCE_CONTEXT',
     label: 'Evidence & Context',
-    runtime_ids: ['DATA_STRUCTURING', 'RELATIONSHIP_MODELING', 'EVIDENCE_EVALUATION'],
+    runtime_ids: ['DATA_STRUCTURING', 'RELATIONSHIP_MODELING', 'EVIDENCE_EVALUATION', 'EVIDENCE_RELEVANCE_GATE'],
     applicable: true,
     missing_disclosure: 'The runtime did not record the evidence-and-context operations for this request; evidence handling is NOT_ASSESSED in the trace.',
   },
@@ -126,6 +128,7 @@ function outputEvidence(event: RuntimeStageEvent): StageRuntimeEventEvidence {
     execution_type: typeof event.executionType === 'string' ? event.executionType : null,
     output_sha256: outputHash,
     output_keys: Object.keys(output).sort(),
+    record_source: event.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
   };
 }
 
@@ -140,11 +143,27 @@ export function buildStageAttestation(
     evidenceRequired?: boolean;
     riskOptionsRequired?: boolean;
     humanBoundaryRequired?: boolean;
+    evidenceAssessmentMetadata?: { status?: string; admitted_count?: number; rejected_count?: number; verified_count?: number };
   } = {},
 ): StageAttestationReport {
   const events: RuntimeStageEvent[] = Array.isArray(runtimeTrace)
     ? runtimeTrace.filter((item): item is RuntimeStageEvent => Boolean(item && typeof item === 'object'))
     : [];
+  const evidenceMetadata = options.evidenceAssessmentMetadata;
+  if (evidenceMetadata?.status && evidenceMetadata.status !== 'NOT_REPORTED') {
+    events.push({
+      stage: 'EVIDENCE_RELEVANCE_GATE',
+      stage_number: 6,
+      executionType: 'LEXICAL_FILTER',
+      output: {
+        status: evidenceMetadata.status,
+        admitted_count: Number(evidenceMetadata.admitted_count) || 0,
+        rejected_count: Number(evidenceMetadata.rejected_count) || 0,
+        verified_count: Number(evidenceMetadata.verified_count) || 0,
+      },
+      record_source: 'REQUEST_METADATA',
+    });
+  }
 
   const stages: StageAttestationItem[] = STAGE_GROUPS.map((group) => {
     const matched = events.filter((event) => group.runtime_ids.includes(String(event.stage || '') as never));
@@ -192,7 +211,9 @@ export function buildStageAttestation(
         : matched.length > 0
           ? failed
             ? 'A runtime event was recorded, but at least one mapped operation reported an error. This is not proof of successful stage completion.'
-            : `${matched.length} runtime event(s) were recorded. This confirms recorded execution only; independent stage correctness is not established.`
+            : matched.some((event) => event.record_source === 'REQUEST_METADATA')
+              ? 'The request-scoped evidence relevance gate produced admission metadata. This confirms filtering output was recorded, not semantic relevance or factual verification.'
+              : `${matched.length} runtime event(s) were recorded. This confirms recorded execution only; independent stage correctness is not established.`
           : applicable
             ? 'No mapped runtime event was recorded for this request. Capability status is NOT_ASSESSED, not NOT_IMPLEMENTED.'
             : 'This request did not require competing-hypothesis analysis.';
@@ -224,7 +245,7 @@ export function buildStageAttestation(
 
   return {
     version: '1.0',
-    source: 'PCA_RUNTIME_TRACE',
+    source: evidenceMetadata?.status && evidenceMetadata.status !== 'NOT_REPORTED' ? 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA' : 'PCA_RUNTIME_TRACE',
     stages,
     deferred_capabilities: [
       { capability_id: 'FULL_ACH_MECE', status: 'NOT_IMPLEMENTED', reason: 'Deferred from active v1.0 runtime capability claims; legacy code may remain for compatibility.' },
