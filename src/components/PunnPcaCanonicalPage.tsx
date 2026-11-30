@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { TaxonomyTag } from './TaxonomyTag';
-import { INFORMATION_TAXONOMY_LIST, TAXONOMY_PILLARS, TaxonomyPillar } from '../utils/taxonomyTokens';
+import { INFORMATION_TAXONOMY_LIST, PRIMARY_TAXONOMY_TAGS, TAXONOMY_PILLARS, TaxonomyPillar } from '../utils/taxonomyTokens';
 
 interface PunnPcaCanonicalPageProps {
   onBackToApp?: () => void;
@@ -41,139 +41,62 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
   const CANONICAL_STAGES = [
     {
       num: '01',
-      id: 'intent-definition',
-      nameEn: 'Intent Definition',
-      nameTh: 'การระบุเจตนาและความต้องการ',
+      id: 'intent-scope',
+      nameEn: 'Intent & Scope',
+      nameTh: 'เจตนาและขอบเขต',
       icon: '🎯',
-      description: 'ถอดรหัสความต้องการที่แท้จริงของผู้ใช้ ระบุเป้าหมาย สัญญาณความต้องการ จัดระเบียบความคาดหวัง และแยกแยะคำสั่งเชิงยุทธศาสตร์ออกจากคำถามทั่วไป',
-      fsmGate: 'Intent Clarification & Objective Scaffolding',
-      input: 'ดิบ (Raw Natural Language Query / Business Problem Statement)',
-      output: 'Structured Intent Object with Core Objective Vector'
+      description: 'ระบุคำขอ เป้าหมาย ข้อจำกัด และระดับผลกระทบ แยกคำถามทั่วไปออกจากงานที่ต้องใช้กรอบการตัดสินใจ',
+      fsmGate: 'Request interpretation · Scope · Constraints · Impact',
+      input: 'User request and explicitly supplied context',
+      output: 'Interpreted intent, scope, constraints and ambiguity status'
     },
     {
       num: '02',
-      id: 'context-understanding',
-      nameEn: 'Context Understanding',
-      nameTh: 'การทำความเข้าใจบริบทและข้อจำกัด',
-      icon: '🌐',
-      description: 'วิเคราะห์บริบทแวดล้อม เงื่อนไขเฉพาะ กฎหมาย/ข้อบังคับอุตสาหกรรม กรอบเวลา งบประมาณ และระบุตัวแสดงหลัก (Stakeholder Boundaries)',
-      fsmGate: 'Environmental & Constraint Validation',
-      input: 'Intent Object + Context Data + Temporal/Legal Constraints',
-      output: 'Context Boundary Map with Explicit Constraints Matrix'
+      id: 'evidence-context',
+      nameEn: 'Evidence & Context',
+      nameTh: 'หลักฐานและบริบท',
+      icon: '🔍',
+      description: 'รวบรวมข้อมูลที่ผูกกับคำขอและแหล่งที่มา ใช้ lexical relevance filter เป็นด่านคัดกรองเบื้องต้น ไม่ใช่ semantic verification หรือการยืนยันความจริง',
+      fsmGate: 'Request-scoped provenance + lexical relevance filter; verification status remains explicit',
+      input: 'Current-turn attachments and explicitly requested document-library retrieval',
+      output: 'Admitted evidence candidates, source/locator, relevance result and verification status'
     },
     {
       num: '03',
-      id: 'purpose-scope',
-      nameEn: 'Purpose & Scope',
-      nameTh: 'การกำหนดวัตถุประสงค์และขอบเขต',
-      icon: '📐',
-      description: 'กำหนดขอบเขตของการวิเคราะห์ (In-Scope vs. Out-of-Scope) ป้องกันการขยายขอบเขตโดยไม่จำเป็น (Scope Creep) และกำหนดเกณฑ์ความสำเร็จ (Success Criteria)',
-      fsmGate: 'Scope Lock & Governance Perimeter Definition',
-      input: 'Context Boundary Map',
-      output: 'Locked Scope Definition with Strategic Bounds'
+      id: 'competing-hypotheses',
+      nameEn: 'Competing Hypotheses',
+      nameTh: 'สมมติฐานทางเลือก',
+      icon: '⚖️',
+      description: 'พิจารณาทางเลือก 2–3 ข้อเมื่อโจทย์มีคำอธิบายที่แข่งขันกันจริง หากไม่จำเป็นต้องเปรียบเทียบ ให้ระบุ NOT_REQUIRED; ไม่อ้าง Full ACH หรือ MECE',
+      fsmGate: 'Task relevance · Distinct alternatives · NOT_REQUIRED when inapplicable',
+      input: 'Admitted evidence candidates and interpreted question',
+      output: 'Task-relevant alternatives or explicit NOT_REQUIRED status'
     },
     {
       num: '04',
-      id: 'data-structuring',
-      nameEn: 'Data Structuring & LTM',
-      nameTh: 'การจัดโครงสร้างข้อมูลและการดึงความจำ',
-      icon: '🗄️',
-      description: 'จัดระเบียบข้อมูลนำเข้าเป็นคลังสารสนเทศที่มีโครงสร้าง ดึงข้อมูลหน่วยความจำระยะยาว (Long-Term Memory) ผ่าน Hard Relevance Gate เพื่อป้องกัน Memory Pollution',
-      fsmGate: 'Hard Relevance Filter (Cosine Threshold ≥ 0.72) & Deduplication',
-      input: 'Raw Documents, User Assertions, Relevant LTM Memory Bank',
-      output: 'Structured Knowledge Base & Epistemic Token Registry'
+      id: 'risk-options',
+      nameEn: 'Risk & Options',
+      nameTh: 'ความเสี่ยงและทางเลือก',
+      icon: '📊',
+      description: 'แสดงความเสี่ยง ช่องว่างข้อมูล ทางเลือก และข้อแลกเปลี่ยน โดยคง UNKNOWN สำหรับความน่าจะเป็นที่ไม่มีข้อมูลวัดรองรับ',
+      fsmGate: 'Risk disclosure · Options · Trade-offs · No unsupported probability',
+      input: 'Available evidence, alternatives and constraints',
+      output: 'Risk and decision-gap summary with conditional options'
     },
     {
       num: '05',
-      id: 'relationship-modeling',
-      nameEn: 'Relationship Modeling',
-      nameTh: 'แบบจำลองความสัมพันธ์เชิงตรรกะ',
-      icon: '🕸️',
-      description: 'สร้างกราฟ Directed Acyclic Graph (DAG) และแบบจำลองความสัมพันธ์เชิงเหตุผล (Causal & Dependency Modeling) ระหว่างตัวแปร ปัจจัยขับเคลื่อน และผลกระทบ',
-      fsmGate: 'Causal Directed Graph Consistency Check',
-      input: 'Structured Knowledge Base',
-      output: 'Causal Dependency Graph with Causal Links'
-    },
-    {
-      num: '06',
-      id: 'evidence-evaluation',
-      nameEn: 'Evidence Evaluation',
-      nameTh: 'ประเมินและจำแนกหลักฐานเชิงประจักษ์',
-      icon: '🔍',
-      description: 'ตรวจสอบความถูกต้องของหลักฐาน ถ่วงน้ำหนักความน่าเชื่อถือ และติดป้ายกำกับตาม Epistemic Taxonomy ([FACT], [INFERENCE], [HYPOTHESIS], [UNKNOWN], [EVIDENCE] ฯลฯ)',
-      fsmGate: 'Admiralty Reliability Scoring & Epistemic Classification Gate',
-      input: 'Causal Dependency Graph + Evidence Items',
-      output: 'Governed Evidence Set & Weighted Evidentiary Ledger'
-    },
-    {
-      num: '07',
-      id: 'hypothesis-formation',
-      nameEn: 'Hypothesis Formation (ACH)',
-      nameTh: 'สมมติฐานทางเลือกคู่ขนาน ACH',
-      icon: '⚖️',
-      description: 'สร้างชุดสมมติฐานทางเลือกคู่ขนาน (H1, H2, H3) จากหลักฐานที่ผ่านการประเมินแล้ว ตามระเบียบวิธี Analysis of Competing Hypotheses เพื่อป้องกัน Confirmation Bias',
-      fsmGate: 'Mutually Exclusive & Collectively Exhaustive (MECE) Hypothesis Gate',
-      input: 'Governed Evidence Set + Strategic Query',
-      output: 'ACH Multi-Hypothesis Set with Evidence Links'
-    },
-    {
-      num: '08',
-      id: 'risk-critique',
-      nameEn: 'Risk & Critique Analysis',
-      nameTh: 'วิเคราะห์ความเสี่ยงและจุดวิพากษ์',
-      icon: '🛡️',
-      description: 'จำลองการโจมตีเชิงตรรกะ (Red Team AI / Vulnerability Critique) ระบุจุดบอด (Blind Spots) ประเมินความเสี่ยงขาลง (Downside Risks) และสมมติฐานที่เปราะบาง',
-      fsmGate: 'Adversarial Stress-Test & Vulnerability Assessment',
-      input: 'Diagnostic Evidence Matrix + System Hypotheses',
-      output: 'Risk Matrix, Vulnerability Report & Worst-Case Scenario Tree'
-    },
-    {
-      num: '09',
-      id: 'strategic-options',
-      nameEn: 'Strategic Options',
-      nameTh: 'สังเคราะห์ทางเลือกเชิงยุทธศาสตร์',
-      icon: '📊',
-      description: 'เปรียบเทียบทางเลือกเชิงยุทธศาสตร์ วิเคราะห์ Trade-offs คำนวณ Calibrated Confidence Score แบบ Bayesian และประเมินความคุ้มค่า (Expected Value)',
-      fsmGate: 'Bayesian Confidence Formulation & Trade-off Optimization',
-      input: 'Risk Matrix + Validated Hypotheses',
-      output: 'Calibrated Strategic Options Portfolio with Confidence Bounds'
-    },
-    {
-      num: '10',
-      id: 'analysis-communication',
-      nameEn: 'Analysis Communication',
-      nameTh: 'การสื่อสารบทวิเคราะห์ผู้บริหาร',
-      icon: '📑',
-      description: 'สังเคราะห์บทวิเคราะห์เป็น Executive Decision Dossier สื่อสารชัดเจน กระชับ พร้อม Real-time Epistemic Transparency Stream และ Actionable Next Steps',
-      fsmGate: 'Executive Readability & Structured Taxonomy Rendering Gate',
-      input: 'Strategic Options Portfolio + Measured/Unknown Confidence State',
-      output: 'Executive Dossier & Multi-Perspective Strategic Brief'
-    },
-    {
-      num: '11',
-      id: 'review-verification',
-      nameEn: 'Review & Verification',
-      nameTh: 'การทบทวนและตรวจสอบความสอดคล้อง',
-      icon: '✅',
-      description: 'ทบทวนกระบวนการคิดทั้งหมด (Meta-Reflection) ระบุข้ออ้างที่ยังไม่มีหลักฐาน สถานะความไม่แน่นอน และตรวจสอบความสอดคล้องกับกฎกำกับดูแลภายในที่ออกแบบอ้างอิงหลักการ ISO/IEC 42001 และ NIST AI RMF',
-      fsmGate: 'Governance Review & Unsupported-Claim Audit',
-      input: 'Complete Reasoning Trace & Generated Output',
-      output: 'Governed Output + Canonical Runtime Trace + Integrity Metadata'
-    },
-    {
-      num: '12',
-      id: 'continuous-improvement',
-      nameEn: 'Continuous Improvement & Human Agency',
-      nameTh: 'ปรับปรุงอย่างต่อเนื่องและเคารพ Human Agency',
+      id: 'human-boundary',
+      nameEn: 'Human Boundary',
+      nameTh: 'ขอบเขตอำนาจมนุษย์',
       icon: '🔥',
-      description: 'บันทึกบทเรียนจากรอบการวิเคราะห์และยืนยันขอบเขต Human Agency โดยไม่อ้างว่า stage นี้เป็นการอนุมัติจริง; งานที่ policy กำหนดให้อนุมัติจะเข้าสู่ governance approval workflow แยกต่างหาก',
-      fsmGate: 'Human Agency Boundary (advisory runtime; approval enforced separately by governance workflow)',
-      input: 'Validated Analysis + Governance State',
-      output: 'Learning State + Human Agency Boundary Metadata'
+      description: 'นำเสนอคำแนะนำพร้อมข้อจำกัด โดยไม่เปลี่ยนคำแนะนำเป็นการอนุมัติ งานที่ policy กำหนดต้องผ่านผู้มีอำนาจอนุมัติแยกต่างหาก',
+      fsmGate: 'Human decision authority · Explicit approval state · No autonomous approval',
+      input: 'Analysis, unresolved uncertainty and applicable governance policy',
+      output: 'Advisory result, human decision owner and approval state when required'
     }
   ];
 
-  const citationText = `PUNN. (2026). PUNN Predictive Cognitive Architecture (PCA v3.0): 12-Stage Epistemic Reasoning, Calibrated Confidence, and Enterprise AI Decision Governance Specification. FIRE KEEPER Project. https://firekeeper.site/punn-pca`;
+  const citationText = `PUNN. (2026). PUNN Predictive Cognitive Architecture (PCA): v1.0 Target Operating Model and Capability Boundaries. FIRE KEEPER Project. https://firekeeper.site/punn-pca`;
 
   const handleCopyCitation = () => {
     navigator.clipboard.writeText(citationText);
@@ -211,7 +134,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/30">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Canonical Standard v3.0
+              v1.0 Target Operating Model
             </span>
           </div>
         </div>
@@ -228,11 +151,12 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
           </div>
 
           <div className="space-y-3">
+            <p className="text-xs font-bold tracking-wider text-amber-500">WORKING AI GOVERNANCE MVP · NOT A PROVEN ENTERPRISE PLATFORM</p>
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight font-sans leading-tight">
               PUNN Predictive Cognitive Architecture (PCA)
             </h1>
             <p className="text-lg sm:text-xl font-medium text-[#FF8A00]">
-              The 12-Stage Epistemic Reasoning &amp; Decision Governance Architecture
+              Five-Stage Operating Model · v1.0 target scope
             </p>
           </div>
 
@@ -246,13 +170,13 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
             </h2>
             <div className="space-y-3">
               <p className="text-base sm:text-lg leading-relaxed font-medium">
-                <strong>PUNN Predictive Cognitive Architecture (PCA)</strong> is an enterprise-grade cognitive reasoning and decision intelligence framework developed by <strong>PUNN</strong>. It operates as the underlying architecture powering the <strong>FIRE KEEPER</strong> platform, establishing a structured finite state machine for multi-source context understanding, diagnostic evidence evaluation, Bayesian confidence calibration, adversarial risk analysis, and auditable cryptographic verification under human sovereignty.
+                <strong>PUNN Predictive Cognitive Architecture (PCA)</strong> is the reasoning and governance framework developed by <strong>PUNN</strong> for structuring AI-assisted analysis. The v1.0 target operating model groups work into five responsibilities: intent and scope, evidence and context, task-relevant alternatives, risk and options, and the human decision boundary. The model does not claim that every responsibility is independently runtime-verified.
               </p>
               <div className={`p-4 rounded-lg border text-sm sm:text-base leading-relaxed space-y-2 ${
                 isLight ? 'bg-amber-50/60 border-amber-200 text-slate-800' : 'bg-amber-500/10 border-amber-500/30 text-slate-100'
               }`}>
                 <p className={`font-medium ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                  <strong className="text-[#FF8A00]">FIRE KEEPER</strong> คือแพลตฟอร์มปัญญาการตัดสินใจสำหรับผู้บริหารระดับองค์กรและธรรมาภิบาล AI ซึ่งออกแบบมาเพื่อช่วยองค์กรวิเคราะห์ข้อมูลที่ซับซ้อน ประเมินความเสี่ยง และสนับสนุนการตัดสินใจที่มีความมั่นใจสูง
+                  <strong className="text-[#FF8A00]">FIRE KEEPER</strong> คือพื้นที่ทำงานด้าน AI Governance และ Decision Intelligence สำหรับช่วยจัดโครงสร้างข้ออ้าง หลักฐาน ความไม่แน่นอน และทางเลือก โดยมนุษย์เป็นผู้ตรวจทานและตัดสินใจ
                 </p>
                 <p className={`text-xs sm:text-sm pt-2 border-t ${
                   isLight ? 'border-amber-200 text-slate-700' : 'border-amber-500/20 text-slate-200'
@@ -344,10 +268,10 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
           <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
             <h2 className="text-2xl font-bold font-sans flex items-center gap-2.5">
               <Layers className="w-6 h-6 text-[#FF8A00]" />
-              The 12 Canonical Stages of PCA (v3.0 Pipeline)
+              Five Responsibilities in the v1.0 Operating Model
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              โครงสร้างกระบวนการคิด 12 สถานะต่อเนื่องแบบ White-Box พร้อมเกณฑ์ตรวจสอบเชิงญาณวิทยาในทุกจุด
+              กรอบเป้าหมาย 5 ด้านสำหรับจัดระเบียบการทำงาน ไม่ใช่คำรับรองว่าทุก stage ผ่านการพิสูจน์อิสระใน runtime แล้ว
             </p>
           </div>
 
@@ -402,17 +326,17 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
           <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
             <h2 className="text-2xl font-bold font-sans flex items-center gap-2.5">
               <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-              Epistemic Evidence &amp; Information Taxonomy Standard (16 Tags / 4 Pillars)
+              Active v1.0 Epistemic Tags (6 Labels)
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              ระบบจำแนกสถานะของสารสนเทศ 16 หมวดหมู่ ภายใต้ 4 เสาหลักทางญาณวิทยาเพื่อขจัดภาพหลอนและเคารพ Human Agency
+              v1.0 ใช้ป้ายกำกับหลัก 6 รายการ ส่วน tag รุ่นเก่ายังคงรองรับเพื่ออ่านข้อมูลเดิม แต่ไม่ใช่ vocabulary ที่ใช้สื่อสารความสามารถปัจจุบัน
             </p>
           </div>
 
           <div className="space-y-8">
             {(Object.keys(TAXONOMY_PILLARS) as TaxonomyPillar[]).map((pillarKey) => {
               const pillar = TAXONOMY_PILLARS[pillarKey];
-              const items = INFORMATION_TAXONOMY_LIST.filter((t) => t.pillar === pillarKey);
+              const items = INFORMATION_TAXONOMY_LIST.filter((t) => t.pillar === pillarKey && PRIMARY_TAXONOMY_TAGS.some((tag) => t.label === `[${tag}]`));
 
               return (
                 <div key={pillarKey} className="space-y-3.5">
