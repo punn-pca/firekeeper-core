@@ -13,6 +13,7 @@ import { calculateExactBayesianPosterior, BayesianProof } from './bayesianEngine
 import { buildClaimEvidenceMatrix, ClaimEvidenceMatrixResult } from './claimEvidenceMatrix';
 import { formatModelTag } from './modelUtils';
 import { validateFormalArgument, LogicalValidationResult } from './logicalValidation';
+import { buildStageAttestation } from './stageAttestation';
 
 /**
  * Deterministic standard RFC 6234 SHA-256 implementation using CryptoJS.
@@ -821,29 +822,59 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   ];
 
   const steps: ExecutionStepRecord[] = stepConfigs.map((cfg) => {
-    // Check if real trace item exists
+    // A step is considered executed only when the backend runtime emitted a matching trace event.
     const matchingTrace = findTrace(cfg.stage_key, cfg.step_number);
-    let stepStartMs = startMs + Math.round(totalDurationMs * cfg.timeFractionStart);
-    let stepEndMs = startMs + Math.round(totalDurationMs * cfg.timeFractionEnd);
+    const hasMeasuredTiming = Boolean(
+      matchingTrace &&
+      typeof matchingTrace.start_time_ms === 'number' &&
+      Number.isFinite(matchingTrace.start_time_ms) &&
+      typeof matchingTrace.end_time_ms === 'number' &&
+      Number.isFinite(matchingTrace.end_time_ms) &&
+      matchingTrace.end_time_ms >= matchingTrace.start_time_ms
+    );
+    const stepStartIso = hasMeasuredTiming ? new Date(matchingTrace.start_time_ms).toISOString() : null;
+    const stepEndIso = hasMeasuredTiming ? new Date(matchingTrace.end_time_ms).toISOString() : null;
+    const duration_ms = hasMeasuredTiming
+      ? (typeof matchingTrace.duration_ms === 'number'
+          ? matchingTrace.duration_ms
+          : matchingTrace.end_time_ms - matchingTrace.start_time_ms)
+      : null;
+    const runtimeOutput = matchingTrace?.output && typeof matchingTrace.output === 'object'
+      ? matchingTrace.output
+      : {};
+    const runtimeOutputHash = matchingTrace ? sha256(JSON.stringify(runtimeOutput)) : undefined;
 
-    if (matchingTrace && typeof matchingTrace.start_time_ms === 'number' && typeof matchingTrace.end_time_ms === 'number') {
-      stepStartMs = matchingTrace.start_time_ms;
-      stepEndMs = matchingTrace.end_time_ms;
-    }
+    const inPayload = matchingTrace
+      ? {
+          ...cfg.inputPayloadGen(),
+          runtime_event_recorded: true,
+          runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
+          runtime_execution_type: matchingTrace.executionType || 'NOT_REPORTED',
+        }
+      : {
+          runtime_event_recorded: false,
+          assessment_status: 'NOT_ASSESSED',
+          reason: 'No matching backend runtime event was recorded for this step.',
+        };
+    const outPayload = matchingTrace
+      ? {
+          ...cfg.outputPayloadGen(),
+          runtime_event_recorded: true,
+          runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
+          runtime_output_sha256: runtimeOutputHash,
+          runtime_output_keys: Object.keys(runtimeOutput).sort(),
+        }
+      : {
+          runtime_event_recorded: false,
+          status: 'NOT_ASSESSED',
+          reason: 'No matching backend runtime event was recorded; generated summaries are not presented as executed output.',
+        };
 
-    stepStartMs = Math.max(startMs, Math.min(completedMs, stepStartMs));
-    stepEndMs = Math.max(stepStartMs, Math.min(completedMs, stepEndMs));
-    const duration_ms = Math.max(0, stepEndMs - stepStartMs);
-    const stepStartIso = new Date(stepStartMs).toISOString();
-    const stepEndIso = new Date(stepEndMs).toISOString();
-
-    const inPayload = cfg.inputPayloadGen();
-    const outPayload = cfg.outputPayloadGen();
-
-    // Cryptographic hash of this event = sha256(prevHash + event_id + started_at + JSON.stringify(outPayload))
-    const currentEventHash = sha256(`${prevHash}|${cfg.event_id}|${stepStartIso}|${JSON.stringify(outPayload)}`);
+    // Hash the event record in both cases. NOT_MEASURED is explicit and is not a fabricated timestamp.
+    const hashStartMarker = stepStartIso || 'NOT_MEASURED';
+    const currentEventHash = sha256(`${prevHash}|${cfg.event_id}|${hashStartMarker}|${JSON.stringify(outPayload)}`);
     const thisPrevHash = prevHash;
-    prevHash = currentEventHash; // chain forward
+    prevHash = currentEventHash;
 
     return {
       event_id: cfg.event_id,
@@ -851,24 +882,41 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: cfg.stage_key,
       stage_label_th: cfg.stage_label_th,
       stage_label_en: cfg.stage_label_en,
-      status_badge: cfg.status_badge,
+      status_badge: matchingTrace ? cfg.status_badge : 'NOT_ASSESSED',
       started_at: stepStartIso,
       completed_at: stepEndIso,
       duration_ms,
       input_ref: cfg.input_ref,
       output_ref: cfg.output_ref,
-      evidence_refs: cfg.evidence_refs,
+      evidence_refs: matchingTrace ? cfg.evidence_refs : [],
       rule_refs: cfg.rule_refs,
       model_ref: cfg.model_ref,
       schema_version: 'PUNN-PCA-v3.0',
       event_hash: currentEventHash,
       previous_event_hash: thisPrevHash,
-      summary: cfg.summaryGen(),
-      status: 'COMPLETED',
-      execution_type: cfg.execution_type,
+      summary: matchingTrace
+        ? cfg.summaryGen()
+        : 'No matching backend runtime event was recorded for this step; status is NOT_ASSESSED.',
+      status: matchingTrace
+        ? (runtimeOutput && typeof runtimeOutput === 'object' && 'error' in runtimeOutput ? 'WARNING' : 'COMPLETED')
+        : 'SKIPPED',
+      execution_type: matchingTrace
+        ? (matchingTrace.executionType || cfg.execution_type)
+        : undefined,
       input_payload: inPayload,
       output_payload: outPayload,
-      data: cfg.dataGen(),
+      data: matchingTrace
+        ? {
+            ...cfg.dataGen(),
+            runtime_event_recorded: true,
+            runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
+            runtime_output_sha256: runtimeOutputHash,
+          }
+        : {
+            title: 'Stage Not Attested',
+            details: 'No matching backend runtime event was recorded. This trace does not attest that the operation ran.',
+            runtime_event_recorded: false,
+          },
     };
   });
 
@@ -877,7 +925,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const outputHash = sha256(assistantOutput || 'EMPTY_OUTPUT');
   const allHashesConcatenated = steps.map(s => s.event_hash).join('');
   const merkleRootHash = sha256(allHashesConcatenated);
-  const canonicalHash = sha256(`${executionId}|${inputHash}|${outputHash}|${merkleRootHash}|${completedIso}`);
+  const stageAttestation = buildStageAttestation(traceArr, {
+    hypothesesRequired: requestedMinHypotheses > 0 || hypothesesNodes.length > 0,
+  });
+  const stageAttestationHash = sha256(JSON.stringify(stageAttestation));
+  const canonicalHash = sha256(`${executionId}|${inputHash}|${outputHash}|${merkleRootHash}|${completedIso}|${stageAttestationHash}`);
 
   // ── 5.1 CLAIM-EVIDENCE MATRIX & BAYESIAN PROOF COMPUTATION ────────────────
   const rawClaims = (pcaState as any)?.fact_claims || (pcaState as any)?.claim_registry || [];
@@ -996,6 +1048,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     governance_status: 'ENFORCED',
     human_agency_level: 'Advisory boundary: no autonomous approval authority',
     steps,
+    stage_attestation: stageAttestation,
     evidence_lineage: evidenceLineage,
     decision_lineage: decisionLineage,
     version_manifest: versionManifest,
