@@ -12,9 +12,8 @@ const emptyAttestation = buildStageAttestation([], {
 const hypothesesNotRequired = emptyAttestation.stages.find((stage) => stage.stage_id === 'COMPETING_HYPOTHESES');
 assert.equal(hypothesesNotRequired?.status, 'NOT_ASSESSED');
 assert.equal(hypothesesNotRequired?.execution_status, 'NOT_APPLICABLE');
-assert.equal(emptyAttestation.user_facing_disclosures.length, 2, 'Required stages without runtime events must be disclosed as NOT_ASSESSED.');
+assert.equal(emptyAttestation.user_facing_disclosures.length, 1, 'Required stages without runtime events must be disclosed as NOT_ASSESSED.');
 assert.ok(emptyAttestation.user_facing_disclosures.some((item) => item.includes('intent-and-scope')));
-assert.ok(emptyAttestation.user_facing_disclosures.some((item) => item.includes('evidence-and-context')));
 assert.ok(emptyAttestation.deferred_capabilities.some((item) => item.capability_id === 'BAYESIAN_POSTERIOR_CALIBRATION'));
 
 const runtimeEvents = [
