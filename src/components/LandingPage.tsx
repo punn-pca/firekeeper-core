@@ -24,25 +24,25 @@ const capabilities = [
     icon: Layers3,
     title: 'จัดระเบียบเหตุผลให้ตรวจทานได้',
     text: 'แยกข้อเท็จจริง ข้ออ้างจากแหล่งข้อมูล การตีความ สมมติฐาน ความเสี่ยง และคำแนะนำออกจากกัน แทนการรวมทุกอย่างเป็นคำตอบก้อนเดียว',
-    detail: 'Fact · Source claim · Inference · Hypothesis · Recommendation',
+    detail: '[FACT] · [USER_CLAIM] · [UNKNOWN] · [INFERENCE] · [RISK] · [TRADE_OFF]',
   },
   {
     icon: FileSearch,
     title: 'เชื่อมข้อสรุปกับหลักฐาน',
-    text: 'ดูว่า claim ใดมีข้อมูลรองรับ มาจากแหล่งใด และมีหลักฐานที่ขัดแย้งหรือยังไม่ได้ตรวจสอบตรงไหน',
-    detail: 'Evidence lineage · Claim-evidence review',
+    text: 'ดูที่มาและตำแหน่งของข้อมูล พร้อมผลคัดกรองความเกี่ยวข้องเบื้องต้น การผ่านตัวกรองไม่ได้ยืนยันว่าข้อมูลเป็นจริงหรือสนับสนุนข้ออ้าง',
+    detail: 'Source / locator · Lexical relevance gate · Verification status',
   },
   {
     icon: Network,
     title: 'เปรียบเทียบสมมติฐานและทางเลือก',
-    text: 'สำรวจคำอธิบายที่แข่งขันกัน ข้อดีข้อเสีย และเงื่อนไขที่ทำให้ข้อเสนอเปลี่ยน โดยปรับความลึกตามโจทย์',
-    detail: 'Alternative hypotheses · Trade-offs · Risk critique',
+    text: 'ช่วยสำรวจทางเลือกเมื่อโจทย์มีคำอธิบายแข่งขันกันจริง โดยไม่อ้างว่าเป็น Full ACH หรือการวิเคราะห์สมมติฐานที่ผ่านการพิสูจน์ทุกครั้ง',
+    detail: 'Task-dependent alternatives · Trade-offs · Risk / unknowns',
   },
   {
     icon: Globe2,
     title: 'ใช้บริบทจากไฟล์และเว็บ',
-    text: 'แนบ PDF, เอกสาร, ตาราง, ไฟล์ข้อความ, โค้ด หรือภาพประกอบ และเปิดค้นเว็บเมื่อ workflow กับ deployment รองรับ',
-    detail: 'Documents · Spreadsheets · Code · Images · Web search',
+    text: 'ใช้ไฟล์ที่แนบในคำขอปัจจุบันได้ ส่วนการค้นคลังเอกสารเดิมต้องร้องขออย่างชัดเจน และการค้นเว็บขึ้นอยู่กับ workflow กับ deployment',
+    detail: 'Request-scoped attachments · Explicit library retrieval · Configured web search',
   },
   {
     icon: Sparkles,
@@ -65,8 +65,8 @@ const capabilities = [
   {
     icon: Activity,
     title: 'เก็บร่องรอยและส่งออกรายงาน',
-    text: 'Decision Record และ audit trace ช่วยให้ย้อนดูบริบท หลักฐาน ความเสี่ยง และข้อมูลกำกับการวิเคราะห์ พร้อมส่งออกรายงานตามสิทธิ์แพ็กเกจ',
-    detail: 'Decision records · Audit trace · Report export',
+    text: 'Decision Record และ audit trace เก็บข้อมูลกำกับและ hash สำหรับตรวจการเปลี่ยนแปลงของข้อมูลที่บันทึก แต่ hash ไม่ได้พิสูจน์ว่ากระบวนการทำงานครบหรือคำตอบถูกต้อง',
+    detail: 'Decision records · Per-event integrity hashes · Export by entitlement',
   },
 ];
 
@@ -81,7 +81,7 @@ const workflow = [
     number: '02',
     icon: Scale,
     title: 'ตรวจหลักฐานและทางเลือก',
-    text: 'PUNN PCA ช่วยจัดโครงสร้างข้ออ้าง สมมติฐาน ความเสี่ยง และช่องว่างข้อมูลตามความซับซ้อนของโจทย์',
+    text: 'ระบบช่วยจัดข้ออ้างและหลักฐานที่ผ่านตัวกรองเบื้องต้น แสดงสิ่งที่ยังไม่รู้ และเปรียบเทียบทางเลือกเมื่อเหมาะกับโจทย์',
   },
   {
     number: '03',
@@ -107,7 +107,7 @@ const planAudience: Record<PlanId, string> = {
 };
 
 const planFeatures: Record<PlanId, string[]> = {
-  free: ['20 การวิเคราะห์ต่อวัน', 'DeepSeek และการตรวจ Fact / Hypothesis / Risk', 'Audit Log และประวัติ 7 วัน'],
+  free: ['20 การวิเคราะห์ต่อวัน', 'ป้ายกำกับข้อมูล 6 ประเภทตามขอบเขต v1.0', 'Audit Log และประวัติตามสิทธิ์แพ็กเกจ'],
   byok: ['490 บาท/เดือน · รองรับ BYOK และหลาย provider', 'Governance trace และ export พื้นฐาน', 'ประวัติ 30 วัน · ค่าโมเดลภายนอกคิดโดย provider'],
   professional: ['990 บาท/เดือน · ใช้งานตาม Fair Use', 'ประวัติระยะยาว 365 วัน', 'ส่งออก PDF / HTML / JSON และ Decision Report'],
   team: ['4,900 บาท/เดือน · สูงสุด 5 คน', 'Shared Workspace, roles และ approval workflow', 'Audit Log 90 วัน'],
@@ -163,7 +163,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button type="button" onClick={onEnter} className="fk-primary inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-6 py-3.5 font-bold">เริ่มใช้งานฟรี · 20 ครั้ง/วัน <ArrowRight className="h-4 w-4" /></button>
             <a href="#decision-record" className="fk-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-5 py-3.5 font-medium">ดูตัวอย่างผลวิเคราะห์ <ArrowUpRight className="h-4 w-4" /></a>
           </div>
-          <p className={`mt-4 text-xs ${muted}`}>เข้าสู่พื้นที่วิเคราะห์ได้ทันที · เข้าสู่ระบบก่อนส่งคำถาม</p>
+          <p className={`mt-4 text-xs ${muted}`}>Working AI Governance MVP · ผลลัพธ์ต้องผ่านการตรวจทานของผู้ใช้</p>
           <div className={`mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm ${muted}`}>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />ผูกข้อสรุปกับหลักฐาน</span>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />เปิดเผยความไม่แน่นอน</span>
@@ -175,11 +175,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      <section className="mx-auto max-w-7xl px-5 pb-4 lg:px-8">
+        <div className={`rounded-2xl border p-5 ${isLight ? 'border-amber-200 bg-amber-50 text-slate-800' : 'border-amber-500/25 bg-amber-500/[.06] text-slate-200'}`}>
+          <div className="text-xs font-bold tracking-[.2em] text-orange-500">CURRENT PRODUCT STATUS</div>
+          <p className="mt-2 text-sm font-semibold">Working AI Governance MVP — ยังไม่ใช่ Proven Enterprise AI Governance Platform</p>
+          <p className="mt-2 text-sm leading-6">ตัวกรองหลักฐานปัจจุบันเป็น lexical relevance filter ไม่ใช่ semantic verification; trace hash ยืนยันความคงสภาพของข้อมูลที่บันทึก ไม่ได้ยืนยันความถูกต้องของคำตอบหรือการทำงานครบทุก stage</p>
+          <p className={`mt-2 text-xs leading-5 ${muted}`}>Bayesian calibration, Full ACH / MECE, Admiralty A–F และ full relationship DAG ยังไม่ใช่ความสามารถที่ประกาศว่า verified ใน v1.0</p>
+        </div>
+      </section>
+
       <section id="how-it-works" className="mx-auto max-w-7xl px-5 py-16 lg:px-8 lg:py-24">
         <div className="fk-eyebrow text-xs font-bold tracking-[.2em]">01 / HOW FIREKEEPER WORKS</div>
         <div className="mt-5 grid gap-5 md:grid-cols-[.8fr_1.2fr] md:items-end">
           <h2 className="max-w-3xl text-3xl font-semibold leading-snug sm:text-5xl">จากโจทย์ซับซ้อน<br /><span className={muted}>สู่เหตุผลที่ตรวจทานได้</span></h2>
-          <p className={`max-w-2xl leading-7 ${muted}`}>FIREKEEPER ใช้ PUNN Predictive Cognitive Architecture (PCA) เพื่อจัดกระบวนการวิเคราะห์และกำกับคุณภาพของข้อเสนอ ไม่ได้อ้างว่าเปิดเผยความคิดภายในของโมเดลหรือรับประกันว่าคำตอบถูกต้อง</p>
+          <p className={`max-w-2xl leading-7 ${muted}`}>กรอบ v1.0 จัดงานเป็น 5 ความรับผิดชอบ: Intent & Scope, Evidence & Context, Competing Hypotheses, Risk & Options และ Human Boundary ทั้งนี้เป็น operating model เป้าหมาย ไม่ใช่การรับรองว่าทุก stage ผ่านการพิสูจน์อิสระแล้ว</p>
         </div>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {workflow.map(({ number, icon: Icon, title, text }, index) => (
