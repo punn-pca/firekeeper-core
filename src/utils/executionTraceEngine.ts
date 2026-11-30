@@ -938,6 +938,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     evidenceRequired: stageAttestationContext.evidence_required,
     riskOptionsRequired: stageAttestationContext.risk_options_required,
     humanBoundaryRequired: stageAttestationContext.human_boundary_required,
+    evidenceAssessmentMetadata,
   });
   const stageAttestationHash = sha256(JSON.stringify(stageAttestation));
   const canonicalHash = sha256(`${executionId}|${inputHash}|${outputHash}|${merkleRootHash}|${completedIso}|${stageAttestationHash}`);
