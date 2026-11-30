@@ -3195,6 +3195,8 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         );
         state.decision = 'เสนอแนะทางเลือกเชิงวิเคราะห์ ปฏิเสธการสรุปเด็ดขาดเพื่อคุ้มครอง Human Agency';
         state.confidence = calibratedConfidenceObj.label;
+        (state as any).evidence_availability = calibratedConfidenceObj.evidenceAvailability;
+        (state as any).evidence_verification_state = calibratedConfidenceObj.verificationState || calibratedConfidenceObj.verificationStatus || 'UNVERIFIED';
         return {
           confidence_calibration: calibratedConfidenceObj,
           policies: policyOutput,
