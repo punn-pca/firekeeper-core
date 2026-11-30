@@ -532,9 +532,9 @@ export interface ExecutionIntegrityReport {
   integrity_notes: string[];
   tamper_detected: boolean;
   warnings: string[];
-  process_integrity?: 'VERIFIED' | 'FAILED';
+  process_integrity?: 'VERIFIED' | 'FAILED' | 'NOT_ASSESSED';
   chain_integrity?: 'VALID' | 'BROKEN';
-  epistemic_validity?: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTED';
+  epistemic_validity?: 'VERIFIED' | 'PARTIAL' | 'UNVERIFIED' | 'CONFLICTED';
   answer_correctness?: 'ESTABLISHED' | 'NOT_ESTABLISHED';
 }
 
