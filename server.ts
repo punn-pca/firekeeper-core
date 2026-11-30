@@ -2760,6 +2760,19 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           : 'RETRIEVED';
         const assessment = assessEvidenceRelevance(rawEv.content, state.user_input, intent, sourceScope);
         const { relevance, reason: relReason } = assessment;
+        const isOfficialPublication = rawEv.sourceType === 'OFFICIAL_PUBLICATION';
+        const sourceIntegrityHash = isOfficialPublication ? String(rawEv.content_hash || '') : '';
+        if (isOfficialPublication && (!/^[a-f0-9]{64}$/i.test(sourceIntegrityHash) || sha256(rawEv.content) !== sourceIntegrityHash)) {
+          rejectedEvidence.push({
+            id: String(rawEv.id || 'unknown'),
+            source: String(rawEv.source || 'UNTRACEABLE'),
+            locator: String(rawEv.locator || rawEv.documentId || ''),
+            reason: 'Official publication source integrity hash is missing or does not match the retrieved content.',
+            matched_terms: assessment.matched_terms,
+            query_terms: assessment.query_terms,
+          });
+          return false;
+        }
         const cHash = computeCanonicalHash(rawEv.content);
         
         const canonicalSourceUrl = typeof rawEv.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(rawEv.sourceUrl.trim());
@@ -2783,7 +2796,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           ...rawEv,
           evidence_id: rawEv.id || `ev-${crypto.randomUUID()}`,
           content_snippet: rawEv.content.slice(0, 280),
-          content_hash: cHash,
+          content_hash: sourceIntegrityHash || cHash,
+          canonical_content_hash: cHash,
+          source_integrity_hash: sourceIntegrityHash || undefined,
+          source_integrity_status: isOfficialPublication ? 'MATCH' : 'NOT_SUPPLIED',
           relevance,
           retrieval_reason: retrievalReason,
           relevance_logic: relReason,
@@ -2953,6 +2969,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           citationQuote: chunk.content.slice(0, 150),
           locator: chunk.section,
           sourceType: 'OFFICIAL_PUBLICATION',
+          content_hash: chunk.hash,
           evidence_status: 'UNVERIFIED',
         }, 'Official Firekeeper Publication retrieval.');
         if (admitted) sources.push({
