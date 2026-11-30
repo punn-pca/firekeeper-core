@@ -205,6 +205,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const verifiedEvidenceCount = evidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
   const hasVerifiedEvidence = verifiedEvidenceCount > 0;
   const probabilityAnalysisRequested =
+    Boolean((pcaState as any)?.stage_attestation_context?.probability_analysis_required) ||
     hypothesisRequestedByUser ||
     Number((pcaState as any)?.requestedMinHypotheses ?? (pcaState as any)?.requested_hypotheses ?? 0) > 0;
   const canonicalBayesianVerdict = probabilityAnalysisRequested ? 'NOT_IMPLEMENTED' : 'NOT_APPLICABLE';
