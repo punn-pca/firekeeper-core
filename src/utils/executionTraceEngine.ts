@@ -1034,6 +1034,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       evidence_sources_count: actualEvidenceLineage.length,
       verified_evidence_count: verifiedItems,
       empirical_verification_status: verifiedItems > 0 ? 'PARTIAL_OR_VERIFIED' : 'NOT_VERIFIED',
+      evidence_acquisition_status: (pcaState as any)?.evidence_availability || 'NOT_RECORDED',
+      evidence_verification_state: (pcaState as any)?.evidence_verification_state || 'NOT_RECORDED',
       bayesian_status: hypothesesNodes.length === 0 ? 'NOT_APPLICABLE' : (topH && typeof topH.likelihood === 'number' ? 'COMPUTED' : 'INCONCLUSIVE'),
     },
   };
