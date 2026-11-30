@@ -360,6 +360,7 @@ import { auditAndEnforcePunnPersona } from './src/server/services/punnPersonaGov
 import { enforcePreOutputQuality, validateThaiArticlePurity, validateArticleTaxonomy } from './src/server/services/preOutputQualityGate';
 import { resolveContextualSearchAsync, ContextualSearchResolution } from './src/server/services/contextualSearchResolver';
 import { buildRealDecisionExecutionTrace } from './src/utils/executionTraceEngine';
+import { buildCanonicalReasoningObject } from './src/utils/canonicalReasoning';
 import {
   ARGUMENT_EXTRACTION_SYSTEM_PROMPT,
   parseNaturalLanguageArgument,
@@ -3778,16 +3779,6 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       return;
     }
 
-    // Keep the typing effect bounded for long, fully governed responses.
-    const chunkSize = Math.max(25, Math.ceil(finalResponse.length / 40));
-    for (let i = 0; i < finalResponse.length; i += chunkSize) {
-      if (requestAbortController.signal.aborted) break;
-      if (isClientDisconnected || res.writableEnded) break;
-      const textSlice = finalResponse.slice(i, i + chunkSize);
-      sendSSE('token', { token: textSlice });
-      await new Promise((r) => setTimeout(r, 3));
-    }
-
     const stage10EndMs = Date.now();
     state.response = generatedText;
     state.llm_model = model;
@@ -3866,6 +3857,16 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       premiseTruth: argumentExtraction.premises.map(() => 'UNKNOWN'),
     } : undefined;
     (state as any).logical_validation = logicalValidation;
+    // One canonical object now binds the exact answer to the runtime hypotheses,
+    // evidence lineage, and logical extraction consumed by Stage 11 and Trace.
+    const canonicalReasoning = buildCanonicalReasoningObject({
+      hypotheses: hypotheses_v2,
+      evidence: evidence_explorer,
+      answer: generatedText,
+      logicalExtraction: argumentExtraction,
+      logicalValidation,
+    });
+    (state as any).canonical_reasoning = canonicalReasoning;
     state.audit_trail_flow.push({
       step: 'NATURAL_LANGUAGE_ARGUMENT_EXTRACTION',
       description: `Natural-language argument extraction: ${argumentExtraction.status}; logical validity: ${logicalValidation.validity}`,
@@ -3895,6 +3896,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
     await runStage(state, 'REVIEW_VERIFICATION', 11, 'การทบทวนและตรวจสอบความสอดคล้อง', startMs, () => {
       const reviewStatus =
         publicationBlocked ? 'BLOCKED' :
+        canonicalReasoning.answer_alignment_status === 'MISMATCH' ? 'REVIEW_REQUIRED' :
         p0Quality.report.publicationStatus === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' :
         govReport.decisionState === 'REVISE' || !runtimeValidation.isValid || originalModelResponse !== finalResponse ? 'REPAIRED' :
         'PASS';
@@ -3903,8 +3905,9 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         `Governance: ${govReport.decisionState}`,
         `P0 quality: ${p0Quality.report.publicationStatus}`,
         `Runtime validation: ${runtimeValidation.isValid ? 'PASS' : 'REPAIRED'}`,
+        `Canonical answer/hypothesis alignment: ${canonicalReasoning.answer_alignment_status}`,
       ];
-      return { reflection: state.reflection, review_status: reviewStatus };
+      return { reflection: state.reflection, review_status: reviewStatus, canonical_reasoning: canonicalReasoning };
     });
 
     // Turn-level approval is adaptive: an account policy can require approval for
@@ -3924,6 +3927,15 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       ];
       return { learning: state.learning, agency_checks: state.agency_checks, approval_status: approvalStatus };
     });
+
+    // Stage 11 verification now completes before any answer tokens are published.
+    // A mismatch remains visible as REVIEW_REQUIRED and is never labelled verified.
+    const chunkSize = Math.max(25, Math.ceil(finalResponse.length / 40));
+    for (let i = 0; i < finalResponse.length; i += chunkSize) {
+      if (requestAbortController.signal.aborted || isClientDisconnected || res.writableEnded) break;
+      sendSSE('token', { token: finalResponse.slice(i, i + chunkSize) });
+      await new Promise((r) => setTimeout(r, 3));
+    }
 
     const endMs = Date.now();
     state.end_time = new Date().toISOString();
