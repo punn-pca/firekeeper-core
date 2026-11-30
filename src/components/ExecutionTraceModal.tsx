@@ -577,6 +577,20 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       ))}
                     </div>
 
+                    {(stageAttestation?.deferred_capabilities?.length || 0) > 0 && (
+                      <div className={`rounded-xl border p-4 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950 border-slate-800'}`}>
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Deferred capabilities</h4>
+                        <div className="mt-3 space-y-2">
+                          {stageAttestation.deferred_capabilities.map((capability) => (
+                            <div key={capability.capability_id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-1 text-xs">
+                              <span className="font-mono font-semibold">{capability.capability_id}</span>
+                              <span className="text-slate-500 sm:text-right">{capability.status} — {capability.reason}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {stageAttestation?.limitations?.map((item, index) => (
                       <p key={index} className="text-[10px] leading-4 text-slate-500">{item}</p>
                     ))}
