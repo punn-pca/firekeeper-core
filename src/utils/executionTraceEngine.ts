@@ -600,10 +600,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         posterior_score: hypothesesNodes.length > 0 && hasVerifiedEvidence && typeof pcaState?.bayesian?.posteriorScore === 'number'
           ? pcaState.bayesian.posteriorScore
           : null,
-        verdict: hypothesesNodes.length === 0 ? 'NOT_APPLICABLE' : (canonicalBayesianVerdict === 'PASSED' ? 'PASSED' : 'INCONCLUSIVE'),
+        verdict: canonicalBayesianVerdict,
       }),
       dataGen: () => ({
-        title: 'Bayesian Hypothesis Calibration',
+        title: 'Bayesian Scoring — NOT_IMPLEMENTED',
         posterior: pcaState?.bayesian?.posteriorScore,
         hypotheses: hypothesesNodes,
       }),
@@ -768,7 +768,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
             { label: 'Logical Validity', value: logicalValidation.validity },
             { label: 'Logical Soundness', value: logicalValidation.soundness },
             { label: 'Formalization Review', value: extraction?.formalization?.review_status || 'NOT_AVAILABLE' },
-            { label: 'Empirical Status', value: canonicalBayesianVerdict === 'PASSED' ? 'Verified evidence available' : 'Not established by logical validation' },
+            { label: 'Empirical Status', value: 'NOT_ASSESSED — Bayesian calibration is not implemented in v1.0' },
             { label: 'Trace Validation', value: 'Integrity checked by trace verifier' }
           ]
         };
