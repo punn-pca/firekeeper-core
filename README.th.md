@@ -249,6 +249,9 @@ FIRE KEEPER ได้รับการออกแบบตามแนวท�
 
 ## ดัชนีเอกสารทั้งหมด (Documentation Index)
 
+- [`docs/FIREKEEPER_V1_SCOPE.md`](docs/FIREKEEPER_V1_SCOPE.md) — ขอบเขตและ operating model เป้าหมาย v1.0
+- [`docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md`](docs/FIREKEEPER_V1_PUBLIC_CLAIMS.md) — ข้อกล่าวอ้างที่อนุญาตและขอบเขตความสามารถ
+
 - [`README.md`](README.md) — คู่มือและภาพรวมโครงการฉบับภาษาอังกฤษ (English)
 - [`docs/`](docs/) — เอกสาร Cognitive Architecture และ Epistemic Transparency
 - [`docs/developers/`](docs/developers/) — Developer Portal, Decision Object และ JSON Schema
