@@ -2394,27 +2394,38 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     }
 
 
-    // Retrieve persistent user-owned internal documents independently of web search.
-    // These remain provenance-bound evidence candidates and never become VERIFIED
-    // merely because the user uploaded them.
+    // Persistent user documents are NOT ambient evidence. Retrieve them only
+    // when the user explicitly asks to search/use their saved document library.
+    // Current-turn attachments remain available through parsedAttachmentChunks.
+    const explicitlyRequestedDocumentLibrary =
+      /(?:ค้นหา|ค้น|ดึง|อ้างอิง|ใช้ข้อมูลจาก|จาก).{0,36}(?:เอกสาร(?:ของฉัน|ที่บันทึกไว้|ในคลัง)|คลังเอกสาร|ไฟล์ที่เคยอัปโหลด|ฐานเอกสาร)/i.test(question || '')
+      || /(?:search|retrieve|look up|use|from).{0,48}(?:my documents|document library|uploaded files|knowledge base)/i.test(question || '');
     let internalDocumentChunks: any[] = [];
-    try {
-      internalDocumentChunks = await retrieveDocumentResources(adminDb, userId, effectiveSearchQuery, 8);
-      if (internalDocumentChunks.length > 0) {
-        sendSSE('document_resources', {
-          count: internalDocumentChunks.length,
-          sources: internalDocumentChunks.map((chunk: any) => ({
-            documentId: chunk.documentId,
-            filename: chunk.filename,
-            kind: chunk.kind,
-            locator: chunk.locator,
-            authorityScore: chunk.authorityScore,
-          })),
-        });
+    if (explicitlyRequestedDocumentLibrary) {
+      try {
+        internalDocumentChunks = await retrieveDocumentResources(adminDb, userId, effectiveSearchQuery, 8);
+        if (internalDocumentChunks.length > 0) {
+          sendSSE('document_resources', {
+            count: internalDocumentChunks.length,
+            sources: internalDocumentChunks.map((chunk: any) => ({
+              documentId: chunk.documentId,
+              filename: chunk.filename,
+              kind: chunk.kind,
+              locator: chunk.locator,
+              authorityScore: chunk.authorityScore,
+            })),
+          });
+        }
+      } catch (error) {
+        console.warn('[Document Resources] retrieval failed:', sanitizeErrorForLog(error));
+        sendSSE('document_resources_warning', { status: 'UNAVAILABLE' });
       }
-    } catch (error) {
-      console.warn('[Document Resources] retrieval failed:', sanitizeErrorForLog(error));
-      sendSSE('document_resources_warning', { status: 'UNAVAILABLE' });
+    } else {
+      sendSSE('document_resources', {
+        count: 0,
+        status: 'NOT_REQUESTED',
+        reason: 'Persistent user documents are not admitted as ambient evidence.',
+      });
     }
 
     // One request-scoped retrieval promise feeds both PCA evidence and the UI.
