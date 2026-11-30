@@ -16,16 +16,16 @@ export interface EvidenceRelevanceResult {
 
 function terms(value: string): Set<string> {
   const normalized = String(value || '').normalize('NFKC').toLowerCase();
-  const words = normalized.match(/[\\p{L}\\p{N}]+/gu) || [];
+  const words = normalized.match(/[\p{L}\p{N}]+/gu) || [];
   const result = new Set<string>();
   for (const word of words) {
-    if (/^[\\x00-\\x7F]+$/.test(word)) {
+    if (/^[\x00-\x7F]+$/.test(word)) {
       if (word.length > 2) result.add(word);
       continue;
     }
     // Thai and other scripts commonly omit spaces. Character trigrams provide
     // a conservative lexical overlap signal without claiming semantic meaning.
-    const compact = word.replace(/\\s+/g, '');
+    const compact = word.replace(/\s+/g, '');
     if (compact.length <= 3) result.add(compact);
     else {
       for (let i = 0; i <= compact.length - 3; i++) result.add(compact.slice(i, i + 3));
