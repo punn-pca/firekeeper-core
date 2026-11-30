@@ -541,6 +541,14 @@ export async function generateCryptographicAuditPackage(
     verification_status: 'LOCAL_TIMESTAMP_ASSERTION_NOT_EXTERNALLY_VERIFIED'
   };
 
+  const signatureSelfVerification = await verifyAuditSignature({
+    algorithm: algorithmName,
+    signature_status: signatureStatus,
+    signature_base64: signatureBase64,
+    canonical_payload: canonicalSignaturePayload,
+    public_key_pem: publicKeyPem
+  });
+
   // Audit JSON with Provenance & Verification status
   const auditLogObj = {
     audit_id: auditId,
@@ -567,6 +575,8 @@ export async function generateCryptographicAuditPackage(
     signature_key_origin: publicKeyPem ? 'EPHEMERAL_PER_EXPORT' : 'NONE',
     signature_trust_status: publicKeyPem ? 'SELF_SIGNED_UNTRUSTED' : 'UNSIGNED',
     signature_scope: 'CONTENT_INTEGRITY_ONLY_NOT_SIGNER_IDENTITY',
+    signature_self_verification: signatureSelfVerification.status,
+    signer_identity_status: 'NOT_ESTABLISHED',
     canonical_payload: canonicalSignaturePayload,
     worm_ledger_chain: [genesisBlock, executionBlock],
     hash_chain: [genesisBlock, executionBlock],
@@ -584,6 +594,7 @@ export async function generateCryptographicAuditPackage(
     signer_identity_status: 'NOT_ESTABLISHED',
     trust_model: 'SELF_CONTAINED_PUBLIC_KEY_UNTRUSTED',
     verification_scope: 'CONTENT_INTEGRITY_ONLY_NOT_SIGNER_IDENTITY',
+    self_verification_status: signatureSelfVerification.status,
     algorithm: algorithmName,
     signature_status: signatureStatus,
     signature_base64: signatureBase64,
