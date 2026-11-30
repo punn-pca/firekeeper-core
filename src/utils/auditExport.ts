@@ -76,7 +76,7 @@ export async function verifyAuditSignature(
     const pemBody = input.public_key_pem
       .replace(/-----BEGIN PUBLIC KEY-----/g, '')
       .replace(/-----END PUBLIC KEY-----/g, '')
-      .replace(/\\s+/g, '');
+      .replace(/\s+/g, '');
     const binary = atob(pemBody);
     const keyBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
     const signatureBinary = atob(input.signature_base64);
