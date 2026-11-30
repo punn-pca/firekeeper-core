@@ -43,7 +43,11 @@ export interface EvaluatedClaimState {
   auditTrail: string[];
 }
 
+export type EvidenceAcquisitionStatus = 'NO_EVIDENCE' | 'INCONCLUSIVE' | 'PROCESS_FAILED' | 'EVIDENCE_AVAILABLE';
+
 export interface VerificationStateMachineInput {
+  /** Set by the retrieval adapter; FAILED means retrieval itself failed, not that no source matched. */
+  retrievalStatus?: 'SUCCEEDED' | 'FAILED' | 'NOT_ATTEMPTED';
   isTemporalSensitive: boolean;
   temporalRetrievalVerified: boolean;
   temporalAuthorityScore?: number;
@@ -153,6 +157,13 @@ export function transitionVerificationState(input: VerificationStateMachineInput
       a.authorityMeasured === true && finite(a.authorityScore)
   );
   const hasVerifiedEvidence = verifiedRaw.length + verifiedAttachments.length > 0;
+  const evidenceAvailability: EvidenceAcquisitionStatus = input.retrievalStatus === 'FAILED'
+    ? 'PROCESS_FAILED'
+    : raw.length + attachments.length === 0
+      ? 'NO_EVIDENCE'
+      : hasVerifiedEvidence
+        ? 'EVIDENCE_AVAILABLE'
+        : 'INCONCLUSIVE';
   const verifiedRelevance = [
     ...verifiedRaw.filter(s => s.relevanceMeasured && finite(s.relevanceScore)).map(s => clamp(s.relevanceScore!)),
     ...verifiedAttachments.filter(a => a.relevanceMeasured && finite(a.relevanceScore)).map(a => clamp(a.relevanceScore!))
@@ -190,6 +201,7 @@ export function transitionVerificationState(input: VerificationStateMachineInput
   // 1. Conflict State — safety gate. Never manufacture quality/reliability.
   if (conflicts > 0) {
     return {
+      evidenceAvailability,
       state: 'CONFLICTED' as VerificationState,
       sourceReliability,
       evidenceCoverage: computedEvidenceCoverage,
@@ -214,6 +226,7 @@ export function transitionVerificationState(input: VerificationStateMachineInput
       const state = authority !== null && authority >= 0.85 && quality !== null && relevance !== null && missing === 0
         ? 'VERIFIED' : 'SOURCE_CHECKED';
       return {
+      evidenceAvailability,
         state: state as VerificationState,
         sourceReliability: authority,
         evidenceCoverage: authority !== null && quality !== null ? clamp(1 - Math.min(1, missing * 0.10)) : 0,
@@ -228,6 +241,7 @@ export function transitionVerificationState(input: VerificationStateMachineInput
     }
     const hasRawSearch = raw.length > 0;
     return {
+      evidenceAvailability,
       state: (input.isCutoffOutdated ? 'STALE' : hasRawSearch ? 'SOURCE_FOUND' : 'UNVERIFIED') as VerificationState,
       sourceReliability: null,
       evidenceCoverage: hasRawSearch ? 0 : null,
@@ -240,11 +254,12 @@ export function transitionVerificationState(input: VerificationStateMachineInput
   }
 
   // 3. Verified external evidence / attachments.
-  if (attachments.some(a => a.isVerified === true) || verifiedRaw.length > 0) {
+  if (verifiedAttachments.length > 0 || verifiedRaw.length > 0) {
     const hasRequiredMeasurements = sourceReliability !== null && evidenceQuality !== null && questionRelevance !== null;
     const state = hasRequiredMeasurements && missing === 0 ? 'VERIFIED' : 'PARTIALLY_VERIFIED';
 
     return {
+      evidenceAvailability,
       state: state as VerificationState,
       sourceReliability,
       evidenceCoverage: computedEvidenceCoverage,
@@ -261,6 +276,7 @@ export function transitionVerificationState(input: VerificationStateMachineInput
   // 4. Raw sources without verified authority.
   if (raw.length > 0 || attachments.length > 0) {
     return {
+      evidenceAvailability,
       state: 'PARTIALLY_VERIFIED' as VerificationState,
       sourceReliability: null,
       evidenceCoverage: 0,
@@ -275,6 +291,7 @@ export function transitionVerificationState(input: VerificationStateMachineInput
   // 5. Memory only.
   if (memories.length > 0) {
     return {
+      evidenceAvailability,
       state: 'MODEL_KNOWLEDGE' as VerificationState,
       sourceReliability: null,
       evidenceCoverage: null,
@@ -288,6 +305,7 @@ export function transitionVerificationState(input: VerificationStateMachineInput
 
   // 6. No evidence.
   return {
+      evidenceAvailability,
     state: 'UNVERIFIED' as VerificationState,
     sourceReliability: null,
     evidenceCoverage: null,
