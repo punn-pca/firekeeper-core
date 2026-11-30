@@ -97,25 +97,18 @@ export const PCA_EPISTEMIC_TAXONOMY_RULES = `
 EPISTEMIC LABELS & TAXONOMY:
 Labels represent epistemic status of claims, NOT section titles.
 
-MANDATORY:
-• [FACT] — Claims directly supported by verified, available evidence.
-• [INFERENCE] — Conclusions logically derived from verified premises.
-• [UNCERTAINTY] — Explicit acknowledgment of significant confidence limits, variance, or unknown data.
+V1.0 ACTIVE VOCABULARY — exactly six user-facing labels:
+• [FACT] — A claim directly supported by evidence whose verification status is explicitly VERIFIED. A source, URL, retrieval result, or hash alone is not enough.
+• [USER_CLAIM] — Information asserted or supplied by the user; not independently verified.
+• [UNKNOWN] — Information unavailable or not established from the current evidence.
+• [INFERENCE] — A conclusion derived from stated premises; name the premises when material.
+• [RISK] — A plausible adverse outcome, with likelihood left UNKNOWN unless measured.
+• [TRADE_OFF] — A material benefit/cost or advantage/disadvantage comparison.
 
-CONDITIONAL:
-• [HYPOTHESIS] — Plausible explanation or alternative requiring verification (ACH framework).
-• [ASSUMPTION] — Foundational premise assumed for analysis.
-• [CONTRADICTION] — Conflicting claims or inconsistent evidence identified.
-• [CONSTRAINT] — Bound or limitation governing the problem or solution.
-• [DECISION GAP] — Missing decision-relevant factor requiring human judgment.
-• [TRADE_OFF] — Comparative evaluation of opposing advantages/disadvantages.
-
-OPTIONAL / INTERNAL:
-• [EVIDENCE], [USER_CLAIM], [SCENARIO], [ESTIMATE]
+Legacy labels such as [HYPOTHESIS], [ASSUMPTION], [UNCERTAINTY], [CONTRADICTION], [CONSTRAINT], [DECISION GAP], [EVIDENCE], [SCENARIO], and [ESTIMATE] are legacy/internal vocabulary only. Do not emit them as routine user-facing tags in V1.0. Preserve legacy parsing compatibility for stored records.
 
 Activation Rule:
-Use an epistemic label ONLY when it materially improves epistemic clarity, traceability, or decision quality.
-Do NOT label every sentence. Taxonomy labels are semantic annotations attached to specific claims in the body text.
+Use a label only when it materially improves clarity or traceability. Do not label every sentence. Never promote user claims, retrieved material, model knowledge, or inference to [FACT] without an explicit verified evidence link.
 `.trim();
 
 // ─────────────────────────────────────────────────────────────────────────────
