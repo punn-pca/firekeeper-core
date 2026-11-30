@@ -1,122 +1,72 @@
-# FIRE KEEPER Governance Specification
+# FIRE KEEPER Governance Specification v1.0
 
-**Version:** 1.0  
-**Status:** Engineering Specification  
-**Scope:** AI governance, human oversight, and decision accountability
+**Status:** Working governance specification for a Working AI Governance MVP  
+**Product qualification:** Not a proven enterprise AI governance platform  
+**Principle:** AI assists. Humans decide.
 
-## 1. Governance Objective
+## 1. Governance objective
 
-FIRE KEEPER is designed to support responsible AI-assisted decision intelligence by making reasoning, evidence, uncertainty, limitations, and approval boundaries explicit.
+FIRE KEEPER structures AI-assisted analysis so that claims, evidence candidates, uncertainty, limitations, recommendations, and human decisions remain distinguishable. Governance language must reflect actual runtime behavior and test evidence.
 
-The governing principle is:
+## 2. Human agency
 
-> **AI supports the decision. Humans retain decision authority.**
+A model recommendation is not a human decision or approval. Consequential actions must follow the applicable authorization workflow. PENDING and REJECTED states must never be interpreted as approved. A model must not grant approval to its own recommendation.
 
-## 2. Human Agency
+## 3. v1.0 operating model
 
-FIRE KEEPER must not silently convert a recommendation into an authorized decision. Consequential decisions require an appropriate human authority and approval mechanism.
+The target operating model contains five responsibilities: Intent & Scope; Evidence & Context; Competing Hypotheses; Risk & Options; Human Boundary. This is a target scope, not a claim that all five stages are independently runtime-verified.
 
-The system may:
+## 4. Capability attestation
 
-- organize information
-- analyze evidence
-- identify conflicts and risks
-- generate competing hypotheses
-- produce recommendations
-- propose action plans
-- surface uncertainty and limitations
+The target stage status vocabulary is:
 
-The system must not represent its recommendation as human authorization unless such authorization has actually occurred.
+- PROVEN — the exact runtime behavior is supported by deterministic tests and relevant end-to-end evidence for the stated scope.
+- PARTIAL — only part of the intended behavior is implemented or validated; disclose the limitation.
+- STUB — placeholder or no substantive operation; disclose when relevant to the answer.
+- NOT_IMPLEMENTED — no implementation exists.
+- NOT_ASSESSED — no independent assessment is available.
 
-## 3. Governance Gates
+Do not infer PROVEN from a hash, log record, model-generated explanation, function name, or documentation entry. The generic stage-attestation object is a target contract; do not claim it is implemented across all stages until the runtime emits and tests it.
 
-```text
-Input Validation
-      ↓
-Evidence / Reasoning Validation
-      ↓
-Risk & Vulnerability Review
-      ↓
-Recommendation
-      ↓
-Human Approval Gate
-      ↓
-Authorized Decision
-```
+## 5. Stub honesty
 
-## 4. Decision Accountability
+If a stage is STUB or NOT_IMPLEMENTED and its absence affects the answer, the user-facing response must disclose that the operation was not performed. NOT_ATTEMPTED, NOT_APPLICABLE, and NOT_ASSESSED must not be silently presented as success. The response should distinguish LLM-generated analysis from a substantive deterministic or evidence-backed stage operation.
 
-For consequential workflows, the system should preserve enough metadata to establish:
+## 6. Evidence governance
 
-- what question was evaluated
-- what context was available
-- what evidence was considered
-- what uncertainty existed
-- what recommendation was generated
-- what governance checks were applied
-- who or what role approved the final decision, where applicable
-- when the decision was approved
+- Current-turn attachments are request-scoped.
+- Persistent document-library retrieval requires explicit user intent.
+- A rejected candidate must not enter the admitted evidence set or be presented as an admitted supporting source.
+- Lexical relevance is a preliminary filter, not semantic entailment, claim support, source authority, or factual verification.
+- Retrieval and admission do not automatically make an item VERIFIED.
+- Missing or mismatched provenance must be disclosed, not replaced with a success status.
+- The active v1.0 user-facing labels are [FACT], [USER_CLAIM], [UNKNOWN], [INFERENCE], [RISK], and [TRADE_OFF].
 
-## 5. Capability Claims
+## 7. Integrity and process validity
 
-FIRE KEEPER uses an evidence-aligned capability vocabulary:
+SHA-256 event hashes help detect changes to recorded data relative to the recorded hash relationships. They do not prove that a stage performed its intended operation, that source content is true, that evidence supports a claim, or that an answer is correct.
 
-- `IMPLEMENTED` — functionality exists in the implementation.
-- `VERIFIED` — functionality has supporting verification evidence.
-- `NOT_VERIFIED` — functionality or claim lacks sufficient verification evidence.
-- `NOT_PROVISIONED` — functionality depends on infrastructure or configuration not currently provisioned.
-- `THEORETICAL` — architectural or research concept without confirmed implementation.
+Integrity, process execution, epistemic validity, and answer correctness must be reported separately. Trace completeness must never be used as a proxy for substantive process validity.
 
-```text
-IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED
-```
+## 8. Deferred capabilities
 
-## 6. AI Governance Controls
+Bayesian posterior and empirical confidence calibration, Full ACH / MECE, Admiralty A–F scoring, and full relationship DAG modeling are deferred from v1.0 verified public claims. Do not market them as active capabilities.
 
-Governance controls should address, as applicable:
+## 9. Standards and certification
 
-- human oversight
-- evidence provenance
-- uncertainty disclosure
-- conflicting information
-- model limitations
-- security and privacy constraints
-- auditability
-- incident handling
-- capability verification
-- change management
+ISO/IEC 42001 and NIST AI RMF may be used as design references. Reference to a standard is not certification, compliance evidence, or independent assurance.
 
-## 7. Risk Treatment
+## 10. Change governance
 
-Material risks should be classified and surfaced rather than hidden inside a single confidence number. The system should distinguish between uncertainty caused by missing evidence, conflicting evidence, model limitations, and environmental constraints.
+Changes to stages, evidence handling, probability calculations, approval gates, security controls, and public capability claims require documented review and tests. Public wording must follow [FIREKEEPER_V1_PUBLIC_CLAIMS.md](FIREKEEPER_V1_PUBLIC_CLAIMS.md).
 
-## 8. Transparency
+## 11. Failure conditions
 
-Documentation should distinguish architectural intent from implemented behavior and implemented behavior from independently verified or certified claims.
+Governance-relevant failures include missing required evidence, unresolved material contradiction, rejected evidence entering the prompt, missing provenance, unverified capability represented as verified, unauthorized approval, audit integrity failure, and unavailable required controls.
 
-Standards such as ISO/IEC 42001 and NIST AI RMF may be used as governance references. Reference to a standard does not constitute certification or compliance by itself.
+## 12. Canonical references
 
-## 9. Auditability
-
-Governance-relevant events should be recorded where appropriate, with sensitive credentials, API keys, access tokens, and other secrets excluded or sanitized.
-
-## 10. Change Governance
-
-Changes to reasoning stages, evidence handling, confidence calculations, approval gates, security controls, or material decision logic should be documented and reviewed according to the project's change-management process.
-
-## 11. Governance Failure Conditions
-
-The system should treat the following as governance-relevant failure states:
-
-- missing required evidence
-- unresolved material contradiction
-- failed validation
-- unavailable required governance control
-- unverified capability used as if verified
-- unauthorized decision attempt
-- audit record failure
-- security-control failure
-
-## 12. Governance Principle
-
-The objective is not to make AI the final authority. The objective is to make AI-assisted reasoning more structured, inspectable, evidence-aware, and accountable while preserving legitimate human agency.
+- [v1.0 scope](FIREKEEPER_V1_SCOPE.md)
+- [public claims boundary](FIREKEEPER_V1_PUBLIC_CLAIMS.md)
+- [evidence model](EVIDENCE_MODEL.md)
+- [product specification](FIRE_KEEPER_SPEC.md)
