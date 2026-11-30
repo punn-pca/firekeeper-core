@@ -733,6 +733,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           answer_hypothesis_refs: canonicalReasoning?.answer_hypothesis_refs || [],
           unresolved_answer_hypothesis_refs: canonicalReasoning?.unresolved_answer_hypothesis_refs || [],
           answer_alignment_status: canonicalReasoning?.answer_alignment_status || 'NOT_ASSESSED',
+          runtime_validation_status: (pcaState as any)?.runtime_validation?.isValid === true ? 'PASS' :
+            (pcaState as any)?.runtime_validation?.isValid === false ? 'REVIEW_REQUIRED' : 'NOT_RECORDED',
+          deterministic_repair_applied: Boolean((pcaState as any)?.runtime_validation?.repairApplied),
+          deterministic_repair_attempts: Number((pcaState as any)?.runtime_validation?.repairAttempts || 0),
+          runtime_validation_violations: (pcaState as any)?.runtime_validation?.violations || [],
           logical_validity: logicalValidation.validity,
           logical_soundness: logicalValidation.soundness,
           formalization_review_status: extraction?.formalization?.review_status || 'NOT_AVAILABLE',
