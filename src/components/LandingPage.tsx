@@ -165,7 +165,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
           <p className={`mt-4 text-xs ${muted}`}>Working AI Governance MVP · ผลลัพธ์ต้องผ่านการตรวจทานของผู้ใช้</p>
           <div className={`mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm ${muted}`}>
-            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />ผูกข้อสรุปกับหลักฐาน</span>
+            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />แสดงที่มาและสถานะหลักฐาน</span>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />เปิดเผยความไม่แน่นอน</span>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />มนุษย์เป็นผู้ตัดสินใจ</span>
           </div>
@@ -179,7 +179,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className={`rounded-2xl border p-5 ${isLight ? 'border-amber-200 bg-amber-50 text-slate-800' : 'border-amber-500/25 bg-amber-500/[.06] text-slate-200'}`}>
           <div className="text-xs font-bold tracking-[.2em] text-orange-500">CURRENT PRODUCT STATUS</div>
           <p className="mt-2 text-sm font-semibold">Working AI Governance MVP — ยังไม่ใช่ Proven Enterprise AI Governance Platform</p>
-          <p className="mt-2 text-sm leading-6">ตัวกรองหลักฐานปัจจุบันเป็น lexical relevance filter ไม่ใช่ semantic verification; trace hash ยืนยันความคงสภาพของข้อมูลที่บันทึก ไม่ได้ยืนยันความถูกต้องของคำตอบหรือการทำงานครบทุก stage</p>
+          <p className="mt-2 text-sm leading-6">ตัวกรองหลักฐานปัจจุบันเป็น lexical relevance filter ไม่ใช่ semantic verification; trace hash ช่วยตรวจความคงสภาพของข้อมูลที่บันทึก ไม่ได้ยืนยันความถูกต้องของคำตอบหรือการทำงานครบทุก stage; stage-level attestation ยังไม่ครอบคลุมทุก stage</p>
           <p className={`mt-2 text-xs leading-5 ${muted}`}>Bayesian calibration, Full ACH / MECE, Admiralty A–F และ full relationship DAG ยังไม่ใช่ความสามารถที่ประกาศว่า verified ใน v1.0</p>
         </div>
       </section>
