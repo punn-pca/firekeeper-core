@@ -3670,7 +3670,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       const hasUserSelectedScope = evidence_explorer.some((item: any) => item.relevance === 'USER_SELECTED_SCOPE');
       if (hasUserSelectedScope) {
         finalResponse += finalRequestedLanguage === 'en'
-          ? '\\n\\n[Evidence scope] The attached file was included because you selected it for analysis. This is not a semantic relevance assessment or factual verification.'
+          ? '\n\n[Evidence scope] The attached file was included because you selected it for analysis. This is not a semantic relevance assessment or factual verification.'
           : '\\n\\n[ขอบเขตหลักฐาน] ระบบนำไฟล์แนบมาวิเคราะห์ตามที่คุณเลือก ไม่ใช่ผลยืนยันความเกี่ยวข้องเชิงความหมายหรือการตรวจสอบความถูกต้องของข้อกล่าวอ้าง';
       }
       if (rejectedEvidence.length > 0) {
@@ -3681,7 +3681,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
           : (finalRequestedLanguage === 'en'
             ? `[Evidence limitation] ${rejectedEvidence.length} retrieved item(s) were excluded as irrelevant. Remaining items passed only a relevance filter; this does not mean their claims are verified.`
             : `[ข้อจำกัดด้านหลักฐาน] ระบบคัดหลักฐานที่ไม่เกี่ยวข้องออก ${rejectedEvidence.length} รายการ ส่วนหลักฐานที่เหลือผ่านเพียงการคัดกรองความเกี่ยวข้อง ไม่ได้หมายความว่าข้อกล่าวอ้างได้รับการยืนยันแล้ว`);
-        finalResponse += `\\n\\n${disclosure}`;
+        finalResponse += `\n\n${disclosure}`;
       }
     }
     if (!finalResponse.startsWith('### ❌ [FIRE KEEPER') && finalResponse.trim()) {
