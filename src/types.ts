@@ -604,6 +604,37 @@ export interface ExecutionStepRecord {
   };
 }
 
+export type CapabilityAttestationStatus = 'PROVEN' | 'PARTIAL' | 'STUB' | 'NOT_IMPLEMENTED' | 'NOT_ASSESSED';
+export type StageExecutionStatus = 'EXECUTED' | 'NOT_ATTEMPTED' | 'NOT_APPLICABLE' | 'FAILED';
+
+export interface StageRuntimeEventEvidence {
+  stage_id: string;
+  stage_number: number | null;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  execution_type: string | null;
+  output_sha256: string;
+  output_keys: string[];
+}
+
+export interface StageAttestationItem {
+  stage_id: string;
+  label: string;
+  status: CapabilityAttestationStatus;
+  execution_status: StageExecutionStatus;
+  reason: string;
+  supporting_runtime_events: StageRuntimeEventEvidence[];
+}
+
+export interface StageAttestationReport {
+  version: '1.0';
+  source: 'PCA_RUNTIME_TRACE';
+  stages: StageAttestationItem[];
+  user_facing_disclosures: string[];
+  limitations: string[];
+}
+
 export interface DecisionExecutionTrace {
   execution_id: string; // e.g. "DEC-2026-000184"
   request_id: string;
@@ -619,6 +650,7 @@ export interface DecisionExecutionTrace {
   governance_status: 'ENFORCED' | 'ADVISORY_CONFIRMED' | 'ESCALATED';
   human_agency_level: string;
   steps: ExecutionStepRecord[];
+  stage_attestation?: StageAttestationReport;
   evidence_lineage: EvidenceLineageItem[];
   decision_lineage: DecisionLineageTree;
   claim_evidence_matrix?: any[];
