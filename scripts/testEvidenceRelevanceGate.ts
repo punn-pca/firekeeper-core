@@ -29,6 +29,22 @@ const thaiRelevant = assessEvidenceRelevance(
 );
 assert.ok(isAdmissibleEvidenceRelevance(thaiRelevant.relevance), 'Thai lexical overlap should be detected.');
 
+const userSelectedAttachment = assessEvidenceRelevance(
+  'Warehouse Management System contract covering pallet storage, forklift operations and delivery schedules.',
+  'สรุปไฟล์นี้ให้หน่อย',
+  'DOCUMENT_ANALYSIS',
+  'USER_ATTACHMENT',
+);
+assert.equal(userSelectedAttachment.relevance, 'USER_SELECTED_SCOPE', 'A generic request to summarize an explicitly attached file should preserve user-selected scope without claiming semantic relevance.');
+
+const unrelatedAttachment = assessEvidenceRelevance(
+  'Warehouse Management System contract covering pallet storage, forklift operations and delivery schedules.',
+  'วิเคราะห์ AI customer analytics',
+  'DOCUMENT_ANALYSIS',
+  'USER_ATTACHMENT',
+);
+assert.equal(unrelatedAttachment.relevance, 'IRRELEVANT', 'A topic-specific request must not admit an unrelated attachment solely because it was uploaded.');
+
 const empty = assessEvidenceRelevance('', 'customer analytics', 'DOCUMENT_ANALYSIS');
 assert.equal(empty.relevance, 'IRRELEVANT', 'Empty evidence must never be admitted.');
 
