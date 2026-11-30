@@ -539,7 +539,13 @@ export function calculateStrictCalibratedConfidence(
   const missingCount = safeMissing.length;
   const conflictCount = safeConflicts.length;
 
+  const retrievalStatus: 'SUCCEEDED' | 'FAILED' | 'NOT_ATTEMPTED' =
+    temporalContext?.retrieval
+      ? (temporalContext.retrieval.success === true ? 'SUCCEEDED' : 'FAILED')
+      : 'NOT_ATTEMPTED';
+
   const stateTransition = transitionVerificationState({
+    retrievalStatus,
     isTemporalSensitive: isTemporal,
     temporalRetrievalVerified: isTemporalVerified,
     temporalAuthorityScore: temporalContext?.retrieval?.authorityScore,
