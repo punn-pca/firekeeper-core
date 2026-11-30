@@ -3094,6 +3094,12 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       rejected_evidence: rejectedEvidence,
       verification_note: 'Relevance admission does not establish factual verification; admitted evidence retains its explicit verification status.',
     });
+    const evidenceStatusText = rejectedEvidence.length > 0 && evidence_explorer.length === 0
+      ? `Evidence assessment: no relevant evidence admitted; ${rejectedEvidence.length} item(s) rejected. The answer must not present rejected sources as supporting evidence.`
+      : evidence_explorer.some((item: any) => item.relevance === 'USER_SELECTED_SCOPE')
+        ? `Evidence assessment: ${evidence_explorer.length} user-selected attachment item(s) are in scope for document analysis; this is not a semantic relevance or factual verification result.`
+        : `Evidence assessment: ${evidence_explorer.length} item(s) admitted, ${rejectedEvidence.length} item(s) rejected. Admission does not mean the claims are verified.`;
+    sendSSE('pipeline_stage', { stage: 'Evidence Assessment', detail: evidenceStatusText });
 
     // Stage 7: Hypothesis Formation
     if (intent !== 'GREETING' && intent !== 'SIMPLE_QUERY') {
