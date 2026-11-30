@@ -24,6 +24,7 @@ function run() {
   assert(noEvidenceConfidence.scorePercent === null, 'A. no evidence returns confidence = null');
   assert(noEvidenceConfidence.label === 'ไม่สามารถประเมินได้', 'A. no evidence label is "ไม่สามารถประเมินได้"');
   assert(noEvidenceConfidence.epistemicQuarantineActive, 'A. no evidence activates epistemic quarantine');
+  assert(noEvidence.evidenceAvailability === 'NO_EVIDENCE', 'A. no matching evidence is distinct from a failed retrieval');
 
   // Test B: Evidence Quality มีค่า แต่ Reliability ไม่มี -> overall confidence = null
   const qualityOnly = transitionVerificationState({
@@ -330,6 +331,27 @@ function run() {
     memories: [], missingSignalsCount: 0, conflictCount: 0, isCutoffOutdated: false
   });
   assert(attachmentOnly.state !== 'VERIFIED', 'N. a user attachment is not independently verified by its score');
+  assert(attachmentOnly.evidenceAvailability === 'INCONCLUSIVE', 'N. unverified attachment content is inconclusive, not absent evidence');
+
+  const untraceableVerifiedAttachment = transitionVerificationState({
+    isTemporalSensitive: false, temporalRetrievalVerified: false, rawSearchSources: [],
+    attachments: [{ id: 'a-untraceable', name: 'claimed verified upload', isVerified: true,
+      authorityScore: 0.99, authorityMeasured: true, quality: 0.99, qualityMeasured: true,
+      relevanceScore: 0.99, relevanceMeasured: true }],
+    memories: [], missingSignalsCount: 0, conflictCount: 0, isCutoffOutdated: false
+  });
+  assert(untraceableVerifiedAttachment.state !== 'VERIFIED' && untraceableVerifiedAttachment.sourceReliability === null,
+    'N. a VERIFIED attachment without a document locator cannot enter the verified evidence pool');
+  assert(untraceableVerifiedAttachment.evidenceAvailability === 'INCONCLUSIVE',
+    'N. an untraceable claimed-verified attachment remains inconclusive');
+
+  const failedRetrieval = transitionVerificationState({
+    retrievalStatus: 'FAILED', isTemporalSensitive: false, temporalRetrievalVerified: false,
+    rawSearchSources: [], attachments: [], memories: [], missingSignalsCount: 0,
+    conflictCount: 0, isCutoffOutdated: false
+  });
+  assert(failedRetrieval.evidenceAvailability === 'PROCESS_FAILED',
+    'N. retrieval failure is not misreported as a successful search with no results');
 
   const verifiedWithoutLocator = transitionVerificationState({
     isTemporalSensitive: false, temporalRetrievalVerified: false,
