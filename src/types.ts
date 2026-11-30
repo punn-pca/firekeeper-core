@@ -616,6 +616,7 @@ export interface StageRuntimeEventEvidence {
   execution_type: string | null;
   output_sha256: string;
   output_keys: string[];
+  record_source: 'PCA_STAGE_TRACE' | 'REQUEST_METADATA';
 }
 
 export interface StageAttestationItem {
@@ -635,7 +636,7 @@ export interface DeferredCapabilityAttestation {
 
 export interface StageAttestationReport {
   version: '1.0';
-  source: 'PCA_RUNTIME_TRACE';
+  source: 'PCA_RUNTIME_TRACE' | 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA';
   stages: StageAttestationItem[];
   deferred_capabilities: DeferredCapabilityAttestation[];
   user_facing_disclosures: string[];
