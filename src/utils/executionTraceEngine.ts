@@ -204,7 +204,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const allEvRefs = evidenceLineage.filter(e => e.source !== 'UNAVAILABLE').map(e => e.evidence_id);
   const verifiedEvidenceCount = evidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
   const hasVerifiedEvidence = verifiedEvidenceCount > 0;
-  const hasAnyHypothesis = ((pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || []).length > 0;
   const probabilityAnalysisRequested =
     hypothesisRequestedByUser ||
     Number((pcaState as any)?.requestedMinHypotheses ?? (pcaState as any)?.requested_hypotheses ?? 0) > 0;
