@@ -1147,7 +1147,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
  * Deterministically computes the SHA-256 event hash for an ExecutionStepRecord.
  */
 export function computeStepEventHash(step: ExecutionStepRecord): string {
-  return sha256(`${step.previous_event_hash}|${step.event_id}|${step.started_at}|${JSON.stringify(step.output_payload)}`);
+  return sha256(`${step.previous_event_hash}|${step.event_id}|${step.started_at || 'NOT_MEASURED'}|${JSON.stringify(step.output_payload)}`);
 }
 
 /**
@@ -1282,7 +1282,10 @@ export function verifyDecisionExecutionTrace(trace: DecisionExecutionTrace): Tra
 
   // 7. Canonical Trace Hash Check
   const recordedCanonicalHash = trace.provenance_hashes?.trace_canonical_sha256;
-  const computedCanonicalHash = sha256(`${trace.execution_id}|${trace.provenance_hashes?.input_sha256}|${trace.provenance_hashes?.output_sha256}|${computedMerkleRoot}|${trace.completed_at}`);
+  const canonicalHashBase = `${trace.execution_id}|${trace.provenance_hashes?.input_sha256}|${trace.provenance_hashes?.output_sha256}|${computedMerkleRoot}|${trace.completed_at}`;
+  const computedCanonicalHash = trace.stage_attestation
+    ? sha256(`${canonicalHashBase}|${sha256(JSON.stringify(trace.stage_attestation))}`)
+    : sha256(canonicalHashBase);
   const canonicalTraceHashValid = recordedCanonicalHash === computedCanonicalHash;
   if (!canonicalTraceHashValid) {
     details.push(`FAIL: Trace canonical hash mismatch. Recorded: "${recordedCanonicalHash}", Recomputed: "${computedCanonicalHash}".`);
