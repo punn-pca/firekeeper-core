@@ -13,7 +13,7 @@ import { createHttpLifecycle } from './src/server/services/httpLifecycle';
 import { sanitizeErrorForLog } from './src/server/security/sanitizeError';
 import { createCorsOriginPolicy } from './src/server/security/corsPolicy';
 import { secureOutboundFetch } from './src/server/security/outboundUrlPolicy';
-import { estimatePromptTelemetry, resolveConversationContext } from './src/server/services/conversationPromptBoundary';
+import { estimatePromptTelemetry, fitPromptToInputBudget, resolveConversationContext } from './src/server/services/conversationPromptBoundary';
 import { registerN8nGovernanceGateway } from './src/server/integrations/n8nGateway';
 
 /**
@@ -3445,14 +3445,43 @@ MEMORY GOVERNANCE:
     }
     contentsPayload.push({ role: 'user', parts: userParts });
 
+    // Groq's on-demand TPM is shared across requests. Keep a conservative
+    // input ceiling so a single long history/RAG payload cannot consume the minute.
+    let requestSystemPrompt = systemPrompt;
+    let requestContentsPayload = contentsPayload;
+    let promptBudgetTelemetry: Record<string, any> | null = null;
+    if (resolvedProvider === 'groq') {
+      const configuredBudget = Number(process.env.GROQ_INPUT_TOKEN_BUDGET || 3000);
+      const groqInputBudget = Number.isFinite(configuredBudget)
+        ? Math.max(1500, Math.min(5000, Math.floor(configuredBudget)))
+        : 3000;
+      const fittedPrompt = fitPromptToInputBudget(systemPrompt, contentsPayload, groqInputBudget);
+      requestSystemPrompt = fittedPrompt.systemPrompt;
+      requestContentsPayload = fittedPrompt.contentsPayload;
+      promptBudgetTelemetry = {
+        provider: 'groq',
+        inputTokenBudget: fittedPrompt.inputTokenBudget,
+        estimatedInputTokensBefore: fittedPrompt.estimatedInputTokensBefore,
+        estimatedInputTokensAfter: fittedPrompt.estimatedInputTokensAfter,
+        historyTurnsRemoved: fittedPrompt.historyTurnsRemoved,
+        contextPartsRemoved: fittedPrompt.contextPartsRemoved,
+        truncatedFields: fittedPrompt.truncatedFields,
+      };
+    }
+
     // Privacy-safe prompt telemetry: sizes only, never prompt text.
-    const promptTelemetry = estimatePromptTelemetry({
-      systemPrompt,
-      history: isOngoingConversation ? history.slice(-6) : [],
-      contextParts: userParts.slice(0, -1),
-      question,
-      conversationContextSource,
-    });
+    const promptTelemetry = {
+      ...estimatePromptTelemetry({
+        systemPrompt: requestSystemPrompt,
+        history: isOngoingConversation ? history.slice(-4) : [],
+        contextParts: Array.isArray(requestContentsPayload)
+          ? (requestContentsPayload.find((item: any) => item?.role === 'user' && Array.isArray(item.parts))?.parts || []).slice(0, -1)
+          : userParts.slice(0, -1),
+        question,
+        conversationContextSource,
+      }),
+      ...(promptBudgetTelemetry ? { providerInputBudget: promptBudgetTelemetry } : {}),
+    };
     console.info('[Prompt Telemetry]', promptTelemetry);
     sendSSE('prompt_telemetry', promptTelemetry);
 
@@ -3492,10 +3521,10 @@ MEMORY GOVERNANCE:
 
     try {
       requestAbortController.signal.throwIfAborted();
-      const llmResult = await callUnifiedLlmContent(contentsPayload, {
+      const llmResult = await callUnifiedLlmContent(requestContentsPayload, {
         provider: resolvedProvider,
         model,
-        systemInstruction: systemPrompt,
+        systemInstruction: requestSystemPrompt,
         apiKey: effectiveApiKey,
         baseUrl: effectiveBaseUrl,
         ollamaBaseUrl: customOllamaUrl,
