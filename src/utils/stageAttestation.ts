@@ -42,7 +42,7 @@ export interface DeferredCapabilityAttestation {
 
 export interface StageAttestationReport {
   version: '1.0';
-  source: 'PCA_RUNTIME_TRACE';
+  source: 'PCA_RUNTIME_TRACE' | 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA';
   stages: StageAttestationItem[];
   deferred_capabilities: DeferredCapabilityAttestation[];
   user_facing_disclosures: string[];
