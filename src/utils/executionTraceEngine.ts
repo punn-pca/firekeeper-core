@@ -206,7 +206,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       : 'INCONCLUSIVE';
 
 
-  const rawHypotheses = (pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || [];
+  const canonicalReasoning = (pcaState as any)?.canonical_reasoning;
+  const rawHypotheses = Array.isArray(canonicalReasoning?.hypotheses) && canonicalReasoning.hypotheses.length > 0
+    ? canonicalReasoning.hypotheses
+    : ((pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || []);
   const hypothesesNodes = rawHypotheses.length > 0
     ? rawHypotheses.map((h: any, idx: number) => ({
         hypothesis_id: `H-${String(idx + 1).padStart(3, '0')}`,
@@ -713,13 +716,18 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           ...(hypothesesNodes.length === 0 && hypothesisRequestedByUser ? ['NO_HYPOTHESES_GENERATED'] : []),
           ...(extraction?.status === 'INVALID_OUTPUT' ? ['LOGICAL_EXTRACTION_FAILED_CLOSED'] : []),
           ...(extraction?.status === 'AMBIGUOUS' ? ['LOGICAL_STRUCTURE_AMBIGUOUS'] : []),
+          ...(canonicalReasoning?.answer_alignment_status === 'MISMATCH' ? ['ANSWER_HYPOTHESIS_ALIGNMENT_MISMATCH'] : []),
         ];
         return {
           reflection_verdict: semanticIssues.length === 0 ? 'PASSED' : 'INCONCLUSIVE',
           integrity_score: Math.max(0, 1 - semanticIssues.length * 0.2),
           self_correction_applied: false,
           semantic_issues: semanticIssues,
-          logical_extraction_status: extraction?.status || 'NOT_ATTEMPTED',
+          logical_extraction_status: canonicalReasoning?.logical?.extraction_status || extraction?.status || 'NOT_ATTEMPTED',
+          canonical_reasoning_schema: canonicalReasoning?.schema_version || 'NOT_AVAILABLE',
+          answer_hypothesis_refs: canonicalReasoning?.answer_hypothesis_refs || [],
+          unresolved_answer_hypothesis_refs: canonicalReasoning?.unresolved_answer_hypothesis_refs || [],
+          answer_alignment_status: canonicalReasoning?.answer_alignment_status || 'NOT_ASSESSED',
           logical_validity: logicalValidation.validity,
           logical_soundness: logicalValidation.soundness,
           formalization_review_status: extraction?.formalization?.review_status || 'NOT_AVAILABLE',
@@ -732,7 +740,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           title: 'Review & Verification',
           items: [
             { label: 'Process Integrity', value: hypothesisRequirementStatus === 'FAILED' ? 'DEGRADED — unmet requirement' : 'No unmet hypothesis requirement detected', highlight: hypothesisRequirementStatus !== 'FAILED' },
-            { label: 'Argument Extraction', value: extraction?.status || 'NOT_ATTEMPTED' },
+            { label: 'Argument Extraction', value: canonicalReasoning?.logical?.extraction_status || extraction?.status || 'NOT_ATTEMPTED' },
+            { label: 'Answer / Hypothesis Alignment', value: canonicalReasoning?.answer_alignment_status || 'NOT_ASSESSED' },
             { label: 'Premises / Inferences', value: `${extraction?.premises?.length || 0} / ${extraction?.inference_steps?.length || 0}` },
             { label: 'Logical Validity', value: logicalValidation.validity },
             { label: 'Logical Soundness', value: logicalValidation.soundness },
