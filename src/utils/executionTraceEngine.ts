@@ -9,7 +9,7 @@ import {
   TraceVerificationResult,
   PCAState
 } from '../types';
-import { calculateExactBayesianPosterior, BayesianProof } from './bayesianEngine';
+
 import { buildClaimEvidenceMatrix, ClaimEvidenceMatrixResult } from './claimEvidenceMatrix';
 import { formatModelTag } from './modelUtils';
 import { validateFormalArgument, LogicalValidationResult } from './logicalValidation';
@@ -205,11 +205,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const verifiedEvidenceCount = evidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
   const hasVerifiedEvidence = verifiedEvidenceCount > 0;
   const hasAnyHypothesis = ((pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || []).length > 0;
-  const canonicalBayesianVerdict = !hasAnyHypothesis
-    ? 'NOT_APPLICABLE'
-    : hasVerifiedEvidence && pcaState?.bayesian?.verdict
-      ? String(pcaState.bayesian.verdict)
-      : 'INCONCLUSIVE';
+  const probabilityAnalysisRequested =
+    hypothesisRequestedByUser ||
+    Number((pcaState as any)?.requestedMinHypotheses ?? (pcaState as any)?.requested_hypotheses ?? 0) > 0;
+  const canonicalBayesianVerdict = probabilityAnalysisRequested ? 'NOT_IMPLEMENTED' : 'NOT_APPLICABLE';
 
 
   const rawHypotheses = (pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || [];
@@ -217,17 +216,14 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     ? rawHypotheses.map((h: any, idx: number) => ({
         hypothesis_id: `H-${String(idx + 1).padStart(3, '0')}`,
         claim: typeof h === 'string' ? h : (h.claim || 'ข้อเสนอแนะเชิงยุทธศาสตร์สอดคล้องกับพยานหลักฐาน'),
-        // 0.50 is an explicit neutral prior only; missing likelihood/posterior
-        // measurements must not be materialized as if Bayesian computation occurred.
-        prior: typeof h.prior === 'number' ? h.prior : 0.50,
-        likelihood: typeof h.likelihood === 'number' ? h.likelihood : undefined,
-        posterior: typeof h.posterior === 'number' ? h.posterior : undefined,
-        counterLikelihood: typeof h.counterLikelihood === 'number' ? h.counterLikelihood : undefined,
-        probabilityProvenance: h.probabilityProvenance,
-        status: hasVerifiedEvidence && h.status ? h.status : (hasVerifiedEvidence && idx === 0 ? 'Supported' : 'Unconfirmed'),
-        rationale: h.rationale || (hasVerifiedEvidence
-          ? 'ประเมินจากหลักฐานที่ผ่านการยืนยันและข้อจำกัดของบริบท'
-          : 'ยังไม่มีหลักฐานที่ผ่านการยืนยัน จึงยังไม่จัดสถานะเป็น Supported'),
+        // No prior, likelihood, posterior, or support status is synthesized in v1.0.
+        prior: typeof h.prior === 'number' && h.probabilityProvenance ? h.prior : undefined,
+        likelihood: undefined,
+        posterior: undefined,
+        counterLikelihood: undefined,
+        probabilityProvenance: undefined,
+        status: 'Unconfirmed',
+        rationale: 'Bayesian scoring is deferred. This candidate is not marked supported without an explicit claim-to-verified-evidence relation.',
         linked_evidence_refs: Array.isArray(h.evidenceIds)
           ? h.evidenceIds.flatMap((id: string) => {
               const index = rawEvidences.findIndex((ev: any) => ev.id === id);
@@ -1019,29 +1015,22 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     userInput
   );
 
-  const topH = hypothesesNodes[0];
-  const bayesianProof: BayesianProof | Record<string, any> = topH && typeof topH.likelihood === 'number'
-    ? calculateExactBayesianPosterior(topH.prior, topH.likelihood, topH.counterLikelihood, topH.probabilityProvenance)
-    : {
-        formula: null,
-        prior: null,
-        likelihood_h: null,
-        likelihood_not_h: null,
-        numerator: null,
-        denominator: null,
-        posterior: null,
-        bayes_factor: null,
-        odds_prior: null,
-        odds_posterior: null,
-        probability_status: 'NOT_APPLICABLE',
-        evidence_strength_label: 'NOT_APPLICABLE',
-        proof_text: topH
-          ? 'Bayesian calibration not applicable: hypothesis exists but no admissible likelihood measurement was supplied.'
-          : 'Bayesian calibration not applicable: no hypothesis was generated.',
-        provenance_warnings: [topH
-          ? 'No admissible likelihood/probability provenance; posterior was not computed.'
-          : 'No hypothesis exists; Bayesian computation was not run.']
-      };
+  const bayesianProof: Record<string, any> = {
+    formula: null,
+    prior: null,
+    likelihood_h: null,
+    likelihood_not_h: null,
+    numerator: null,
+    denominator: null,
+    posterior: null,
+    bayes_factor: null,
+    odds_prior: null,
+    odds_posterior: null,
+    probability_status: 'NOT_IMPLEMENTED',
+    evidence_strength_label: 'NOT_ASSESSED',
+    proof_text: 'Bayesian posterior and empirical confidence calibration are deferred from the v1.0 runtime. No probability calculation was performed.',
+    provenance_warnings: ['Bayesian computation is not implemented as an active v1.0 capability.'],
+  };
 
   const actualSources = actualEvidenceLineage.map(e => e.source).filter(Boolean);
   const uniqueSources = new Set(actualSources).size;
@@ -1119,7 +1108,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       evidence_sources_count: actualEvidenceLineage.length,
       verified_evidence_count: verifiedItems,
       empirical_verification_status: verifiedItems > 0 ? 'PARTIAL_OR_VERIFIED' : 'NOT_VERIFIED',
-      bayesian_status: hypothesesNodes.length === 0 ? 'NOT_APPLICABLE' : (topH && typeof topH.likelihood === 'number' ? 'COMPUTED' : 'INCONCLUSIVE'),
+      bayesian_status: 'NOT_IMPLEMENTED',
     },
   };
 
