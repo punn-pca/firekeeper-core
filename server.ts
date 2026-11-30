@@ -3021,6 +3021,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
           strength: undefined,
           type: 'Empirical',
           evidence_status: 'UNVERIFIED',
+          sourceType: 'USER_ATTACHMENT',
           // Attachment provenance is the uploaded document + chunk/page locator.
           // A filename is not an HTTP URL and must never be exposed as sourceUrl.
           provenance: chunk.source,
@@ -4012,6 +4013,14 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
           admitted_chunk_count: evidence_explorer.filter((item: any) => String(item.id || '').startsWith('ev-internal-document-')).length,
           rejected_chunk_count: rejectedEvidence.filter((item) => item.id.startsWith('ev-internal-document-')).length,
         },
+        evidence_assessment_metadata: {
+          admitted_count: evidence_explorer.length,
+          rejected_count: rejectedEvidence.length,
+          verified_count: evidence_explorer.filter((item: any) => item.evidence_status === 'VERIFIED').length,
+          status: rejectedEvidence.length > 0
+            ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
+            : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
+        },
       } as any,
       modelName: model,
       userRole: 'Authenticated Decision Maker',
@@ -4048,6 +4057,14 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         retrieved_chunk_count: internalDocumentChunks.length,
         admitted_chunk_count: evidence_explorer.filter((item: any) => String(item.id || '').startsWith('ev-internal-document-')).length,
         rejected_chunk_count: rejectedEvidence.filter((item) => item.id.startsWith('ev-internal-document-')).length,
+      },
+      evidence_assessment_metadata: {
+        admitted_count: evidence_explorer.length,
+        rejected_count: rejectedEvidence.length,
+        verified_count: evidence_explorer.filter((item: any) => item.evidence_status === 'VERIFIED').length,
+        status: rejectedEvidence.length > 0
+          ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
+          : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
       },
       logical_argument_extraction: argumentExtraction,
       logical_argument: (state as any).logical_argument,
