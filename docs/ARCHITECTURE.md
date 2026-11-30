@@ -1,130 +1,71 @@
-# FIRE KEEPER Architecture Specification
+# FIRE KEEPER Architecture Specification v1.0
 
-**Version:** 1.1
-**Status date:** 25 September 2026  
-**Status:** Engineering Specification  
-**Scope:** FIRE KEEPER Core / PUNN Predictive Cognitive Architecture (PCA) (PCA)
+**Status:** Working AI Governance MVP; runtime migration and end-to-end validation in progress  
+**Product position:** Model-Agnostic AI Governance & Decision Intelligence Workspace  
+**Principle:** AI assists. Humans decide.
+
+> This document supersedes the legacy PCA v3.x / 12-stage architecture as the active public operating model. Legacy stage identifiers may remain in code and stored traces for compatibility. Their presence does not prove substantive runtime execution.
 
 ## 1. Purpose
 
-FIRE KEEPER is the governance and decision-intelligence layer of the PUNN Predictive Cognitive Architecture (PCA) (PCA). Its purpose is to structure AI-assisted reasoning, expose evidence and uncertainty, validate reasoning stages, and preserve human decision authority.
+FIRE KEEPER structures AI-assisted analysis so users can distinguish claims, evidence candidates, uncertainty, risks, recommendations, and human decisions. It is advisory and does not guarantee answer correctness or replace qualified review.
 
-This document describes the logical architecture. It does not imply that every described capability is production-ready or independently verified.
+## 2. v1.0 target operating model
 
-## 2. System Positioning
+The product scope is organized into five responsibilities:
 
-```text
-PUNN Predictive Cognitive Architecture (PCA) (PCA)
-            │
-            ▼
-      FIRE KEEPER Core
-            │
-   ┌────────┼────────┐
-   ▼        ▼        ▼
-Reasoning  Evidence  Governance
-Validation Trace      Controls
-   │        │        │
-   └────────┼────────┘
-            ▼
-     Decision Intelligence
-            │
-            ▼
-     Human Approval Gate
-            │
-            ▼
-      Decision / Action
-```
+1. **Intent & Scope** — interpret the request, objective, constraints, and impact.
+2. **Evidence & Context** — assemble request-scoped evidence candidates and preserve provenance.
+3. **Competing Hypotheses** — consider distinct alternatives only when the task genuinely requires them; otherwise NOT_REQUIRED.
+4. **Risk & Options** — expose risks, unknowns, options, and trade-offs without inventing probabilities.
+5. **Human Boundary** — preserve human decision authority and any policy-required approval.
 
-## 3. Architectural Layers (PCA v3.1)
+This is a target operating model, not proof that all five stages are independently runtime-verified.
 
-PCA v3.1 operates as a three-layered governance framework with current pre-output evidence, consistency, Decision Record, and human-approval controls:
+## 3. Active epistemic vocabulary
 
-### 3.1 Orchestration Layer
-A 12-stage application pipeline coordinates evidence handling, deterministic controls, model calls, validation, and human approval.
-- **Stages**: Observation, Understanding, Purpose, Memory, Mental Model, Evidence Evaluation, Hypothesis, Critique, Decision, Communication, Reflection, Learning.
-- **Boundary**: A stage is an orchestration/control stage. The design does not claim that the LLM performs twelve separate hidden reasoning passes.
+The active v1.0 user-facing labels are [FACT], [USER_CLAIM], [UNKNOWN], [INFERENCE], [RISK], and [TRADE_OFF]. [FACT] requires explicitly verified evidence for the stated claim and scope. Legacy tags remain parseable for compatibility but should not be emitted routinely.
 
-### 3.2 Epistemic Layer
-The layer for identifying and separating information states.
-- **States**: FACT, EVIDENCE, INFERENCE, ASSUMPTION, UNCERTAINTY, UNKNOWN.
-- **Goals**: Distinguish between verified data, logical leaps, and admitted gaps.
+## 4. Evidence & Context boundary
 
-### 3.3 Governance Layer
-The control and safety perimeter.
-- **Controls**: Claim-to-evidence checks, self-audit, recommendation consistency, risk/conflict handling, Human Agency Gate, escalation, Decision Record, and deterministic validation.
+- Current-turn attachments are request-scoped.
+- Persistent document-library retrieval requires explicit user intent.
+- A conservative lexical relevance filter is used for candidate admission; it is not semantic entailment, claim verification, or factual truth.
+- Rejected candidates must not enter the admitted evidence set or appear as admitted supporting sources.
+- Retrieval/admission does not automatically make evidence VERIFIED.
+- End-to-end cross-session isolation and real-document-format ingestion remain release gates.
 
----
+## 5. Governance and human authority
 
-## 4. Logical Architecture Diagram
+Recommendations do not equal approvals. Where policy requires approval, the authorized governance workflow determines the approver and approval state. PENDING and REJECTED must never be treated as approved. The model cannot approve its own recommendation.
 
-```text
-                    PUNN PCA
-                       │
-        ┌──────────────┼──────────────┐
-        │              │              │
-   COGNITIVE       EPISTEMIC     GOVERNANCE
-     LAYER           LAYER          LAYER
-        │              │              │
- Observation       Evidence         Risk
- Understanding     Uncertainty      Conflict
- Hypothesis        Assumption       Override
- Critique          Inference        Human Gate
- Decision          Unknown          Escalation
- Reflection
- Learning
-        │              │              │
-        └──────────────┼──────────────┘
-                       ↓
-                DECISION OBJECT
-                       ↓
-             DETERMINISTIC VALIDATOR
-                       ↓
-                      LLM
-                       ↓
-              STRUCTURED RESPONSE
-                       ↓
-                HUMAN DECISION
-                       ↓
-                RED TEAM / AUDIT
-```
+## 6. Integrity and traceability
 
----
+SHA-256 event hashes and related integrity metadata help detect changes to recorded events relative to their hash relationships. They do not prove that a stage performed its intended work, that source content is true, that evidence semantically supports a claim, or that an answer is correct.
 
-## 5. Architectural Invariants
+Integrity, process execution, epistemic validity, and answer correctness are separate dimensions. Generic stage attestation is a target contract and must not be described as implemented across all stages until the runtime and tests support it.
 
-1. AI recommendations do not automatically become decisions.
-2. Human decision authority remains explicit at the approval boundary.
-3. Unsupported claims must not be represented as verified facts.
-4. Uncertainty and epistemic gaps must remain visible.
-5. Implementation status must not be represented as independent verification.
-6. Governance controls must be auditable where implemented.
+## 7. Deferred capabilities
 
-## 6. Capability State Model
+The following are not active verified v1.0 claims:
 
-```text
-THEORETICAL
-    ↓
-IMPLEMENTED
-    ↓
-VERIFIED
-    ↓
-CERTIFIED (only with independent certification evidence)
-```
+- Bayesian posterior and empirical confidence calibration
+- Full ACH / MECE
+- Admiralty A–F scoring
+- Full causal / relationship DAG
+- Zero contamination or absolute isolation without scope-specific tests
+- Enterprise certification, compliance assurance, WORM immutability, or trusted timestamping without separate evidence
 
-These states are not interchangeable.
+## 8. Verification and certification
 
-## 7. External Dependencies
+Architecture documentation defines intended behavior. Verification requires implementation evidence, deterministic tests, and relevant end-to-end evidence for the stated scope. Certification requires independent certification evidence where applicable.
 
-The system may depend on language models, retrieval systems, external standards, application services, databases, authentication, and cryptographic services. Dependency availability does not itself establish correctness or verification of the resulting decision.
+ISO/IEC 42001 and NIST AI RMF may be used as design references; references do not establish certification or compliance.
 
-## 8. Failure Boundaries
+## 9. Canonical documents
 
-FIRE KEEPER must treat missing evidence, conflicting evidence, unavailable external anchors, low confidence, unsupported capabilities, and failed validation as explicit system states rather than silently converting them into certainty.
-
-## 9. Human Authority Boundary
-
-The final approval boundary is a governance control, not merely a UI element. The system may prepare, compare, critique, and recommend; authorized humans retain responsibility for consequential decisions.
-
-## 10. Verification Boundary
-
-Architecture documentation defines intended behavior. Verification requires implementation evidence, test results, benchmarks, operational evidence, or other appropriate validation artifacts. Certification requires independent certification evidence where applicable.
+- [v1.0 scope](FIREKEEPER_V1_SCOPE.md)
+- [public claims boundary](FIREKEEPER_V1_PUBLIC_CLAIMS.md)
+- [product specification](FIRE_KEEPER_SPEC.md)
+- [evidence model](EVIDENCE_MODEL.md)
+- [governance](GOVERNANCE.md)
