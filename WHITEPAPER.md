@@ -15,7 +15,7 @@ The v1.0 target scope groups work into five responsibilities:
 
 1. **Intent & Scope** — interpret the request, objective, constraints, and impact.
 2. **Evidence & Context** — assemble request-scoped evidence candidates and their provenance.
-3. **Competing Hypotheses** — consider distinct alternatives only when the task genuinely requires them.
+3. **Competing Hypotheses** — target behavior is to consider distinct alternatives when needed; current runtime is STUB when requested, so any alternatives in the answer are direct LLM-generated text and not independently compared.
 4. **Risk & Options** — expose material risks, unknowns, options, and trade-offs.
 5. **Human Boundary** — preserve human decision authority and any policy-required approval.
 
