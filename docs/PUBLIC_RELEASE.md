@@ -10,7 +10,7 @@ This document defines the public release boundary and the claims that may be mad
 
 FIRE KEEPER is a Model-Agnostic AI Governance & Decision Intelligence Workspace. It helps structure AI-assisted analysis while preserving human decision authority. It does not guarantee correctness, provide independent certification, or replace expert review.
 
-The v1.0 target operating model has five responsibilities: Intent & Scope, Evidence & Context, Competing Hypotheses, Risk & Options, and Human Boundary. This is a target scope, not a claim that all five responsibilities are independently runtime-verified. Legacy 12-stage identifiers and older taxonomy labels may remain for compatibility and historical reference.
+The v1.0 target operating model has five responsibilities: Intent & Scope, Evidence & Context, Competing Hypotheses, Risk & Options, and Human Boundary. The dedicated Competing Hypotheses runtime stage is currently a STUB when requested; any alternatives in the answer are direct LLM-generated text, not independently compared. This is a target scope, not a claim that all five responsibilities are independently runtime-verified. Legacy 12-stage identifiers and older taxonomy labels may remain for compatibility and historical reference.
 
 ## 2. Public and excluded assets
 

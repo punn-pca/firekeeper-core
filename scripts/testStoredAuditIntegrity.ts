@@ -6,7 +6,8 @@ import { sanitizeAuditEntryForStorage } from '../src/utils/auditSanitizer';
 const trace = buildRealDecisionExecutionTrace({ userInput: 'ตรวจสอบ', assistantOutput: 'ยังไม่มีข้อมูลยืนยัน', pcaState: {} });
 const log = buildTieredAuditLog({ end_time: trace.completed_at, evidence_explorer: [], conflicts: [], missing_info: [] }, trace,
   'ตรวจสอบ', 'ยังไม่มีข้อมูลยืนยัน', 'test-model');
-assert.equal(verifyStoredAuditLog(log).status, 'SUMMARY_LINKS_VALID');
+const baselineVerification = verifyStoredAuditLog(log);
+assert.equal(baselineVerification.status, 'SUMMARY_LINKS_VALID', `Stored audit baseline should verify: ${baselineVerification.errors.join('; ')}`);
 assert.equal(log.confidence.calibrated_level, 'ไม่สามารถประเมินได้');
 assert.equal(log.confidence.posterior_score, null, 'No ACH hypothesis must not create a 0.5 posterior');
 assert.equal(log.governance.decision_validation, 'NOT_APPLICABLE');

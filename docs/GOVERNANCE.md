@@ -26,7 +26,7 @@ The target stage status vocabulary is:
 - NOT_IMPLEMENTED — no implementation exists.
 - NOT_ASSESSED — no independent assessment is available.
 
-Do not infer PROVEN from a hash, log record, model-generated explanation, function name, or documentation entry. The generic stage-attestation object is a target contract; do not claim it is implemented across all stages until the runtime emits and tests it.
+Do not infer PROVEN from a hash, log record, model-generated explanation, function name, or documentation entry. The runtime now emits and tests a conservative five-responsibility stage-attestation report; this does not mean every legacy internal stage is independently attested or PROVEN.
 
 ## 5. Stub honesty
 
@@ -50,7 +50,7 @@ Integrity, process execution, epistemic validity, and answer correctness must be
 
 ## 8. Deferred capabilities
 
-Bayesian posterior and empirical confidence calibration, Full ACH / MECE, Admiralty A–F scoring, and full relationship DAG modeling are deferred from v1.0 verified public claims. Do not market them as active capabilities.
+Bayesian posterior and empirical confidence calibration, The dedicated competing-hypothesis stage is a STUB when explicitly requested; any alternatives in the answer are direct LLM-generated text, not independently compared hypotheses. Full ACH / MECE, Bayesian posterior and empirical confidence calibration, Admiralty A–F scoring, and full relationship DAG modeling are deferred from v1.0 verified public claims. Do not market them as active capabilities.
 
 ## 9. Standards and certification
 

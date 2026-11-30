@@ -26,7 +26,7 @@ This document is the source of truth for public-facing product claims. Landing p
 Do not market or describe the following as active, verified v1.0 capabilities:
 
 - Bayesian posterior or empirically calibrated confidence.
-- Full ACH / MECE or guaranteed generation of competing hypotheses on every request.
+- Full ACH / MECE. The dedicated competing-hypothesis stage is a STUB when requested; alternatives in the answer are direct LLM-generated text and are not independently compared.
 - Admiralty A–F source grading.
 - Full causal / relationship DAG modeling.
 - Zero contamination or absolute session isolation unless the exact boundary is independently tested.
@@ -43,15 +43,15 @@ The target vocabulary is:
 - NOT_IMPLEMENTED: no implementation exists.
 - NOT_ASSESSED: no independent assessment is available.
 
-A stage must not be labelled PROVEN based only on a hash, a log record, a model-generated explanation, or the presence of a function name. Stage-level attestation must be derived from actual runtime records. The generic attestation contract is a target; do not imply that all stages currently emit a complete attestation object.
+A stage must not be labelled PROVEN based only on a hash, a log record, a model-generated explanation, or the presence of a function name. Stage-level attestation must be derived from actual runtime records. The runtime now emits a five-responsibility attestation report derived from actual PCA runtime trace events and binds that report into the canonical trace hash. The report is intentionally conservative: recorded operations are PARTIAL, explicit placeholders are STUB, and missing runtime events are NOT_ASSESSED. No stage is marked PROVEN. This report does not cover every legacy internal stage.
 
 ### User-facing and API behavior required by the contract
 
 - Only PROVEN and PARTIAL stages may be listed as active capabilities. PARTIAL must show its limitation and scope.
 - STUB and NOT_IMPLEMENTED must not appear as active product features. They remain visible in diagnostic trace data.
 - When a STUB, NOT_IMPLEMENTED, NOT_ATTEMPTED, NOT_APPLICABLE, or NOT_ASSESSED stage materially affects the answer, the response summary must disclose it.
-- Example: if competing-hypothesis analysis is a STUB or was not run, disclose: “This response did not compare alternative hypotheses; it is a direct model-generated analysis for this request.”
-- A future attestation record should carry the runtime operation identifier and supporting test/evidence reference. A status string without an observable operation is not proof.
+- The current v1.0 runtime records the competing-hypothesis stage as STUB when a user explicitly requests this analysis. The response must disclose: “This response did not compare alternative hypotheses; any alternatives are direct model-generated text for this request.”
+- The current attestation records runtime stage identifiers, measured timing where available, output field names, and a SHA-256 digest of the runtime output (not raw output content). A runtime event is not proof of operation quality. Scope-specific tests and end-to-end evidence are still required before PROVEN can be used.
 
 ## Evidence admission rules
 

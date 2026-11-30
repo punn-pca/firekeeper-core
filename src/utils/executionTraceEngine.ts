@@ -7,12 +7,14 @@ import {
   ExecutionVersionManifest,
   ExecutionIntegrityReport,
   TraceVerificationResult,
-  PCAState
+  PCAState,
+  TraceEntry
 } from '../types';
-import { calculateExactBayesianPosterior, BayesianProof } from './bayesianEngine';
+
 import { buildClaimEvidenceMatrix, ClaimEvidenceMatrixResult } from './claimEvidenceMatrix';
 import { formatModelTag } from './modelUtils';
 import { validateFormalArgument, LogicalValidationResult } from './logicalValidation';
+import { buildStageAttestation } from './stageAttestation';
 
 /**
  * Deterministic standard RFC 6234 SHA-256 implementation using CryptoJS.
@@ -203,12 +205,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const allEvRefs = evidenceLineage.filter(e => e.source !== 'UNAVAILABLE').map(e => e.evidence_id);
   const verifiedEvidenceCount = evidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
   const hasVerifiedEvidence = verifiedEvidenceCount > 0;
-  const hasAnyHypothesis = ((pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || []).length > 0;
-  const canonicalBayesianVerdict = !hasAnyHypothesis
-    ? 'NOT_APPLICABLE'
-    : hasVerifiedEvidence && pcaState?.bayesian?.verdict
-      ? String(pcaState.bayesian.verdict)
-      : 'INCONCLUSIVE';
+  const probabilityAnalysisRequested =
+    Boolean((pcaState as any)?.stage_attestation_context?.probability_analysis_required) ||
+    hypothesisRequestedByUser ||
+    Number((pcaState as any)?.requestedMinHypotheses ?? (pcaState as any)?.requested_hypotheses ?? 0) > 0;
+  const canonicalBayesianVerdict = probabilityAnalysisRequested ? 'NOT_IMPLEMENTED' : 'NOT_APPLICABLE';
 
 
   const rawHypotheses = (pcaState as any)?.hypotheses_v2 || pcaState?.hypotheses || [];
@@ -216,17 +217,14 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     ? rawHypotheses.map((h: any, idx: number) => ({
         hypothesis_id: `H-${String(idx + 1).padStart(3, '0')}`,
         claim: typeof h === 'string' ? h : (h.claim || 'ข้อเสนอแนะเชิงยุทธศาสตร์สอดคล้องกับพยานหลักฐาน'),
-        // 0.50 is an explicit neutral prior only; missing likelihood/posterior
-        // measurements must not be materialized as if Bayesian computation occurred.
-        prior: typeof h.prior === 'number' ? h.prior : 0.50,
-        likelihood: typeof h.likelihood === 'number' ? h.likelihood : undefined,
-        posterior: typeof h.posterior === 'number' ? h.posterior : undefined,
-        counterLikelihood: typeof h.counterLikelihood === 'number' ? h.counterLikelihood : undefined,
-        probabilityProvenance: h.probabilityProvenance,
-        status: hasVerifiedEvidence && h.status ? h.status : (hasVerifiedEvidence && idx === 0 ? 'Supported' : 'Unconfirmed'),
-        rationale: h.rationale || (hasVerifiedEvidence
-          ? 'ประเมินจากหลักฐานที่ผ่านการยืนยันและข้อจำกัดของบริบท'
-          : 'ยังไม่มีหลักฐานที่ผ่านการยืนยัน จึงยังไม่จัดสถานะเป็น Supported'),
+        // No prior, likelihood, posterior, or support status is synthesized in v1.0.
+        prior: typeof h.prior === 'number' && h.probabilityProvenance ? h.prior : undefined,
+        likelihood: undefined,
+        posterior: undefined,
+        counterLikelihood: undefined,
+        probabilityProvenance: undefined,
+        status: 'Unconfirmed',
+        rationale: 'Bayesian scoring is deferred. This candidate is not marked supported without an explicit claim-to-verified-evidence relation.',
         linked_evidence_refs: Array.isArray(h.evidenceIds)
           ? h.evidenceIds.flatMap((id: string) => {
               const index = rawEvidences.findIndex((ev: any) => ev.id === id);
@@ -603,10 +601,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         posterior_score: hypothesesNodes.length > 0 && hasVerifiedEvidence && typeof pcaState?.bayesian?.posteriorScore === 'number'
           ? pcaState.bayesian.posteriorScore
           : null,
-        verdict: hypothesesNodes.length === 0 ? 'NOT_APPLICABLE' : (canonicalBayesianVerdict === 'PASSED' ? 'PASSED' : 'INCONCLUSIVE'),
+        verdict: canonicalBayesianVerdict,
       }),
       dataGen: () => ({
-        title: 'Bayesian Hypothesis Calibration',
+        title: 'Bayesian Scoring — NOT_IMPLEMENTED',
         posterior: pcaState?.bayesian?.posteriorScore,
         hypotheses: hypothesesNodes,
       }),
@@ -771,7 +769,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
             { label: 'Logical Validity', value: logicalValidation.validity },
             { label: 'Logical Soundness', value: logicalValidation.soundness },
             { label: 'Formalization Review', value: extraction?.formalization?.review_status || 'NOT_AVAILABLE' },
-            { label: 'Empirical Status', value: canonicalBayesianVerdict === 'PASSED' ? 'Verified evidence available' : 'Not established by logical validation' },
+            { label: 'Empirical Status', value: 'NOT_ASSESSED — Bayesian calibration is not implemented in v1.0' },
             { label: 'Trace Validation', value: 'Integrity checked by trace verifier' }
           ]
         };
@@ -821,29 +819,81 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   ];
 
   const steps: ExecutionStepRecord[] = stepConfigs.map((cfg) => {
-    // Check if real trace item exists
-    const matchingTrace = findTrace(cfg.stage_key, cfg.step_number);
-    let stepStartMs = startMs + Math.round(totalDurationMs * cfg.timeFractionStart);
-    let stepEndMs = startMs + Math.round(totalDurationMs * cfg.timeFractionEnd);
+    // A step is considered executed only when the backend runtime emitted a matching trace event.
+    const recordedTrace = findTrace(cfg.stage_key, cfg.step_number);
+    const evidenceGateMetadataTrace = !recordedTrace && cfg.stage_key === 'EVIDENCE_EVALUATION' && evidenceAssessmentMetadata.status && evidenceAssessmentMetadata.status !== 'NOT_REPORTED'
+      ? {
+          stage: 'EVIDENCE_EVALUATION',
+          stage_number: 6,
+          executionType: 'LEXICAL_FILTER',
+          record_source: 'REQUEST_METADATA',
+          output: {
+            status: evidenceAssessmentMetadata.status,
+            admitted_count: Number(evidenceAssessmentMetadata.admitted_count) || 0,
+            rejected_count: Number(evidenceAssessmentMetadata.rejected_count) || 0,
+            verified_count: Number(evidenceAssessmentMetadata.verified_count) || 0,
+          },
+        }
+      : null;
+    type RuntimeTraceMatch = Pick<TraceEntry, 'stage' | 'executionType' | 'output' | 'start_time_ms' | 'end_time_ms' | 'duration_ms'> & {
+      record_source?: 'PCA_STAGE_TRACE' | 'REQUEST_METADATA';
+    };
+    const matchingTrace = (recordedTrace || evidenceGateMetadataTrace) as RuntimeTraceMatch | null;
+    const hasMeasuredTiming = Boolean(
+      matchingTrace &&
+      typeof matchingTrace.start_time_ms === 'number' &&
+      Number.isFinite(matchingTrace.start_time_ms) &&
+      typeof matchingTrace.end_time_ms === 'number' &&
+      Number.isFinite(matchingTrace.end_time_ms) &&
+      matchingTrace.end_time_ms >= matchingTrace.start_time_ms
+    );
+    const stepStartIso = hasMeasuredTiming ? new Date(matchingTrace.start_time_ms).toISOString() : null;
+    const stepEndIso = hasMeasuredTiming ? new Date(matchingTrace.end_time_ms).toISOString() : null;
+    const duration_ms = hasMeasuredTiming
+      ? (typeof matchingTrace.duration_ms === 'number'
+          ? matchingTrace.duration_ms
+          : matchingTrace.end_time_ms - matchingTrace.start_time_ms)
+      : null;
+    const runtimeOutput = matchingTrace?.output && typeof matchingTrace.output === 'object'
+      ? matchingTrace.output
+      : {};
+    const runtimeOutputHash = matchingTrace ? sha256(JSON.stringify(runtimeOutput)) : undefined;
+    const runtimeOperationStatus = String((runtimeOutput as any)?.status || '').toUpperCase();
 
-    if (matchingTrace && typeof matchingTrace.start_time_ms === 'number' && typeof matchingTrace.end_time_ms === 'number') {
-      stepStartMs = matchingTrace.start_time_ms;
-      stepEndMs = matchingTrace.end_time_ms;
-    }
+    const inPayload = matchingTrace
+      ? {
+          ...cfg.inputPayloadGen(),
+          runtime_event_recorded: true,
+          runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
+          runtime_execution_type: matchingTrace.executionType || 'NOT_REPORTED',
+          runtime_record_source: matchingTrace.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
+        }
+      : {
+          runtime_event_recorded: false,
+          assessment_status: 'NOT_ASSESSED',
+          reason: 'No matching backend runtime event was recorded for this step.',
+        };
+    const outPayload = matchingTrace
+      ? {
+          ...cfg.outputPayloadGen(),
+          runtime_event_recorded: true,
+          runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
+          runtime_output_sha256: runtimeOutputHash,
+          runtime_operation_status: runtimeOperationStatus || 'NOT_REPORTED',
+          runtime_record_source: matchingTrace.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
+          runtime_output_keys: Object.keys(runtimeOutput).sort(),
+        }
+      : {
+          runtime_event_recorded: false,
+          status: 'NOT_ASSESSED',
+          reason: 'No matching backend runtime event was recorded; generated summaries are not presented as executed output.',
+        };
 
-    stepStartMs = Math.max(startMs, Math.min(completedMs, stepStartMs));
-    stepEndMs = Math.max(stepStartMs, Math.min(completedMs, stepEndMs));
-    const duration_ms = Math.max(0, stepEndMs - stepStartMs);
-    const stepStartIso = new Date(stepStartMs).toISOString();
-    const stepEndIso = new Date(stepEndMs).toISOString();
-
-    const inPayload = cfg.inputPayloadGen();
-    const outPayload = cfg.outputPayloadGen();
-
-    // Cryptographic hash of this event = sha256(prevHash + event_id + started_at + JSON.stringify(outPayload))
-    const currentEventHash = sha256(`${prevHash}|${cfg.event_id}|${stepStartIso}|${JSON.stringify(outPayload)}`);
+    // Hash the event record in both cases. NOT_MEASURED is explicit and is not a fabricated timestamp.
+    const hashStartMarker = stepStartIso || 'NOT_MEASURED';
+    const currentEventHash = sha256(`${prevHash}|${cfg.event_id}|${hashStartMarker}|${JSON.stringify(outPayload)}`);
     const thisPrevHash = prevHash;
-    prevHash = currentEventHash; // chain forward
+    prevHash = currentEventHash;
 
     return {
       event_id: cfg.event_id,
@@ -851,24 +901,51 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: cfg.stage_key,
       stage_label_th: cfg.stage_label_th,
       stage_label_en: cfg.stage_label_en,
-      status_badge: cfg.status_badge,
+      status_badge: !matchingTrace
+        ? 'NOT_ASSESSED'
+        : runtimeOperationStatus === 'STUB'
+          ? 'STUB'
+          : (runtimeOutput as any)?.error
+            ? 'RUNTIME_ERROR'
+            : cfg.status_badge,
       started_at: stepStartIso,
       completed_at: stepEndIso,
       duration_ms,
       input_ref: cfg.input_ref,
       output_ref: cfg.output_ref,
-      evidence_refs: cfg.evidence_refs,
+      evidence_refs: matchingTrace ? cfg.evidence_refs : [],
       rule_refs: cfg.rule_refs,
       model_ref: cfg.model_ref,
       schema_version: 'PUNN-PCA-v3.0',
       event_hash: currentEventHash,
       previous_event_hash: thisPrevHash,
-      summary: cfg.summaryGen(),
-      status: 'COMPLETED',
-      execution_type: cfg.execution_type,
+      summary: !matchingTrace
+        ? 'No matching backend runtime event was recorded for this step; status is NOT_ASSESSED.'
+        : runtimeOperationStatus === 'STUB'
+          ? String((runtimeOutput as any)?.reason || 'The runtime recorded this operation as a STUB.')
+          : cfg.summaryGen(),
+      status: matchingTrace
+        ? (runtimeOutput && typeof runtimeOutput === 'object' && 'error' in runtimeOutput ? 'WARNING' : 'COMPLETED')
+        : 'SKIPPED',
+      execution_type: matchingTrace
+        ? (matchingTrace.executionType || cfg.execution_type)
+        : undefined,
       input_payload: inPayload,
       output_payload: outPayload,
-      data: cfg.dataGen(),
+      data: matchingTrace
+        ? {
+            ...cfg.dataGen(),
+            runtime_event_recorded: true,
+            runtime_stage_id: String(matchingTrace.stage || cfg.stage_key),
+            runtime_output_sha256: runtimeOutputHash,
+            runtime_operation_status: runtimeOperationStatus || 'NOT_REPORTED',
+            runtime_record_source: matchingTrace.record_source === 'REQUEST_METADATA' ? 'REQUEST_METADATA' : 'PCA_STAGE_TRACE',
+          }
+        : {
+            title: 'Stage Not Attested',
+            details: 'No matching backend runtime event was recorded. This trace does not attest that the operation ran.',
+            runtime_event_recorded: false,
+          },
     };
   });
 
@@ -877,7 +954,16 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const outputHash = sha256(assistantOutput || 'EMPTY_OUTPUT');
   const allHashesConcatenated = steps.map(s => s.event_hash).join('');
   const merkleRootHash = sha256(allHashesConcatenated);
-  const canonicalHash = sha256(`${executionId}|${inputHash}|${outputHash}|${merkleRootHash}|${completedIso}`);
+  const stageAttestationContext = (pcaState as any)?.stage_attestation_context || {};
+  const stageAttestation = buildStageAttestation(traceArr, {
+    hypothesesRequired: stageAttestationContext.hypotheses_required ?? (requestedMinHypotheses > 0 || hypothesesNodes.length > 0),
+    evidenceRequired: stageAttestationContext.evidence_required,
+    riskOptionsRequired: stageAttestationContext.risk_options_required,
+    humanBoundaryRequired: stageAttestationContext.human_boundary_required,
+    evidenceAssessmentMetadata,
+  });
+  const stageAttestationHash = sha256(JSON.stringify(stageAttestation));
+  const canonicalHash = sha256(`${executionId}|${inputHash}|${outputHash}|${merkleRootHash}|${completedIso}|${stageAttestationHash}`);
 
   // ── 5.1 CLAIM-EVIDENCE MATRIX & BAYESIAN PROOF COMPUTATION ────────────────
   const rawClaims = (pcaState as any)?.fact_claims || (pcaState as any)?.claim_registry || [];
@@ -952,29 +1038,22 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     userInput
   );
 
-  const topH = hypothesesNodes[0];
-  const bayesianProof: BayesianProof | Record<string, any> = topH && typeof topH.likelihood === 'number'
-    ? calculateExactBayesianPosterior(topH.prior, topH.likelihood, topH.counterLikelihood, topH.probabilityProvenance)
-    : {
-        formula: null,
-        prior: null,
-        likelihood_h: null,
-        likelihood_not_h: null,
-        numerator: null,
-        denominator: null,
-        posterior: null,
-        bayes_factor: null,
-        odds_prior: null,
-        odds_posterior: null,
-        probability_status: 'NOT_APPLICABLE',
-        evidence_strength_label: 'NOT_APPLICABLE',
-        proof_text: topH
-          ? 'Bayesian calibration not applicable: hypothesis exists but no admissible likelihood measurement was supplied.'
-          : 'Bayesian calibration not applicable: no hypothesis was generated.',
-        provenance_warnings: [topH
-          ? 'No admissible likelihood/probability provenance; posterior was not computed.'
-          : 'No hypothesis exists; Bayesian computation was not run.']
-      };
+  const bayesianProof: Record<string, any> = {
+    formula: null,
+    prior: null,
+    likelihood_h: null,
+    likelihood_not_h: null,
+    numerator: null,
+    denominator: null,
+    posterior: null,
+    bayes_factor: null,
+    odds_prior: null,
+    odds_posterior: null,
+    probability_status: 'NOT_IMPLEMENTED',
+    evidence_strength_label: 'NOT_ASSESSED',
+    proof_text: 'Bayesian posterior and empirical confidence calibration are deferred from the v1.0 runtime. No probability calculation was performed.',
+    provenance_warnings: ['Bayesian computation is not implemented as an active v1.0 capability.'],
+  };
 
   const actualSources = actualEvidenceLineage.map(e => e.source).filter(Boolean);
   const uniqueSources = new Set(actualSources).size;
@@ -992,10 +1071,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     user_role: userRole,
     model_name: modelName,
     overall_status: 'COMPLETED',
-    overall_confidence: pcaState?.confidence || 'ไม่สามารถประเมินได้',
+    overall_confidence: 'UNKNOWN',
     governance_status: 'ENFORCED',
     human_agency_level: 'Advisory boundary: no autonomous approval authority',
     steps,
+    stage_attestation: stageAttestation,
     evidence_lineage: evidenceLineage,
     decision_lineage: decisionLineage,
     version_manifest: versionManifest,
@@ -1029,7 +1109,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       evidence_count: actualEvidenceLineage.length,
       hypotheses_count: hypothesesNodes.length,
       risks_evaluated: risksNodes.length,
-      policy_checks_passed: 4,
+      policy_checks_passed: Array.isArray((pcaState as any)?.governance_policies)
+        ? (pcaState as any).governance_policies.filter((policy: any) => policy?.status === 'PASSED').length
+        : 0,
       tokens_used: Math.round((userInput.length + assistantOutput.length) * 0.75),
       unique_sources_count: uniqueSources,
       evidence_objects_count: actualEvidenceLineage.length,
@@ -1049,7 +1131,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       evidence_sources_count: actualEvidenceLineage.length,
       verified_evidence_count: verifiedItems,
       empirical_verification_status: verifiedItems > 0 ? 'PARTIAL_OR_VERIFIED' : 'NOT_VERIFIED',
-      bayesian_status: hypothesesNodes.length === 0 ? 'NOT_APPLICABLE' : (topH && typeof topH.likelihood === 'number' ? 'COMPUTED' : 'INCONCLUSIVE'),
+      bayesian_status: 'NOT_IMPLEMENTED',
     },
   };
 
@@ -1062,12 +1144,12 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     evidence_links_status: verificationResult.checks.evidence_refs_valid ? 'VALID' : 'UNRESOLVED_LINKS',
     checksum_status: (verificationResult.checks.merkle_root_valid && verificationResult.checks.canonical_trace_hash_valid && verificationResult.checks.output_checksum_valid) ? 'VALID' : 'MISMATCH',
     schema_compliance: 'PUNN-PCA-v3.0',
-    execution_status: hypothesisRequirementStatus === 'FAILED' ? 'PARTIAL' : 'COMPLETE',
+    execution_status: stageAttestation.stages.every((stage) => stage.status === 'PROVEN') ? 'COMPLETE' : 'PARTIAL',
     integrity_notes: [
-      'Tamper-evident Cryptographic Chain verified using SHA-256 forward-chaining.',
-      `${steps.length} canonical pipeline stages executed and cryptographically accounted for.`,
-      'Local pre-image resistance verified. (Architecture note: No external hardware WORM anchor asserted).',
-      'Human Agency boundary recorded; no autonomous approval authority is asserted by this trace.',
+      'SHA-256 event-chain and canonical trace integrity checks are evaluated separately from process execution.',
+      `${steps.length} trace records were created; stage_attestation reports which backend runtime events were actually observed.`,
+      'Hash integrity does not prove stage correctness, source truth, semantic support, or answer correctness.',
+      'Human approval is not inferred from a trace hash; approval state belongs to the separate governance workflow.',
     ],
     tamper_detected: verificationResult.tamper_detected,
     warnings: [
@@ -1076,11 +1158,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       ...(actualEvidenceLineage.length === 0 ? ['WARNING: No retrievable evidence source was available; empirical claims remain unverified.'] : []),
       ...(hypothesesNodes.length === 0 ? ['INFO: Bayesian calibration is NOT_APPLICABLE because no hypothesis was generated.'] : [])
     ],
-    process_integrity: verificationResult.overall_verified
-      ? (hypothesisRequirementStatus === 'FAILED' ? 'FAILED' : 'VERIFIED')
-      : 'FAILED',
+    process_integrity: stageAttestation.stages.every((stage) => stage.status === 'PROVEN')
+      ? 'VERIFIED'
+      : (stageAttestation.stages.some((stage) => stage.execution_status === 'FAILED') ? 'FAILED' : 'NOT_ASSESSED'),
     chain_integrity: verificationResult.checks.event_hashes_valid && verificationResult.checks.previous_hash_linkage_valid ? 'VALID' : 'BROKEN',
-    epistemic_validity: evidenceLineage.some(e => e.evidence_status === 'CONFLICTING') ? 'CONFLICTED' : (verifiedItems > 0 ? 'VERIFIED' : 'UNVERIFIED'),
+    epistemic_validity: evidenceLineage.some(e => e.evidence_status === 'CONFLICTING') ? 'CONFLICTED' : (verifiedItems > 0 ? 'PARTIAL' : 'UNVERIFIED'),
     answer_correctness: 'NOT_ESTABLISHED',
   };
 
@@ -1094,7 +1176,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
  * Deterministically computes the SHA-256 event hash for an ExecutionStepRecord.
  */
 export function computeStepEventHash(step: ExecutionStepRecord): string {
-  return sha256(`${step.previous_event_hash}|${step.event_id}|${step.started_at}|${JSON.stringify(step.output_payload)}`);
+  return sha256(`${step.previous_event_hash}|${step.event_id}|${step.started_at || 'NOT_MEASURED'}|${JSON.stringify(step.output_payload)}`);
 }
 
 /**
@@ -1229,7 +1311,10 @@ export function verifyDecisionExecutionTrace(trace: DecisionExecutionTrace): Tra
 
   // 7. Canonical Trace Hash Check
   const recordedCanonicalHash = trace.provenance_hashes?.trace_canonical_sha256;
-  const computedCanonicalHash = sha256(`${trace.execution_id}|${trace.provenance_hashes?.input_sha256}|${trace.provenance_hashes?.output_sha256}|${computedMerkleRoot}|${trace.completed_at}`);
+  const canonicalHashBase = `${trace.execution_id}|${trace.provenance_hashes?.input_sha256}|${trace.provenance_hashes?.output_sha256}|${computedMerkleRoot}|${trace.completed_at}`;
+  const computedCanonicalHash = trace.stage_attestation
+    ? sha256(`${canonicalHashBase}|${sha256(JSON.stringify(trace.stage_attestation))}`)
+    : sha256(canonicalHashBase);
   const canonicalTraceHashValid = recordedCanonicalHash === computedCanonicalHash;
   if (!canonicalTraceHashValid) {
     details.push(`FAIL: Trace canonical hash mismatch. Recorded: "${recordedCanonicalHash}", Recomputed: "${computedCanonicalHash}".`);

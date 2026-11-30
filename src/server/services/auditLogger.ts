@@ -92,6 +92,7 @@ export interface PunnAuditLogEntry {
   // ── Cryptographic Integrity & Tamper-Evident Chain Hashes (Mandatory Preserved) ──
   integrity: {
     trace_hash: string; // SHA-256
+    stage_attestation_hash?: string; // SHA-256; binds the runtime capability report when present
     root_hash: string; // SHA-256
     input_hash: string; // SHA-256
     output_hash: string; // SHA-256
@@ -161,9 +162,12 @@ export function verifyStoredAuditLog(entry: Pick<PunnAuditLogEntry, 'execution_i
   }
   if (!entry?.execution_id || !entry?.timestamp || !hex.test(proof?.input_hash || '') || !hex.test(proof?.output_hash || '')) {
     errors.push('Missing canonical trace inputs');
-  } else if (hex.test(proof.root_hash || '') &&
-    sha256(`${entry.execution_id}|${proof.input_hash}|${proof.output_hash}|${proof.root_hash}|${entry.timestamp}`) !== proof.trace_hash) {
-    errors.push('Canonical trace hash mismatch');
+  } else if (hex.test(proof.root_hash || '')) {
+    const hasStageAttestationHash = typeof proof.stage_attestation_hash === 'string' && hex.test(proof.stage_attestation_hash);
+    const canonical = hasStageAttestationHash
+      ? `${entry.execution_id}|${proof.input_hash}|${proof.output_hash}|${proof.root_hash}|${entry.timestamp}|${proof.stage_attestation_hash}`
+      : `${entry.execution_id}|${proof.input_hash}|${proof.output_hash}|${proof.root_hash}|${entry.timestamp}`;
+    if (sha256(canonical) !== proof.trace_hash) errors.push('Canonical trace hash mismatch');
   }
   return { status: errors.length ? 'MISMATCH' : 'SUMMARY_LINKS_VALID', errors, scope: 'STORED_SUMMARY_ONLY' };
 }
@@ -340,6 +344,7 @@ export function buildTieredAuditLog(
 
     integrity: {
       trace_hash: traceHash,
+      stage_attestation_hash: sha256(JSON.stringify(executionTrace.stage_attestation)),
       root_hash: rootHash,
       input_hash: inputHash,
       output_hash: outputHash,

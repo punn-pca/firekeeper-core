@@ -46,7 +46,7 @@ FIRE KEEPER เป็น Working AI Governance MVP และ Decision Intelligen
 - Multi-provider AI runtime และ BYOK ตาม provider ที่ deployment เปิดใช้
 - Evidence candidate admission with a conservative lexical relevance filter; this is not semantic verification
 - Six active epistemic labels and explicit unknown / evidence-gap disclosure
-- Task-dependent alternatives, risk and trade-off framing; not full ACH / MECE
+- Dedicated competing-hypothesis stage is a STUB when requested; any alternatives in the answer are direct LLM-generated text, not independently compared
 - Human decision authority; approval state depends on the configured governance workflow
 - Request-scoped attachments; persistent document-library retrieval requires explicit user intent
 - Decision Record และ SHA-256 based tamper-evident trace ตามขอบเขต runtime

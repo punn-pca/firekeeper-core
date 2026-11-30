@@ -42,7 +42,7 @@ FIRE KEEPER v1.0 is scoped around five user-facing responsibilities. This is the
 
 1. **Intent & Scope** — identify the request, objective, constraints, and decision impact.
 2. **Evidence & Context** — assemble request-scoped evidence with source, locator, relevance, and verification status.
-3. **Competing Hypotheses** — generate 2–3 distinct alternatives only when the task genuinely requires them; otherwise mark the step not required.
+3. **Competing Hypotheses** — target behavior is 2–3 distinct alternatives when needed; current runtime is STUB when requested, and any alternatives are direct LLM-generated text, not independently compared.
 4. **Risk & Options** — expose material risks, feasible options, dependencies, and trade-offs without inventing probabilities.
 5. **Human Boundary** — present advice and uncertainty while preserving human decision authority and any required approval workflow.
 
@@ -120,14 +120,12 @@ FIRE KEEPER includes tamper-evident, audit-grade verification mechanisms:
 
 ## Multi-Provider & Model Architecture
 
-FIRE KEEPER supports unified access to global AI providers and local LLMs:
+FIRE KEEPER uses a provider-agnostic integration layer. The exact providers and model IDs available in a deployment depend on the current server configuration and environment; provider availability is not itself a governance capability claim.
 
-- **Google Gemini (Gen 3.x):** Powered by the native `@google/genai` SDK, supporting `gemini-3.8-flash` (default), `gemini-3.7-flash` (Hybrid Reasoning), `gemini-3.1-pro-preview` (deep reasoning), `gemini-3.1-flash-lite`, and `gemini-flash-latest`.
-- **DeepSeek:** Native integration with `deepseek-chat`, `deepseek-reasoner` (R1), and `deepseek-v4-flash-vision-exp` (multimodal).
-- **Ollama (Local LLM):** Run offline local models like `qwen3:4b`, `llama3.3`, or `deepseek-r1` with zero data leakage.
-- **Anthropic Claude:** `claude-3-7-sonnet-20250219` and `claude-3-5-haiku`.
-- **OpenAI:** `gpt-4o` and `o3-mini`.
-- **OpenRouter, Groq, Mistral, Perplexity & Custom Proxies:** Flexible custom Base URL support.
+- **Groq:** available through the configured OpenAI-compatible provider path where enabled.
+- **OpenAI-compatible providers:** supported through configurable provider/base-URL integration.
+- **Local / custom providers:** may be connected where the deployment configuration supports them.
+- Provider/model selection does not change the v1.0 governance boundaries: AI remains advisory, evidence status remains separate from model output, and human approval authority is not delegated to the model.
 
 ---
 

@@ -425,14 +425,14 @@ export interface AuditBlock {
   index: number;
   stage_id: string;
   stage_name: string;
-  timestamp_ns: number;
-  iso_timestamp: string;
+  timestamp_ms: number | null;
+  iso_timestamp: string | null;
   prev_hash: string;
   block_hash: string;
-  executionType: 'LLM_GENERATION' | 'SEMANTIC_RERANKER' | 'BAYESIAN_COMPUTATION' | 'HEURISTIC_EVAL' | 'RULE_CHECK';
+  executionType: 'NOT_REPORTED' | 'LLM_GENERATION' | 'SEMANTIC_RERANKER' | 'BAYESIAN_COMPUTATION' | 'HEURISTIC_EVAL' | 'RULE_CHECK';
   inputs_summary: string;
   outputs_summary: string;
-  verification_status: 'EXECUTED_IN_RUNTIME' | 'AUDITED_AND_VERIFIED' | 'TAMPERED' | 'FAILED';
+  verification_status: 'EXECUTED_IN_RUNTIME' | 'NOT_ASSESSED' | 'STUB' | 'TAMPERED' | 'FAILED';
   tamperCheckPassed: boolean;
 }
 
@@ -532,9 +532,9 @@ export interface ExecutionIntegrityReport {
   integrity_notes: string[];
   tamper_detected: boolean;
   warnings: string[];
-  process_integrity?: 'VERIFIED' | 'FAILED';
+  process_integrity?: 'VERIFIED' | 'FAILED' | 'NOT_ASSESSED';
   chain_integrity?: 'VALID' | 'BROKEN';
-  epistemic_validity?: 'VERIFIED' | 'UNVERIFIED' | 'CONFLICTED';
+  epistemic_validity?: 'VERIFIED' | 'PARTIAL' | 'UNVERIFIED' | 'CONFLICTED';
   answer_correctness?: 'ESTABLISHED' | 'NOT_ESTABLISHED';
 }
 
@@ -568,9 +568,9 @@ export interface ExecutionStepRecord {
   stage_label_th: string;
   stage_label_en: string;
   status_badge: string; // "INPUT_RECEIVED" | "CONTEXT_BUILT" | "EVIDENCE_RETRIEVED" | "EVIDENCE_VALIDATED" | "HYPOTHESES_GENERATED" | "REASONING_COMPLETED" | "RISK_ASSESSED" | "DECISION_FORMED" | "GOVERNANCE_CHECKED" | "OUTPUT_GENERATED"
-  started_at: string;
-  completed_at: string;
-  duration_ms: number;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
   input_ref: string; // e.g. "user_request" or "event_002_context"
   output_ref: string; // e.g. "event_004_validation" or "final_response"
   evidence_refs: string[]; // e.g. ["E-001", "E-002"]
@@ -604,6 +604,45 @@ export interface ExecutionStepRecord {
   };
 }
 
+export type CapabilityAttestationStatus = 'PROVEN' | 'PARTIAL' | 'STUB' | 'NOT_IMPLEMENTED' | 'NOT_ASSESSED';
+export type StageExecutionStatus = 'EXECUTED' | 'NOT_ATTEMPTED' | 'NOT_APPLICABLE' | 'FAILED';
+
+export interface StageRuntimeEventEvidence {
+  stage_id: string;
+  stage_number: number | null;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  execution_type: string | null;
+  output_sha256: string;
+  output_keys: string[];
+  record_source: 'PCA_STAGE_TRACE' | 'REQUEST_METADATA';
+}
+
+export interface StageAttestationItem {
+  stage_id: string;
+  label: string;
+  status: CapabilityAttestationStatus;
+  execution_status: StageExecutionStatus;
+  reason: string;
+  supporting_runtime_events: StageRuntimeEventEvidence[];
+}
+
+export interface DeferredCapabilityAttestation {
+  capability_id: string;
+  status: 'NOT_IMPLEMENTED';
+  reason: string;
+}
+
+export interface StageAttestationReport {
+  version: '1.0';
+  source: 'PCA_RUNTIME_TRACE' | 'PCA_RUNTIME_TRACE_AND_REQUEST_METADATA';
+  stages: StageAttestationItem[];
+  deferred_capabilities: DeferredCapabilityAttestation[];
+  user_facing_disclosures: string[];
+  limitations: string[];
+}
+
 export interface DecisionExecutionTrace {
   execution_id: string; // e.g. "DEC-2026-000184"
   request_id: string;
@@ -619,6 +658,7 @@ export interface DecisionExecutionTrace {
   governance_status: 'ENFORCED' | 'ADVISORY_CONFIRMED' | 'ESCALATED';
   human_agency_level: string;
   steps: ExecutionStepRecord[];
+  stage_attestation?: StageAttestationReport;
   evidence_lineage: EvidenceLineageItem[];
   decision_lineage: DecisionLineageTree;
   claim_evidence_matrix?: any[];
@@ -658,7 +698,7 @@ export interface DecisionExecutionTrace {
     evidence_sources_count?: number;
     verified_evidence_count?: number;
     empirical_verification_status?: 'NOT_VERIFIED' | 'PARTIAL_OR_VERIFIED';
-    bayesian_status?: 'NOT_APPLICABLE' | 'COMPUTED' | 'INCONCLUSIVE';
+    bayesian_status?: 'NOT_APPLICABLE' | 'COMPUTED' | 'INCONCLUSIVE' | 'NOT_IMPLEMENTED';
   };
 }
 

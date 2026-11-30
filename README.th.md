@@ -23,7 +23,7 @@ FIRE KEEPER v1.0 กำหนดขอบเขตการทำงานที
 
 1. **Intent & Scope** — ระบุเจตนา เป้าหมาย ข้อจำกัด และผลกระทบของการตัดสินใจ
 2. **Evidence & Context** — รวบรวมหลักฐานที่ผูกกับ Request พร้อมที่มา ตำแหน่ง ความเกี่ยวข้อง และสถานะการตรวจสอบ
-3. **Competing Hypotheses** — สร้างสมมติฐานทางเลือก 2–3 ข้อเมื่อโจทย์มีคำอธิบายแข่งขันกันจริง หากไม่จำเป็นให้ระบุว่าไม่ต้องใช้
+3. **Competing Hypotheses** — เป้าหมายคือเปรียบเทียบทางเลือก 2–3 ข้อเมื่อเหมาะกับโจทย์ แต่ runtime ปัจจุบันเป็น STUB เมื่อผู้ใช้ร้องขอ; ทางเลือกที่ปรากฏในคำตอบเป็นข้อความจาก LLM โดยตรง ไม่ใช่ผลเปรียบเทียบที่ผ่านการตรวจสอบ
 4. **Risk & Options** — แสดงความเสี่ยง ทางเลือก ความเชื่อมโยง และข้อแลกเปลี่ยน โดยไม่สร้างค่าความน่าจะเป็นขึ้นเอง
 5. **Human Boundary** — ให้คำแนะนำพร้อมข้อจำกัด โดยมนุษย์ยังคงเป็นผู้มีอำนาจตัดสินใจ และต้องผ่าน Approval Workflow เมื่อมีนโยบายกำหนด
 
@@ -48,7 +48,7 @@ FIRE KEEPER ยึดมั่นในหลักการ **การกำ�
 IMPLEMENTED (ทำโค้ดแล้ว)  ≠  VERIFIED (ตรวจสอบแล้ว)  ≠  CERTIFIED (รับรองแล้ว)
 ```
 
-ความสามารถของระบบที่ถูกเขียนขึ้นในโค้ด ไม่ได้หมายความว่าความสามารถนั้นผ่านการทดสอบเชิงประจักษ์หรือได้รับการรับรองจากองค์กรภายนอก เอกสารกำหนด vocabulary ของสถานะความสามารถ แต่ไม่ได้หมายความว่าทุก stage จะส่ง runtime attestation ครบถ้วนแล้ว:
+ความสามารถของระบบที่ถูกเขียนขึ้นในโค้ด ไม่ได้หมายความว่าความสามารถนั้นผ่านการทดสอบเชิงประจักษ์หรือได้รับการรับรองจากองค์กรภายนอก ระบบมี runtime attestation สำหรับความรับผิดชอบ 5 ด้าน โดยอ้างอิง event ที่ runtime บันทึกจริง แต่ยังไม่ครอบคลุม legacy stage ทุกตัว และยังไม่มี stage ใดได้รับสถานะ PROVEN:
 
 | สถานะ (State) | ความหมาย | การทำงานของระบบ |
 | --- | --- | --- |
@@ -86,16 +86,30 @@ FIRE KEEPER มีกลไกการรักษาความปลอด�
 
 ---
 
-## สถานะปัจจุบัน — 25 กันยายน 2026`n`nระบบมี claim-to-evidence checks, self-audit, conditional recommendation, consistency checks, Decision Records, action-impact structure, sequential evidence plans, hypothesis separation, recommendation change tracking และ optional metadata-only Azure Monitor export. Audit trace เป็น tamper-evident ตามขอบเขต deployment ไม่ใช่ WORM, RFC 3161 trusted timestamp หรือ external certification.`n`n## การรองรับโมเดลหลากหลายค่าย (Multi-Provider & Model Architecture)
+## สถานะปัจจุบัน
 
-FIRE KEEPER รองรับการเชื่อมต่อกับโมเดลปัญญาประดิษฐ์ชั้นนำระดับสากลและ Local LLM ได้อย่างยืดหยุ่น:
+FIRE KEEPER v1.0 อยู่ในสถานะ **Working AI Governance MVP** และยังไม่ควรเรียกว่า Proven Enterprise AI Governance Platform
 
-- **Google Gemini (Gen 3.x):** เชื่อมต่อผ่าน `@google/genai` SDK รุ่นใหม่ล่าสุด รองรับ `gemini-3.8-flash` (ตัวหลัก), `gemini-3.7-flash` (Hybrid Reasoning), `gemini-3.1-pro-preview` (การวิเคราะห์เชิงลึก), `gemini-3.1-flash-lite`, และ `gemini-flash-latest`
-- **DeepSeek:** รองรับ `deepseek-chat`, `deepseek-reasoner` (R1), และระบบวิเคราะห์ภาพ `deepseek-v4-flash-vision-exp`
-- **Ollama (Local LLM):** รันโมเดลแบบออฟไลน์บนเครื่อง เช่น `qwen3:4b`, `llama3.3`, `deepseek-r1` โดยไม่ต้องส่งข้อมูลออกภายนอก
-- **Anthropic Claude:** รองรับ `claude-3-7-sonnet-20250219` และ `claude-3-5-haiku`
-- **OpenAI:** รองรับ `gpt-4o` และ `o3-mini`
-- **OpenRouter, Groq, Mistral, Perplexity & Custom Base URL:** รองรับการเชื่อมต่อ API Proxy หรือโมเดลส่วนตัวแบบอิสระ
+สิ่งที่เปิดเผยใน v1.0 ต้องยึด runtime และหลักฐานจริง:
+- ใช้หก epistemic labels: [FACT], [USER_CLAIM], [UNKNOWN], [INFERENCE], [RISK], [TRADE_OFF]
+- Evidence relevance ปัจจุบันเป็น conservative lexical filter ไม่ใช่ semantic entailment หรือ factual verification
+- Current-turn attachments เป็น request-scoped; persistent document retrieval ต้องเกิดจากคำขออย่างชัดเจน
+- Competing Hypotheses stage เป็น STUB เมื่อผู้ใช้ร้องขอการวิเคราะห์แบบนี้; ทางเลือกในคำตอบไม่ใช่ผล ACH ที่ผ่านการเปรียบเทียบอิสระ
+- Bayesian posterior และ empirical confidence calibration ยังไม่ใช่ความสามารถที่ประกาศใน v1.0
+- SHA-256/Merkle mechanisms ใช้เป็น integrity signal ไม่ใช่หลักฐานว่า process ทำงานครบ คำตอบถูกต้อง หรือ storage เป็น WORM
+
+สถานะนี้เป็นขอบเขตปัจจุบันของ v1.0 และต้องแยก **IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED** เสมอ
+
+---
+
+## การรองรับโมเดลหลากหลายค่าย (Multi-Provider & Model Architecture)
+
+FIRE KEEPER ใช้ชั้นเชื่อมต่อแบบ provider-agnostic โดย provider และ model ที่ใช้ได้จริงขึ้นกับ configuration ของ deployment นั้น ๆ ไม่ควรตีความรายชื่อ provider เป็น governance capability
+
+- **Groq:** รองรับผ่าน provider path แบบ OpenAI-compatible เมื่อเปิดใช้งาน
+- **OpenAI-compatible providers:** รองรับการกำหนด provider/base URL ตาม deployment
+- **Local / custom providers:** รองรับเมื่อ configuration ของ deployment มี adapter ที่เกี่ยวข้อง
+- การเปลี่ยน provider/model ไม่เปลี่ยนขอบเขต governance v1.0: AI เป็น advisory, สถานะ evidence แยกจาก model output และอำนาจอนุมัติยังอยู่กับมนุษย์
 
 ---
 

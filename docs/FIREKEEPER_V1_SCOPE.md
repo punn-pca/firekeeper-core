@@ -12,7 +12,7 @@ This document defines what v1.0 is intended to claim. It does not certify that e
 |---|---|---|
 | 1. Intent & Scope | Interpret the request, identify intended outcome, scope, constraints, and decision impact | Normalized intent, scope, explicit constraints, ambiguity status |
 | 2. Evidence & Context | Assemble request-scoped evidence, preserve provenance, assess relevance, isolate sessions | Evidence inventory, source/locator, request/session binding, relevance result, verification state |
-| 3. Competing Hypotheses | When the task genuinely has competing explanations, generate 2–3 distinct candidates | Each hypothesis has a falsifiable distinction, supporting evidence, counter-evidence, and missing checks; otherwise mark NOT_REQUIRED |
+| 3. Competing Hypotheses | Target behavior: when the task genuinely has competing explanations, generate 2–3 distinct candidates | Current runtime status: STUB when explicitly requested; no independently compared hypotheses are generated. Otherwise mark NOT_APPLICABLE. Any alternatives in the answer are direct LLM-generated text, not ACH output. |
 | 4. Risk & Options | Identify material risks and compare feasible options and trade-offs | Risk register with UNKNOWN where unmeasured, options, dependencies, and decision gaps |
 | 5. Human Boundary | Present recommendation and uncertainty without taking decision authority | Human decision owner, approval state where policy requires it, no autonomous approval |
 
@@ -54,11 +54,11 @@ Tags are annotations, not headings and not a substitute for evidence. Legacy tag
 
 ## Capability attestation and stub honesty
 
-The target stage status vocabulary is PROVEN, PARTIAL, STUB, NOT_IMPLEMENTED, and NOT_ASSESSED. Do not assign PROVEN from hashes, log records, source-code names, or model-generated explanations alone. The generic attestation contract is not yet claimed as implemented across every stage.
+The target stage status vocabulary is PROVEN, PARTIAL, STUB, NOT_IMPLEMENTED, and NOT_ASSESSED. Do not assign PROVEN from hashes, log records, source-code names, or model-generated explanations alone. A five-responsibility runtime attestation report is now emitted from actual PCA runtime events and included in the canonical trace hash. It does not cover every legacy internal stage, and no stage is marked PROVEN.
 
 Only PROVEN and PARTIAL stages may be listed as active capabilities in public UI/API summaries; PARTIAL must carry its scope limitation. STUB and NOT_IMPLEMENTED remain in diagnostic trace data, not the active feature list.
 
-When a stage is STUB, NOT_IMPLEMENTED, NOT_ATTEMPTED, NOT_APPLICABLE, or NOT_ASSESSED and its absence affects the answer, disclose that the operation was not performed or assessed. Do not silently render these states as success. A valid event hash is an integrity signal, not process attestation or answer validation.
+When a stage is STUB, NOT_IMPLEMENTED, NOT_ATTEMPTED, NOT_APPLICABLE, or NOT_ASSESSED and its absence affects the answer, disclose that the operation was not performed or assessed. Explicit requests for competing hypotheses now receive a STUB disclosure; Bayesian posterior and empirical confidence calibration are not run in v1.0. Do not silently render these states as success. A valid event hash is an integrity signal, not process attestation or answer validation.
 
 ## Audit and cryptography
 

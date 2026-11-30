@@ -81,7 +81,7 @@ const STAGE_COLORS: Record<ExecutionStepStageKey, { bg: string; text: string; bo
   CONTINUOUS_IMPROVEMENT: { bg: 'bg-amber-600/10', text: 'text-amber-600 dark:text-amber-500', border: 'border-amber-600/30' },
 };
 
-type ActiveSubTab = 'step_detail' | 'evidence_lineage' | 'claim_evidence_matrix' | 'bayesian_proof' | 'decision_lineage' | 'version_manifest' | 'crypto_ledger';
+type ActiveSubTab = 'step_detail' | 'stage_attestation' | 'evidence_lineage' | 'claim_evidence_matrix' | 'bayesian_proof' | 'decision_lineage' | 'version_manifest' | 'crypto_ledger';
 
 export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   isOpen,
@@ -109,17 +109,18 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   if (!isOpen || !trace) return null;
 
   const steps = trace.steps || [];
+  const stageAttestation = trace.stage_attestation;
   const currentStep: ExecutionStepRecord | undefined = steps[selectedStepIndex] || steps[0];
   const evidenceLineage = trace.evidence_lineage || [];
   const decisionLineage = trace.decision_lineage;
   const versionManifest = trace.version_manifest;
   const integrity = trace.integrity_report || {
-    overall_integrity: 'VERIFIED',
-    event_chain_status: 'VALID',
-    evidence_links_status: 'VALID',
-    checksum_status: 'VALID',
+    overall_integrity: 'FAILED',
+    event_chain_status: 'BROKEN',
+    evidence_links_status: 'UNRESOLVED_LINKS',
+    checksum_status: 'MISMATCH',
     schema_compliance: 'PUNN-PCA-v3.0',
-    execution_status: 'COMPLETE',
+    execution_status: 'FAILED',
     integrity_notes: [],
     tamper_detected: false,
     warnings: [],
@@ -262,7 +263,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               <div className="flex items-center gap-1.5 font-mono text-xs font-bold">
                 <span className={`w-2 h-2 rounded-full ${isVerified ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
                 <span className={isVerified ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                  {isVerified ? 'EXECUTION INTEGRITY: VERIFIED' : '⚠ INTEGRITY WARNING DETECTED'}
+                  {isVerified ? 'TRACE HASH INTEGRITY: VERIFIED' : '⚠ INTEGRITY WARNING DETECTED'}
                 </span>
               </div>
 
@@ -377,7 +378,11 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                         <span className="font-mono text-[10.5px] font-bold text-amber-600 dark:text-amber-400">
                           {step.event_id}
                         </span>
-                        <span className="text-[9.5px] font-mono font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className={`text-[9.5px] font-mono font-semibold px-1.5 py-0.2 rounded border ${
+                          step.status_badge === 'NOT_ASSESSED'
+                            ? 'bg-slate-500/10 text-slate-500 border-slate-500/20'
+                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                        }`}>
                           {step.status_badge}
                         </span>
                       </div>
@@ -386,7 +391,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       </div>
                       <div className="flex items-center justify-between text-[10.5px] text-slate-400 mt-0.5">
                         <span className="truncate">{step.stage_label_en}</span>
-                        <span className="font-mono text-[10px] text-slate-500 shrink-0 ml-1">{step.duration_ms}ms</span>
+                        <span className="font-mono text-[10px] text-slate-500 shrink-0 ml-1">{step.duration_ms === null ? 'UNMEASURED' : `${step.duration_ms}ms`}</span>
                       </div>
                     </div>
                   </button>
@@ -412,6 +417,18 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                 >
                   <Terminal className="w-3.5 h-3.5 text-blue-500" />
                   <span>Step I/O & Audit ({currentStep.event_id})</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('stage_attestation')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold font-mono flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                    activeTab === 'stage_attestation'
+                      ? (isLight ? 'bg-white text-slate-900 border border-slate-300 shadow-sm' : 'bg-slate-800 text-white border border-slate-700 shadow-sm')
+                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Stage Attestation ({stageAttestation?.stages?.length || 0})</span>
                 </button>
 
                 <button
@@ -447,7 +464,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                   }`}
                 >
                   <Calculator className="w-3.5 h-3.5 text-indigo-500" />
-                  <span>Bayesian Proof</span>
+                  <span>Probability Status</span>
                 </button>
 
                 <button
@@ -490,6 +507,96 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               {/* TAB CONTENT CONTAINER */}
               <div className="flex-1 p-4 md:p-6 overflow-y-auto space-y-6 pb-[calc(16px+env(safe-area-inset-bottom))]">
                 
+                {activeTab === 'stage_attestation' && (
+                  <div className="space-y-4">
+                    <div className={`rounded-xl border p-4 ${isLight ? 'bg-amber-50 border-amber-200' : 'bg-amber-500/[.06] border-amber-500/20'}`}>
+                      <h3 className="font-bold text-sm flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-amber-500" />
+                        Runtime Capability Attestation
+                      </h3>
+                      <p className={`mt-2 text-xs leading-5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                        A recorded runtime event shows that a wrapper recorded an operation. It does not prove that the operation was correct, complete, or epistemically valid. No stage is marked PROVEN without independent, scope-specific validation.
+                      </p>
+                    </div>
+
+                    {!stageAttestation && (
+                      <div className={`rounded-xl border p-4 text-sm ${isLight ? 'border-slate-200 bg-white text-slate-600' : 'border-slate-800 bg-slate-900 text-slate-300'}`}>
+                        NOT_ASSESSED — This legacy trace does not contain a runtime stage-attestation record.
+                      </div>
+                    )}
+
+                    {(stageAttestation?.user_facing_disclosures?.length || 0) > 0 && (
+                      <div className={`rounded-xl border p-4 ${isLight ? 'border-orange-200 bg-orange-50' : 'border-orange-500/20 bg-orange-500/[.05]'}`}>
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-orange-600 dark:text-orange-400">Required disclosures</h4>
+                        <ul className="mt-2 space-y-2 text-xs leading-5">
+                          {(stageAttestation?.user_facing_disclosures || []).map((item, index) => (
+                            <li key={index} className="flex gap-2">
+                              <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-500" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3">
+                      {(stageAttestation?.stages || []).map((stage) => (
+                        <div key={stage.stage_id} className={`rounded-xl border p-4 ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900/80 border-slate-800'}`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h4 className="font-semibold text-sm">{stage.label}</h4>
+                              <span className="font-mono text-[10px] text-slate-500">{stage.stage_id}</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <span className={`rounded-md border px-2 py-1 text-[10px] font-mono font-bold ${
+                                stage.status === 'PARTIAL'
+                                  ? 'bg-amber-500/10 text-amber-600 border-amber-500/30'
+                                  : stage.status === 'PROVEN'
+                                    ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                                    : 'bg-slate-500/10 text-slate-500 border-slate-500/30'
+                              }`}>{stage.status}</span>
+                              <span className="rounded-md border border-slate-500/30 bg-slate-500/10 px-2 py-1 text-[10px] font-mono text-slate-500">{stage.execution_status}</span>
+                            </div>
+                          </div>
+                          <p className={`mt-2 text-xs leading-5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{stage.reason}</p>
+                          {stage.supporting_runtime_events.length > 0 && (
+                            <div className="mt-3 space-y-2">
+                              {stage.supporting_runtime_events.map((event, index) => (
+                                <div key={`${event.stage_id}-${index}`} className={`rounded-lg p-2.5 text-[10px] font-mono ${isLight ? 'bg-slate-50' : 'bg-slate-950'}`}>
+                                  <div className="flex flex-wrap justify-between gap-2">
+                                    <span>{event.stage_id} · #{event.stage_number ?? 'N/A'}</span>
+                                    <span>{event.duration_ms === null ? 'UNMEASURED' : `${event.duration_ms} ms`}</span>
+                                  </div>
+                                  <div className="mt-1 text-slate-500 break-all">Output SHA-256: {event.output_sha256}</div>
+                                  <div className="mt-1 text-slate-500">Output fields: {event.output_keys.join(', ') || 'none reported'}</div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {(stageAttestation?.deferred_capabilities?.length || 0) > 0 && (
+                      <div className={`rounded-xl border p-4 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950 border-slate-800'}`}>
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Deferred capabilities</h4>
+                        <div className="mt-3 space-y-2">
+                          {(stageAttestation?.deferred_capabilities || []).map((capability) => (
+                            <div key={capability.capability_id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-1 text-xs">
+                              <span className="font-mono font-semibold">{capability.capability_id}</span>
+                              <span className="text-slate-500 sm:text-right">{capability.status} — {capability.reason}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {stageAttestation?.limitations?.map((item, index) => (
+                      <p key={index} className="text-[10px] leading-4 text-slate-500">{item}</p>
+                    ))}
+                  </div>
+                )}
+
                 {/* ── SUB-TAB 1: STEP DETAIL & INPUT/OUTPUT FLOW ───────────── */}
                 {activeTab === 'step_detail' && (
                   <>
@@ -529,7 +636,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
 
                         <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
                           <span className={`px-2.5 py-1 rounded-lg border ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
-                            ⏱️ Latency: <strong>{currentStep.duration_ms} ms</strong>
+                            ⏱️ Latency: <strong>{currentStep.duration_ms === null ? 'UNMEASURED' : `${currentStep.duration_ms} ms`}</strong>
                           </span>
                           <span className={`px-2.5 py-1 rounded-lg border ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
                             Model: <strong>{currentStep.model_ref}</strong>
@@ -909,70 +1016,36 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                 {/* ── SUB-TAB: BAYESIAN PROOF ─────────────────────────────── */}
                 {activeTab === 'bayesian_proof' && (
                   <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
-                          <Calculator className="w-4 h-4 text-indigo-500" />
-                          <span>Exact Mathematical Bayesian Proof (การพิสูจน์ความน่าจะเป็นเบย์เซียน)</span>
-                        </h3>
-                        <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                          คำนวณความน่าจะเป็นเชิงอนุมานด้วยสมการเบย์เซียนแบบ Deterministic โดยไม่พึ่งพาค่าสุ่มของโมเดล
-                        </p>
-                      </div>
-                      <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
-                        Formula: P(H|E) = [P(E|H) × P(H)] / P(E)
-                      </span>
+                    <div className={`rounded-xl border p-4 ${isLight ? 'bg-amber-50 border-amber-200' : 'bg-amber-500/[.06] border-amber-500/20'}`}>
+                      <h3 className="font-bold text-sm flex items-center gap-2">
+                        <Calculator className="w-4 h-4 text-amber-500" />
+                        Probability & Calibration Status
+                      </h3>
+                      <p className={`mt-2 text-xs leading-5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                        Bayesian posterior and empirical confidence calibration are NOT_IMPLEMENTED as active v1.0 capabilities. No calibrated probability should be inferred from model-generated confidence language.
+                      </p>
                     </div>
 
                     {trace.bayesian_proof ? (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Prior P(H)</span>
-                            <span className="text-lg font-bold text-blue-500">{(trace.bayesian_proof.prior * 100).toFixed(1)}%</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">ความน่าจะเป็นก่อนพบหลักฐาน</span>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Likelihood P(E|H)</span>
-                            <span className="text-lg font-bold text-cyan-500">{(trace.bayesian_proof.likelihood * 100).toFixed(1)}%</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">โอกาสพบหลักฐานเมื่อสมมติฐานจริง</span>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Marginal P(E)</span>
-                            <span className="text-lg font-bold text-purple-500">{(trace.bayesian_proof.marginal_likelihood * 100).toFixed(1)}%</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">ความน่าจะเป็นรวมของหลักฐาน</span>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Posterior P(H|E)</span>
-                            <span className="text-lg font-bold text-emerald-500">{typeof trace.bayesian_proof.posterior === 'number' ? `${(trace.bayesian_proof.posterior * 100).toFixed(1)}%` : 'N/A'}</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">ความน่าจะเป็นหลังปรับปรุง</span>
-                          </div>
+                      <div className={`rounded-xl border p-4 space-y-3 ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-mono text-slate-500">PROBABILITY STATUS</span>
+                          <span className="rounded-md border border-slate-500/30 bg-slate-500/10 px-2 py-1 text-[10px] font-mono font-bold text-slate-500">
+                            {trace.bayesian_proof.probability_status || 'NOT_ASSESSED'}
+                          </span>
                         </div>
-
-                        {/* MATHEMATICAL STEPS */}
-                        <div className={`p-4 rounded-xl border space-y-2 font-mono text-xs ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                          <span className="font-bold text-slate-400 uppercase text-[11px]">Step-by-Step Bayesian Audit Calculation:</span>
-                          <div className="space-y-1 text-slate-300">
-                            <div>1. Prior Probability: <code>P(H) = {trace.bayesian_proof.prior}</code></div>
-                            <div>2. Likelihood given H: <code>P(E|H) = {trace.bayesian_proof.likelihood}</code></div>
-                            <div>3. Likelihood given ¬H: <code>P(E|¬H) = {trace.bayesian_proof.likelihood_not_h}</code></div>
-                            <div>4. Marginal Likelihood: <code>P(E) = P(E|H)×P(H) + P(E|¬H)×P(¬H) = {trace.bayesian_proof.marginal_likelihood.toFixed(4)}</code></div>
-                            <div>5. Posterior Probability: <code>{typeof trace.bayesian_proof.posterior === 'number' ? `P(H|E) = ${trace.bayesian_proof.posterior.toFixed(4)}` : 'N/A — posterior was not computed'}</code></div>
-                            <div>6. Bayes Factor (K): <code>{trace.bayesian_proof.bayes_factor?.toFixed(2) || 'N/A'}</code> ({trace.bayesian_proof.bayes_factor_interpretation || 'Substantial'})</div>
-                          </div>
-                        </div>
+                        <p className="text-sm leading-6">{trace.bayesian_proof.proof_text || 'No probability calculation was performed.'}</p>
+                        {(trace.bayesian_proof.provenance_warnings || []).map((warning: string, index: number) => (
+                          <p key={index} className="text-xs text-amber-600 dark:text-amber-400">• {warning}</p>
+                        ))}
                       </div>
                     ) : (
                       <div className={`p-8 text-center rounded-xl border text-xs text-slate-500 ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                        ไม่มีข้อมูลการคำนวณเบย์เซียนใน Trace นี้
+                        Probability analysis was not performed in this trace.
                       </div>
                     )}
                   </div>
                 )}
-
                 {/* ── SUB-TAB 3: DECISION LINEAGE TREE ────────────────────── */}
                 {activeTab === 'decision_lineage' && decisionLineage && (
                   <div className="space-y-4">
@@ -1185,11 +1258,11 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                           <span>Cryptographic Provenance & Forward-Chain Ledger</span>
                         </h3>
                         <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                          บันทึกลำดับเหตุการณ์แบบ WORM (Write Once, Read Many) เชื่อมโยงแฮชแบบ Blockchain-like Proof
+                          บันทึก hash-linked event metadata เพื่อช่วยตรวจการเปลี่ยนแปลงของ trace; ไม่ใช่ WORM storage และไม่ใช่หลักฐานว่ากระบวนการทำงานถูกต้อง
                         </p>
                       </div>
                       <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/30">
-                        Merkle Tree Root Signed
+                        Merkle Root Computed
                       </span>
                     </div>
 
@@ -1215,7 +1288,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                     {/* EVENT CHAIN BLOCKS */}
                     <div className="space-y-2">
                       <span className="text-xs font-mono font-bold text-slate-500 uppercase block">
-                        Sequential Cryptographic Block Chain (10 Stages):
+                        Hash-linked Trace Records (10 entries; runtime execution status is shown separately):
                       </span>
                       <div className="space-y-2">
                         {steps.map((s, idx) => (

@@ -67,10 +67,10 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
       nameEn: 'Competing Hypotheses',
       nameTh: 'สมมติฐานทางเลือก',
       icon: '⚖️',
-      description: 'พิจารณาทางเลือก 2–3 ข้อเมื่อโจทย์มีคำอธิบายที่แข่งขันกันจริง หากไม่จำเป็นต้องเปรียบเทียบ ให้ระบุ NOT_REQUIRED; ไม่อ้าง Full ACH หรือ MECE',
-      fsmGate: 'Task relevance · Distinct alternatives · NOT_REQUIRED when inapplicable',
+      description: 'เป้าหมายของ operating model คือเปรียบเทียบทางเลือก 2–3 ข้อเมื่อเหมาะกับโจทย์ แต่ runtime v1.0 ปัจจุบันเป็น STUB; หากผู้ใช้ร้องขอ ระบบจะเปิดเผยว่ายังไม่ได้ทำ dedicated hypothesis comparison',
+      fsmGate: 'CURRENT RUNTIME: STUB · Full ACH / MECE and Bayesian scoring: NOT_IMPLEMENTED',
       input: 'Admitted evidence candidates and interpreted question',
-      output: 'Task-relevant alternatives or explicit NOT_REQUIRED status'
+      output: 'Explicit STUB disclosure; no independently compared hypotheses'
     },
     {
       num: '04',

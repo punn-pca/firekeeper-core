@@ -332,8 +332,6 @@ import {
 } from './src/server/services/temporalGrounding';
 import {
   evaluateStrictGovernancePolicies,
-  calculateStrictCalibratedConfidence,
-  buildDynamicACH,
   validateAndClassifyClaims,
   evaluateResponseCentricGovernance,
   repairResponseText
@@ -361,6 +359,7 @@ import { auditAndEnforcePunnPersona } from './src/server/services/punnPersonaGov
 import { enforcePreOutputQuality, validateThaiArticlePurity, validateArticleTaxonomy } from './src/server/services/preOutputQualityGate';
 import { resolveContextualSearchAsync, ContextualSearchResolution } from './src/server/services/contextualSearchResolver';
 import { buildRealDecisionExecutionTrace } from './src/utils/executionTraceEngine';
+import { buildStageAttestation } from './src/utils/stageAttestation';
 import {
   ARGUMENT_EXTRACTION_SYSTEM_PROMPT,
   parseNaturalLanguageArgument,
@@ -3125,35 +3124,28 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         : `Evidence assessment: ${evidence_explorer.length} item(s) admitted, ${rejectedEvidence.length} item(s) rejected. Admission does not mean the claims are verified.`;
     sendSSE('pipeline_stage', { stage: 'Evidence Assessment', detail: evidenceStatusText });
 
-    // Stage 7: Hypothesis Formation
-    if (intent !== 'GREETING' && intent !== 'SIMPLE_QUERY') {
-      sendSSE('pipeline_stage', { stage: 'Reasoning', detail: 'STAGE 07: การสร้างสมมติฐานทางเลือกคู่ขนาน ACH (Hypothesis Formation)...' });
-      await runStage(state, 'HYPOTHESIS_FORMATION', 7, 'การสร้างสมมติฐานทางเลือกคู่ขนาน (ACH)', startMs, () => {
-        // Now using actual evidence_explorer
-        const ach = buildDynamicACH(state.user_input, evidence_explorer, [], [], requestedHypothesisCount(state.user_input));
-        hypotheses_v2 = ach.hypotheses;
-        
-        state.hypotheses = hypotheses_v2.map(h => ({ 
-          claim: h.claim, 
-          confidence: Math.round(h.posterior * 100),
-          is_inconclusive: h.posterior < 0.6
-        }));
-
-        // Phase 5 fix: Sync posterior_score with bayesian_proof
-        const topH = [...hypotheses_v2].sort((a, b) => b.posterior - a.posterior)[0];
-        if (topH) {
-          state.bayesian = {
-            posteriorScore: topH.posterior,
-            isHighlyCertain: topH.posterior > 0.85,
-            verdict: topH.posterior < 0.6 ? 'INCONCLUSIVE' : (topH.posterior > 0.8 ? 'PASSED' : 'LOW_CONFIDENCE')
-          };
-          state.confidence = topH.posterior < 0.6 ? 'ต่ำ' : (topH.posterior > 0.85 ? 'สูง' : 'ปานกลาง');
-        } else {
-          state.confidence = 'ไม่สามารถประเมินได้';
-        }
-        
-        return { hypotheses_v2, bayesian: state.bayesian };
-      });
+    // v1.0: Full ACH / Bayesian scoring is deferred. Do not manufacture generic
+    // alternatives or posterior values. If the user explicitly requests hypotheses,
+    // record the capability as a STUB so the trace and response disclose the limitation.
+    const hypothesisAnalysisRequested =
+      requestedHypothesisCount(state.user_input) > 0 ||
+      /สมมติฐาน|hypoth(?:esis|eses)|alternative explanation|competing hypotheses/i.test(state.user_input || '');
+    const probabilityAnalysisRequested =
+      /ความน่าจะเป็น|probability|likelihood|bayesian|posterior|calibrat(?:ed|ion)|ความมั่นใจเชิงสถิติ/i.test(state.user_input || '');
+    hypotheses_v2 = [];
+    state.hypotheses_v2 = [];
+    state.hypotheses = [];
+    state.confidence = 'ไม่สามารถประเมินได้';
+    state.bayesian = undefined;
+    if (hypothesisAnalysisRequested) {
+      sendSSE('pipeline_stage', { stage: 'Reasoning', detail: 'STAGE 07: Dedicated competing-hypothesis analysis is a STUB in v1.0; no alternatives or probabilities are generated.' });
+      await runStage(state, 'HYPOTHESIS_FORMATION', 7, 'การสร้างสมมติฐานทางเลือก (ยังไม่เปิดใช้ใน v1.0)', startMs, () => ({
+        status: 'STUB',
+        operation: 'COMPETING_HYPOTHESES',
+        hypotheses: [],
+        probability_scoring: 'NOT_IMPLEMENTED',
+        reason: 'Full ACH / MECE and Bayesian scoring are deferred. Any alternatives in the answer are direct model-generated content, not independently compared hypotheses.',
+      }), { executionType: 'RULE_CHECK' });
     }
 
     // Stage 8: Risk & Critique Analysis
@@ -3200,37 +3192,22 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       });
     }
 
-    // Stage 9: Strategic Options & Calibrated Confidence
+    // v1.0 Risk & Options: retain deterministic policy checks, but defer
+    // Bayesian confidence calibration and do not regenerate ACH hypotheses here.
     if (intent !== 'GREETING' && intent !== 'SIMPLE_QUERY') {
-      sendSSE('pipeline_stage', { stage: 'Decision', detail: 'STAGE 09: การสังเคราะห์ทางเลือกเชิงยุทธศาสตร์และ Trade-offs (Strategic Options)...' });
-      await runStage(state, 'STRATEGIC_OPTIONS', 9, 'การสังเคราะห์ทางเลือกเชิงยุทธศาสตร์', startMs, () => {
-        const dynamicAch = buildDynamicACH(state.user_input, evidence_explorer, state.missing_info || [], state.conflicts || [], requestedHypothesisCount(state.user_input));
-        hypotheses_v2 = dynamicAch.hypotheses;
-        (state as any).hypotheses_v2 = hypotheses_v2;
-        state.hypotheses = hypotheses_v2.map(h => ({ claim: h.claim, confidence: Math.round(h.posterior * 100) }));
-
+      sendSSE('pipeline_stage', { stage: 'Decision', detail: 'STAGE 09: Risk & Options policy checks; Bayesian calibration and full ACH are deferred.' });
+      await runStage(state, 'STRATEGIC_OPTIONS', 9, 'การสังเคราะห์ความเสี่ยงและทางเลือก (ไม่สอบเทียบ Bayesian)', startMs, () => {
         const policyOutput = evaluateStrictGovernancePolicies(state.user_input, 'Strategic Advice', state.constraints);
-        calibratedConfidenceObj = calculateStrictCalibratedConfidence(
-          state.user_input,
-          history.length,
-          state.memories,
-          state.missing_info || [],
-          state.conflicts || [],
-          evidence_explorer,
-          routerResult?.route || 'General',
-          {
-            detection: temporalDetection,
-            retrieval: temporalRetrieval
-          }
-        );
-        state.decision = 'เสนอแนะทางเลือกเชิงวิเคราะห์ ปฏิเสธการสรุปเด็ดขาดเพื่อคุ้มครอง Human Agency';
-        state.confidence = calibratedConfidenceObj.label;
+        calibratedConfidenceObj = null;
+        state.decision = 'เสนอทางเลือกเชิงคำแนะนำโดยเปิดเผยข้อจำกัดและสงวนอำนาจตัดสินใจของมนุษย์';
+        state.confidence = 'ไม่สามารถประเมินได้';
         return {
-          confidence_calibration: calibratedConfidenceObj,
           policies: policyOutput,
-          hypotheses_v2
+          hypotheses_status: hypothesisAnalysisRequested ? 'STUB' : 'NOT_APPLICABLE',
+          bayesian_status: 'NOT_IMPLEMENTED',
+          confidence_calibration_status: 'NOT_IMPLEMENTED',
         };
-      });
+      }, { executionType: 'RULE_CHECK' });
     }
 
     // Stage 9.5: Decision Governance
@@ -3802,6 +3779,25 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
     if (finalCitationCheck.invalidIds.length > 0) {
       sendSSE('publication_citation_warning', { invalidIds: finalCitationCheck.invalidIds });
     }
+
+    // v1.0 capability disclosures are derived from the same runtime records
+    // that are attached to the execution trace.
+    const responseStageAttestation = buildStageAttestation(state.trace, {
+      hypothesesRequired: hypothesisAnalysisRequested,
+      evidenceRequired: intent !== 'GREETING',
+      riskOptionsRequired: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
+      humanBoundaryRequired: intent !== 'GREETING',
+    });
+    const capabilityDisclosures: string[] = [...responseStageAttestation.user_facing_disclosures];
+    if (probabilityAnalysisRequested) {
+      capabilityDisclosures.push(state.language === 'en'
+        ? 'Probability limitation: Bayesian posterior and empirical confidence calibration were not performed. Do not interpret model-generated confidence language or numbers as calibrated statistical probabilities.'
+        : 'ข้อจำกัดด้านความน่าจะเป็น: รอบนี้ไม่ได้คำนวณ Bayesian posterior หรือ empirical confidence calibration จึงไม่ควรตีความระดับความมั่นใจหรือตัวเลขที่โมเดลสร้างเป็นความน่าจะเป็นเชิงสถิติที่ผ่านการสอบเทียบ');
+    }
+    if (capabilityDisclosures.length > 0 && !publicationBlocked && !finalResponse.startsWith('### ❌')) {
+      finalResponse = `${finalResponse.trim()}\n\n${capabilityDisclosures.join('\n\n')}`;
+    }
+
     // Hash the exact response that is about to be streamed, after every repair.
     state.audit_trail_flow.push({
       step: 'PRE_OUTPUT_GOVERNANCE_GATE',
@@ -4039,6 +4035,13 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
             : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
           rejected_items: rejectedEvidence,
         },
+        stage_attestation_context: {
+          hypotheses_required: hypothesisAnalysisRequested,
+          probability_analysis_required: probabilityAnalysisRequested,
+          evidence_required: intent !== 'GREETING',
+          risk_options_required: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
+          human_boundary_required: intent !== 'GREETING',
+        },
       } as any,
       modelName: model,
       userRole: 'Authenticated Decision Maker',
@@ -4084,6 +4087,13 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
           ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
           : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
         rejected_items: rejectedEvidence,
+      },
+      stage_attestation_context: {
+        hypotheses_required: hypothesisAnalysisRequested,
+        probability_analysis_required: probabilityAnalysisRequested,
+        evidence_required: intent !== 'GREETING',
+        risk_options_required: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
+        human_boundary_required: intent !== 'GREETING',
       },
       logical_argument_extraction: argumentExtraction,
       logical_argument: (state as any).logical_argument,
