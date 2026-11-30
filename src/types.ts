@@ -697,7 +697,7 @@ export interface DecisionExecutionTrace {
     evidence_sources_count?: number;
     verified_evidence_count?: number;
     empirical_verification_status?: 'NOT_VERIFIED' | 'PARTIAL_OR_VERIFIED';
-    bayesian_status?: 'NOT_APPLICABLE' | 'COMPUTED' | 'INCONCLUSIVE';
+    bayesian_status?: 'NOT_APPLICABLE' | 'COMPUTED' | 'INCONCLUSIVE' | 'NOT_IMPLEMENTED';
   };
 }
 
