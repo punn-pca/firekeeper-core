@@ -529,7 +529,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       <div className={`rounded-xl border p-4 ${isLight ? 'border-orange-200 bg-orange-50' : 'border-orange-500/20 bg-orange-500/[.05]'}`}>
                         <h4 className="text-xs font-bold uppercase tracking-wide text-orange-600 dark:text-orange-400">Required disclosures</h4>
                         <ul className="mt-2 space-y-2 text-xs leading-5">
-                          {stageAttestation.user_facing_disclosures.map((item, index) => (
+                          {(stageAttestation?.user_facing_disclosures || []).map((item, index) => (
                             <li key={index} className="flex gap-2">
                               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-500" />
                               <span>{item}</span>
@@ -581,7 +581,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       <div className={`rounded-xl border p-4 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950 border-slate-800'}`}>
                         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Deferred capabilities</h4>
                         <div className="mt-3 space-y-2">
-                          {stageAttestation.deferred_capabilities.map((capability) => (
+                          {(stageAttestation?.deferred_capabilities || []).map((capability) => (
                             <div key={capability.capability_id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-1 text-xs">
                               <span className="font-mono font-semibold">{capability.capability_id}</span>
                               <span className="text-slate-500 sm:text-right">{capability.status} — {capability.reason}</span>
