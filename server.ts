@@ -4033,6 +4033,12 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
             : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
           rejected_items: rejectedEvidence,
         },
+        stage_attestation_context: {
+          hypotheses_required: hypothesisAnalysisRequested,
+          evidence_required: intent !== 'GREETING',
+          risk_options_required: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
+          human_boundary_required: intent !== 'GREETING',
+        },
       } as any,
       modelName: model,
       userRole: 'Authenticated Decision Maker',
@@ -4078,6 +4084,12 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
           ? (evidence_explorer.length > 0 ? 'PARTIAL' : 'ALL_REJECTED')
           : (evidence_explorer.length > 0 ? 'ADMITTED' : 'NO_EVIDENCE'),
         rejected_items: rejectedEvidence,
+      },
+      stage_attestation_context: {
+        hypotheses_required: hypothesisAnalysisRequested,
+        evidence_required: intent !== 'GREETING',
+        risk_options_required: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
+        human_boundary_required: intent !== 'GREETING',
       },
       logical_argument_extraction: argumentExtraction,
       logical_argument: (state as any).logical_argument,
