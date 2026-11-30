@@ -4037,6 +4037,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         },
         stage_attestation_context: {
           hypotheses_required: hypothesisAnalysisRequested,
+          probability_analysis_required: probabilityAnalysisRequested,
           evidence_required: intent !== 'GREETING',
           risk_options_required: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
           human_boundary_required: intent !== 'GREETING',
@@ -4089,6 +4090,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       },
       stage_attestation_context: {
         hypotheses_required: hypothesisAnalysisRequested,
+        probability_analysis_required: probabilityAnalysisRequested,
         evidence_required: intent !== 'GREETING',
         risk_options_required: intent !== 'GREETING' && intent !== 'SIMPLE_QUERY',
         human_boundary_required: intent !== 'GREETING',
