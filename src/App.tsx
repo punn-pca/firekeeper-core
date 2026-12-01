@@ -58,12 +58,15 @@ const DocumentResourcesPage = lazy(() => import('./components/DocumentResourcesP
 export type DashboardLayer = 'executive' | 'analyst' | 'governance' | 'auditor' | 'developer';
 export type AppTabType = 'landing' | 'home' | 'chat' | 'memory' | 'guide' | 'docs' | 'whitepaper' | 'plans' | 'developers' | 'admin' | 'punn-pca' | 'about' | 'privacy-terms' | 'publication' | 'flood-ai' | 'resources';
 
-function SuspenseFallback({ text = 'กำลังโหลด...' }: { text?: string }) {
+function SuspenseFallback({ text = '' }: { text?: string }) {
+  // Public routes should never present a blocking "loading page".
+  // Keep the fallback visually neutral while a lazy chunk is fetched.
   return (
-    <div className="flex flex-col items-center justify-center p-12 min-h-[40vh] text-center space-y-3">
-      <div className="w-8 h-8 border-2 border-amber-500/20 border-t-amber-500 rounded-full animate-spin" />
-      <p className="text-xs font-mono text-slate-400">{text}</p>
-    </div>
+    <div
+      aria-hidden="true"
+      className="min-h-[4px] w-full"
+      title={text || undefined}
+    />
   );
 }
 
