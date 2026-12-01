@@ -101,7 +101,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
       nameTh: 'ประเมินและจำแนกหลักฐานเชิงประจักษ์',
       icon: '🔍',
       description: 'ตรวจสอบความถูกต้องของหลักฐาน ถ่วงน้ำหนักความน่าเชื่อถือ และติดป้ายกำกับตาม Epistemic Taxonomy ([FACT], [INFERENCE], [HYPOTHESIS], [UNKNOWN], [EVIDENCE] ฯลฯ)',
-      fsmGate: 'Admiralty Reliability Scoring & Epistemic Classification Gate',
+      fsmGate: 'Evidence Quality & Epistemic Classification Gate',
       input: 'Causal Dependency Graph + Evidence Items',
       output: 'Governed Evidence Set & Weighted Evidentiary Ledger'
     },
@@ -133,7 +133,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
       nameEn: 'Strategic Options',
       nameTh: 'สังเคราะห์ทางเลือกเชิงยุทธศาสตร์',
       icon: '📊',
-      description: 'เปรียบเทียบทางเลือกเชิงยุทธศาสตร์ วิเคราะห์ Trade-offs คำนวณ Calibrated Confidence Score แบบ Bayesian และประเมินความคุ้มค่า (Expected Value)',
+      description: 'เปรียบเทียบทางเลือกเชิงยุทธศาสตร์ วิเคราะห์ Trade-offs และระบุความไม่แน่นอน โดยไม่สร้างคะแนนความน่าจะเป็นที่ไม่มีหลักฐานรองรับ',
       fsmGate: 'Bayesian Confidence Formulation & Trade-off Optimization',
       input: 'Risk Matrix + Validated Hypotheses',
       output: 'Calibrated Strategic Options Portfolio with Confidence Bounds'
@@ -155,7 +155,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
       nameEn: 'Review & Verification',
       nameTh: 'การทบทวนและตรวจสอบความสอดคล้อง',
       icon: '✅',
-      description: 'ทบทวนกระบวนการคิดทั้งหมด (Meta-Reflection) ระบุข้ออ้างที่ยังไม่มีหลักฐาน สถานะความไม่แน่นอน และตรวจสอบความสอดคล้องกับกฎกำกับดูแลภายในที่ออกแบบอ้างอิงหลักการ ISO/IEC 42001 และ NIST AI RMF',
+      description: 'ทบทวนข้ออ้าง ช่องว่างของหลักฐาน ความไม่แน่นอน และความสอดคล้องกับกฎกำกับดูแลภายใน',
       fsmGate: 'Governance Review & Unsupported-Claim Audit',
       input: 'Complete Reasoning Trace & Generated Output',
       output: 'Governed Output + Canonical Runtime Trace + Integrity Metadata'
@@ -173,7 +173,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
     }
   ];
 
-  const citationText = `PUNN. (2026). PUNN Predictive Cognitive Architecture (PCA v3.0): 12-Stage Epistemic Reasoning, Calibrated Confidence, and Enterprise AI Decision Governance Specification. FIRE KEEPER Project. https://firekeeper.site/punn-pca`;
+  const citationText = `PUNN. (2026). PUNN Predictive Cognitive Architecture (PCA): project architecture specification. FIRE KEEPER Project.`;
 
   const handleCopyCitation = () => {
     navigator.clipboard.writeText(citationText);
@@ -224,7 +224,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
         <section className="space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-medium border bg-amber-500/10 border-amber-500/30 text-amber-500">
             <Flame className="w-3.5 h-3.5 text-[#FF8A00]" />
-            <span>Canonical Architecture Knowledge Base · PUNN Predictive Cognitive Architecture (PCA v3.0)</span>
+            <span>Canonical Architecture Knowledge Base · PUNN Predictive Cognitive Architecture (PCA) · conceptual</span>
           </div>
 
           <div className="space-y-3">
@@ -232,7 +232,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               PUNN Predictive Cognitive Architecture (PCA)
             </h1>
             <p className="text-lg sm:text-xl font-medium text-[#FF8A00]">
-              The 12-Stage Epistemic Reasoning &amp; Decision Governance Architecture
+              Project architecture history &amp; conceptual governance model
             </p>
           </div>
 
@@ -304,7 +304,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
 
             <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/30 space-y-2 relative">
               <div className="text-xs font-mono text-amber-500 font-bold">3. COGNITIVE ARCHITECTURE</div>
-              <h3 className="text-base font-bold text-[#FF8A00]">PUNN Predictive Cognitive Architecture (PCA v3.0)</h3>
+              <h3 className="text-base font-bold text-[#FF8A00]">PUNN Predictive Cognitive Architecture (PCA)</h3>
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 สถาปัตยกรรมปัญญาประดิษฐ์ 12 ขั้นตอน (FSM with Epistemic Gates) จัดระเบียบการให้เหตุผล (“LLMs generate language. PCA structures reasoning.”)
               </p>
