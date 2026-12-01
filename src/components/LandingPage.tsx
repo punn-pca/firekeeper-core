@@ -22,51 +22,39 @@ interface LandingPageProps {
 const capabilities = [
   {
     icon: Layers3,
-    title: 'จัดระเบียบเหตุผลให้ตรวจทานได้',
-    text: 'แยกข้อเท็จจริง ข้ออ้างจากแหล่งข้อมูล การตีความ สมมติฐาน ความเสี่ยง และคำแนะนำออกจากกัน แทนการรวมทุกอย่างเป็นคำตอบก้อนเดียว',
-    detail: 'Fact · Source claim · Inference · Hypothesis · Recommendation',
+    title: 'จัดระเบียบโจทย์และขอบเขต',
+    text: 'ช่วยแยกเป้าหมาย ขอบเขต ข้อจำกัด และผลกระทบของการตัดสินใจ เพื่อให้โจทย์ชัดก่อนวิเคราะห์',
+    detail: 'Intent · Scope · Constraints · Decision impact',
   },
   {
     icon: FileSearch,
-    title: 'เชื่อมข้อสรุปกับหลักฐาน',
-    text: 'ดูว่า claim ใดมีข้อมูลรองรับ มาจากแหล่งใด และมีหลักฐานที่ขัดแย้งหรือยังไม่ได้ตรวจสอบตรงไหน',
-    detail: 'Evidence lineage · Claim-evidence review',
+    title: 'ตรวจหลักฐานตามบริบท',
+    text: 'ใช้หลักฐานที่ผูกกับคำขอและแหล่งที่มา พร้อมแยกสิ่งที่ยืนยันแล้วออกจากสิ่งที่ยังไม่ตรวจสอบ',
+    detail: 'Evidence · Provenance · Relevance · Verification state',
   },
   {
     icon: Network,
-    title: 'เปรียบเทียบสมมติฐานและทางเลือก',
-    text: 'สำรวจคำอธิบายที่แข่งขันกัน ข้อดีข้อเสีย และเงื่อนไขที่ทำให้ข้อเสนอเปลี่ยน โดยปรับความลึกตามโจทย์',
-    detail: 'Alternative hypotheses · Trade-offs · Risk critique',
+    title: 'แสดงสมมติฐานเมื่อโจทย์ต้องการ',
+    text: 'เมื่อมีคำอธิบายที่แข่งขันกัน ระบบสามารถแสดงทางเลือกที่แตกต่างกันและสิ่งที่ต้องตรวจเพิ่ม โดยไม่อ้างว่าเป็น ACH แบบเต็มรูปแบบ',
+    detail: 'Competing hypotheses · Missing checks · Alternatives',
   },
   {
-    icon: Globe2,
-    title: 'ใช้บริบทจากไฟล์และเว็บ',
-    text: 'แนบ PDF, เอกสาร, ตาราง, ไฟล์ข้อความ, โค้ด หรือภาพประกอบ และเปิดค้นเว็บเมื่อ workflow กับ deployment รองรับ',
-    detail: 'Documents · Spreadsheets · Code · Images · Web search',
-  },
-  {
-    icon: Sparkles,
-    title: 'เลือกวิธีวิเคราะห์และโมเดล',
-    text: 'ตั้งค่ารูปแบบคำตอบ ระดับการให้เหตุผล และผู้ให้บริการโมเดลที่รองรับ รวมถึง BYOK หรือ Ollama ตามแพ็กเกจและการตั้งค่า',
-    detail: 'Adaptive PCA · Multi-provider · BYOK · Ollama',
+    icon: Scale,
+    title: 'มองความเสี่ยงและทางเลือก',
+    text: 'แสดงความเสี่ยงที่มีนัยสำคัญ ทางเลือกที่เป็นไปได้ dependencies และ trade-offs โดยไม่สร้างตัวเลขความน่าจะเป็นขึ้นมาเอง',
+    detail: 'Risks · Options · Dependencies · Trade-offs',
   },
   {
     icon: UserRound,
-    title: 'ให้คนมีอำนาจตัดสินใจ',
-    text: 'เมื่อข้อมูลไม่พอ ระบบควรระบุสิ่งที่ยังไม่รู้และเสนอเงื่อนไขที่ต้องตรวจเพิ่ม งานสำคัญยังต้องผ่านการทบทวนและอนุมัติโดยมนุษย์',
-    detail: 'Unknowns · Conditional recommendations · Human review',
-  },
-  {
-    icon: Workflow,
-    title: 'ทำงานร่วมกันใน Workspace',
-    text: 'แพ็กเกจทีมมี workspace สมาชิกและบทบาท พร้อมคิวส่งคำตัดสินใจให้ผู้ทบทวนอนุมัติหรือตีกลับ',
-    detail: 'Shared workspace · Roles · Approval queue',
+    title: 'ให้มนุษย์เป็นผู้ตัดสินใจ',
+    text: 'ระบบเสนอข้อมูลและคำแนะนำได้ แต่ไม่ควรเปลี่ยนคำแนะนำของ AI ให้กลายเป็นการอนุมัติอัตโนมัติ',
+    detail: 'Human decision authority · Review · Approval boundary',
   },
   {
     icon: Activity,
-    title: 'เก็บร่องรอยและส่งออกรายงาน',
-    text: 'Decision Record และ audit trace ช่วยให้ย้อนดูบริบท หลักฐาน ความเสี่ยง และข้อมูลกำกับการวิเคราะห์ พร้อมส่งออกรายงานตามสิทธิ์แพ็กเกจ',
-    detail: 'Decision records · Audit trace · Report export',
+    title: 'บันทึกร่องรอยการวิเคราะห์',
+    text: 'เก็บ Decision Record และ audit trace เพื่อย้อนดูข้อมูลที่ระบบบันทึกไว้ โดยแยกความสมบูรณ์ของ hash ออกจากการพิสูจน์ว่าการให้เหตุผลนั้นถูกต้อง',
+    detail: 'Decision records · Audit trace · SHA-256 integrity',
   },
 ];
 
@@ -98,21 +86,12 @@ const workflow = [
 ];
 
 const planAudience: Record<PlanId, string> = {
-  free: 'เริ่มทดลองวิเคราะห์และทำความรู้จัก governance',
-  byok: 'ใช้งานส่วนตัว พร้อมเลือก provider และใช้ API key ของคุณ',
-  professional: 'สำหรับนักวิเคราะห์และที่ปรึกษาที่ต้องการประวัติระยะยาว',
+  free: 'เริ่มทดลองวิเคราะห์และทำความเข้าใจ governance',
+  byok: 'ใช้งานส่วนตัวและเลือก provider ตามการตั้งค่า',
+  professional: 'สำหรับนักวิเคราะห์และผู้ใช้ที่ต้องการประวัติการทำงาน',
   team: 'สำหรับทีมที่ต้องทำงานร่วมกันและมีขั้นตอน review',
   business: 'สำหรับองค์กรที่ต้องใช้ policy และควบคุมผู้ใช้',
-  enterprise: 'ปรับใช้กับข้อกำหนดและการเชื่อมต่อขององค์กร',
-};
-
-const planFeatures: Record<PlanId, string[]> = {
-  free: ['20 การวิเคราะห์ต่อวัน', 'DeepSeek และการตรวจ Fact / Hypothesis / Risk', 'Audit Log และประวัติ 7 วัน'],
-  byok: ['490 บาท/เดือน · รองรับ BYOK และหลาย provider', 'Governance trace และ export พื้นฐาน', 'ประวัติ 30 วัน · ค่าโมเดลภายนอกคิดโดย provider'],
-  professional: ['990 บาท/เดือน · ใช้งานตาม Fair Use', 'ประวัติระยะยาว 365 วัน', 'ส่งออก PDF / HTML / JSON และ Decision Report'],
-  team: ['4,900 บาท/เดือน · สูงสุด 5 คน', 'Shared Workspace, roles และ approval workflow', 'Audit Log 90 วัน'],
-  business: ['19,000 บาท/เดือน · สูงสุด 20 คน', 'Workspace, approval และ admin policy', 'Audit Log 365 วัน'],
-  enterprise: ['ราคาและขอบเขตตามการประเมินองค์กร', 'สิทธิ์ SSO, SIEM และ API access ตามการตั้งค่า', 'ตกลง governance และรูปแบบการติดตั้งร่วมกัน'],
+  enterprise: 'ขอบเขตตามการประเมินองค์กรและการตั้งค่าใช้งาน',
 };
 
 const plans = Object.values(PLAN_DEFINITIONS) as (typeof PLAN_DEFINITIONS)[PlanId][];
@@ -139,7 +118,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 lg:px-8">
           <button type="button" onClick={onEnter} className="flex shrink-0 items-center gap-3 text-left">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-500 text-black"><Flame className="h-5 w-5 fill-current" /></span>
-            <span><span className="block text-sm font-bold tracking-[.22em]">FIREKEEPER</span><span className={`block text-[10px] ${muted}`}>AI Decision Quality & Governance</span></span>
+            <span><span className="block text-sm font-bold tracking-[.22em]">FIREKEEPER</span><span className={`block text-[10px] ${muted}`}>Model-Agnostic AI Governance & Decision Intelligence Workspace</span></span>
           </button>
           <nav className="hidden items-center gap-6 text-sm lg:flex">
             <a href="#capabilities" className={muted}>ทำอะไรได้</a>
@@ -154,7 +133,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center px-5 py-20 text-center lg:px-8 lg:py-28">
         <motion.div initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
-          <div className="fk-eyebrow mb-7 flex items-center justify-center gap-3 text-xs font-semibold tracking-[.2em]"><span className="fk-status-dot" /> AI DECISION GOVERNANCE · PUNN PCA</div>
+          <div className="fk-eyebrow mb-7 flex items-center justify-center gap-3 text-xs font-semibold tracking-[.2em]"><span className="fk-status-dot" /> AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
           <h1 className="fk-hero-title font-semibold">ก่อนเลือกทาง<br /><span className="fk-hero-accent">เห็นเหตุผลให้ครบ</span></h1>
           <p className={`mt-7 max-w-3xl text-lg leading-8 ${muted}`}>
             เปลี่ยนคำตอบจาก AI ให้เป็นการวิเคราะห์ที่ทบทวนได้ เห็นหลักฐาน สมมติฐาน ความเสี่ยง และสิ่งที่ยังไม่รู้ — โดยให้คนของคุณเป็นผู้ตัดสินใจ
@@ -165,9 +144,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
           <p className={`mt-4 text-xs ${muted}`}>เข้าสู่พื้นที่วิเคราะห์ได้ทันที · เข้าสู่ระบบก่อนส่งคำถาม</p>
           <div className={`mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm ${muted}`}>
-            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />ผูกข้อสรุปกับหลักฐาน</span>
-            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />เปิดเผยความไม่แน่นอน</span>
-            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />มนุษย์อนุมัติการตัดสินใจ</span>
+            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />ผูกข้อสรุปกับหลักฐานที่มีอยู่</span>
+            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />เปิดเผยสิ่งที่ยังไม่รู้</span>
+            <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />มนุษย์คงอำนาจตัดสินใจ</span>
           </div>
         </motion.div>
         <div className={`relative z-10 mt-14 flex w-full max-w-5xl items-center justify-center border-t pt-6 text-xs ${isLight ? 'border-slate-300 text-slate-600' : 'border-white/10 text-slate-400'}`}>
@@ -300,7 +279,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <footer className={`border-t ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between lg:px-8">
-          <div className="flex items-center gap-3"><Flame className="h-6 w-6 fill-orange-500 text-orange-500" /><div><div className="text-sm font-bold tracking-[.2em]">FIREKEEPER</div><div className={`text-xs ${muted}`}>AI Decision Quality & Governance</div></div></div>
+          <div className="flex items-center gap-3"><Flame className="h-6 w-6 fill-orange-500 text-orange-500" /><div><div className="text-sm font-bold tracking-[.2em]">FIREKEEPER</div><div className={`text-xs ${muted}`}>Model-Agnostic AI Governance & Decision Intelligence Workspace</div></div></div>
           <div className={`flex flex-wrap gap-5 text-sm ${muted}`}><a href="/about">เกี่ยวกับผู้สร้าง</a><button type="button" onClick={onNavigateDocs}>เอกสารและ whitepaper</button><a href="https://github.com/punn-pca/firekeeper-core" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5"><Github className="h-4 w-4" />GitHub</a><button type="button" onClick={onNavigatePublication || onNavigateBooks} className="inline-flex items-center gap-1.5"><FileText className="h-4 w-4" />บทความและสิ่งพิมพ์</button></div>
         </div>
       </footer>
