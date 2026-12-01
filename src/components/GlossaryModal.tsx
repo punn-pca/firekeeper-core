@@ -45,7 +45,7 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, onClose })
       'ใช้ในสเตจการวิเคราะห์สมมติฐานแข่งขัน (ACH) เพื่อลดอคติ',
       'ใช้ตรวจสอบย้อนกลับหลักฐานและมาตรฐานธรรมาภิบาลสากล',
     ],
-    relatedConcepts: item.relatedConcepts || ['PUNN Predictive Cognitive Architecture (PCA v3.0)', 'White-Box Audit', 'Human Agency'],
+    relatedConcepts: item.relatedConcepts || ['PUNN Predictive Cognitive Architecture (PCA)', 'White-Box Audit', 'Human Agency'],
   }));
 
   const filteredTerms = allTerms.filter((term) => {
@@ -108,7 +108,7 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, onClose })
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search concepts... (e.g. Hypothesis, AIIA, WORM, Knowledge Graph)"
+              placeholder="Search concepts... (e.g. Hypothesis, Evidence, Human Decision)"
               className="w-full h-14 pl-12 pr-4 rounded-2xl text-base font-medium border bg-[#151D2E] border-white/15 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all shadow-inner"
             />
           </div>
@@ -236,7 +236,7 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, onClose })
                           Reference Standard
                         </span>
                         <span className="text-xs font-semibold text-slate-200 font-mono">
-                          {term.standardRef || 'PUNN Predictive Cognitive Architecture (PCA v3.0) / Enterprise Standard'}
+                          {term.standardRef || 'PUNN Predictive Cognitive Architecture (PCA) / Enterprise Standard'}
                         </span>
                       </div>
 
