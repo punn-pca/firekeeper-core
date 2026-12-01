@@ -22,8 +22,8 @@ interface ShareModalProps {
 export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
   const [copied, setCopied] = useState(false);
   const shareUrl = getSafeOrigin();
-  const shareTitle = 'FIRE KEEPER — Executive Decision Intelligence & AI Governance Platform';
-  const shareDescription = 'FIRE KEEPER is an enterprise executive decision intelligence and AI governance platform powered by PUNN Predictive Cognitive Architecture (PCA v3.0), designed to support evidence-based analysis, risk evaluation, and high-confidence decision-making.';
+  const shareTitle = 'FIRE KEEPER — Model-Agnostic AI Governance & Decision Intelligence Workspace';
+  const shareDescription = 'FIRE KEEPER is a working AI governance MVP that helps structure AI-assisted analysis around evidence, uncertainty, risks, options, and human decision authority.';
 
   if (!isOpen) return null;
 
