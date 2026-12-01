@@ -2,6 +2,7 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
+import { generateConversationTitle, isGenericConversationTitle } from '../utils/conversationTitle';
 
 // Production server URL
 export const API_BASE_URL = 'https://firekeeper.site';
@@ -177,7 +178,7 @@ export async function getConversations(): Promise<Conversation[]> {
       }
     }
 
-    const merged = Array.from(map.values()).sort((a, b) => {
+    // Repair legacy/generic titles from the conversation's actual user turns.\n    for (const item of map.values()) {\n      if (isGenericConversationTitle(item.title)) item.title = generateConversationTitle(item.turns || [], item.title);\n    }\n\n    const merged = Array.from(map.values()).sort((a, b) => {
       const tA = new Date(a.updated_at || a.created_at || 0).getTime();
       const tB = new Date(b.updated_at || b.created_at || 0).getTime();
       return tB - tA;
@@ -242,7 +243,7 @@ export async function createConversation(title?: string): Promise<Conversation> 
   const now = new Date().toISOString();
   const payload: Conversation = {
     id: convId,
-    title: title || 'New Analysis',
+    title: generateConversationTitle([], title),
     turns: [],
     created_at: now,
     updated_at: now,

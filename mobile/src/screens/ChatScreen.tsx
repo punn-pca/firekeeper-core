@@ -33,6 +33,7 @@ import HeroWelcomeCard from '../components/HeroWelcomeCard';
 import ExamplePromptCards from '../components/ExamplePromptCards';
 import ChatSettingsModal, { ChatConfig, TONE_OPTIONS } from '../components/ChatSettingsModal';
 import { useAuth } from '../context/AuthContext';
+import { generateConversationTitle } from '../utils/conversationTitle';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Chat'>;
 
@@ -354,10 +355,10 @@ export default function ChatScreen({ route, navigation }: Props) {
         let convId = conversationId;
         if (!convId) {
           try {
-            const conv = await createConversation(text.substring(0, 50));
+            const conv = await createConversation(generateConversationTitle([{ role: 'user', content: text }]));
             convId = conv.id;
             setConversationId(convId);
-            navigation.setOptions({ title: text.substring(0, 30) });
+            navigation.setOptions({ title: generateConversationTitle([{ role: 'user', content: text }]) });
           } catch (e: any) {
             console.warn('[Chat] createConversation error, proceeding with local id:', e);
             convId = `conv-${Date.now()}`;
@@ -367,7 +368,7 @@ export default function ChatScreen({ route, navigation }: Props) {
 
         // Immediately save user question to local store and server
         if (convId) {
-          const titleToUse = conversationTitle || text.substring(0, 50);
+          const titleToUse = generateConversationTitle([...messages, { role: 'user', content: text }], conversationTitle);
           saveConversationTurns(
             convId,
             titleToUse,
