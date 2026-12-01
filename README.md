@@ -12,7 +12,7 @@
 
 FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture. It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
 
-The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, mathematical confidence calibration, and comprehensive regression test suites.
+The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
 
 ---
 
@@ -32,49 +32,29 @@ To ensure clarity for non-technical stakeholders, we define our core concepts in
 
 ---
 
-## PUNN Predictive Cognitive Architecture (PCA)
-PUNN Predictive Cognitive Architecture provides the reasoning framework behind FIRE KEEPER. The architecture defines a **12-stage orchestration pipeline** that coordinates context, stakeholders, logic, evidence, competing hypotheses, confidence, vulnerability analysis, strategic options, communication, review, and Human Agency. These are application stages and deterministic controls—not twelve independent LLM reasoning calls. Human approval, when required by policy, is enforced by a separate governance workflow rather than represented as PCA Stage 12:
+## FIRE KEEPER v1.0 Operating Model
 
-```text
-Input / Strategic Decision Query
-              │
-              ▼
-1.  Intent Definition (`INTENT_DEFINITION`)
-              ↓
-2.  Context Understanding (`CONTEXT_UNDERSTANDING`)
-              ↓
-3.  Purpose & Scope (`PURPOSE_SCOPE`)
-              ↓
-4.  Data Structuring (`DATA_STRUCTURING`)
-              ↓
-5.  Relationship Modeling (`RELATIONSHIP_MODELING`)
-              ↓
-6.  Evidence Evaluation (`EVIDENCE_EVALUATION`)
-              ↓
-7.  Hypothesis Formation (`HYPOTHESIS_FORMATION`; conditional)
-              ↓
-8.  Risk & Critique Analysis (`RISK_CRITIQUE_ANALYSIS`)
-              ↓
-9.  Strategic Options (`STRATEGIC_OPTIONS`; conditional)
-              ↓
-9.5 Decision Governance (`DECISION_GOVERNANCE`; conditional runtime stage)
-              ↓
-10. Analysis Communication (`ANALYSIS_COMMUNICATION`)
-              ↓
-11. Review & Verification (`REVIEW_VERIFICATION`)
-              ↓
-12. Continuous Improvement & Human Agency (`CONTINUOUS_IMPROVEMENT`)
-              │
-              ▼
-  Transparent Decision Intelligence Output
-```
+FIRE KEEPER v1.0 is scoped around five user-facing responsibilities. This is the target operating model, not a claim that every stage is already independently production-verified. The runtime migration and release gates are tracked in [`docs/FIREKEEPER_V1_SCOPE.md`](docs/FIREKEEPER_V1_SCOPE.md).
 
-The canonical identifiers in `src/types.ts` match the 12 PCA runtime stages in `server.ts`. `DECISION_GOVERNANCE` is an additional conditional governance stage at 9.5, outside the 12-stage PCA set. Human approval is enforced separately by account policy and the workspace approval workflow when required. See `docs/FIRE_KEEPER_SPEC.md` for the runtime mapping and boundaries. This describes the current implementation and is not a claim that all stages execute for every request or depth.
+1. **Intent & Scope** — identify the request, objective, constraints, and decision impact.
+2. **Evidence & Context** — assemble request-scoped evidence with source, locator, relevance, and verification status.
+3. **Competing Hypotheses** — generate 2–3 distinct alternatives only when the task genuinely requires them; otherwise mark the step not required.
+4. **Risk & Options** — expose material risks, feasible options, dependencies, and trade-offs without inventing probabilities.
+5. **Human Boundary** — present advice and uncertainty while preserving human decision authority and any required approval workflow.
 
-For full theoretical foundations and formal specifications, consult [`WHITEPAPER.md`](WHITEPAPER.md) and [`docs/FIRE_KEEPER_SPEC.md`](docs/FIRE_KEEPER_SPEC.md).
+The repository retains legacy internal PCA stage identifiers for compatibility during migration. Their presence in code or a trace does not prove that a substantive operation ran. Runtime-backed execution status is the source of truth.
+
+### v1.0 capability boundaries
+
+- Active user-facing epistemic tags: `[FACT]`, `[USER_CLAIM]`, `[UNKNOWN]`, `[INFERENCE]`, `[RISK]`, and `[TRADE_OFF]`.
+- Bayesian posterior/calibration claims are deferred until probability provenance and empirical calibration data exist.
+- Exhaustive MECE/ACH, Admiralty A–F scoring, and full relationship DAG modeling are deferred.
+- Memory is contextual only; it is not automatically treated as evidence for a decision.
+- SHA-256 event chaining and decision-level integrity hashes are retained pending measured performance evidence.
+
+**Release qualification:** Working AI Governance MVP — not a proven enterprise AI governance platform.
 
 ---
-
 ## Governance Model
 
 FIRE KEEPER enforces an **evidence-aligned governance model** built upon a strict operational distinction:
