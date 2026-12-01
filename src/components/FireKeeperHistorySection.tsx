@@ -299,7 +299,7 @@ export const FireKeeperHistorySection: React.FC = () => {
                 { phase: '3. Firekeeper Supervision', desc: 'กลไกตรวจสอบ Human Agency, Uncertainty Disclosure, Evidence-backed' },
                 { phase: '4. Human Agency & Governance', desc: 'กรอบธรรมาภิบาลป้องกันการครอบงำการตัดสินใจ' },
                 { phase: '5. PUNN Cognitive Architecture (PCA)', desc: 'สถาปัตยกรรมการรู้คิดชั้นสูงที่จัดระเบียบตรรกะและการให้เหตุผล' },
-                { phase: '6. FIRE KEEPER Platform', desc: 'Enterprise Executive Decision Intelligence & AI Governance Platform' },
+                { phase: '6. FIRE KEEPER Platform', desc: 'Model-Agnostic AI Governance & Decision Intelligence Workspace' },
               ].map((step, idx) => (
                 <div key={idx} className="flex items-start gap-2.5">
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold ${idx === 5 ? 'bg-[#FF8A00] text-slate-950' : 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/40'}`}>
