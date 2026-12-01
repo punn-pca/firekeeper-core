@@ -167,7 +167,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
               <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs pointer-events-none">
                 <div className="flex items-center space-x-1.5 text-amber-300 font-mono font-semibold drop-shadow-md text-[11px]">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>PCA v3.0 // 1200×630 HD Link Cover</span>
+                  <span>FIRE KEEPER V1 // 1200×630 HD Link Cover</span>
                 </div>
                 <button
                   onClick={handleDownloadCover}
@@ -252,7 +252,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-semibold text-slate-300">SEO & Social Meta Tag Verified:</span>{' '}
-              ระบบติดตั้ง Open Graph (`og:image`, `og:title`, `og:description`), Twitter Large Image Card, และ Schema.org Structured Data เรียบร้อยแล้ว เมื่อนำลิงก์ไปวางบนแพลตฟอร์มใดๆ (X, Facebook, LINE, LinkedIn, Discord) รูปปกลิงก์ Executive Decision Intelligence (PCA v3.0) ขนาด 1200×630 HD จะแสดงผลโดยอัตโนมัติ
+              ระบบติดตั้ง Open Graph (`og:image`, `og:title`, `og:description`) และ Twitter Large Image Card แล้ว เมื่อนำลิงก์ไปวางบนแพลตฟอร์มต่างๆ รูปปกลิงก์ FIRE KEEPER V1 ขนาด 1200×630 HD จะแสดงผลตาม metadata ปัจจุบัน
             </div>
           </div>
 
