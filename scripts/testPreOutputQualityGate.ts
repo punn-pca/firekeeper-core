@@ -39,6 +39,19 @@ expect(causal.report.violations.some((item) => item.includes('Comparative or abs
 const corrupted = enforcePreOutputQuality('ข้อมูล\u0000ปกติ', { query: 'สรุป', evidence: [] });
 expect(!corrupted.text.includes('\u0000'), 'Control characters must be removed');
 
+
+const metaArchitectureQuestion = enforcePreOutputQuality('PCA v3.0 มี epistemic gate แต่ละขั้นอย่างไร และ probability boundary กับ Decision Record/audit trace ทำงานสัมพันธ์กันอย่างไร?', {
+  query: 'กลไก epistemic gate แต่ละขั้น, probability boundary, หรือวิธีอ่าน Decision Record/audit trace?',
+  evidence: [],
+  conflictsCount: 0,
+  missingInfoCount: 1,
+  intent: 'META_INQUIRY',
+});
+expect(metaArchitectureQuestion.report.decisionRequired === false, 'Meta architecture inquiry must remain non-operational even when it mentions Decision Record');
+expect(metaArchitectureQuestion.report.decisionRecord === undefined, 'Meta architecture inquiry must not emit a Decision Record');
+expect(!metaArchitectureQuestion.text.includes('ต้องทบทวนก่อนดำเนินการ'), 'Meta architecture inquiry must not receive high-impact review warning');
+expect(!metaArchitectureQuestion.text.includes('Actions requiring approval'), 'Meta architecture inquiry must not receive approval boilerplate');
+
 console.log('P0 pre-output quality gate tests passed.');
 
 
