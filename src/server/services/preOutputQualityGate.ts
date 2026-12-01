@@ -36,7 +36,11 @@ export interface PreOutputQualityReport {
 // A full Decision Record is reserved for an actual choice/action/approval request.
 // Analytical prompts often contain words such as "ควรตรวจสอบ" or "should examine";
 // those must not be upgraded into an enterprise decision workflow.
-const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|recommend (?:which|whether|a course of action)|should (?:i|we) (?:choose|buy|sell|invest|approve|proceed)|choose (?:between|which)|approve|decision)/i;
+// Match an explicit operational choice/action request. Do not trigger on
+// governance vocabulary used to inspect the architecture itself (e.g. "decision record",
+// "recommendation", "approval boundary", or "decision owner"). Those are artifacts
+// being discussed, not a request to make or execute a decision.
+const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bapprove\b)/i;
 const HIGH_IMPACT_DOMAIN = /(กฎหมาย|legal|แพทย์|medical|สุขภาพ|รักษา|ลงทุน|investment|การเงิน|financial|ความปลอดภัย|security incident|incident response)/i;
 const ENGINEERING_CONTEXT = /(trace|review|inspect|debug|test|ทดสอบ|architecture|โค้ด|code|repo|repository|ไฟล์|file|deploy|deployment|production)/i;
 const INSPECTION_ONLY_ACTION = /(อ่าน|ดู|ตรวจ|ตรวจสอบ|review|inspect|debug|test|ทดสอบ|วิเคราะห์)/i;
@@ -159,7 +163,7 @@ export function enforcePreOutputQuality(
   rawText: string,
   input: { query: string; evidence: Array<unknown>; conflictsCount?: number; missingInfoCount?: number; approvalRequired?: boolean; intent?: string }
 ): { text: string; report: PreOutputQualityReport } {
-  const nonOperationalIntent = input.intent === 'PHILOSOPHICAL_ANALYSIS';
+  const nonOperationalIntent = input.intent === 'PHILOSOPHICAL_ANALYSIS' || input.intent === 'META_INQUIRY';
   const explicitDecisionRequest = !nonOperationalIntent && DECISION_REQUEST.test(input.query);
   const engineeringInspectionOnly = ENGINEERING_CONTEXT.test(input.query)
     && INSPECTION_ONLY_ACTION.test(input.query)
