@@ -54,7 +54,7 @@ export const HeroWelcomeCard: React.FC<HeroWelcomeCardProps> = React.memo(({ has
             <div className={`text-xs mt-2 space-y-1 font-medium leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
               <p className="font-semibold text-amber-500">คิดให้ลึกซึ้ง • ตัดสินใจให้ปลอดภัย</p>
               <p>ระบบวิเคราะห์เชิงประจักษ์เพื่อการตัดสินใจระดับยุทธศาสตร์</p>
-              <p className="text-[10px] font-mono tracking-widest text-amber-400 uppercase pt-0.5">POWERED BY PUNN PCA V3.0 ARCHITECTURE</p>
+              <p className="text-[10px] font-mono tracking-widest text-amber-400 uppercase pt-0.5">MODEL-AGNOSTIC AI GOVERNANCE · V1.0</p>
             </div>
           </div>
         </div>
