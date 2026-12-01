@@ -314,7 +314,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               <div className="text-xs font-mono text-emerald-500 font-bold">4. ENTERPRISE PLATFORM</div>
               <h3 className="text-base font-bold text-emerald-400">FIRE KEEPER</h3>
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Enterprise Executive Decision Intelligence &amp; AI Governance Platform สำหรับสนับสนุนการตัดสินใจระดับบริหาร (firekeeper.site)
+                Model-Agnostic AI Governance &amp; Decision Intelligence Workspace สำหรับช่วยจัดโครงสร้างการวิเคราะห์และการตัดสินใจโดยมนุษย์ (firekeeper.site)
               </p>
             </div>
           </div>
