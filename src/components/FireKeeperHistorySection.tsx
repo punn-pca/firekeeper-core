@@ -324,7 +324,7 @@ export const FireKeeperHistorySection: React.FC = () => {
             <div className={`p-3.5 rounded-xl border space-y-1.5 ${isLight ? 'bg-white border-slate-200 text-slate-800' : 'bg-slate-900 border-slate-800 text-slate-200'}`}>
               <div className="font-bold font-mono text-amber-500">🔥 FIRE KEEPER ปัจจุบัน</div>
               <p className="text-[11px] opacity-80 leading-relaxed">
-                แพลตฟอร์มระดับองค์กรด้าน Executive Decision Intelligence, AI Governance, Risk Evaluation, Evidence-based Reasoning และ Human Oversight
+                ต้นแบบแนวคิดด้าน Decision Intelligence, AI Governance, Risk Evaluation, Evidence-based Reasoning และ Human Oversight
               </p>
             </div>
           </div>
@@ -397,7 +397,7 @@ export const FireKeeperHistorySection: React.FC = () => {
           </h2>
           
           <p className={`text-sm sm:text-base max-w-3xl leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-            จากจุดกำเนิดแนวคิดและตัวตน สู่ Repository ต้นแบบ (<code>punn-pca/punn-cognitive-architecture</code>), Cognitive DNA 12 ขั้นตอน, Firekeeper Supervision จนถึงแพลตฟอร์ม Enterprise Executive Decision Intelligence & AI Governance
+            จากจุดกำเนิดแนวคิดและตัวตน สู่ Repository ต้นแบบ (<code>punn-pca/punn-cognitive-architecture</code>), แนวคิด Cognitive DNA และ Firekeeper Supervision จนถึง FIRE KEEPER v1 governance MVP
           </p>
 
           {/* Quick Filter / Milestone Chips */}
