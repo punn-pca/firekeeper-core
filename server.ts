@@ -3774,6 +3774,11 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
     generatedText = finalResponse;
 
     if (restrictedTopic(accountPolicy, [finalResponse])) {
+      await failAnalysisRequest(
+        userId,
+        normalizedAnalysisRequestId || analysisReservationId,
+        'POLICY_TOPIC_RESTRICTED',
+      );
       sendSSE('error', { code: 'POLICY_TOPIC_RESTRICTED', message: 'คำตอบมีคำหรือวลีที่บัญชีนี้จำกัดไว้' });
       return;
     }

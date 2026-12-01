@@ -40,7 +40,7 @@ export interface PreOutputQualityReport {
 // governance vocabulary used to inspect the architecture itself (e.g. "decision record",
 // "recommendation", "approval boundary", or "decision owner"). Those are artifacts
 // being discussed, not a request to make or execute a decision.
-const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bapprove\b)/i;
+const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bdecide\s+(?:whether|which|what|if|between|on|for me)\b|\bmake\s+(?:a|the)\s+decision\s+(?:whether|which|what|if|between|on|about|for me)\b|\bapprove\b)/i;
 const HIGH_IMPACT_DOMAIN = /(กฎหมาย|legal|แพทย์|medical|สุขภาพ|รักษา|ลงทุน|investment|การเงิน|financial|ความปลอดภัย|security incident|incident response)/i;
 const ENGINEERING_CONTEXT = /(trace|review|inspect|debug|test|ทดสอบ|architecture|โค้ด|code|repo|repository|ไฟล์|file|deploy|deployment|production)/i;
 const INSPECTION_ONLY_ACTION = /(อ่าน|ดู|ตรวจ|ตรวจสอบ|review|inspect|debug|test|ทดสอบ|วิเคราะห์)/i;

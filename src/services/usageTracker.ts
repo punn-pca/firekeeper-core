@@ -237,36 +237,6 @@ export async function lookupAdminAuditReference(reference: string): Promise<Admi
   if (!response.ok) throw new Error(payload?.message || 'ไม่สามารถค้นหา audit reference ได้');
   return payload?.result || null;
 }
-function parseFirestoreTimestampToMillis(ts: any): number | null {
-  if (!ts) return null;
-  if (typeof ts === 'number') return ts;
-  if (ts.toMillis && typeof ts.toMillis === 'function') return ts.toMillis();
-  if (ts.seconds) return ts.seconds * 1000;
-  if (typeof ts === 'string') {
-    const parsed = Date.parse(ts);
-    return isNaN(parsed) ? null : parsed;
-  }
-  if (ts instanceof Date) return ts.getTime();
-  return null;
-}
-
-function formatDateText(timestamp: any): string {
-  if (!timestamp) return 'N/A';
-  try {
-    const d = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    if (isNaN(d.getTime())) return 'N/A';
-    return d.toLocaleDateString('th-TH', { 
-      day: '2-digit', 
-      month: 'short', 
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return 'N/A';
-  }
-}
-
 /**
  * 8. Record PCA Audit Log
  */

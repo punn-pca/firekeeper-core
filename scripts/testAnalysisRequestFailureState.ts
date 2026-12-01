@@ -16,4 +16,13 @@ const failCall = server.indexOf('await failAnalysisRequest(');
 const errorEvent = server.indexOf("sendSSE('error'", failCall);
 assert.ok(failCall >= 0 && errorEvent > failCall, 'failure state must close before the terminal error event');
 
+const restrictedOutput = server.indexOf('if (restrictedTopic(accountPolicy, [finalResponse]))');
+const restrictedOutputFailCall = server.indexOf('await failAnalysisRequest(', restrictedOutput);
+const restrictedOutputError = server.indexOf("sendSSE('error'", restrictedOutput);
+assert.ok(restrictedOutput >= 0, 'restricted generated output branch must exist');
+assert.ok(
+  restrictedOutputFailCall > restrictedOutput && restrictedOutputError > restrictedOutputFailCall,
+  'restricted generated output must be marked failed before the terminal error event',
+);
+
 console.log('Analysis request failure-state boundary checks passed.');

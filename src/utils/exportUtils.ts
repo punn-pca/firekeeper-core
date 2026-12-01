@@ -509,48 +509,6 @@ export async function buildNormalizedModel(
 }
 
 /**
- * Generate single-row Executive KPI Dashboard Strip (6 Key Metrics)
- */
-function generateInlineKpiStripHtml(data: NormalizedReportModel): string {
-  const riskScore = data.summary.riskScore;
-  const confidenceScore = data.summary.confidenceScore;
-  const humanAgencyScore = data.summary.humanAgencyScore;
-  const latencyMs = data.summary.latencyMs;
-  const conflictCount = data.pcaState?.conflicts?.length || 0;
-  const memoriesCount = data.memories?.length || 0;
-
-  return `
-    <!-- EXECUTIVE KPI DASHBOARD STRIP (SINGLE-ROW SUMMARY) -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);">
-      <div style="display: flex; flex-direction: column; justify-content: center; border-right: 1px solid var(--border-color); padding-right: 8px;">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">1. Risk Level</span>
-        <span style="font-size: 18px; font-weight: 800; color: ${riskScore <= 30 ? '#34d399' : '#f43f5e'}; font-family: monospace;">${riskScore}% <span style="font-size: 10px; font-weight: 600;">(SAFE)</span></span>
-      </div>
-      <div style="display: flex; flex-direction: column; justify-content: center; border-right: 1px solid var(--border-color); padding-right: 8px;">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">2. Confidence</span>
-        <span style="font-size: 18px; font-weight: 800; color: #38bdf8; font-family: monospace;">${confidenceScore}% <span style="font-size: 10px; font-weight: 600;">(BAYES)</span></span>
-      </div>
-      <div style="display: flex; flex-direction: column; justify-content: center; border-right: 1px solid var(--border-color); padding-right: 8px;">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">3. Governance</span>
-        <span style="font-size: 18px; font-weight: 800; color: #34d399; font-family: monospace;">${humanAgencyScore}<span style="font-size: 10px; color: var(--text-secondary);">/100</span></span>
-      </div>
-      <div style="display: flex; flex-direction: column; justify-content: center; border-right: 1px solid var(--border-color); padding-right: 8px;">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">4. Conflicts</span>
-        <span style="font-size: 18px; font-weight: 800; color: ${conflictCount === 0 ? '#34d399' : '#f43f5e'}; font-family: monospace;">${conflictCount} <span style="font-size: 10px; font-weight: 600;">items</span></span>
-      </div>
-      <div style="display: flex; flex-direction: column; justify-content: center; border-right: 1px solid var(--border-color); padding-right: 8px;">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">5. Memories</span>
-        <span style="font-size: 18px; font-weight: 800; color: #a855f7; font-family: monospace;">${memoriesCount} <span style="font-size: 10px; font-weight: 600;">active</span></span>
-      </div>
-      <div style="display: flex; flex-direction: column; justify-content: center;">
-        <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;">6. Latency</span>
-        <span style="font-size: 18px; font-weight: 800; color: #fbbf24; font-family: monospace;">${latencyMs} <span style="font-size: 10px;">ms</span></span>
-      </div>
-    </div>
-  `;
-}
-
-/**
  * Generate standalone vector SVG Radar Chart (Compact & High Density)
  */
 function generateInlineSvgRadar(stages: { name: string; value: number }[]): string {
@@ -2444,66 +2402,6 @@ export function renderPublicPolicyReport(data: NormalizedReportModel, _options: 
       </div>
     </div>
   `;
-}
-
-/**
- * Renders Appendix & Conversation Transcript in expandable details container
- */
-function renderAppendixAndTranscript(data: NormalizedReportModel, options: ExportOptions): string {
-  const memories = data.memories;
-  const history = data.history;
-  let html = '';
-
-  if (options.includeMemories && memories.length > 0) {
-    html += `
-      <div class="section-card searchable collapsed page-break-before" style="margin-top: 12px; border-left-color: #a855f7;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
-          <div class="card-title" style="color: #a855f7;">🧠 LONG-TERM MEMORY STORES (${memories.length} Items)</div>
-          <span class="collapse-icon">▼</span>
-        </div>
-        <div class="card-body">
-          <ul class="bullet-list" style="margin-bottom: 0;">
-            ${memories.map((m) => `<li style="margin-bottom: 6px; line-height:1.4;"><strong style="color:#fbbf24;">[${m.storeType || m.layer}]</strong> ${m.content}</li>`).join('')}
-          </ul>
-        </div>
-      </div>
-    `;
-  }
-
-  if (options.includeConversation && history.length > 0) {
-    html += `
-      <div class="section-card searchable collapsed page-break-before" style="margin-top: 12px; border-left-color: #3b82f6;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
-          <div class="card-title" style="color: #60a5fa;">💬 RAW CONVERSATION TRANSCRIPT (${history.length} Turns)</div>
-          <span class="collapse-icon">▼</span>
-        </div>
-        <div class="card-body">
-          <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 8px; line-height: 1.4;">
-            บันทึกประวัติการสนทนาดิบเต็มรูปแบบระหว่างผู้ใช้งาน (User) และระบบ FIRE KEEPER (Assistant) เรียงตามลำดับเวลา
-          </p>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            ${history
-              .map(
-                (turn, idx) => `
-              <div style="padding: 10px 12px; border-radius: 8px; background: ${turn.role === 'user' ? 'rgba(59, 130, 246, 0.08)' : 'var(--bg-primary)'}; border: 1px solid ${turn.role === 'user' ? 'rgba(59, 130, 246, 0.25)' : 'var(--border-color)'};">
-                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: ${turn.role === 'user' ? '#60a5fa' : 'var(--accent-light)'}; font-family: monospace; margin-bottom: 4px;">
-                  <span>Turn ${idx + 1}: ${turn.role === 'user' ? '👤 USER' : '🔥 FIRE KEEPER'}</span>
-                  ${turn.timestamp ? `<span style="font-size: 10px; opacity: 0.7;">${new Date(turn.timestamp).toLocaleTimeString('th-TH')}</span>` : ''}
-                </div>
-                <div style="white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-size: 11px; color: var(--text-primary); line-height: 1.4;">
-                  ${turn.role === 'assistant' ? parseMarkdownToHtml(turn.content) : turn.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
-                </div>
-              </div>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  return html;
 }
 
 // Aliases for Class/Component naming convention

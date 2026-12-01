@@ -118,6 +118,20 @@ const engineeringInspectionOnly = enforcePreOutputQuality('ควรตรวจ
 expect(engineeringInspectionOnly.report.decisionRequired === false, 'Inspection-only engineering work must remain analytical');
 expect(engineeringInspectionOnly.report.decisionRecord === undefined, 'Inspection-only engineering work must not emit a Decision Record');
 
+const englishDecision = enforcePreOutputQuality('Launching the beta is recommended.', {
+  query: 'Decide whether we should launch the beta.',
+  evidence: [], conflictsCount: 0, missingInfoCount: 0, intent: 'DECISION_SUPPORT',
+});
+expect(englishDecision.report.decisionRequired === true, 'An explicit English decide-whether request must enter the decision workflow');
+expect(englishDecision.report.decisionRecord !== undefined, 'An explicit English decision request must receive a Decision Record');
+
+const decisionRecordInquiry = enforcePreOutputQuality('A Decision Record documents the recommendation and its evidence.', {
+  query: 'What does the Decision Record mean?',
+  evidence: [], conflictsCount: 0, missingInfoCount: 0, intent: 'DECISION_SUPPORT',
+});
+expect(decisionRecordInquiry.report.decisionRequired === false, 'Discussing a Decision Record must not trigger the decision workflow');
+expect(decisionRecordInquiry.report.decisionRecord === undefined, 'A Decision Record inquiry must not create another Decision Record');
+
 
 const philosophical = enforcePreOutputQuality('ถ้าผมเชื่อว่าร่างเซลล์สมองเดิมคือผม ผมควรให้เงินร่างไหนใน thought experiment นี้?', {
   query: 'ถ้าผมเชื่อว่าร่างเซลล์สมองเดิมคือผม ผมควรให้เงินร่างไหนใน thought experiment นี้?',

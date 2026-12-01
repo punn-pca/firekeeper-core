@@ -19,7 +19,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showTroubleshoot, setShowTroubleshoot] = useState(false);
-  const [copiedText, setCopiedText] = useState<string | null>(null);
 
   const getRuntimeInfo = () => ({
     origin: typeof window !== 'undefined' ? window.location.origin : '',
@@ -36,14 +35,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     || (currentUser?.providerData?.some((provider: any) => provider.providerId === enterpriseOidcProviderId)
       ? 'บัญชีองค์กร Microsoft'
       : 'บัญชีผู้ใช้งาน');
-
-  const handleCopy = (text: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedText(text);
-      setTimeout(() => setCopiedText(null), 2500);
-    }
-  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {

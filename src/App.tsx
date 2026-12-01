@@ -432,72 +432,7 @@ function MainWorkspace() {
     { id: 's6', label: 'Executive Dossier', thai: 'รายงาน', icon: '📊' },
   ];
 
-  // Widget Visibility State (Persisted in localStorage)
-  const [widgetVisibility, setWidgetVisibility] = useState<{
-    pipelineProgress: boolean;
-    heroWelcome: boolean;
-    configurationPanel: boolean;
-    examplePrompts: boolean;
-    kpiCards: boolean;
-  }>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('fire_keeper_widget_visibility');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return {
-      pipelineProgress: true,
-      heroWelcome: true,
-      configurationPanel: true,
-      examplePrompts: true,
-      kpiCards: true,
-    };
-  });
-
-  useEffect(() => {
-    try {
-      safeLocalStorage.setItem('fire_keeper_widget_visibility', JSON.stringify(widgetVisibility));
-    } catch (e) {}
-  }, [widgetVisibility]);
-
-  const [currentLayer, setCurrentLayer] = useState<DashboardLayer>('executive');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-
-  const handleLayerChange = (layer: DashboardLayer) => {
-    setCurrentLayer(layer);
-    if (layer === 'executive') {
-      setWidgetVisibility({
-        pipelineProgress: false,
-        heroWelcome: true,
-        configurationPanel: false,
-        examplePrompts: false,
-        kpiCards: true,
-      });
-    } else if (layer === 'analyst') {
-      setWidgetVisibility({
-        pipelineProgress: true,
-        heroWelcome: true,
-        configurationPanel: true,
-        examplePrompts: true,
-        kpiCards: true,
-      });
-    } else if (layer === 'auditor') {
-      setWidgetVisibility({
-        pipelineProgress: true,
-        heroWelcome: true,
-        configurationPanel: false,
-        examplePrompts: false,
-        kpiCards: true,
-      });
-    } else if (layer === 'developer') {
-      setWidgetVisibility({
-        pipelineProgress: true,
-        heroWelcome: false,
-        configurationPanel: true,
-        examplePrompts: false,
-        kpiCards: true,
-      });
-    }
-  };
 
   // Configuration Panel Controls State
   const [tone, setTone] = useState<ToneMode>('Formal Architect');
@@ -880,9 +815,13 @@ function MainWorkspace() {
           }
         }
 
-        if (!isStreamComplete && buffer.trim()) {
+        if (!isAbortedByผู้ใช้ && !isStreamComplete && buffer.trim()) {
           processEventBlock(buffer);
         }
+      } catch (error) {
+        const isAbort = abortController.signal.aborted || (error instanceof Error && error.name === 'AbortError');
+        if (!isAbort) throw error;
+        isAbortedByผู้ใช้ = true;
       } finally {
         // ALWAYS abort / cancel reader to release socket immediately
         try {
