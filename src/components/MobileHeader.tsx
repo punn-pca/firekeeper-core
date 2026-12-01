@@ -57,7 +57,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
           </button>
         </div>
 
-        {/* Center: Glowing Flame Box Logo + FIRE KEEPER + PCA v3.0 Badge */}
+        {/* Center: Glowing Flame Box Logo + FIRE KEEPER + V1.0 Badge */}
         <div
           className="group flex items-center gap-2 shrink-0 select-none cursor-pointer"
           onClick={onOpenSettings}
@@ -69,7 +69,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             FIRE KEEPER
           </span>
           <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 uppercase font-semibold">
-            PCA v3.0
+            V1.0
           </span>
         </div>
 
