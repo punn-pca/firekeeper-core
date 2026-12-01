@@ -346,7 +346,6 @@ import {
   routeKnowledge,
   retrieveExternalEvidenceAsync,
   generateCompressedContext,
-  classifyInputDocument,
   MemoryRecord,
   PCAStateInternal,
   rankAndRetrieveMemories,
@@ -667,27 +666,10 @@ async function verifyConversationOwnership(userId: string, conversationId: strin
   if (!userId || !conversationId) return { authorized: false, exists: false };
 
   const userStore = getUserConversationStore(userId);
-  if (true) {
-    const result = await readConversationOwnership(isServerFirestoreAdminAvailable ? adminDb : null, userId, conversationId);
-    if (result.authorized && result.exists) userStore.set(conversationId, result.conversation);
-    else userStore.delete(conversationId);
-    return result;
-  }
-
-  if (userStore.has(conversationId)) {
-    return { authorized: true, exists: true, conversation: userStore.get(conversationId) };
-  }
-  for (const [otherUid, store] of userConversationsMap.entries()) {
-    const record = store.get(conversationId);
-    if (record && isExpiredRecord(record)) {
-      store.delete(conversationId);
-      continue;
-    }
-    if (otherUid !== userId && record) return { authorized: false, exists: true };
-  }
-
-  // If it doesn't exist anywhere, we treat it as a new conversation claim
-  return { authorized: true, exists: false };
+  const result = await readConversationOwnership(isServerFirestoreAdminAvailable ? adminDb : null, userId, conversationId);
+  if (result.authorized && result.exists) userStore.set(conversationId, result.conversation);
+  else userStore.delete(conversationId);
+  return result;
 }
 
 // Metadata-only record for attempted cross-account access. Never store the
@@ -1139,8 +1121,6 @@ app.get('/api/conversations', rateLimiter, requireAuth, async (req, res) => {
 
     const conversations: any[] = [];
     const localStore = getUserConversationStore(userId);
-    let firestoreReadSucceeded = false;
-
     if ((!adminDb || !isServerFirestoreAdminAvailable)) {
       return res.status(503).json({ error: 'PERSISTENCE_UNAVAILABLE' });
     }
@@ -1162,7 +1142,6 @@ app.get('/api/conversations', rateLimiter, requireAuth, async (req, res) => {
           }
         });
         reconcileConversationCache(localStore, activeIds);
-        firestoreReadSucceeded = true;
       } catch (err: any) {
         if (err?.code === 7 || err?.message?.includes('PERMISSION_DENIED') || err?.message?.includes('Missing or insufficient permissions')) {
           markAdminFirestoreUnavailable(err);
@@ -1170,13 +1149,6 @@ app.get('/api/conversations', rateLimiter, requireAuth, async (req, res) => {
           console.warn('[API Conversations] Firestore query notice:', sanitizeErrorForLog(err));
         }
         return res.status(503).json({ error: 'CONVERSATION_FETCH_FAILED' });
-      }
-    }
-
-    // 2. Add any in-memory conversations for this user
-    if (!firestoreReadSucceeded) {
-      for (const [id, session] of localStore.entries()) {
-        if (!conversations.some(c => c.id === id)) conversations.push(session);
       }
     }
 
@@ -1230,17 +1202,9 @@ app.post('/api/conversations', rateLimiter, requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'INVALID_CONVERSATION_ID' });
     }
     const plan = await getRequestUserPlan(req);
-    let secureSession: any;
-    if (false) {
-      let id = session.id;
-      const check = await verifyConversationOwnership(userId, id);
-      if (check.exists && !check.authorized) id = `session-${crypto.randomUUID()}`;
-      secureSession = { ...session, id, userId, updated_at: new Date().toISOString(), ...retentionFields(plan, 'conversations') };
-    } else {
-      const saved = await saveOwnedConversation(adminDb, userId, session, retentionDeadline(plan, 'conversations'));
-      secureSession = saved.conversation;
-      if (saved.reassigned) await recordConversationIsolationEvent(userId, session.id, 'conversation.write.reassigned');
-    }
+    const saved = await saveOwnedConversation(adminDb, userId, session, retentionDeadline(plan, 'conversations'));
+    const secureSession = saved.conversation;
+    if (saved.reassigned) await recordConversationIsolationEvent(userId, session.id, 'conversation.write.reassigned');
     // Never populate the cache before the hosted transaction commits.
     getUserConversationStore(userId).set(secureSession.id, secureSession);
 
@@ -1258,21 +1222,13 @@ app.delete('/api/conversations/:id', rateLimiter, requireAuth, async (req, res) 
     if (!requirePersistentStorage(res)) return;
     const { id } = req.params;
 
-    if (false) {
-      const check = await verifyConversationOwnership(userId, id);
-      if (check.exists && !check.authorized) {
+    try {
+      await deleteOwnedConversation(adminDb, userId, id);
+    } catch (error) {
+      if (error instanceof ConversationPersistenceError && error.code === 'CONVERSATION_FORBIDDEN') {
         await recordConversationIsolationEvent(userId, id, 'conversation.delete.denied');
-        return res.status(403).json({ error: 'CONVERSATION_FORBIDDEN' });
       }
-    } else {
-      try {
-        await deleteOwnedConversation(adminDb, userId, id);
-      } catch (error) {
-        if (error instanceof ConversationPersistenceError && error.code === 'CONVERSATION_FORBIDDEN') {
-          await recordConversationIsolationEvent(userId, id, 'conversation.delete.denied');
-        }
-        throw error;
-      }
+      throw error;
     }
     getUserConversationStore(userId).delete(id);
 
@@ -2648,13 +2604,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       deep_web_retrieval: deepWebRetrievalResult,
     };
 
-    const docClassification = classifyInputDocument(question, attachments);
-
     let hypotheses_v2: any[] = [];
     let calibratedConfidenceObj: any = null;
     let evidence_explorer: any[] = [];
     let sources_used: any[] = [];
-    let rankedMems: any[] = [];
 
     // Stage 1: Intent Definition
     requestAbortController.signal.throwIfAborted();
@@ -4039,7 +3992,6 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
 
     // In hosted mode, durable governance audit is part of successful completion.
     let auditPersistenceStatus: 'PERSISTED' | 'NOT_REQUIRED' = 'NOT_REQUIRED';
-    if (true) {
       if (!adminDb || !isServerFirestoreAdminAvailable || isServerFirestoreQuotaExhausted) {
         throw new Error('AUDIT_PERSISTENCE_UNAVAILABLE');
       }
@@ -4078,7 +4030,6 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
 
       // External export is secondary to the canonical Firestore audit.
       void exportAuditEventToAzure(tieredAuditLog, userId);
-    }
 
     // Completion counters and idempotency state are required before governed success.
     await recordCompletedAnalysisUsage(userId, (req as any).user?.email, hasPdfAttachment);
@@ -4413,7 +4364,7 @@ async function startServer() {
           return '<p>' + escapePublicHtml(value).replace(/\n/g, '<br>') + '</p>';
         }).join('');
         const canonical = 'https://firekeeper.site/publication?article=' + encodeURIComponent(slug);
-        const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: article.title, description: plain.slice(0, 180), datePublished: article.publishedAt, url: canonical, author: { '@type': 'Organization', name: 'FIREKEEPER' } });
+        const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: article.title, description: plain.slice(0, 180), datePublished: article.publishedAt, url: canonical, author: { '@type': 'Organization', name: 'FIREKEEPER' } }).replace(/</g, '\\u003c');
         return res.type('html').send('<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + title + ' · FIREKEEPER</title><meta name="description" content="' + description + '"><link rel="canonical" href="' + canonical + '"><meta property="og:type" content="article"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + description + '"><meta property="og:url" content="' + canonical + '"><script type="application/ld+json">' + jsonLd + '</script><style>body{font-family:system-ui,sans-serif;max-width:860px;margin:40px auto;padding:0 20px;line-height:1.8;color:#e5e7eb;background:#0b0d10}h1{line-height:1.2}p{white-space:normal}</style></head><body><main><div>FIREKEEPER · PUBLICATION</div>' + contentHtml + '<hr><small>เผยแพร่โดย FIREKEEPER · เนื้อหาต้องผ่านการตรวจทานโดยมนุษย์</small></main></body></html>');
       } catch (error) {
         console.warn('[Publication SSR] failed:', sanitizeErrorForLog(error));
