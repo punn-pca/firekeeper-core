@@ -299,7 +299,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
                 <Quote className="w-5 h-5 text-amber-500 shrink-0 mt-1" />
                 <div className="space-y-2">
                   <p className="font-semibold text-sm sm:text-base leading-relaxed">
-                    ผู้สร้างแนวคิด <strong>Firekeeper Theory</strong> และผู้พัฒนา <strong>FIRE KEEPER</strong> — Executive Decision Intelligence & Enterprise AI Governance Platform powered by <strong>PUNN Predictive Cognitive Architecture (PCA)</strong>
+                    ผู้สร้างแนวคิด <strong>Firekeeper Theory</strong> และผู้พัฒนา <strong>FIRE KEEPER</strong> — Model-Agnostic AI Governance &amp; Decision Intelligence Workspace โดยยึดหลักว่า AI assists. Humans decide.
                   </p>
                   <p className={`text-xs sm:text-sm font-medium ${
                     isLight ? 'text-slate-700' : 'text-slate-200'
