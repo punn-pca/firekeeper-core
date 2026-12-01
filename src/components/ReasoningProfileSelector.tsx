@@ -174,7 +174,7 @@ export const ReasoningProfileSelector: React.FC<ReasoningProfileSelectorProps> =
               <span>เลือกโหมดประมวลผล (Reasoning Profile)</span>
             </div>
             <span className="text-[10px] font-mono text-[#F59E0B] bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">
-              PCA v3.0 Engine
+              FIRE KEEPER v1 Governance Engine
             </span>
           </div>
 
@@ -262,7 +262,7 @@ export const ReasoningProfileSelector: React.FC<ReasoningProfileSelectorProps> =
             </div>
 
             <p className={`text-xs leading-relaxed ${isLight ? 'text-[#374151]' : 'text-slate-300'}`}>
-              ใน PUNN Predictive Cognitive Architecture (PCA v3.0) ตัวสถาปัตยกรรมแบ่งออกเป็น 3 ชั้นอิสระ:
+              ใน PUNN Predictive Cognitive Architecture (PCA) แนวคิดสถาปัตยกรรมแบ่งออกเป็น 3 ชั้นอิสระ:
             </p>
 
             <div className="grid grid-cols-1 gap-2 text-xs">
