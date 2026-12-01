@@ -186,7 +186,7 @@ export default function HomeScreen({ navigation }: Props) {
             resizeMode="contain"
           />
           <View style={styles.brandTextContainer}>
-            <Text style={styles.brandTaglineTop}>ENTERPRISE DECISION INTELLIGENCE</Text>
+            <Text style={styles.brandTaglineTop}>AI GOVERNANCE & DECISION WORKSPACE</Text>
             <Text style={styles.brandTitle}>
               Think Deeper. <Text style={styles.brandTitleAmber}>Decide Safer.</Text>
             </Text>
