@@ -1,6 +1,6 @@
 ﻿# FIRE KEEPER Android Mobile App
 
-Official mobile application for **FIRE KEEPER — Executive Decision Intelligence & AI Governance Platform** ([firekeeper.site](https://firekeeper.site)).
+Official mobile application for **FIRE KEEPER — Model-Agnostic AI Governance & Decision Intelligence Workspace** ([firekeeper.site](https://firekeeper.site)).
 
 ---
 
