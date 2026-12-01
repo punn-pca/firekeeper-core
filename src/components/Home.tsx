@@ -266,7 +266,7 @@ export const Home: React.FC<HomeProps> = (props) => {
   };
 
   const systemItems = [
-    { label: 'PCA v3.0 Core', icon: Workflow },
+    { label: 'FIRE KEEPER v1 Core', icon: Workflow },
     { label: 'หลักฐาน Engine', icon: ShieldCheck },
     { label: 'Governance Guard', icon: Lock },
     { label: 'Memory Bank', icon: Layers },
@@ -357,7 +357,7 @@ export const Home: React.FC<HomeProps> = (props) => {
               <div className="min-w-0 text-center md:text-left">
                 <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.12em] ${isLight ? 'border-amber-300/70 bg-white/80 text-amber-700' : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-400'}`}>
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                  THE DECISION OBSERVATORY · PCA V3.0
+                  THE DECISION OBSERVATORY · FIRE KEEPER V1
                 </div>
                 <h1 className={`text-[clamp(2.15rem,5.2vw,4.25rem)] font-semibold leading-[1.12] tracking-[-0.045em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
                   มองให้ลึก<br /><span className="text-amber-500">ก่อนตัดสินใจ</span>
@@ -628,7 +628,7 @@ export const Home: React.FC<HomeProps> = (props) => {
                 <h3 className="text-sm font-bold text-white">ชั้นความน่าเชื่อถือ</h3>
              </div>
              <p className="text-[11px] text-slate-400 leading-relaxed mb-4">
-                การตัดสินใจดำเนินงานถูกกำกับโดยมาตรฐาน ISO/IEC 42001 และโปรโตคอลการตรวจสอบโดยมนุษย์ (Human-in-the-loop)
+                การตัดสินใจดำเนินงานยังคงอยู่ภายใต้อำนาจของมนุษย์ โดยระบบช่วยจัดโครงสร้างหลักฐาน ความไม่แน่นอน ความเสี่ยง และทางเลือก
              </p>
              <div className="flex items-center justify-between text-[9px] font-mono font-bold text-emerald-500/60">
                 <span>ENCRYPTED</span>
