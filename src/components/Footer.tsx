@@ -62,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({ isLight, navigateToTab }) => {
         <div className="flex items-center gap-4">
           <div className="hidden sm:flex items-center gap-2">
              <div className="w-1 h-1 rounded-full bg-slate-700" />
-             <span className={isLight ? 'text-slate-400' : 'text-slate-600'}>PCA v3.0.42</span>
+             <span className={isLight ? 'text-slate-400' : 'text-slate-600'}>FIRE KEEPER v1.0</span>
           </div>
           <span className={`uppercase tracking-[0.15em] ${isLight ? 'text-slate-400' : 'text-slate-600'}`}>
             © {new Date().getFullYear()} PUNN
