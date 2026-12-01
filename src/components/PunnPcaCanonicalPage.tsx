@@ -79,7 +79,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
       nameTh: 'การจัดโครงสร้างข้อมูลและการดึงความจำ',
       icon: '🗄️',
       description: 'จัดระเบียบข้อมูลนำเข้าเป็นคลังสารสนเทศที่มีโครงสร้าง ดึงข้อมูลหน่วยความจำระยะยาว (Long-Term Memory) ผ่าน Hard Relevance Gate เพื่อป้องกัน Memory Pollution',
-      fsmGate: 'Hard Relevance Filter (Cosine Threshold ≥ 0.72) & Deduplication',
+      fsmGate: 'Relevance & Provenance Gate (threshold is runtime-configured, not a universal canonical constant) & Deduplication',
       input: 'Raw Documents, User Assertions, Relevant LTM Memory Bank',
       output: 'Structured Knowledge Base & Epistemic Token Registry'
     },
@@ -134,9 +134,9 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
       nameTh: 'สังเคราะห์ทางเลือกเชิงยุทธศาสตร์',
       icon: '📊',
       description: 'เปรียบเทียบทางเลือกเชิงยุทธศาสตร์ วิเคราะห์ Trade-offs และระบุความไม่แน่นอน โดยไม่สร้างคะแนนความน่าจะเป็นที่ไม่มีหลักฐานรองรับ',
-      fsmGate: 'Bayesian Confidence Formulation & Trade-off Optimization',
+      fsmGate: 'Confidence / Probability Boundary & Trade-off Review (numeric values only with measurement and calibration provenance)',
       input: 'Risk Matrix + Validated Hypotheses',
-      output: 'Calibrated Strategic Options Portfolio with Confidence Bounds'
+      output: 'Strategic Options with explicit trade-offs, uncertainty, and confidence only where measurement provenance exists'
     },
     {
       num: '10',
@@ -246,13 +246,13 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
             </h2>
             <div className="space-y-3">
               <p className="text-base sm:text-lg leading-relaxed font-medium">
-                <strong>PUNN Predictive Cognitive Architecture (PCA)</strong> is an enterprise-grade cognitive reasoning and decision intelligence framework developed by <strong>PUNN</strong>. It operates as the underlying architecture powering the <strong>FIRE KEEPER</strong> platform, establishing a structured finite state machine for multi-source context understanding, diagnostic evidence evaluation, Bayesian confidence calibration, adversarial risk analysis, and auditable cryptographic verification under human sovereignty.
+                <strong>PUNN Predictive Cognitive Architecture (PCA)</strong> is an enterprise-grade cognitive reasoning and decision intelligence framework developed by <strong>PUNN</strong>. It provides the conceptual architecture and governance model for the <strong>FIRE KEEPER</strong> platform. It defines a structured 12-stage analytical pipeline for intent, context, scope, data, relationships, evidence, hypotheses, risk critique, strategic options, communication, review, and human agency. This page specifies architectural principles; it does not by itself assert that every stage, Bayesian calculation, cryptographic control, or enterprise capability is implemented or independently validated in every deployment.
               </p>
               <div className={`p-4 rounded-lg border text-sm sm:text-base leading-relaxed space-y-2 ${
                 isLight ? 'bg-amber-50/60 border-amber-200 text-slate-800' : 'bg-amber-500/10 border-amber-500/30 text-slate-100'
               }`}>
                 <p className={`font-medium ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                  <strong className="text-[#FF8A00]">FIRE KEEPER</strong> คือแพลตฟอร์มปัญญาการตัดสินใจสำหรับผู้บริหารระดับองค์กรและธรรมาภิบาล AI ซึ่งออกแบบมาเพื่อช่วยองค์กรวิเคราะห์ข้อมูลที่ซับซ้อน ประเมินความเสี่ยง และสนับสนุนการตัดสินใจที่มีความมั่นใจสูง
+                  <strong className="text-[#FF8A00]">FIRE KEEPER</strong> คือ Model-Agnostic AI Governance &amp; Decision Intelligence Workspace ที่ช่วยจัดโครงสร้างการวิเคราะห์ข้อมูล หลักฐาน ความเสี่ยง และทางเลือก เพื่อสนับสนุนการตัดสินใจของมนุษย์ โดยไม่ถือว่าคำตอบจาก AI เป็นข้อเท็จจริงหรือการอนุมัติ
                 </p>
                 <p className={`text-xs sm:text-sm pt-2 border-t ${
                   isLight ? 'border-amber-200 text-slate-700' : 'border-amber-500/20 text-slate-200'
@@ -279,7 +279,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               Entity Hierarchy &amp; Architectural Lineage
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              โครงสร้างความสัมพันธ์เชิงภววิทยาและสายวิวัฒนาการ 6 ขั้นตอน จาก Reference Prototype สู่ Enterprise Decision Intelligence
+              โครงสร้างความสัมพันธ์และสายวิวัฒนาการ 4 ชั้น จากผู้สร้างและ Reference Prototype สู่สถาปัตยกรรม PCA และแพลตฟอร์ม FIRE KEEPER
             </p>
           </div>
 
@@ -347,7 +347,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               The 12 Canonical Stages of PCA (v3.0 Pipeline)
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              โครงสร้างกระบวนการคิด 12 สถานะต่อเนื่องแบบ White-Box พร้อมเกณฑ์ตรวจสอบเชิงญาณวิทยาในทุกจุด
+              แบบจำลองกระบวนการวิเคราะห์ 12 stages พร้อมแนวทางกำกับเชิงญาณวิทยาในแต่ละ stage; รายละเอียดการทำงานจริงขึ้นอยู่กับ runtime implementation
             </p>
           </div>
 
@@ -405,7 +405,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
               Epistemic Evidence &amp; Information Taxonomy Standard (16 Tags / 4 Pillars)
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              ระบบจำแนกสถานะของสารสนเทศ 16 หมวดหมู่ ภายใต้ 4 เสาหลักทางญาณวิทยาเพื่อขจัดภาพหลอนและเคารพ Human Agency
+              มาตรฐานคำศัพท์ 16 tags ภายใต้ 4 เสาหลัก เพื่อแยกสถานะของข้อมูลและข้ออ้างอย่างโปร่งใส; taxonomy ช่วยจัดการความไม่แน่นอน แต่ไม่รับประกันว่าจะขจัด hallucination ได้ทั้งหมด
             </p>
           </div>
 
@@ -475,7 +475,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
           </div>
           <div className={`p-6 rounded-xl border space-y-3 ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900/60 border-slate-800'}`}>
             <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Authority, credibility, quality, relevance, claim-support and verification are separate dimensions. A value from one dimension must not be substituted for another.
+              Authority, credibility, quality, relevance, claim-support and verification are separate dimensions. A value from one dimension must not be substituted for another. Source credibility alone does not establish that a claim is true or verified.
             </p>
             <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               Confidence is numeric only when the required measurements and calibration provenance exist; otherwise it is N/A/null. Bayesian prior, likelihood and posterior require explicit probability provenance and must not be inferred from source credibility or heuristic evidence strength.
@@ -505,7 +505,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
             </div>
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
-            PCA governance is designed with reference to frameworks such as NIST AI RMF and ISO/IEC 42001 principles; this describes design alignment, not certification. Cryptographic storage, deployment controls and security implementation claims are documented separately so the architecture specification does not duplicate operational documentation.
+            PCA governance takes reference from principles in frameworks such as NIST AI RMF and ISO/IEC 42001; this is a description of design reference only, not certification, conformance, or independent validation. Cryptographic storage, deployment controls, security implementation, and operational evidence are documented separately and must be assessed against the actual deployment.
           </p>
         </section>
 
