@@ -99,7 +99,7 @@ export const AuditDrawer: React.FC<AuditDrawerProps> = ({ pcaState, turn, isLigh
           <div className="flex items-center justify-between border-b pb-2 border-slate-200 dark:border-white/10">
             <div className="flex items-center gap-2 font-mono font-bold text-amber-500 uppercase tracking-wider text-[11px]">
               <Brain className="w-4 h-4" />
-              <span>PUNN PCA v3.0 Governance & Evidence Trace</span>
+              <span>FIRE KEEPER Governance & Evidence Trace · v1.0</span>
             </div>
             {typeof confidenceScore === 'number' && (
               <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono font-bold text-[10px]">
