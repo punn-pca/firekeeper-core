@@ -90,7 +90,7 @@ const svgLandscape = `<svg width="1200" height="630" viewBox="0 0 1200 630" xmln
     <g transform="translate(760, 0)">
       <rect x="0" y="0" width="320" height="26" rx="13" fill="#0b1329" stroke="#334155" stroke-width="0.8"/>
       <circle cx="14" cy="13" r="3.5" fill="#10b981"/>
-      <text x="26" y="17" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="10" font-weight="500" fill="#94a3b8" letter-spacing="0.12em">ISO 42001 · NIST AI RMF · LEVEL 1-5</text>
+      <text x="26" y="17" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="10" font-weight="500" fill="#94a3b8" letter-spacing="0.12em">WORKING AI GOVERNANCE MVP · V1.0</text>
     </g>
   </g>
 
@@ -122,13 +122,13 @@ const svgLandscape = `<svg width="1200" height="630" viewBox="0 0 1200 630" xmln
   <text x="600" y="295" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif" font-weight="800" font-size="52" fill="#FFFFFF" letter-spacing="0.36em">FIRE KEEPER</text>
 
   <!-- Subtitle: Executive Decision Intelligence -->
-  <text x="600" y="338" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', sans-serif" font-weight="500" font-size="16" fill="#cbd5e1" letter-spacing="0.26em">EXECUTIVE DECISION INTELLIGENCE &amp; AI GOVERNANCE</text>
+  <text x="600" y="338" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', sans-serif" font-weight="500" font-size="16" fill="#cbd5e1" letter-spacing="0.26em">MODEL-AGNOSTIC AI GOVERNANCE &amp; DECISION INTELLIGENCE</text>
 
   <!-- Architecture Pill (PCA v3.0) -->
   <g transform="translate(600, 388)">
     <rect x="-260" y="-18" width="520" height="36" rx="18" fill="#0b1329" fill-opacity="0.9" stroke="url(#borderGrad)" stroke-width="1"/>
     <circle cx="-230" cy="0" r="4.5" fill="#f59e0b" filter="url(#softGlow)"/>
-    <text x="10" y="5" text-anchor="middle" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="12" font-weight="700" fill="#f8fafc" letter-spacing="0.22em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA v3.0)</text>
+    <text x="10" y="5" text-anchor="middle" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="12" font-weight="700" fill="#f8fafc" letter-spacing="0.22em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA)</text>
   </g>
 
   <!-- Three Epistemic Pillars -->
@@ -155,7 +155,7 @@ const svgLandscape = `<svg width="1200" height="630" viewBox="0 0 1200 630" xmln
     </text>
     <!-- Core Methodology -->
     <text x="540" y="0" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#64748b" letter-spacing="0.16em">
-      12-STAGE EPISTEMIC COGNITIVE ENGINE
+      FIVE USER-FACING GOVERNANCE RESPONSIBILITIES
     </text>
     <!-- Canonical Domain -->
     <text x="1080" y="0" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600" fill="#f59e0b" letter-spacing="0.14em">
@@ -249,7 +249,7 @@ const svgSquare = `<svg width="1000" height="1000" viewBox="0 0 1000 1000" xmlns
   <text x="500" y="475" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="800" font-size="62" fill="#FFFFFF" letter-spacing="0.38em">FIRE KEEPER</text>
 
   <!-- Subtitle -->
-  <text x="500" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="500" font-size="17" fill="#cbd5e1" letter-spacing="0.25em">EXECUTIVE DECISION INTELLIGENCE</text>
+  <text x="500" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="500" font-size="17" fill="#cbd5e1" letter-spacing="0.25em">AI GOVERNANCE &amp; DECISION INTELLIGENCE</text>
   <text x="500" y="555" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="400" font-size="14" fill="#94a3b8" letter-spacing="0.22em">&amp; ENTERPRISE AI GOVERNANCE PLATFORM</text>
 
   <!-- Architecture Pill -->
@@ -258,7 +258,7 @@ const svgSquare = `<svg width="1000" height="1000" viewBox="0 0 1000 1000" xmlns
     <circle cx="-230" cy="0" r="5" fill="#f59e0b"/>
     <text x="10" y="6" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="700" fill="#f8fafc" letter-spacing="0.2em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE</text>
   </g>
-  <text x="500" y="685" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#f59e0b" letter-spacing="0.3em">PCA v3.0 · 12-STAGE COGNITIVE PIPELINE</text>
+  <text x="500" y="685" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#f59e0b" letter-spacing="0.3em">FIRE KEEPER V1 · HUMAN DECISION AUTHORITY</text>
 
   <!-- Creed -->
   <line x1="260" y1="740" x2="740" y2="740" stroke="#1e293b" stroke-width="1"/>
