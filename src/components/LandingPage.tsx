@@ -5,7 +5,7 @@ import {
   Flame, Github, Globe2, Layers3, LockKeyhole, MessageSquareText,
   Network, Scale, ShieldCheck, Sparkles, UserRound, UsersRound, Workflow,
 } from 'lucide-react';
-import { PLAN_DEFINITIONS, PlanId } from '../config/plans';
+import { PLAN_DEFINITIONS, PlanFeature, PlanId } from '../config/plans';
 import { useTheme } from '../context/ThemeContext';
 import './LandingPage.css';
 
@@ -92,6 +92,22 @@ const planAudience: Record<PlanId, string> = {
   team: 'สำหรับทีมที่ต้องทำงานร่วมกันและมีขั้นตอน review',
   business: 'สำหรับองค์กรที่ต้องใช้ policy และควบคุมผู้ใช้',
   enterprise: 'ขอบเขตตามการประเมินองค์กรและการตั้งค่าใช้งาน',
+};
+
+const planFeatureLabels: Record<PlanFeature, string> = {
+  basic_analysis: 'การวิเคราะห์พื้นฐาน',
+  byok: 'ใช้ API key ของคุณเอง (BYOK)',
+  multi_model: 'รองรับหลายโมเดล',
+  evidence_lineage: 'เชื่อมโยงหลักฐานและที่มา',
+  audit_log: 'Audit log',
+  long_term_history: 'ประวัติการทำงานระยะยาว',
+  advanced_export: 'ส่งออกผลวิเคราะห์ขั้นสูง',
+  workspace: 'Workspace สำหรับการทำงานร่วมกัน',
+  approval_workflow: 'กระบวนการ review และ approval',
+  admin_policy: 'นโยบายและการควบคุมผู้ใช้',
+  sso: 'Single Sign-On (SSO)',
+  siem: 'SIEM integration',
+  api_access: 'API access',
 };
 
 const plans = Object.values(PLAN_DEFINITIONS) as (typeof PLAN_DEFINITIONS)[PlanId][];
@@ -260,7 +276,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {isFeatured && <span className="absolute right-5 top-5 rounded-full bg-orange-500 px-3 py-1 text-[10px] font-bold text-black">สำหรับนักวิเคราะห์</span>}
                 <h3 className="text-xl font-bold">{plan.name.replace('FIREKEEPER ', '')}</h3><div className="mt-4 text-2xl font-extrabold text-orange-500">{price}</div>
                 <p className={`mt-2 min-h-12 text-sm ${muted}`}>{planAudience[id]}</p>
-                <ul className="mt-5 space-y-3 text-sm">{planFeatures[id].map((feature) => <li key={feature} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" /><span>{feature}</span></li>)}</ul>
+                <ul className="mt-5 space-y-3 text-sm">{plan.features.map((feature) => <li key={feature} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" /><span>{planFeatureLabels[feature]}</span></li>)}</ul>
                 <button type="button" onClick={onNavigatePlans || onEnter} className="mt-7 rounded-xl border border-orange-500/50 px-4 py-3 text-sm font-bold text-orange-500 transition-colors hover:bg-orange-500 hover:text-black">{id === 'free' ? 'เริ่มใช้ฟรี' : id === 'enterprise' ? 'คุยเรื่องการใช้งานองค์กร' : 'ดูแพ็กเกจและสมัคร'}</button>
               </article>
             );
