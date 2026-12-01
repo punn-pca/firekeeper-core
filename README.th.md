@@ -2,268 +2,334 @@
 
 [English Version](README.md) | **ภาษาไทย**
 
-**FIRE KEEPER** คือชั้นการกำกับดูแล (Governance Layer) และระบบปัญญาเพื่อการตัดสินใจ (Decision Intelligence) ของ **PUNN Predictive Cognitive Architecture (PCA)** ซึ่งเป็นกรอบการทำงานของ AI สำหรับการให้เหตุผลเชิงโครงสร้าง การตรวจสอบความถูกต้องของหลักฐาน การจัดการความไม่แน่นอน และการรักษาอำนาจการควบคุมของมนุษย์
+**FIRE KEEPER** คือชั้นการกำกับดูแล (Governance Layer) และระบบ Decision Intelligence ของ **PUNN Predictive Cognitive Architecture (PCA)** สำหรับช่วยวิเคราะห์ข้อมูล หลักฐาน ความเสี่ยง และความไม่แน่นอน โดยคงอำนาจการตัดสินใจไว้กับมนุษย์
 
-> **หลักการสำคัญ:** AI มีหน้าที่สนับสนุนการตัดสินใจ แต่มนุษย์ยังคงเป็นผู้ถือครองอำนาจในการตัดสินใจสูงสุด (AI supports the decision. Humans retain decision authority.)
+> **หลักการสำคัญ:** AI supports the decision. Humans retain decision authority.
+>
+> **Product position:** Model-Agnostic AI Governance & Decision Intelligence Workspace
 
 ---
 
 ## FIRE KEEPER คืออะไร?
 
-FIRE KEEPER คือระบบที่นำแนวคิดการกำกับดูแลของ PUNN Predictive Cognitive Architecture มาพัฒนาใช้งานจริง มีเป้าหมายเพื่อให้การให้เหตุผลที่ขับเคลื่อนด้วย AI มี**โครงสร้างชัดเจน ตรวจสอบย้อนกลับได้ อิงหลักฐานเชิงประจักษ์ และมีความรับผิดชอบ** โดยไม่ปล่อยให้คำตอบดิบจากโมเดลภาษาขนาดใหญ่ (LLM) ถูกนำมาใช้เป็นข้อสรุปที่ปราศจากการตรวจสอบ
+FIRE KEEPER Core เป็น repository ที่มีโค้ด Frontend/Backend, governance logic, evidence processing, decision contracts, security controls, audit/trace logic และ regression tests สำหรับระบบ FIRE KEEPER
 
-โปรเจกต์นี้ประกอบด้วยแอปพลิเคชัน Full-Stack สมบูรณ์แบบ: หน้าจอโต้ตอบ React สำหรับพื้นที่ปฏิบัติการ, รันไทม์ API ด้วย Express, ระบบ State Machine ด้านการกำกับดูแล, ระบบบันทึกการตรวจสอบย้อนกลับด้วยการเข้ารหัสลับ (Cryptographic Audit Logging), กลไกด้านหลักฐานและ Governance และชุดทดสอบ Regression โดยบางโมดูลด้าน Reasoning และ Calibration ยังอยู่ในสถานะทดลองหรือพักการใช้งานตามขอบเขต v1.0
-> **สถานะใบอนุญาต:** เวอร์ชันปัจจุบันของ repository เป็น source-available ภายใต้ Business Source License 1.1 (BSL 1.1) ไม่ใช่ Open Source license อนุญาตให้ใช้แบบ non-production; การใช้ใน production ต้องมี commercial license แยกต่างหาก เว้นแต่ `LICENSE` จะระบุ Additional Use Grant ไว้ โปรดดู [`LICENSE`](LICENSE) และ [`NOTICE`](NOTICE) ส่วนเวอร์ชันเก่าที่เคยเผยแพร่ภายใต้ Apache License 2.0 ยังคงอยู่ภายใต้สิทธิ์เดิมของเวอร์ชันนั้น
+ระบบไม่ได้ถือว่าคำตอบจาก LLM เป็นข้อสรุปที่ผ่านการตรวจสอบโดยอัตโนมัติ โดยแยก retrieval, evidence, verification, inference, risk และ human decision boundary ออกจากกันตามที่ runtime และ governance layer กำหนด
+
+**สถานะผลิตภัณฑ์:** Working AI Governance MVP — **ยังไม่ใช่ Proven Enterprise AI Governance Platform**
+
+**สถานะใบอนุญาต:** repository ปัจจุบันใช้ **Business Source License 1.1 (BUSL-1.1)** ตาม `package.json` และ `LICENSE` ไม่ควรเรียกว่า Open Source เว้นแต่เงื่อนไขของใบอนุญาตจะรองรับการใช้งานนั้น
+
+---
+
+## รูปแบบการทำงาน v1.0
+
+ในระดับที่ผู้ใช้มองเห็น v1.0 ใช้ **5-stage operating model**:
+
+1. **Intent & Scope** — ตีความคำขอ เป้าหมาย ขอบเขต ข้อจำกัด และผลกระทบของการตัดสินใจ
+2. **Evidence & Context** — รวบรวมหลักฐานตาม request/session พร้อม provenance, relevance และ verification state
+3. **Competing Hypotheses** — สร้างสมมติฐานทางเลือก 2–3 ข้อเมื่อโจทย์มีคำอธิบายที่แข่งขันกันจริง มิฉะนั้นสามารถระบุ `NOT_REQUIRED`
+4. **Risk & Options** — วิเคราะห์ความเสี่ยง ทางเลือก dependencies และ trade-offs โดยไม่สร้าง probability ที่ไม่มีฐานวัดผล
+5. **Human Boundary** — แสดง recommendation และ uncertainty โดยไม่ยึดอำนาจตัดสินใจแทนมนุษย์ และใช้ approval workflow เมื่อ policy กำหนด
+
+5 stages นี้คือ **user-facing operating model** ไม่ใช่การบอกว่าในทุก request จะมี reasoning operation ครบทุก stage
+
+### PCA Runtime 12 Stages
+
+โค้ดปัจจุบันยังมี **PCA 12-stage runtime structure** เป็น canonical internal stage identifiers และมี conditional governance stage 9.5 เพิ่มเติม:
+
+| # | Runtime Stage |
+|---|---|
+| 1 | `INTENT_DEFINITION` — Intent Definition |
+| 2 | `CONTEXT_UNDERSTANDING` — Context Understanding |
+| 3 | `PURPOSE_SCOPE` — Purpose & Scope |
+| 4 | `DATA_STRUCTURING` — Data Structuring & Memory Retrieval |
+| 5 | `RELATIONSHIP_MODELING` — Relationship Modeling |
+| 6 | `EVIDENCE_EVALUATION` — Evidence Evaluation |
+| 7 | `HYPOTHESIS_FORMATION` — Hypothesis Formation |
+| 8 | `RISK_CRITIQUE_ANALYSIS` — Risk & Critique Analysis |
+| 9 | `STRATEGIC_OPTIONS` — Strategic Options |
+| 9.5 | `DECISION_GOVERNANCE` — Conditional governance stage |
+| 10 | `ANALYSIS_COMMUNICATION` — Analysis Communication |
+| 11 | `REVIEW_VERIFICATION` — Review & Verification |
+| 12 | `CONTINUOUS_IMPROVEMENT` — Continuous Improvement & Human Agency |
+
+**ข้อสำคัญ:** Stage 9.5 เป็น governance stage เพิ่มเติม ไม่ใช่หนึ่งใน 12 canonical PCA identifiers และบาง stage ถูก skip ตาม intent เช่น `GREETING` หรือ `SIMPLE_QUERY` ตาม runtime controller
+
+ดังนั้น **ชื่อ 12 stages ในโค้ดไม่ได้หมายความว่า request ทุกประเภทประมวลผลครบ 12 stages เสมอไป** สถานะ execution ต้องยึด runtime trace จริง
 
 ---
 
-## รูปแบบการทำงาน FIRE KEEPER v1.0
+## Epistemic Taxonomy
 
-FIRE KEEPER v1.0 กำหนดขอบเขตการทำงานที่ผู้ใช้มองเห็นเป็น 5 กระบวนการหลัก นี่คือขอบเขตเป้าหมายของ v1.0 ไม่ใช่การรับรองว่าทุกขั้นผ่านการพิสูจน์ใน Production แล้ว รายละเอียดการย้าย Runtime และเกณฑ์ Release อยู่ใน [`docs/FIREKEEPER_V1_SCOPE.md`](docs/FIREKEEPER_V1_SCOPE.md)
+v1.0 ใช้ 6 user-facing epistemic tags:
 
-1. **Intent & Scope** — ระบุเจตนา เป้าหมาย ข้อจำกัด และผลกระทบของการตัดสินใจ
-2. **Evidence & Context** — รวบรวมหลักฐานที่ผูกกับ Request พร้อมที่มา ตำแหน่ง ความเกี่ยวข้อง และสถานะการตรวจสอบ
-3. **Competing Hypotheses** — สร้างสมมติฐานทางเลือก 2–3 ข้อเมื่อโจทย์มีคำอธิบายแข่งขันกันจริง หากไม่จำเป็นให้ระบุว่าไม่ต้องใช้
-4. **Risk & Options** — แสดงความเสี่ยง ทางเลือก ความเชื่อมโยง และข้อแลกเปลี่ยน โดยไม่สร้างค่าความน่าจะเป็นขึ้นเอง
-5. **Human Boundary** — ให้คำแนะนำพร้อมข้อจำกัด โดยมนุษย์ยังคงเป็นผู้มีอำนาจตัดสินใจ และต้องผ่าน Approval Workflow เมื่อมีนโยบายกำหนด
+- `[FACT]` — claim ที่มีหลักฐานและ verification status เป็น `VERIFIED`
+- `[USER_CLAIM]` — สิ่งที่ผู้ใช้ระบุหรืออ้างเองและยังไม่ได้ตรวจสอบโดยอิสระ
+- `[UNKNOWN]` — ยังไม่สามารถยืนยันได้จากหลักฐานที่มี
+- `[INFERENCE]` — ข้อสรุปที่อนุมานจากข้อมูลหรือ premises ที่ระบุ
+- `[RISK]` — ผลกระทบด้านลบที่เป็นไปได้ โดย probability ยังคงเป็น `UNKNOWN` หากไม่มีการวัด
+- `[TRADE_OFF]` — การเปรียบเทียบผลประโยชน์ ต้นทุน หรือ priority ที่แข่งขันกัน
 
-Repository ยังคงมีชื่อ Stage ภายในจาก PCA รุ่นเดิมเพื่อรองรับความเข้ากันได้ระหว่างการย้ายระบบ การมีชื่อ Stage ในโค้ดหรือ Trace ไม่ได้พิสูจน์ว่ามีการประมวลผลจริง ต้องยึดสถานะที่มาจาก Runtime เท่านั้น
+Tags เป็น **annotations** ไม่ใช่หัวข้อของคำตอบ และไม่ใช่สิ่งทดแทน evidence
 
-### ขอบเขตความสามารถ v1.0
-
-- Epistemic Tags ที่ใช้แสดงผลมี 6 รายการ: `[FACT]`, `[USER_CLAIM]`, `[UNKNOWN]`, `[INFERENCE]`, `[RISK]`, `[TRADE_OFF]`
-- พักการอ้าง Bayesian posterior/calibration จนกว่าจะมีที่มาของค่าความน่าจะเป็นและชุดข้อมูลสอบเทียบเชิงประจักษ์
-- พัก Full MECE/ACH, Admiralty A–F และ Relationship DAG เต็มรูปแบบ
-- Memory ใช้เป็นบริบทเท่านั้น ไม่ถือเป็นหลักฐานประกอบการตัดสินใจโดยอัตโนมัติ
-- คง SHA-256 event chain และ hash สำหรับตรวจสอบความถูกต้องไว้ก่อน จนกว่าจะมีผลวัดประสิทธิภาพรองรับการเปลี่ยนแปลง
-
-**สถานะผลิตภัณฑ์:** Working AI Governance MVP — ยังไม่ใช่ Proven Enterprise AI Governance Platform
+Legacy labels เช่น `[HYPOTHESIS]`, `[ASSUMPTION]`, `[UNCERTAINTY]`, `[CONTRADICTION]`, `[CONSTRAINT]`, `[DECISION GAP]`, `[EVIDENCE]`, `[SCENARIO]` และ `[ESTIMATE]` ยังรองรับเพื่อ compatibility ของข้อมูลเก่า แต่ไม่ควรถูก emit เป็น routine user-facing tags ใน v1.0
 
 ---
-## รูปแบบการกำกับดูแล (Governance Model)
 
-FIRE KEEPER ยึดมั่นในหลักการ **การกำกับดูแลที่สอดคล้องกับหลักฐานเชิงประจักษ์ (Evidence-Aligned Governance)** ภายใต้กฎพื้นฐานที่เข้มงวด:
+## Evidence และ Verification
+
+ระบบแยก **retrieval → relevance → evidence processing → claim verification** ออกจากกัน
+
+หลักสำคัญ:
+
+- การค้นพบข้อมูลไม่เท่ากับการพิสูจน์ความจริง
+- URL, source authority, lexical overlap หรือ content hash เพียงอย่างเดียวไม่ทำให้ claim เป็น `VERIFIED`
+- `VERIFIED` ต้องมี explicit claim-to-evidence verification result และ verification method
+- `CONTRADICTS` หรือ conflicting evidence สามารถทำให้สถานะเป็น `CONFLICTING`
+- หากไม่มีหลักฐานที่เพียงพอ claim ต้องคงสถานะ `UNVERIFIED` หรือ `UNKNOWN`
+- Attachment evidence ต้องผูกกับ request/session และ document/chunk provenance
+- Evidence ที่มาจาก user input, system specification หรือ model knowledge ไม่ถูกถือเป็น empirical evidence โดยอัตโนมัติ
+
+Stage 6 `EVIDENCE_EVALUATION` ทำงานก่อน Stage 7 `HYPOTHESIS_FORMATION` เพื่อให้ hypothesis ใช้ evidence ที่ผ่านการจัดการโดย governance layer แล้ว
+
+---
+
+## Confidence และ Probability
+
+โค้ดมีโครงสร้างและ regression tests สำหรับ Bayesian/Confidence-related logic แต่ **v1.0 ไม่ควรนำ Bayesian posterior หรือ calibrated confidence ไปแสดงเป็นข้ออ้างเชิง production โดยไม่มี probability provenance และ empirical calibration dataset**
+
+ดังนั้น:
+
+- heuristic score ไม่ควรถูกเรียกว่า statistical probability
+- ไม่มีหลักฐานหรือไม่มีฐาน calibration → ไม่ควรสร้างตัวเลข confidence ที่ทำให้เข้าใจว่าเป็นความน่าจะเป็นทางสถิติ
+- ความมีอยู่ของ `BayesianMetrics` หรือ test modules ใน repository ไม่ได้แปลว่า confidence engine ผ่าน empirical calibration แล้ว
+
+---
+
+## Governance และ Human Decision Authority
+
+หลักการของระบบคือ:
 
 ```text
-IMPLEMENTED (ทำโค้ดแล้ว)  ≠  VERIFIED (ตรวจสอบแล้ว)  ≠  CERTIFIED (รับรองแล้ว)
+AI assists. Humans decide.
 ```
 
-ความสามารถของระบบที่ถูกเขียนขึ้นในโค้ด ไม่ได้หมายความว่าความสามารถนั้นผ่านการทดสอบเชิงประจักษ์หรือได้รับการรับรองจากองค์กรภายนอก ระบบจึงกำหนดสถานะอย่างโปร่งใสและแสดงให้เห็นชัดเจนบนหน้าจอ:
+ระบบมี governance boundary สำหรับ consequential decisions และมี approval workflow เมื่อ account policy กำหนด
 
-| สถานะ (State) | ความหมาย | การทำงานของระบบ |
-| --- | --- | --- |
-| `VERIFIED` / `EMPIRICAL_VERIFIED` | ผ่านการพิสูจน์ทางคณิตศาสตร์หรือมีหลักฐานเชิงประจักษ์ครบถ้วน | อนุญาตให้นำไปใช้ในการตัดสินใจความเชื่อมั่นสูง |
-| `IMPLEMENTED` | โค้ดทำงานได้ แต่ยังอยู่ระหว่างรอการทดสอบเทียบเคียงเชิงประจักษ์ | แสดงผลพร้อมคำเตือนขอบเขตข้อจำกัด |
-| `NOT_VERIFIED` | การประเมินแบบฮิวริสติกส์ทั่วไป ข้อมูลภายนอกยังไม่ได้รับการยืนยัน | จำกัดระดับความเชื่อมั่นสูงสุด พร้อมแสดงคำเตือน |
-| `INSUFFICIENT_EVIDENCE` | ไม่มีหลักฐานที่วัดผลได้ หรือไม่มีแหล่งอ้างอิงที่น่าเชื่อถือ | ประเมินคะแนนเป็น `N/A` สกัดกั้นการแอบอ้างความมั่นใจเกินจริง |
-| `THEORETICAL` | ข้อเสนอแนะเชิงแนวคิดหรือสถาปัตยกรรมทางทฤษฎีเท่านั้น | ใช้เป็นข้อมูลประกอบเท่านั้น ห้ามใช้สั่งการ |
+การมี recommendation จาก AI **ไม่เท่ากับการอนุมัติการตัดสินใจ**
 
----
+เมื่อ policy กำหนด approval:
 
-## ระบบสอบเทียบความเชื่อมั่น (Calibrated Confidence Engine)
+```text
+PENDING_HUMAN_APPROVAL
+        ↓
+Authorized Human Approval
+        ↓
+Approved Decision
+```
 
-FIRE KEEPER จัดการกับความไม่แน่นอนและคุณภาพของหลักฐานในฐานะโจทย์ทางคณิตศาสตร์ชั้นหนึ่ง:
-
-- **การไม่มีหลักฐาน ไม่ทำให้สิ่งนั้นกลายเป็นความจริง:** ข้ออ้างที่ไม่มีหลักฐานรองรับต้องคงสถานะเป็นเพียงข้ออนุมานหรือสมมติฐานเท่านั้น
-- **ความน่าเชื่อไม่ได้แปลว่าเป็นความจริง:** คำตอบที่เขียนสละสลวยไม่ได้แปลว่าคำตอบนั้นถูกต้องหากไร้หลักฐานยืนยัน
-- **สิ่งที่ไม่รู้ ต้องคงสถานะว่าไม่รู้:** ช่องว่างทางความรู้และข้อจำกัดต้องถูกเปิดเผยอย่างโปร่งใส โดยไม่ให้ AI ปรุงแต่งคำตอบด้วยความน่าจะเป็น
-
-### สูตรการคำนวณคะแนนความเชื่อมั่น (Mathematical Formula)
-
-เมื่อพบหลักฐานที่วัดผลได้ ระบบจะคำนวณคะแนนความเชื่อมั่นตามเกณฑ์ถ่วงน้ำหนักหลายมิติ (Multi-Criteria Weighted Synthesis):
-
-ระบบคำนวณ confidence เฉพาะเมื่อมีหลักฐานที่วัดผลได้และมีฐานการสอบเทียบที่ระบุชัด; หากไม่มีต้องคืน `null` / `N/A` สัญญาณเชิง heuristic ไม่ใช่ความน่าจะเป็นทางสถิติ.
-
-- **ต้องมีฐานข้อมูลที่วัดผลได้:** ระบบพิจารณา coverage, reliability, quality, relevance/directness และ penalties ภายในขอบเขต calibration ที่ระบุเท่านั้น
-- **กฎเมื่อพบความขัดแย้ง:** หลักฐานที่ขัดแย้งหรือยังวัดผลไม่ได้อาจต้องคืน `null` / `N/A` แทนตัวเลข
-- **กฎ Invariant:** หากไม่มีหลักฐานหรือยังไม่ถูกวัดผล ระบบจะคืนค่าเป็น `null` (`N/A`) ทันที ป้องกันการสร้างตัวเลขความมั่นใจแบบหลอกลวง
+สถานะ pending/rejected ต้องไม่ถูกตีความเป็น approved โดย client หรือ model
 
 ---
 
-## การตรวจสอบย้อนกลับและการเข้ารหัสลับ (Cryptographic Auditability)
+## Audit และ Cryptographic Traceability
 
-FIRE KEEPER มีกลไกการรักษาความปลอดภัยและตรวจสอบย้อนกลับระดับ Audit-Grade:
+โค้ดปัจจุบันมี tamper-evident audit mechanisms ได้แก่:
 
-- **Execution Trace Hash Chaining:** ทุกขั้นตอนในการตัดสินใจจะถูกแฮชเชื่อมโยงกันเป็นห่วงโซ่แบบลำดับ (`eventHash = SHA256(prevHash + stepData)`)
-- **Merkle Tree Root Calculation:** คำนวณ Merkle Root ของเหตุการณ์ทั้งหมดเพื่อสร้าง錨 (Anchor) ในการยืนยันความถูกต้องของข้อมูลทั้งชุด
-- **Tamper-evident trace:** SHA-256 chaining และ Merkle-root logic ช่วยตรวจจับ trace ที่ไม่สอดคล้องกัน แต่ไม่ใช่การอ้างว่า storage เป็น WORM immutable
-- **Sensitive Data Redaction:** ระบบ Audit Sanitizer อัตโนมัติคอยตัด API Keys, Token, รหัสผ่าน และข้อมูลส่วนบุคคล (PII) ออกก่อนบันทึกลงฐานข้อมูลและก่อน Export
+- **SHA-256 hashing** สำหรับ input/output/trace และ execution records
+- **Execution trace hash chaining** เพื่อเชื่อมโยง event/step
+- **Merkle root / canonical trace hashes** ใน execution provenance
+- **Sensitive-data sanitization** สำหรับข้อมูลลับ เช่น API keys, tokens และข้อมูลที่ไม่ควรถูกบันทึก
 
----
-
----
-
-## สถานะปัจจุบัน — 25 กันยายน 2026`n`nระบบมี claim-to-evidence checks, self-audit, conditional recommendation, consistency checks, Decision Records, action-impact structure, sequential evidence plans, hypothesis separation, recommendation change tracking และ optional metadata-only Azure Monitor export. Audit trace เป็น tamper-evident ตามขอบเขต deployment ไม่ใช่ WORM, RFC 3161 trusted timestamp หรือ external certification.`n`n## การรองรับโมเดลหลากหลายค่าย (Multi-Provider & Model Architecture)
-
-FIRE KEEPER รองรับการเชื่อมต่อกับโมเดลปัญญาประดิษฐ์ชั้นนำระดับสากลและ Local LLM ได้อย่างยืดหยุ่น:
-
-- **Google Gemini (Gen 3.x):** เชื่อมต่อผ่าน `@google/genai` SDK รุ่นใหม่ล่าสุด รองรับ `gemini-3.8-flash` (ตัวหลัก), `gemini-3.7-flash` (Hybrid Reasoning), `gemini-3.1-pro-preview` (การวิเคราะห์เชิงลึก), `gemini-3.1-flash-lite`, และ `gemini-flash-latest`
-- **DeepSeek:** รองรับ `deepseek-chat`, `deepseek-reasoner` (R1), และระบบวิเคราะห์ภาพ `deepseek-v4-flash-vision-exp`
-- **Ollama (Local LLM):** รันโมเดลแบบออฟไลน์บนเครื่อง เช่น `qwen3:4b`, `llama3.3`, `deepseek-r1` โดยไม่ต้องส่งข้อมูลออกภายนอก
-- **Anthropic Claude:** รองรับ `claude-3-7-sonnet-20250219` และ `claude-3-5-haiku`
-- **OpenAI:** รองรับ `gpt-4o` และ `o3-mini`
-- **OpenRouter, Groq, Mistral, Perplexity & Custom Base URL:** รองรับการเชื่อมต่อ API Proxy หรือโมเดลส่วนตัวแบบอิสระ
+ขอบเขตของกลไกนี้คือ **ตรวจจับความไม่สอดคล้องหรือการเปลี่ยนแปลงของข้อมูลที่บันทึกไว้** ไม่ใช่หลักฐานว่า reasoning หรือ source นั้น “เป็นความจริง” และไม่ควรเรียกว่า WORM/immutable storage หรือ external certification โดยไม่มีระบบดังกล่าวรองรับ
 
 ---
 
-## การจัดเก็บข้อมูลและความปลอดภัยของ BYOK
+## Multi-Provider และ Model Runtime
 
-FIRE KEEPER แยกการทำงานเป็น 2 โหมดอย่างชัดเจน:
-- **Offline Mode:** conversation, memory และ settings อยู่ในเครื่องผู้ใช้ และไม่บันทึกลง Firestore ของ Hosted Mode
-- **Hosted Mode:** Backend บันทึก conversation, memory และ audit log ของผู้ใช้ที่ยืนยันตัวตนแล้ว โดยกำหนดวันหมดอายุที่ปรับค่าได้ ดูรายละเอียดใน [นโยบายการเก็บรักษาข้อมูล](docs/DATA_RETENTION.md)
-- **BYOK API Key:** เก็บใน `localStorage` ของเบราว์เซอร์ ส่งเข้า backend เฉพาะตอนเรียก provider ที่เลือก และไม่เขียนลง Firestore หรือดิสก์ของเซิร์ฟเวอร์ Backend จะลบ reference จาก request และปล่อยตัวแปรคีย์หลังจบงาน แต่ string ใน JavaScript ไม่สามารถ zeroize หน่วยความจำแบบรับประกันได้
-- **ผู้ใช้ควบคุมได้:** สามารถล้าง เปลี่ยน หรือ rotate คีย์จาก Chat Settings
+FIRE KEEPER มี unified model/provider resolution และรองรับ provider หลายประเภทตาม runtime configuration:
 
-ห้ามโฆษณา Hosted Mode ว่าเป็น “Zero-Persistence”
+- **DeepSeek** — รองรับ text และ DeepSeek Vision ตามเส้นทาง runtime
+- **Ollama** — รองรับ local LLM เช่น Qwen/Llama และโมเดลที่กำหนดผ่าน Ollama configuration
+- **OpenAI**
+- **Anthropic**
+- **Google Gemini**
+- **Groq**
+- **OpenRouter**
+- **Mistral**
+- **Perplexity**
+- **Custom provider/base URL**
+
+**Default/fallback ปัจจุบันใน model resolution คือ DeepSeek** เมื่อไม่มี provider/model ที่ระบุไว้ ไม่ควรเขียนว่า Groq เป็น default จนกว่าโค้ด runtime จะเปลี่ยนจริง
+
+ระบบมีหลักการว่า model/provider ที่แสดงใน trace ต้องสะท้อน provider/model ที่ถูก request และ execute จริง
 
 ---
 
-## โครงสร้างโปรเจกต์ (Project Structure)
+## Memory
+
+Memory ใน v1.0 มีหลาย layer เช่น Context, Fact, Preference, Constraint, System, Observation และ Session State
+
+อย่างไรก็ตาม **Memory ไม่ถูกยกระดับเป็น evidence สำหรับการตัดสินใจโดยอัตโนมัติ**
+
+Memory ที่ใช้ประกอบ context ต้องผ่านขอบเขตการ retrieve/isolation ตาม runtime และ policy ที่กำหนด
+
+---
+
+## Hosted / Offline และ Data Retention
+
+repository รองรับแนวทางการแยก Hosted/Offline และมีระบบ authentication, session isolation, Firestore และ retention controls
+
+ตัวแปร retention ที่มีใน environment configuration ได้แก่:
+
+- `CONVERSATION_RETENTION_DAYS`
+- `MEMORY_RETENTION_DAYS`
+- `AUDIT_LOG_RETENTION_DAYS`
+
+**ไม่ควรโฆษณา Hosted Mode ว่า “Zero-Persistence”**
+
+BYOK/provider credentials ต้องถูกจัดการตามขอบเขต runtime และ security policy; secret ของ server-side integration เช่น SIEM, Azure Monitor และ n8n ไม่ควรถูก expose ไปยัง browser
+
+---
+
+## โครงสร้างโปรเจกต์หลัก
 
 ```text
 firekeeper-core/
-├── docs/                        # เอกสารข้อกำหนดสถาปัตยกรรมและการกำกับดูแล
-│   ├── ARCHITECTURE.md          # โครงสร้างสถาปัตยกรรมระบบและการทำงานแต่ละชั้น
-│   ├── EVIDENCE_MODEL.md        # วงจรชีวิตของหลักฐานและสถานะทางญาณวิทยา
-│   ├── FIRE_KEEPER_SPEC.md      # ข้อกำหนดทางวิศวกรรมและคุณสมบัติระบบ
-│   ├── GOVERNANCE.md            # นโยบายการกำกับดูแลและการควบคุมโดยมนุษย์
-│   ├── PUBLIC_RELEASE.md        # ขอบเขตความปลอดภัยและแนวทางการเผยแพร่สาธารณะ
-│   └── screenshots/             # ภาพหน้าจอระบบและสเปกโครงสร้าง
-├── public/                      # ไฟล์ Static, โลโก้ และภาพเวกเตอร์
-├── scripts/                     # ชุดสคริปต์ทดสอบระบบ การสอบเทียบ และความปลอดภัย
-│   ├── testGovernance.ts        # ทดสอบการบังคับใช้นโยบาย (BLOCK, REVISE, PASS)
-│   ├── testConfidenceCalibration.ts # ทดสอบสูตรคณิตศาสตร์และน้ำหนักคะแนน
-│   ├── testAdversarialAudit.ts  # ทดสอบการดัดแปลงแฮชและ Merkle Root ปลอม
-│   └── testConversationMerge.ts # ทดสอบการซิงค์ข้อมูล LocalStorage/Firestore
+├── docs/                  # Architecture, Governance และ Evidence specifications
+├── public/                # Static assets
+├── scripts/               # Regression / governance / security tests
 ├── src/
-│   ├── components/              # UI Components (Workspace, Audit Viewer, ConfidenceCard)
-│   ├── context/                 # State Management ระดับแอปและเซสชันการสนทนา
-│   ├── lib/                     # ตัวเชื่อมต่อ Firebase Client และสิ่งแวดล้อม
-│   ├── server/                  # API และระบบประมวลผลฝั่งเซิร์ฟเวอร์
-│   │   ├── middleware/          # ระบบรักษาความปลอดภัย, Auth และ Rate Limiting
-│   │   └── services/            # เอนจิน PCA, รันไทม์ AI, State Machine ตรวจสอบหลักฐาน
-│   └── types.ts                 # โครงสร้าง Type ทางภาษา TypeScript
-├── server.ts                    # จุดเริ่มต้นของ Express Backend Server
-├── package.json                 # การตั้งค่า Dependencies และคำสั่ง Build Pipeline
-├── vite.config.ts               # การตั้งค่า Vite พร้อม Tailwind CSS v4
-├── README.md                    # คู่มือภาพรวมโครงการ (ภาษาอังกฤษ)
-├── README.th.md                 # คู่มือภาพรวมโครงการ (ภาษาไทย)
-├── SECURITY_AUDIT.md            # เอกสารประเมินสถาปัตยกรรมความปลอดภัย
-├── WHITEPAPER.md                # เอกสาร Whitepaper เชิงทฤษฎีของ PCA
-└── CHANGES.md                   # บันทึกประวัติการแก้ไขและปรับปรุงความปลอดภัย
+│   ├── components/        # React UI
+│   ├── context/           # Application/session state
+│   ├── lib/               # Firebase/client integrations
+│   ├── server/
+│   │   ├── middleware/    # Auth, security, rate limiting
+│   │   ├── security/      # Outbound URL / security controls
+│   │   ├── services/      # PCA, evidence, governance และ LLM runtime
+│   │   └── integrations/  # External service integrations
+│   └── types.ts           # TypeScript contracts
+├── server.ts              # Express runtime
+├── package.json           # Runtime/build/test source of truth
+├── vite.config.ts         # Vite configuration
+├── README.md              # English README
+├── README.th.md           # Thai README
+├── SECURITY_AUDIT.md
+├── WHITEPAPER.md
+└── CHANGES.md
 ```
+
+ชื่อไฟล์หรือ module ที่อยู่ใน repository แต่ไม่ได้ถูกเรียกใช้งานใน runtime ปัจจุบันไม่ควรถูกตีความว่าเป็น active capability เพียงเพราะไฟล์นั้นยังมีอยู่
 
 ---
 
-## การติดตั้งและเริ่มใช้งานในเครื่อง (Run Locally)
+## การติดตั้ง
 
-### สิ่งที่จำเป็นต้องมี (Prerequisites)
+### Requirements
 
-- **Node.js:** v18.0.0 ขึ้นไป (แนะนำ Node.js 20+)
-- **npm:** v9.0.0 ขึ้นไป
-- **DeepSeek API Key:** จำเป็นต้องมีสำหรับฟังก์ชัน AI (`DEEPSEEK_API_KEY`)
-- **การตั้งค่า Firebase:** ระบุในไฟล์ `firebase-applet-config.json`
+- Node.js 18+
+- npm 9+
+- ตั้งค่า environment ตาม `.env.example`
+- Provider API key ที่ตรงกับ provider ที่ต้องการใช้
+- Firebase configuration ตาม deployment mode
 
-### 1. ติดตั้งโปรเจกต์
+### Run
 
 ```bash
 git clone https://github.com/punn-pca/firekeeper-core.git
 cd firekeeper-core
 npm install
-```
-
-### 2. ตั้งค่าไฟล์สภาพแวดล้อม (Environment Variables)
-
-คัดลอกไฟล์ `.env.example` เป็น `.env` และกรอกค่าที่จำเป็น:
-
-```bash
-cp .env.example .env
-```
-
-ตัวแปรสำคัญในระบบ:
-
-| ตัวแปร | คำอธิบาย |
-| --- | --- |
-| `DEEPSEEK_API_KEY` | คีย์ API ของ DeepSeek สำหรับเรียกใช้โมเดล `deepseek-chat` และ `deepseek-reasoner` |
-| `APP_URL` | URL ฐานของแอปพลิเคชัน (ใช้สำหรับ Callback และ CORS) |
-| `FIREKEEPER_ADMIN_PASSWORD` | รหัสผ่านสำหรับเข้าสู่ระบบผู้ดูแลระบบ (เพื่อดู Telemetry) |
-| `ADMIN_UID` | Firebase UID ของผู้ดูแลระบบที่ได้รับสิทธิ์พิเศษ |
-| `SERVICE_SECRET` | คีย์ลับสำหรับ Worker หรือฟังก์ชันเบื้องหลัง |
-
-### 3. รัน Development Server
-
-รันทั้ง Frontend Vite และ Backend Express พร้อมกันในโหมดพัฒนา:
-
-```bash
 npm run dev
 ```
 
-เปิดใช้งานผ่านเบราว์เซอร์ที่ `http://localhost:5173` (หรือตามพอร์ตที่แสดงใน Terminal)
-
-### 4. การรันชุดทดสอบ (Test Suite)
-
-FIRE KEEPER รันคำสั่ง regression ที่ดูแลต่อเนื่อง ครอบคลุม governance, การเชื่อม Claim กับ Evidence, ขอบเขตของ probability, ความสมบูรณ์ของ cryptographic audit, ความปลอดภัยเครือข่าย, session และ decision-quality extensions. ณ วันที่ 1 ตุลาคม 2026 `npm test` เรียกใช้ regression test 40 ชุด รวมการทดสอบ server-authoritative conversation/prompt boundary โดยให้ `package.json` เป็นรายการอ้างอิงที่เป็นปัจจุบัน:
-
-```bash
-npm test
-```
-
-หรือเลือกรันการตรวจสอบบางส่วนได้ (ตัวอย่าง):
-
-```bash
-# ทดสอบการบังคับใช้นโยบายการกำกับดูแล (BLOCK, REVISE, PASS)
-npx tsx scripts/testGovernance.ts
-
-# ทดสอบสูตรคำนวณคณิตศาสตร์และการสอบเทียบความเชื่อมั่น
-npx tsx scripts/testConfidenceCalibration.ts
-
-# ทดสอบความทนทานต่อการโจมตีและการปลอมแปลงข้อมูลรหัสลับ (Adversarial Audit)
-npx tsx scripts/testAdversarialAudit.ts
-
-# ทดสอบการผสานข้อมูลข้ามเซสชัน Local/Firestore และป้องกัน Race Condition
-npx tsx scripts/testConversationMerge.ts
-```
-
-### 5. ตรวจสอบ Type และ Lint
-
-```bash
-npm run lint
-```
-
-### 6. การ Build สำหรับ Production
-
-สร้าง Bundle สำหรับการใช้งานจริงผ่าน Vite และ esbuild:
+### Build
 
 ```bash
 npm run build
 npm run start
 ```
 
+### Type Check / Lint
+
+```bash
+npm run lint
+```
+
+### Regression Tests
+
+รายการ test จริงถูกกำหนดไว้ใน `package.json` และครอบคลุมอย่างน้อย:
+
+- attachment/document ingestion
+- logical validation
+- natural-language argument checks
+- user/session isolation
+- account/billing policy boundaries
+- conversation prompt boundary
+- LLM abort propagation
+- decision validation
+- stored audit integrity
+- mobile navigation
+- temporal retrieval
+- response policy
+- memory persistence/context boundary
+- v1 epistemic taxonomy
+- governance / governed prompt
+- confidence/probability provenance
+- verification state machine
+- adversarial audit/evidence verification
+- claim-evidence linking
+- document resources
+- adaptive reasoning
+- decision-quality extensions
+- analysis request idempotency/failure/quota
+- HTTP runtime
+
+รันชุดทั้งหมดด้วย:
+
+```bash
+npm test
+```
+
+รันชุดตามหมวดได้ด้วย `npm run test:core`, `npm run test:governance`, `npm run test:reasoning`, `npm run test:integration`, `npm run test:security` และ `npm run test:runtime`
+
 ---
 
-## การสอดคล้องกับมาตรฐานสากล (Standards Alignment)
+## Standards Alignment
 
-FIRE KEEPER ได้รับการออกแบบตามแนวทางของกรอบมาตรฐานความปลอดภัยและการกำกับดูแล AI ระดับสากล:
+FIRE KEEPER อ้างอิงแนวทางจาก:
 
-- **ISO/IEC 42001:2023:** Artificial Intelligence Management System (ระบบการจัดการปัญญาประดิษฐ์)
-- **NIST AI Risk Management Framework (AI RMF 1.0):** ฟังก์ชัน Governance, Map, Measure, Manage
+- **ISO/IEC 42001:2023**
+- **NIST AI Risk Management Framework (AI RMF 1.0)**
 - **NIST Cybersecurity Framework (CSF 2.0)**
-- **Trusted timestamping:** ยังไม่อ้างว่า RFC 3161 integration ถูก implement แล้ว
 
-> *หมายเหตุ: การอ้างอิงมาตรฐานข้างต้นเป็นการอธิบายแนวทางการออกแบบและสถาปัตยกรรมทางวิศวกรรม มิได้เป็นการอ้างว่าได้รับการรับรองจากองค์กรภายนอก (Third-Party Certification)*
+การอ้างอิงเหล่านี้เป็น **design/architecture alignment** ไม่ใช่การรับรองจาก third party
+
+ระบบยังไม่ควรอ้างว่าได้รับ certification หรือ RFC 3161 trusted timestamp integration หากไม่มี implementation และ evidence ที่ตรวจสอบได้
 
 ---
 
-## ดัชนีเอกสารทั้งหมด (Documentation Index)
+## Source of Truth
 
-- [`README.md`](README.md) — คู่มือและภาพรวมโครงการฉบับภาษาอังกฤษ (English)
-- [`docs/`](docs/) — เอกสาร Cognitive Architecture และ Epistemic Transparency
-- [`docs/developers/`](docs/developers/) — Developer Portal, Decision Object และ JSON Schema
-- [`WHITEPAPER.md`](WHITEPAPER.md) — เอกสารทฤษฎีฉบับขยาย
-- [`docs/FIRE_KEEPER_SPEC.md`](docs/FIRE_KEEPER_SPEC.md) — ข้อกำหนดเชิงเทคนิคและคุณลักษณะของระบบฉบับสมบูรณ์
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — สถาปัตยกรรมระบบ การแบ่งเลเยอร์ และวงจรการประมวลผล
-- [`docs/EVIDENCE_MODEL.md`](docs/EVIDENCE_MODEL.md) — โมเดลการจำแนกหลักฐานและวงจรชีวิตความรู้
-- [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md) — นโยบายการกำกับดูแลและการควบคุมโดยมนุษย์
-- [`docs/PUBLIC_RELEASE.md`](docs/PUBLIC_RELEASE.md) — ขอบเขตการเปิดเผยสาธารณะและการรักษาความปลอดภัย
-- [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) — การประเมินความปลอดภัย การควบคุมสิทธิ์ และการตรวจสอบภายใน
-- [`CHANGES.md`](CHANGES.md) — บันทึกประวัติการปรับปรุง แก้ไข และการตรวจสอบระบบ
+เมื่อเอกสารขัดแย้งกับ implementation ให้ยึดตามลำดับ:
+
+1. **Runtime code**
+2. **TypeScript contracts / shared contracts**
+3. **Regression tests**
+4. **Active specifications**
+5. **README / marketing documentation**
+
+README นี้จึงมีหน้าที่อธิบาย **สิ่งที่ repository ปัจจุบันรองรับจริงและขอบเขตที่ยังไม่ควร claim** ไม่ใช่การกำหนด capability ใหม่ให้กับโค้ด
+
+---
+
+## เอกสารที่เกี่ยวข้อง
+
+- [`docs/FIREKEEPER_V1_SCOPE.md`](docs/FIREKEEPER_V1_SCOPE.md) — v1.0 scope และ capability boundary
+- [`docs/FIRE_KEEPER_SPEC.md`](docs/FIRE_KEEPER_SPEC.md) — system specification
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architecture
+- [`docs/EVIDENCE_MODEL.md`](docs/EVIDENCE_MODEL.md) — evidence model
+- [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md) — governance
+- [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) — security assessment
+- [`WHITEPAPER.md`](WHITEPAPER.md) — theoretical PCA architecture
+- [`CHANGES.md`](CHANGES.md) — change history
