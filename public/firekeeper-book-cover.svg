@@ -82,7 +82,7 @@
   <text x="500" y="475" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="800" font-size="62" fill="#FFFFFF" letter-spacing="0.38em">FIRE KEEPER</text>
 
   <!-- Subtitle -->
-  <text x="500" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="500" font-size="17" fill="#cbd5e1" letter-spacing="0.25em">EXECUTIVE DECISION INTELLIGENCE</text>
+  <text x="500" y="525" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="500" font-size="17" fill="#cbd5e1" letter-spacing="0.25em">MODEL-AGNOSTIC AI GOVERNANCE</text>
   <text x="500" y="555" text-anchor="middle" font-family="'Plus Jakarta Sans', sans-serif" font-weight="400" font-size="14" fill="#94a3b8" letter-spacing="0.22em">&amp; ENTERPRISE AI GOVERNANCE PLATFORM</text>
 
   <!-- Architecture Pill -->
@@ -91,7 +91,7 @@
     <circle cx="-230" cy="0" r="5" fill="#f59e0b"/>
     <text x="10" y="6" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="700" fill="#f8fafc" letter-spacing="0.2em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE</text>
   </g>
-  <text x="500" y="685" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#f59e0b" letter-spacing="0.3em">PCA v3.0 · 12-STAGE COGNITIVE PIPELINE</text>
+  <text x="500" y="685" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#f59e0b" letter-spacing="0.3em">FIRE KEEPER V1 · HUMAN DECISION AUTHORITY</text>
 
   <!-- Creed -->
   <line x1="260" y1="740" x2="740" y2="740" stroke="#1e293b" stroke-width="1"/>
