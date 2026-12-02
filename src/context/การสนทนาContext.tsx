@@ -300,13 +300,23 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (!isCancelled && authGenerationRef.current === authGeneration && currentUserIdRef.current === nextUid) {
           setConversations(cachedSessions);
           if (cachedSessions.length > 0) {
-            const savedId = safeLocalStorage.getItem(getCurrentConversationKey(nextUid));
-            setCurrentConversationId(savedId && cachedSessions.some(s => s.id === savedId) ? savedId : cachedSessions[0].id);
+            // On app start, open the most recently updated conversation.
+            // The saved ID represents the last selected chat, which may be an old chat.
+            const latestCached = [...cachedSessions].sort((a, b) => {
+              const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
+              const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
+              return timeB - timeA;
+            })[0];
+            setCurrentConversationId(latestCached?.id || cachedSessions[0].id);
           }
         }
 
         // 2. Attach authoritative realtime Firestore listener
         try {
+          // The first Firestore snapshot is the authoritative initial load.
+          // After that, keep the conversation the user is actively viewing.
+          let hasAppliedInitialSnapshot = false;
+
           const q = query(collection(db, 'conversations'), where('userId', '==', nextUid));
           
           const unsubscribeSnapshot = onSnapshot(
@@ -370,15 +380,18 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               persistLocalSessions(nextUid, finalSessions);
               setConversations(finalSessions);
 
-              // Maintain or adjust current selected conversation
+              // Initial load: always open the newest conversation.
+              // Later realtime updates: preserve the conversation currently being viewed.
               setCurrentConversationId((prevId) => {
+                if (!hasAppliedInitialSnapshot) {
+                  hasAppliedInitialSnapshot = true;
+                  return finalSessions.length > 0 ? finalSessions[0].id : null;
+                }
+
                 if (prevId && finalSessions.some((s) => s.id === prevId && s.userId === nextUid)) {
                   return prevId;
                 }
-                const savedId = safeLocalStorage.getItem(getCurrentConversationKey(nextUid));
-                if (savedId && finalSessions.some((s) => s.id === savedId && s.userId === nextUid)) {
-                  return savedId;
-                }
+
                 return finalSessions.length > 0 ? finalSessions[0].id : null;
               });
             },
