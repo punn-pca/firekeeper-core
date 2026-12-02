@@ -717,7 +717,7 @@ export function normalizeTagInnerExplanations(text: string): string {
   if (!text) return '';
 
   // Match bracketed tags that contain a recognized taxonomy token followed by a colon, dash, parenthetical, or text
-  const tagWithTextRegex = /\[\s*(FACT|EVIDENCE|USER[ _]CLAIM|USERCLAIM|INFERENCE|ASSUMPTIONS?|UNCERTAINTY|UNCERTAIN|HYPOTHES(?:IS|ES)|UNKNOWN|CONTRADICTIONS?|CONFLICTS?|CONSTRAINTS?|DECISION[ _-]GAPS?|CRITICAL[ _-]GAPS?|TRADE[-_ ]OFFS?|TRADEOFFS?|SCENARIOS?|ESTIMAT(?:E|ION|ED)|MODEL[ _]KNOWLEDGE|UNVERIFIED)\s*(?:[:\-–—=]\s*|\s*\(([^)]+)\)\s*|\s+)([^\]]*)\]/gi;
+  const tagWithTextRegex = /\[\s*(FACT|EVIDENCE|USER[ _]CLAIM|USERCLAIM|INFERENCE|ASSUMPTIONS?|UNCERTAINTY|UNCERTAIN|RISKS?|HYPOTHES(?:IS|ES)|UNKNOWN|CONTRADICTIONS?|CONFLICTS?|CONSTRAINTS?|DECISION[ _-]GAPS?|CRITICAL[ _-]GAPS?|TRADE[-_ ]OFFS?|TRADEOFFS?|SCENARIOS?|ESTIMAT(?:E|ION|ED)|MODEL[ _]KNOWLEDGE|UNVERIFIED)\s*(?:[:\-–—=]\s*|\s*\(([^)]+)\)\s*|\s+)([^\]]*)\]/gi;
 
   return text.replace(tagWithTextRegex, (_match, rawType, parenText, remainingText) => {
     const norm = normalizeTaxonomyType(rawType);
