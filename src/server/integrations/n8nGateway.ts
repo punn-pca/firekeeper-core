@@ -147,13 +147,23 @@ export function registerN8nGovernanceGateway(app: Express, options: RegisterOpti
     async (req: Request, res: Response) => {
       if (!storageReady()) return res.status(503).json({ error: 'N8N_STORAGE_UNAVAILABLE' });
       const userId = cleanString((req as any).userId, 256);
+      const activeApproverUids = configuredApproverUids();
+      if (activeApproverUids.length === 0) {
+        return res.status(503).json({ error: 'N8N_APPROVERS_NOT_CONFIGURED' });
+      }
       const ref = decisions().doc(String(req.params.decisionId));
       const result = await adminDb.runTransaction(async (tx: any) => {
         const snap = await tx.get(ref);
         if (!snap.exists) return 'NOT_FOUND';
         const data = snap.data() || {};
         if (data.status !== 'PENDING') return 'ALREADY_REVIEWED';
-        if (!Array.isArray(data.allowedApproverUids) || !data.allowedApproverUids.includes(userId)) return 'FORBIDDEN';
+        // Enforce both the record's creation-time snapshot and the current
+        // server policy so stale records cannot preserve revoked permissions.
+        if (
+          !Array.isArray(data.allowedApproverUids) ||
+          !data.allowedApproverUids.includes(userId) ||
+          !activeApproverUids.includes(userId)
+        ) return 'FORBIDDEN';
         const now = new Date().toISOString();
         tx.update(ref, {
           status,
