@@ -103,7 +103,7 @@ const deriveConversationTitle = (session: ConversationSession): string => {
   }
 
   const normalized = firstUserTurn.content
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .replace(/^[#>*\\-\\s]+/, '')
     .trim();
 
@@ -579,7 +579,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const displayTitle = userContent.trim()
       ? (() => {
           const normalized = userContent
-            .replace(/\\s+/g, ' ')
+            .replace(/\s+/g, ' ')
             .replace(/^[#>*\\-\\s]+/, '')
             .trim();
           const maxLength = 60;
