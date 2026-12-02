@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { assessClaimEvidence } from '../src/server/services/evidenceGovernanceCore';
+import { buildDecisionAlternatives } from '../src/server/services/evidenceGovernanceLegacy';
 
 const evidence = [
   {
@@ -40,9 +41,16 @@ const crossChecked = assessClaimEvidence({
 assert.equal(crossChecked.verificationStatus, 'UNVERIFIED', 'Naming corroboration cannot verify evidence without semantic SUPPORTS relations.');
 assert.deepEqual(crossChecked.evidenceIds, []);
 
+const weakEvidenceOptions = buildDecisionAlternatives('test decision', null, 'UNKNOWN', 'UNKNOWN', [{ missing_information: 'independent verification' }]);
+assert.equal(weakEvidenceOptions[1].status, 'CONDITIONAL_OPTION', 'Weak or missing evidence must not produce a recommended option.');
+assert.equal(weakEvidenceOptions[1].evidence_strength, 'WEAK');
+assert.deepEqual(weakEvidenceOptions[1].unknowns, ['independent verification']);
+
 const pcaSource = fs.readFileSync(new URL('../src/server/services/pcaEngine.ts', import.meta.url), 'utf8');
 const passportSource = fs.readFileSync(new URL('../src/server/services/aiPassportVerification.ts', import.meta.url), 'utf8');
+const legacyGovernanceSource = fs.readFileSync(new URL('../src/server/services/evidenceGovernanceLegacy.ts', import.meta.url), 'utf8');
 assert(pcaSource.includes('assessClaimEvidence('), 'Production retrieval must use the shared evidence governance primitive.');
 assert(passportSource.includes('assessClaimEvidence('), 'AI Passport adapter must use the shared evidence governance primitive.');
+assert(legacyGovernanceSource.includes("const signature_status = 'NOT_SIGNED';"), 'A dossier without signature verification must not claim VERIFIED.');
 
 console.log('Shared evidence governance core checks passed.');

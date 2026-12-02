@@ -271,7 +271,8 @@ export async function callDeepSeekVisionStreamWithRetry(
   modelName: string = DEEPSEEK_VISION_MODEL,
   systemInstruction?: string,
   customApiKey?: string,
-  customBaseUrl?: string
+  customBaseUrl?: string,
+  signal?: AbortSignal
 ): Promise<LLMResponse> {
   const apiKey = customApiKey !== undefined ? customApiKey.trim() : (process.env.DEEPSEEK_API_KEY || '').trim();
   if (!apiKey) {
@@ -289,8 +290,10 @@ export async function callDeepSeekVisionStreamWithRetry(
   console.log(`[DeepSeek Vision Stream] Streaming ${images.length} image(s) [${imageSummaries.join(', ')}] using model ${targetModel}`);
 
   let lastError: any = null;
+  let hasEmittedOutput = false;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
+    signal?.throwIfAborted();
     try {
       let fullText = '';
       let reasoningAccumulated = '';
@@ -307,6 +310,7 @@ export async function callDeepSeekVisionStreamWithRetry(
           stream: true,
           temperature: 0.4,
         }),
+        signal,
       }, 'customBaseUrl');
 
       if (!response.ok || !response.body) {
@@ -344,6 +348,7 @@ export async function callDeepSeekVisionStreamWithRetry(
               if (reasoningDelta) reasoningAccumulated += reasoningDelta;
               if (deltaText) {
                 fullText += deltaText;
+                hasEmittedOutput = true;
                 onChunk(deltaText);
               }
             } catch {
@@ -368,6 +373,7 @@ export async function callDeepSeekVisionStreamWithRetry(
 
       throw new Error(`DeepSeek Vision stream returned no content for ${targetModel}.`);
     } catch (err: any) {
+      if (signal?.aborted || hasEmittedOutput) throw err;
       lastError = err;
       console.warn(`[DeepSeek Vision Stream Attempt ${attempt} failed]:`, sanitizeErrorForLog(err));
       if (attempt === 1) await new Promise((r) => setTimeout(r, 800));

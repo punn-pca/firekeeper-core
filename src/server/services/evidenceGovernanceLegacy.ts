@@ -1085,15 +1085,15 @@ export function buildDecisionAlternatives(
       option_id: 'OPT-002',
       title: 'ทางเลือกยุทธศาสตร์ที่ 2: ชะลอแผนการปฏิบัติงานเพื่อสแกนและจัดเก็บข้อมูลอย่างครอบคลุม (De-risk & Baseline Scan)',
       description: 'ระงับแผนงานระยะสั้นเพื่อรวบรวมหลักฐานเชิงประจักษ์ บันทึกระบบ และความต้องการของลูกค้าเป้าหมายให้ครบถ้วน 100%',
-      evidence_strength: 'STRONG',
-      inference_confidence: 'HIGH',
+      evidence_strength: hasWeakEvidence ? 'WEAK' : 'STRONG',
+      inference_confidence: hasWeakEvidence ? infConf : 'HIGH',
       risk_level: 'LOW',
-      decision_robustness: 95,
-      trade_offs: 'ลดอัตราความเสี่ยงทางยุทธศาสตร์ลงเกือบทั้งหมด ปิดช่องโหว่ความเอนเอียงอย่างสมบูรณ์ แต่อาจสูญเสียความรวดเร็วในการแข่งขัน',
-      unknowns: [],
+      decision_robustness: hasWeakEvidence ? decRobustness : 95,
+      trade_offs: 'ชะลอการดำเนินงานเพื่อรวบรวมหลักฐานและตรวจสอบ baseline ซึ่งอาจช่วยลดความไม่แน่นอน แต่มีต้นทุนด้านเวลาและไม่ได้รับประกันว่าจะปิดความเสี่ยงทั้งหมด',
+      unknowns: missing.map(m => m.missing_information).slice(0, 2),
       reversibility: 'HIGHLY_REVERSIBLE',
       cost_of_being_wrong: 'LOW',
-      status: 'RECOMMENDED' // Safe to recommend because it focuses on safety and de-risking
+      status: hasWeakEvidence ? 'CONDITIONAL_OPTION' : 'RECOMMENDED'
     },
     {
       option_id: 'OPT-003',
@@ -1383,7 +1383,8 @@ export function buildDynamicExecutiveDossier(
     risk_architecture.length
   );
 
-  const signature_status = 'VERIFIED';
+  // This builder does not sign or cryptographically verify the dossier.
+  const signature_status = 'NOT_SIGNED';
   const evidence_validity_status = numCompleteness > 0.8 ? 'FULLY_VALID' : 'PARTIALLY_VALID';
   const decision_validation_status = consistencyResult.warnings.length > 0 ? 'FAILED_CONSISTENCY' : 'VALIDATED_BY_GOVERNANCE';
   const report_status = consistencyResult.status;

@@ -12,7 +12,7 @@
 import { injectLanguagePolicyToSystemPrompt } from './languagePolicy';
 import { secureOutboundFetch } from '../security/outboundUrlPolicy';
 import { callDeepSeekContentWithRetry, callDeepSeekStreamWithRetry } from './ai';
-import { callDeepSeekVisionContentWithRetry, callDeepSeekVisionStreamWithRetry } from './deepseekVision';
+import { callDeepSeekVisionContentWithRetry, callDeepSeekVisionStreamWithRetry, validateImageAttachment } from './deepseekVision';
 import { callOllamaContentWithRetry, callOllamaStreamWithRetry, normalizeOllamaModel } from './ollama';
 import { ImageAttachment } from './llmProvider';
 import { GoogleGenAI } from '@google/genai';
@@ -464,6 +464,8 @@ export async function callUnifiedLlmContent(
 ): Promise<UnifiedLlmResult> {
   options.signal?.throwIfAborted();
   const provider = (options.provider || 'deepseek').toLowerCase().trim();
+  const supportedProviders = new Set(['deepseek', 'deepseek_vision', 'ollama', 'openai', 'anthropic', 'gemini', 'groq', 'openrouter', 'mistral', 'perplexity', 'custom']);
+  if (!supportedProviders.has(provider)) throw new Error(`Unsupported LLM provider: ${provider || '(empty)'}`);
   const rawModel = options.model || PROVIDER_DEFAULT_MODELS[provider] || 'deepseek-chat';
   const customApiKey = options.apiKey;
   const customBaseUrl = options.baseUrl;
@@ -491,9 +493,14 @@ export async function callUnifiedLlmContent(
     if (!finalApiKey) {
       throw new Error('DEEPSEEK_API_KEY is required for DeepSeek Vision.');
     }
+    const images = (options.images || []).map((image) => {
+      const validation = validateImageAttachment(image);
+      if (!validation.valid) throw new Error(validation.error || 'Invalid image attachment.');
+      return { ...image, mimeType: validation.sanitizedMime, size: validation.sizeBytes };
+    });
     const visionRes = await callDeepSeekVisionContentWithRetry(
       contentsPayload,
-      options.images || [],
+      images,
       'deepseek-v4-flash-vision-exp',
       options.systemInstruction,
       finalApiKey,

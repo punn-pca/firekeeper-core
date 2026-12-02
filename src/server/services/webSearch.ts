@@ -182,6 +182,8 @@ function decodeDuckDuckGoUrl(rawUrl: string): string {
   }
 }
 
+const MAX_WEB_SEARCH_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 async function fetchText(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<string | null> {
   try {
     const response = await secureOutboundFetch(url, {
@@ -193,7 +195,32 @@ async function fetchText(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<str
       signal: AbortSignal.timeout(timeoutMs)
     }, 'webSearchUrl');
     if (!response.ok) return null;
-    return await response.text();
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_WEB_SEARCH_RESPONSE_BYTES) {
+      await response.body?.cancel();
+      return null;
+    }
+    if (!response.body) return '';
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let totalBytes = 0;
+    let text = '';
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_WEB_SEARCH_RESPONSE_BYTES) {
+          await reader.cancel();
+          return null;
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      return text + decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
   } catch (error) {
     console.warn('[WebSearch] fetch failed:', sanitizeErrorForLog(error));
     return null;

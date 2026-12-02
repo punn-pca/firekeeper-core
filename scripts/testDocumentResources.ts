@@ -3,6 +3,7 @@ import {
   defaultAuthorityScore,
   normalizeDocumentKind,
   rankDocumentResourceChunks,
+  saveDocumentResource,
   type DocumentResourceChunk,
 } from '../src/server/services/documentResources';
 
@@ -24,5 +25,14 @@ const chunks: DocumentResourceChunk[] = [
 const ranked = rankDocumentResourceChunks(chunks, 'ระเบียบ จัดซื้อ อนุมัติ', 2);
 assert.equal(ranked[0]?.id, 'c1');
 assert.equal(ranked[0]?.locator, 'หน้า 4 ข้อ 2');
+
+await assert.rejects(
+  saveDocumentResource({}, 'user-1', {
+    filename: 'large.pdf',
+    mimeType: 'application/pdf',
+    chunks: Array.from({ length: 500 }, (_, chunkIndex) => ({ content: 'x', locator: '', chunkIndex }))
+  }),
+  /DOCUMENT_RESOURCE_TOO_MANY_CHUNKS/
+);
 
 console.log('Document resource evidence tests passed');
