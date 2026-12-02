@@ -355,6 +355,7 @@ import { performWebSearch, formatWebSearchResultsForPrompt, WebSearchExecutionRe
 import { deepWebRetrieve, DeepWebRetrievalResult, resolveTargetDateFromQuery } from './src/server/services/webAccess';
 import { buildWebEvidenceGovernanceContext } from './src/server/services/webEvidenceGovernance';
 import { resolvePublicationEvidence, formatPublicationContext, validatePublicationCitations } from './src/server/services/publicationKnowledge';
+import { retrieveFirekeeperSystemKnowledge, formatFirekeeperSystemKnowledge } from './src/server/services/firekeeperSystemKnowledge';
 import { auditAndEnforcePunnPersona } from './src/server/services/punnPersonaGovernance';
 import { enforcePreOutputQuality, validateThaiArticlePurity, validateArticleTaxonomy } from './src/server/services/preOutputQualityGate';
 import { resolveContextualSearchAsync, ContextualSearchResolution } from './src/server/services/contextualSearchResolver';
@@ -2267,18 +2268,32 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     const publicationInventory = publicationRoute.inventory;
     const publicationKnowledge = publicationRoute.chunks;
     const publicationNeedsWeb = publicationRoute.needsWeb;
+
+    // Canonical Firekeeper system knowledge is retrieved only when the user is asking
+    // about Firekeeper itself. It is separate from publication knowledge because it
+    // describes the system's canonical explanatory model, not user memory or web evidence.
+    const firekeeperSystemRoute = retrieveFirekeeperSystemKnowledge(question || '', 4);
+    const firekeeperSystemKnowledge = firekeeperSystemRoute.sections;
+    const firekeeperSystemIntent = firekeeperSystemRoute.intent;
     // Current-news and time-sensitive requests must use live web evidence even if the
     // browser toggle was previously saved as OFF. This prevents silent fallback to
     // the no-evidence response for queries such as "ข่าวเอไอ" or "ข่าวล่าสุด".
     const autoWebSearch = /ข่าว|ล่าสุด|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|current|latest|news/i.test(question || '');
     const allowWebRetrieval = Boolean(webSearch || autoWebSearch) && (!publicationIntent || publicationNeedsWeb);
     sendSSE('knowledge_route', {
-      scope: publicationIntent ? 'PUBLICATION' : 'GENERAL',
+      scope: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : publicationIntent ? 'PUBLICATION' : 'GENERAL',
+      systemKnowledgeCount: firekeeperSystemKnowledge.length,
       publicationCount: publicationKnowledge.length,
       inventoryCount: publicationInventory.length,
       webSupplement: publicationNeedsWeb && Boolean(webSearch),
-      reason: publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : 'GENERAL_QUERY'
+      reason: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM_KNOWLEDGE' : publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : 'GENERAL_QUERY'
     });
+    if (firekeeperSystemKnowledge.length > 0) {
+      sendSSE('firekeeper_system_knowledge', {
+        count: firekeeperSystemKnowledge.length,
+        sections: firekeeperSystemKnowledge.map(k => ({ id: k.id, title: k.title, score: k.score }))
+      });
+    }
     if (publicationKnowledge.length > 0) {
       sendSSE('publication_knowledge', {
         count: publicationKnowledge.length,
@@ -3292,6 +3307,12 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Activation controls are already compiled into the system instruction.
     // Keep the runtime payload focused on contextual data and the user's question.
     const publicationContext = formatPublicationContext(publicationKnowledge);
+    const firekeeperSystemContext = formatFirekeeperSystemKnowledge(firekeeperSystemKnowledge);
+    if (firekeeperSystemContext) {
+      userParts.push({
+        text: `FIREKEEPER CANONICAL SYSTEM KNOWLEDGE:\nThe following passages come from the repository's canonical Firekeeper system knowledge base. Use them as the primary explanatory source when answering questions about what Firekeeper is, how PCA/governance works, its principles, and documented conceptual behavior. Do not silently turn documented architecture into a claim that a feature is currently implemented. If the user asks about current implementation or deployed behavior, repository/runtime evidence remains authoritative.\n\n${firekeeperSystemContext}`
+      });
+    }
     if (publicationInventory.length > 0) {
       userParts.push({ text: `FIREKEEPER PUBLICATION CORPUS INVENTORY (from locally loaded canonical files):\n${JSON.stringify(publicationInventory)}\nAnswer the user's corpus availability question using this inventory. A listed file confirms availability in this runtime; it does not verify every claim inside the file. Do not infer which chapters answer a separate substantive question without retrieving their passages.` });
     }
