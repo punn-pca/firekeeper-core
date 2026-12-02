@@ -227,7 +227,8 @@ export async function callOllamaStreamWithRetry(
   onChunk: (text: string) => void,
   modelName: string = 'qwen3:4b',
   systemInstruction?: string,
-  customBaseUrl?: string
+  customBaseUrl?: string,
+  signal?: AbortSignal
 ): Promise<OllamaStreamResult> {
   const baseUrl = await getOllamaBaseUrl(customBaseUrl);
   const targetModel = normalizeOllamaModel(modelName);
@@ -236,6 +237,7 @@ export async function callOllamaStreamWithRetry(
   let accumulatedText = '';
 
   try {
+    signal?.throwIfAborted();
     console.log(`[Ollama Stream] Requesting ${targetModel} at ${baseUrl}/api/chat`);
     const response = await secureOutboundFetch(`${baseUrl}/api/chat`, {
       method: 'POST',
@@ -250,6 +252,7 @@ export async function callOllamaStreamWithRetry(
           temperature: 0.6
         }
       }),
+      signal,
     }, 'ollamaBaseUrl', { allowPrivateNetwork: false });
 
     if (!response.ok || !response.body) {
@@ -290,9 +293,10 @@ export async function callOllamaStreamWithRetry(
     }
 
     // If stream was empty, fall back to non-streaming content call
-    return await callOllamaContentWithRetry(contentsPayload, targetModel, systemInstruction, customBaseUrl);
+    return await callOllamaContentWithRetry(contentsPayload, targetModel, systemInstruction, customBaseUrl, signal);
   } catch (err: any) {
+    if (signal?.aborted || accumulatedText.length > 0) throw err;
     console.warn('[Ollama Stream failed, falling back to content call]:', sanitizeErrorForLog(err));
-    return await callOllamaContentWithRetry(contentsPayload, targetModel, systemInstruction, customBaseUrl);
+    return await callOllamaContentWithRetry(contentsPayload, targetModel, systemInstruction, customBaseUrl, signal);
   }
 }

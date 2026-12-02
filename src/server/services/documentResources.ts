@@ -1,5 +1,9 @@
 import crypto from 'crypto';
 
+const FIRESTORE_MAX_BATCH_WRITES = 500;
+const MAX_DOCUMENT_RESOURCE_CHUNKS = FIRESTORE_MAX_BATCH_WRITES - 1;
+const DOCUMENT_RESOURCE_DELETE_BATCH_SIZE = 450;
+
 export type DocumentResourceKind = 'POLICY' | 'MANUAL' | 'SOP' | 'REGULATION' | 'INTERNAL_FILE';
 
 export interface DocumentResourceChunk {
@@ -84,6 +88,9 @@ export async function saveDocumentResource(
   },
 ): Promise<DocumentResourceSummary> {
   if (!adminDb) throw new Error('DOCUMENT_RESOURCE_STORAGE_UNAVAILABLE');
+  if (input.chunks.length > MAX_DOCUMENT_RESOURCE_CHUNKS) {
+    throw new Error('DOCUMENT_RESOURCE_TOO_MANY_CHUNKS');
+  }
   const kind = normalizeDocumentKind(input.kind);
   const authorityScore = Number.isFinite(Number(input.authorityScore))
     ? Math.max(0, Math.min(100, Number(input.authorityScore)))
@@ -100,8 +107,8 @@ export async function saveDocumentResource(
     chunkCount: input.chunks.length,
     createdAt,
   };
-  await ref.set(summary);
   const batch = adminDb.batch();
+  batch.set(ref, summary);
   input.chunks.forEach((chunk) => {
     const chunkId = `chunk-${String(chunk.chunkIndex + 1).padStart(4, '0')}`;
     batch.set(ref.collection('chunks').doc(chunkId), {
@@ -132,10 +139,14 @@ export async function deleteDocumentResource(adminDb: any, ownerId: string, docu
   if (!adminDb) throw new Error('DOCUMENT_RESOURCE_STORAGE_UNAVAILABLE');
   const ref = adminDb.collection('users').doc(ownerId).collection('document_resources').doc(documentId);
   const chunks = await ref.collection('chunks').get();
-  const batch = adminDb.batch();
-  chunks.docs.forEach((doc: any) => batch.delete(doc.ref));
-  batch.delete(ref);
-  await batch.commit();
+  for (let offset = 0; offset < chunks.docs.length; offset += DOCUMENT_RESOURCE_DELETE_BATCH_SIZE) {
+    const batch = adminDb.batch();
+    chunks.docs.slice(offset, offset + DOCUMENT_RESOURCE_DELETE_BATCH_SIZE).forEach((doc: any) => batch.delete(doc.ref));
+    await batch.commit();
+  }
+  const parentDelete = adminDb.batch();
+  parentDelete.delete(ref);
+  await parentDelete.commit();
 }
 
 export async function retrieveDocumentResources(

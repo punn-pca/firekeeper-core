@@ -41,6 +41,10 @@ function cleanStringArray(value: unknown, maxItems = 20): string[] {
   return value.map((item) => cleanString(item, 256)).filter(Boolean).slice(0, maxItems);
 }
 
+function configuredApproverUids(): string[] {
+  return [...new Set(cleanStringArray(String(process.env.N8N_ALLOWED_APPROVER_UIDS || '').split(',')))];
+}
+
 export function registerN8nGovernanceGateway(app: Express, options: RegisterOptions): void {
   const { adminDb, firestoreAvailable, requireAuth } = options;
 
@@ -58,19 +62,23 @@ export function registerN8nGovernanceGateway(app: Express, options: RegisterOpti
 
   // n8n submits an already-produced FIREKEEPER decision proposal here.
   // This endpoint NEVER authorizes execution. Execution remains blocked until
-  // a human listed in allowedApproverUids explicitly approves the record.
+  // a server-configured human approver explicitly approves the record.
   app.post('/api/integrations/n8n/decisions', requireN8nService, async (req, res) => {
     if (!storageReady()) return res.status(503).json({ error: 'N8N_STORAGE_UNAVAILABLE' });
+
+    const allowedApproverUids = configuredApproverUids();
+    if (allowedApproverUids.length === 0) {
+      return res.status(503).json({ error: 'N8N_APPROVERS_NOT_CONFIGURED' });
+    }
 
     const workflowId = cleanString(req.body?.workflowId, 256);
     const eventId = cleanString(req.body?.eventId, 256);
     const summary = cleanString(req.body?.summary, 12000);
-    const allowedApproverUids = cleanStringArray(req.body?.allowedApproverUids);
 
-    if (!workflowId || !eventId || !summary || allowedApproverUids.length === 0) {
+    if (!workflowId || !eventId || !summary) {
       return res.status(400).json({
         error: 'INVALID_N8N_DECISION',
-        required: ['workflowId', 'eventId', 'summary', 'allowedApproverUids']
+        required: ['workflowId', 'eventId', 'summary']
       });
     }
 

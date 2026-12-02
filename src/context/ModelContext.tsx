@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { safeLocalStorage } from '../utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { APP_CONFIG } from '../config/env';
 import { fetchWithAuthorization } from '../config/authFetch';
 import { resolveModelDetails, ModelResolution } from '../utils/modelUtils';
@@ -270,6 +270,13 @@ const ModelContext = createContext<ModelContextType | undefined>(undefined);
 export const MODEL_STORAGE_KEY = 'fire_keeper_selected_model';
 export const PROVIDER_STORAGE_KEY = 'fire_keeper_active_provider';
 export const PROVIDER_CONFIGS_KEY = 'fire_keeper_provider_configs';
+export const PROVIDER_SECRETS_KEY = 'fire_keeper_provider_secrets_session';
+const CLEAR_PROVIDER_SECRETS_EVENT = 'firekeeper:clear-provider-secrets';
+
+export function clearProviderSecrets(): void {
+  safeSessionStorage.removeItem(PROVIDER_SECRETS_KEY);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLEAR_PROVIDER_SECRETS_EVENT));
+}
 
 export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [activeProvider, setActiveProviderState] = useState<string>(() => {
@@ -285,6 +292,21 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const savedRaw = safeLocalStorage.getItem(PROVIDER_CONFIGS_KEY);
       if (savedRaw) {
         const parsed = JSON.parse(savedRaw);
+        const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
+        let migratedSecrets = false;
+        for (const [providerId, config] of Object.entries(parsed as Record<string, ProviderUserConfig>)) {
+          if (!config || typeof config !== 'object') continue;
+          if (config?.apiKey) {
+            secrets[providerId] = config.apiKey;
+            delete config.apiKey;
+            migratedSecrets = true;
+          }
+          if (secrets[providerId]) config.apiKey = secrets[providerId];
+        }
+        if (migratedSecrets) {
+          safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify(secrets));
+          safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(parsed));
+        }
         // Auto-migrate any deprecated Gemini models
         if (parsed.gemini) {
           const m = (parsed.gemini.selectedModel || '').toLowerCase();
@@ -355,7 +377,17 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const nextConfig = { ...existing, ...updates };
       const updated = { ...prev, [providerId]: nextConfig };
       try {
-        safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(updated));
+        const persistentConfigs = Object.fromEntries(Object.entries(updated).map(([id, config]) => {
+          const { apiKey: _apiKey, ...safeConfig } = config;
+          return [id, safeConfig];
+        }));
+        const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
+        if (Object.prototype.hasOwnProperty.call(updates, 'apiKey')) {
+          if (updates.apiKey) secrets[providerId] = updates.apiKey;
+          else delete secrets[providerId];
+        }
+        safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(persistentConfigs));
+        safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify(secrets));
       } catch (e) {}
       return updated;
     });
@@ -383,6 +415,17 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     } catch (e) {}
     updateProviderConfig('ollama', { baseUrl: trimmed });
   };
+
+  useEffect(() => {
+    const clearSecrets = () => {
+      setProviderConfigs((previous) => Object.fromEntries(Object.entries(previous).map(([id, config]) => {
+        const { apiKey: _apiKey, ...safeConfig } = config;
+        return [id, safeConfig];
+      })));
+    };
+    window.addEventListener(CLEAR_PROVIDER_SECRETS_EVENT, clearSecrets);
+    return () => window.removeEventListener(CLEAR_PROVIDER_SECRETS_EVENT, clearSecrets);
+  }, []);
 
   useEffect(() => {
     try {

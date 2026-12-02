@@ -30,6 +30,7 @@ function createFakeDb() {
 
 async function main() {
   process.env.N8N_SERVICE_TOKEN = 'test-service-secret';
+  process.env.N8N_ALLOWED_APPROVER_UIDS = 'reviewer-1';
   const db: any = createFakeDb();
 
   // Decorate refs so the transaction fake can identify records.
@@ -86,7 +87,8 @@ async function main() {
         summary: 'Human review required',
         confidence: 0.99,
         risk: 'high',
-        allowedApproverUids: ['reviewer-1']
+        // Caller-controlled approver identities must never grant approval rights.
+        allowedApproverUids: ['intruder']
       })
     });
     assert.equal(response.status, 201);
@@ -95,6 +97,7 @@ async function main() {
     assert.equal(created.executionAuthorized, false);
     assert.equal(created.approvalRequired, true);
     const decisionId = created.decisionId;
+    assert.deepEqual(db.records.get(decisionId).allowedApproverUids, ['reviewer-1']);
 
     response = await fetch(`${base}/api/integrations/n8n/decisions/${decisionId}/authorize-execution`, {
       method: 'POST',
@@ -108,6 +111,12 @@ async function main() {
       headers: { 'x-test-user': 'intruder' }
     });
     assert.equal(response.status, 403, 'unlisted human must not approve');
+
+    response = await fetch(`${base}/api/integrations/n8n/decisions/${decisionId}/approve`, {
+      method: 'POST',
+      headers: { 'x-test-user': 'intruder' }
+    });
+    assert.equal(response.status, 403, 'caller-supplied approver must not approve');
 
     response = await fetch(`${base}/api/integrations/n8n/decisions/${decisionId}/approve`, {
       method: 'POST',
@@ -130,6 +139,18 @@ async function main() {
       headers: { 'x-test-user': 'reviewer-1' }
     });
     assert.equal(response.status, 409, 'reviewed decision must be immutable');
+
+    delete process.env.N8N_ALLOWED_APPROVER_UIDS;
+    response = await fetch(`${base}/api/integrations/n8n/decisions`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer test-service-secret',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ workflowId: 'wf-2', eventId: 'evt-2', summary: 'No configured approvers', allowedApproverUids: ['intruder'] })
+    });
+    assert.equal(response.status, 503, 'request body cannot substitute for missing server-side approver configuration');
+    assert.equal((await response.json() as any).error, 'N8N_APPROVERS_NOT_CONFIGURED');
 
     console.log('n8n governance gateway boundary tests passed');
   } finally {

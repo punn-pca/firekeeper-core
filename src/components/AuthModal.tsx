@@ -3,6 +3,7 @@ import { X, User, Lock, Mail, LogIn, LogOut, AlertCircle, CheckCircle2, Copy, Ch
 import { auth, signInWithEmailAndPassword, createUserWithEmailAndPassword, GoogleAuthProvider, OAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from '../lib/firebase';
 import { trackSignUp, trackLogin, trackLogout, identifyUserInAnalytics } from '../lib/analytics';
 import { recordUserSignUp, recordUserLogin } from '../services/usageTracker';
+import { clearProviderSecrets } from '../context/ModelContext';
 import type { User as FirebaseUser } from 'firebase/auth';
 
 interface AuthModalProps {
@@ -181,6 +182,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       trackLogout();
       identifyUserInAnalytics(null);
       await signOut(auth);
+      clearProviderSecrets();
       setSuccessMessage('ออกจากระบบเรียบร้อยแล้ว');
     } catch (err: any) {
       setError(err?.message || 'ไม่สามารถออกจากระบบได้');

@@ -534,6 +534,9 @@ app.post('/api/document-resources', requireAuth, express.json({ limit: '24mb' })
     res.status(201).json({ resource });
   } catch (error) {
     console.warn('[Document Resources] save failed:', sanitizeErrorForLog(error));
+    if (error instanceof Error && error.message === 'DOCUMENT_RESOURCE_TOO_MANY_CHUNKS') {
+      return res.status(413).json({ error: 'DOCUMENT_RESOURCE_TOO_MANY_CHUNKS' });
+    }
     res.status(503).json({ error: 'DOCUMENT_RESOURCE_STORAGE_UNAVAILABLE' });
   }
 });

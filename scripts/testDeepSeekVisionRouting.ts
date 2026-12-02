@@ -27,6 +27,7 @@ import {
   checkDeepSeekVisionStatus
 } from '../src/server/services/deepseekVision';
 import { resolveProvider, formatModelTag, resolveModelDetails } from '../src/utils/modelUtils';
+import { callUnifiedLlmContent } from '../src/server/services/unifiedLlm';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -266,6 +267,29 @@ async function runAllTests() {
     assert(res.provider === 'deepseek_vision', 'Explicit vision model selects deepseek_vision provider');
     assert(res.model === 'deepseek-v4-flash-vision-exp', 'Model is deepseek-v4-flash-vision-exp');
     assert(res.hasImages === false, 'hasImages is false when no images attached');
+  }
+
+  console.log('\nTest Group 12: Unified Provider Boundary Validation');
+  {
+    let unknownProviderRejected = false;
+    try {
+      await callUnifiedLlmContent('test', { provider: 'unknown-provider' });
+    } catch (error) {
+      unknownProviderRejected = String(error).includes('Unsupported LLM provider');
+    }
+    assert(unknownProviderRejected, 'Unknown provider is rejected before any provider fallback');
+
+    process.env.DEEPSEEK_API_KEY = 'test-only-key';
+    let invalidImageRejected = false;
+    try {
+      await callUnifiedLlmContent('test', {
+        provider: 'deepseek_vision',
+        images: [{ name: 'bad.png', mimeType: 'image/png', size: 1, dataUrl: '' }]
+      });
+    } catch (error) {
+      invalidImageRejected = String(error).includes('empty or missing data payload');
+    }
+    assert(invalidImageRejected, 'Unified provider validates images before sending them to DeepSeek');
   }
 
   // -------------------------------------------------------------
