@@ -17,6 +17,7 @@
  * 
  * 3. WHAT IS UNCERTAIN (สิ่งที่ไม่แน่นอน / มีความขัดแย้ง):
  *    - [UNCERTAINTY]      = Red         (#F87171 dark / #B91C1C light)
+ *    - [RISK]             = Rose        (#FB7185 dark / #BE123C light)
  *    - [UNKNOWN]          = Gray        (#CBD5E1 dark / #475569 light)
  *    - [CONTRADICTION]    = Vermilion   (#FB923C dark / #C2410C light)
  * 
@@ -59,6 +60,7 @@ export type InformationTaxonomyType =
   | 'INFERENCE'
   | 'ASSUMPTION'
   | 'UNCERTAINTY'
+  | 'RISK'
   | 'HYPOTHESIS'
   | 'UNKNOWN'
   | 'SCENARIO'
@@ -375,6 +377,25 @@ export const INFORMATION_TAXONOMY_MAP: Record<string, TaxonomyMeta> = {
       lightBorder: '#FCA5A5',
     },
   },
+  RISK: {
+    type: 'RISK',
+    label: '[RISK]',
+    name: 'RISK',
+    thLabel: 'ความเสี่ยง',
+    description: 'ปัจจัยหรือเหตุการณ์ที่อาจก่อให้เกิดผลกระทบเชิงลบหรือเพิ่มความไม่แน่นอนต่อผลลัพธ์และการตัดสินใจ',
+    pillar: 'WHAT IS UNCERTAIN',
+    colorName: 'rose',
+    badgeClass: 'taxonomy-badge taxonomy-badge-risk',
+    textClass: 'taxonomy-text-risk',
+    hex: {
+      darkText: '#FB7185',
+      darkBg: '#E11D4826',
+      darkBorder: '#E11D4859',
+      lightText: '#BE123C',
+      lightBg: '#FFE4E6',
+      lightBorder: '#FDA4AF',
+    },
+  },
   UNKNOWN: {
     type: 'UNKNOWN',
     label: '[UNKNOWN]',
@@ -600,6 +621,14 @@ export function normalizeTaxonomyType(raw?: string | null): InformationTaxonomyT
     clean === 'UNCERTAIN'
   ) {
     return 'UNCERTAINTY';
+  }
+  if (
+    clean === 'RISK' ||
+    clean === 'RISKS' ||
+    clean === 'RISK_LEVEL' ||
+    clean === 'RISK LEVEL'
+  ) {
+    return 'RISK';
   }
   if (
     clean === 'UNKNOWN' ||
