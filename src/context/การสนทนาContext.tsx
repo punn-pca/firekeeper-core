@@ -84,6 +84,45 @@ const sanitizeSession = (session: ConversationSession) => {
   return sanitizeConversationForFirestore(session);
 };
 
+/**
+ * Conversation titles are derived from the first user turn, not from a generic
+ * session label. This keeps the history drawer useful even when many sessions
+ * were created before the title was assigned.
+ */
+const GENERIC_CONVERSATION_TITLES = new Set([
+  'การวิเคราะห์ PCA ใหม่',
+  'เซสชันการวิเคราะห์เริ่มต้น',
+  'เซสชันการวิเคราะห์',
+  'การวิเคราะห์ PCA',
+]);
+
+const deriveConversationTitle = (session: ConversationSession): string => {
+  const firstUserTurn = (session.turns || []).find(turn => turn.role === 'user' && turn.content?.trim());
+  if (!firstUserTurn) {
+    return session.title || 'การสนทนาใหม่';
+  }
+
+  const normalized = firstUserTurn.content
+    .replace(/\\s+/g, ' ')
+    .replace(/^[#>*\\-\\s]+/, '')
+    .trim();
+
+  if (!normalized) return session.title || 'การสนทนาใหม่';
+
+  // Keep enough context to distinguish conversations while avoiding a full message in the drawer.
+  const maxLength = 60;
+  return normalized.length > maxLength
+    ? normalized.slice(0, maxLength).trimEnd() + '…'
+    : normalized;
+};
+
+const needsConversationTitleMigration = (session: ConversationSession): boolean => {
+  const title = (session.title || '').trim();
+  return GENERIC_CONVERSATION_TITLES.has(title) && Boolean(
+    (session.turns || []).some(turn => turn.role === 'user' && turn.content?.trim())
+  );
+};
+
 export const getConversationsStorageKey = (userId: string | null): string => {
   const uid = userId && userId.trim() ? userId.trim() : 'guest';
   return `fire_keeper_conversations_user_${uid}`;
@@ -292,6 +331,19 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
                 return timeB - timeA;
               });
+
+              // Backfill useful titles for old sessions that were saved with a generic label.
+              // The first user turn is already authoritative conversation content, so no LLM call is needed.
+              for (const session of remoteSessions) {
+                if (needsConversationTitleMigration(session)) {
+                  const migratedTitle = deriveConversationTitle(session);
+                  session.title = migratedTitle;
+                  void updateDoc(doc(db, 'conversations', session.id), {
+                    title: migratedTitle,
+                    updated_at: session.updated_at || session.created_at || new Date().toISOString(),
+                  }).catch(err => handleFirestoreError(err, 'migrateConversationTitle'));
+                }
+              }
 
               console.log(`[ConversationContext] Realtime snapshot received for user ${nextUid}: ${remoteSessions.length} sessions`);
 
@@ -525,7 +577,16 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       durationMs: calculatedDuration, userSentTimestamp: userIso,
     };
     const displayTitle = userContent.trim()
-      ? userContent.slice(0, 32) + (userContent.length > 32 ? '...' : '')
+      ? (() => {
+          const normalized = userContent
+            .replace(/\\s+/g, ' ')
+            .replace(/^[#>*\\-\\s]+/, '')
+            .trim();
+          const maxLength = 60;
+          return normalized.length > maxLength
+            ? normalized.slice(0, maxLength).trimEnd() + '…'
+            : normalized;
+        })()
       : (attachments && attachments.length > 0 ? `วิเคราะห์ไฟล์: ${attachments[0].name}` : 'การวิเคราะห์ PCA');
     const isFirstTurn = conversations.some(session => session.id === targetId && session.userId === userId && session.turns.length === 0);
 
