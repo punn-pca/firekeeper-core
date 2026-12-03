@@ -193,6 +193,13 @@ export function enforcePreOutputQuality(
   const highImpactDomain = !nonOperationalIntent && HIGH_IMPACT_DOMAIN.test(input.query) && !engineeringInspectionOnly;
   const violations: string[] = [];
   let text = String(rawText || '').replace(CORRUPTION, '').trim();
+  // Legacy [RISK] is a category label, never an epistemic tag.
+  text = text.replace(/\\[(?:RISK|RISKS)\\]/gi, 'ความเสี่ยง:');
+  // Claims explicitly attributed to the user's prompt are USER_CLAIM, not verified FACT.
+  text = text.replace(/(สิ่งที่รู้\\s*\\(จากโจทย์ที่ผู้ใช้ให้มา\\)[\\s\\S]*?)(?=\\n#{1,6}\\s|\\n\\s*---|$)/i, (section) =>
+    section.replace(/\\[FACT\\]/g, '[USER_CLAIM]')
+  );
+  text = text.replace(/\\[FACT\\](?=[^\\n]*(?:ตามข้อกำหนดของโจทย์|ตามโจทย์ที่ผู้ใช้ให้มา))/g, '[USER_CLAIM]');
   // The model must never be the source of truth for the structured Decision Record.
   // Remove its free-form record before claim analysis; a deterministic record is rebuilt below.
   if (decisionRequired) text = stripModelDecisionRecord(text);
