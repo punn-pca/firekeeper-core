@@ -97,15 +97,25 @@ export const PCA_EPISTEMIC_TAXONOMY_RULES = `
 EPISTEMIC LABELS & TAXONOMY:
 Labels represent epistemic status of claims, NOT section titles.
 
-V1.0 ACTIVE VOCABULARY — exactly six user-facing labels:
+CANONICAL EPISTEMIC VOCABULARY — exactly 16 user-facing epistemic labels:
 • [FACT] — A claim directly supported by evidence whose verification status is explicitly VERIFIED. A source, URL, retrieval result, or hash alone is not enough.
+• [EVIDENCE] — Evidence or source material used to evaluate a claim; evidence is not automatically verified fact.
 • [USER_CLAIM] — Information asserted or supplied by the user; not independently verified.
-• [UNKNOWN] — Information unavailable or not established from the current evidence.
+• [MODEL_KNOWLEDGE] — Knowledge originating from the model's prior knowledge; do not treat as current verified evidence without provenance.
+• [UNVERIFIED] — A claim or status that has not been sufficiently verified from current evidence.
 • [INFERENCE] — A conclusion derived from stated premises; name the premises when material.
-• [RISK] — A plausible adverse outcome, with likelihood left UNKNOWN unless measured.
+• [HYPOTHESIS] — A proposed explanation or proposition that requires testing or additional evidence.
+• [ESTIMATE] — An estimate of quantity, time, impact, or magnitude with assumptions and limits made explicit.
+• [SCENARIO] — A conditional possible state or outcome used for analysis, not a statement of present fact.
+• [UNCERTAINTY] — Material uncertainty that cannot currently be resolved.
+• [UNKNOWN] — Information unavailable or not established from the current evidence.
+• [CONTRADICTION] — Material evidence or claims that conflict and require reconciliation.
+• [ASSUMPTION] — An explicit premise adopted for analysis because it is not established as fact.
+• [CONSTRAINT] — A binding condition or limitation that the decision must respect.
 • [TRADE_OFF] — A material benefit/cost or advantage/disadvantage comparison.
+• [DECISION_GAP] — Missing information or evidence that could materially change the decision.
 
-Legacy labels such as [HYPOTHESIS], [ASSUMPTION], [UNCERTAINTY], [CONTRADICTION], [CONSTRAINT], [DECISION GAP], [EVIDENCE], [SCENARIO], and [ESTIMATE] are legacy/internal vocabulary only. Do not emit them as routine user-facing tags in V1.0. Preserve legacy parsing compatibility for stored records.
+Important: RISK is an analytical category, not an epistemic tag. Risk statements must be expressed using an appropriate epistemic status such as [INFERENCE], [HYPOTHESIS], [UNCERTAINTY], or [SCENARIO].
 
 Activation Rule:
 Use a label only when it materially improves clarity or traceability. Do not label every sentence. Never promote user claims, retrieved material, model knowledge, or inference to [FACT] without an explicit verified evidence link.
