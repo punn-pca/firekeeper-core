@@ -49,7 +49,7 @@ PCA มี **12 stages**:
 - `[HYPOTHESIS]` — สมมติฐานที่เสนอเพื่อการวิเคราะห์
 - `[UNVERIFIED]` — ข้อมูลที่ยังยืนยันไม่ได้
 - `[DECISION_GAP]` — ข้อมูลหรือหลักฐานที่ยังขาดและอาจมีผลต่อการตัดสินใจ
-- `[RISK]` — ความเสี่ยง เงื่อนไข หรือ failure mode ที่ควรพิจารณา
+- **Risk** — ความเสี่ยงหรือ failure mode เป็น analytical category ไม่ใช่ epistemic tag; ข้อความความเสี่ยงต้องใช้สถานะ เช่น `[INFERENCE]`, `[HYPOTHESIS]`, `[UNCERTAINTY]` หรือ `[SCENARIO]`
 
 Tag เป็น representation ไม่ใช่หลักฐานในตัวเอง
 
