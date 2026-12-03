@@ -40,7 +40,7 @@ export interface PreOutputQualityReport {
 // governance vocabulary used to inspect the architecture itself (e.g. "decision record",
 // "recommendation", "approval boundary", or "decision owner"). Those are artifacts
 // being discussed, not a request to make or execute a decision.
-const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:นำ|ใช้|เริ่มใช้|ทดลองใช้|ติดตั้ง|เปิดใช้)[^?。\\n]{0,100}(?:หรือไม่|ดีไหม|ได้ไหม|หรือเปล่า)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bdecide\s+(?:whether|which|what|if|between|on|for me)\b|\bmake\s+(?:a|the)\s+decision\s+(?:whether|which|what|if|between|on|about|for me)\b|\bapprove\b)/i;
+const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:นำ|ใช้|เริ่มใช้|ทดลองใช้|ติดตั้ง|เปิดใช้)[^?。\n]{0,100}(?:หรือไม่|ดีไหม|ได้ไหม|หรือเปล่า)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bdecide\s+(?:whether|which|what|if|between|on|for me)\b|\bmake\s+(?:a|the)\s+decision\s+(?:whether|which|what|if|between|on|about|for me)\b|\bapprove\b)/i;
 const HIGH_IMPACT_DOMAIN = /(กฎหมาย|legal|แพทย์|medical|สุขภาพ|รักษา|ลงทุน|investment|การเงิน|financial|ความปลอดภัย|security incident|incident response)/i;
 const ENGINEERING_CONTEXT = /(trace|review|inspect|debug|test|ทดสอบ|architecture|โค้ด|code|repo|repository|ไฟล์|file|deploy|deployment|production)/i;
 const INSPECTION_ONLY_ACTION = /(อ่าน|ดู|ตรวจ|ตรวจสอบ|review|inspect|debug|test|ทดสอบ|วิเคราะห์)/i;
@@ -102,19 +102,19 @@ function classify(sentence: string): ClaimKind {
 }
 
 function firstRecommendation(text: string): string {
-  const recommendationSection = text.match(/(?:^|\\n)#{1,6}\\s*(?:\\d+\\.\\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\\n]*\\n([\\s\\S]*?)(?=\\n#{1,6}\\s|$)/i)?.[1] || '';
+  const recommendationSection = text.match(/(?:^|\n)#{1,6}\s*(?:\\d+\\.\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|$)/i)?.[1] || '';
   const sectionCandidate = sentences(recommendationSection).find((sentence) => hasRecommendationIntent(sentence));
   return sectionCandidate || sentences(text).find((sentence) => hasRecommendationIntent(sentence)) || 'ยังไม่มีข้อเสนอแนะที่ยืนยันได้';
 }
 
 function stripModelDecisionRecord(text: string): string {
-  return String(text || '').replace(/\\n#{1,6}\\s*Decision Record\\b[\\s\\S]*$/i, '').trim();
+  return String(text || '').replace(/\n#{1,6}\s*Decision Record\\b[\s\S]*$/i, '').trim();
 }
 
 function extractDecisionGaps(text: string, fallbackCount: number): string {
-  const tagged = String(text || '').split('\\n')
+  const tagged = String(text || '').split('\n')
     .map((line) => line.trim())
-    .filter((line) => /\\[DECISION_GAP\\]/i.test(line));
+    .filter((line) => /\[DECISION_GAP\]/i.test(line));
   if (tagged.length) return tagged.join(' | ');
   return fallbackCount > 0
     ? `ยังขาดข้อมูล ${fallbackCount} ประเด็นตามสถานะจากระบบ`
