@@ -89,7 +89,7 @@ function hasRecommendationIntent(sentence: string): boolean {
   // "ควรตรวจสอบ/ควรเก็บข้อมูล/ข้อมูลที่ควร..." are evidence-gathering language,
   // not recommendations to choose or execute an action.
   if (/(?:ข้อมูล|หลักฐาน|สิ่ง|ประเด็น)ที่ควร(?:ตรวจสอบ|เก็บ|หา|ยืนยัน)|ควร(?:ตรวจสอบ|เก็บข้อมูล|หาข้อมูล|ยืนยันข้อมูล|วิเคราะห์|พิจารณาข้อมูล)/i.test(value)) return false;
-  return /((?:^|[0-9.)]\\s*)(?:เริ่มจาก|ให้เริ่ม|เลือก|ใช้แนวทาง)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|แนะนำ(?:ว่า)?(?:ควร)?|ต้องดำเนิน|should (?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|recommend)/i.test(value);
+  return /((?:^|[0-9.)]\s*)(?:เริ่มจาก|ให้เริ่ม|เลือก|ใช้แนวทาง)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|แนะนำ(?:ว่า)?(?:ควร)?|ต้องดำเนิน|should (?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|recommend)/i.test(value);
 }
 
 function classify(sentence: string): ClaimKind {
@@ -194,12 +194,12 @@ export function enforcePreOutputQuality(
   const violations: string[] = [];
   let text = String(rawText || '').replace(CORRUPTION, '').trim();
   // Legacy [RISK] is a category label, never an epistemic tag.
-  text = text.replace(/\\[(?:RISK|RISKS)\\]/gi, 'ความเสี่ยง:');
+  text = text.replace(/\[(?:RISK|RISKS)\]/gi, 'ความเสี่ยง:');
   // Claims explicitly attributed to the user's prompt are USER_CLAIM, not verified FACT.
-  text = text.replace(/(สิ่งที่รู้\\s*\\(จากโจทย์ที่ผู้ใช้ให้มา\\)[\\s\\S]*?)(?=\\n#{1,6}\\s|\\n\\s*---|$)/i, (section) =>
-    section.replace(/\\[FACT\\]/g, '[USER_CLAIM]')
+  text = text.replace(/(สิ่งที่รู้\s*\(จากโจทย์ที่ผู้ใช้ให้มา\)[\s\S]*?)(?=\n#{1,6}\s|\n\s*---|$)/i, (section) =>
+    section.replace(/\[FACT\]/g, '[USER_CLAIM]')
   );
-  text = text.replace(/\\[FACT\\](?=[^\\n]*(?:ตามข้อกำหนดของโจทย์|ตามโจทย์ที่ผู้ใช้ให้มา))/g, '[USER_CLAIM]');
+  text = text.replace(/\[FACT\](?=[^\n]*(?:ตามข้อกำหนดของโจทย์|ตามโจทย์ที่ผู้ใช้ให้มา))/g, '[USER_CLAIM]');
   // The model must never be the source of truth for the structured Decision Record.
   // Remove its free-form record before claim analysis; a deterministic record is rebuilt below.
   if (decisionRequired) text = stripModelDecisionRecord(text);
