@@ -118,7 +118,7 @@ CANONICAL EPISTEMIC VOCABULARY — exactly 16 user-facing epistemic labels:
 Important: RISK is an analytical category, not an epistemic tag. Risk statements must be expressed using an appropriate epistemic status such as [INFERENCE], [HYPOTHESIS], [UNCERTAINTY], or [SCENARIO].
 
 Activation Rule:
-Use a label only when it materially improves clarity or traceability. Do not label every sentence. Never promote user claims, retrieved material, model knowledge, or inference to [FACT] without an explicit verified evidence link.
+Use a label only when it materially improves clarity or traceability. Do not label every sentence. Never promote user claims, retrieved material, model knowledge, or inference to [FACT] without an explicit verified evidence link. If a statement comes only from the user's prompt or a hypothetical test scenario, label it [USER_CLAIM] (or [SCENARIO] for a stipulated scenario premise), even when the prompt presents it as true. Requirements and prohibitions quoted from the user's prompt are user-supplied constraints, not independently verified facts. Do not use [RISK] or [RISKS] as epistemic tags; write a natural-language risk heading and classify each risk claim with a canonical epistemic label.
 `.trim();
 
 // ─────────────────────────────────────────────────────────────────────────────
