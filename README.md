@@ -46,7 +46,8 @@ The repository retains legacy internal PCA stage identifiers for compatibility d
 
 ### v1.0 capability boundaries
 
-- Active user-facing epistemic tags: `[FACT]`, `[USER_CLAIM]`, `[UNKNOWN]`, `[INFERENCE]`, `[RISK]`, and `[TRADE_OFF]`.
+- Canonical user-facing epistemic tags: `[FACT]`, `[EVIDENCE]`, `[USER_CLAIM]`, `[MODEL_KNOWLEDGE]`, `[UNVERIFIED]`, `[INFERENCE]`, `[HYPOTHESIS]`, `[ESTIMATE]`, `[SCENARIO]`, `[UNCERTAINTY]`, `[UNKNOWN]`, `[CONTRADICTION]`, `[ASSUMPTION]`, `[CONSTRAINT]`, `[TRADE_OFF]`, and `[DECISION_GAP]`.
+- `RISK` is an analytical category, not an epistemic tag.
 - Bayesian posterior/calibration claims are deferred until probability provenance and empirical calibration data exist.
 - Exhaustive MECE/ACH, Admiralty A–F scoring, and full relationship DAG modeling are deferred.
 - Memory is contextual only; it is not automatically treated as evidence for a decision.
