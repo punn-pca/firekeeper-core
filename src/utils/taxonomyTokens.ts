@@ -1,7 +1,7 @@
 /**
  * Shared Information Taxonomy Design Tokens & Utility for FIRE KEEPER
  * 
- * V1.0 active user-facing vocabulary: six labels. Legacy types remain for stored-record compatibility.
+ * Canonical epistemic taxonomy: 16 labels. Risk remains an analytical category, not an epistemic tag.
  * 
  * 1. WHAT IS KNOWN (สิ่งที่ทราบ / ยืนยันแล้ว):
  *    - [FACT]             = Emerald     (#34D399 dark / #047857 light)
@@ -32,6 +32,7 @@ export const PRIMARY_TAXONOMY_TAGS = [
   'USER_CLAIM',
   'UNKNOWN',
   'INFERENCE',
+  'EVIDENCE',
   'TRADE_OFF',
 ] as const;
 
