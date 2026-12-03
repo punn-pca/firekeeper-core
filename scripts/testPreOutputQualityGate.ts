@@ -163,3 +163,18 @@ expect(projectDeployment.report.decisionRecord?.unresolvedGaps.includes('[DECISI
 expect(projectDeployment.report.decisionRecord?.actionsRequiringApproval.startsWith('REQUIRED'), 'Approval metadata must override model-generated NOT_REQUIRED');
 expect(!projectDeployment.text.includes('NOT_REQUIRED'), 'Model-authored NOT_REQUIRED must not survive deterministic Decision Record replacement');
 expect(projectDeployment.text.includes('REQUIRED —'), 'Corrected Decision Record must state required approval');
+
+
+// Regression: user-provided premises and legacy risk labels must not be promoted into taxonomy tags.
+const taxonomyNormalization = enforcePreOutputQuality(`## 1. สิ่งที่รู้
+**สิ่งที่รู้ (จากโจทย์ที่ผู้ใช้ให้มา)**
+- [FACT] ข้อมูลบางส่วนไม่ครบ
+[FACT] ตามข้อกำหนดของโจทย์ ห้ามสร้างคะแนนโดยไม่มี provenance
+[RISK] ตัวเลขอาจทำให้ผู้บริหารเข้าใจผิด`, {
+  query: 'สรุปสถานการณ์และข้อจำกัด',
+  evidence: [], conflictsCount: 0, missingInfoCount: 0,
+});
+expect(taxonomyNormalization.text.includes('[USER_CLAIM] ข้อมูลบางส่วนไม่ครบ'), 'Prompt-supplied scenario premises must be relabeled USER_CLAIM');
+expect(taxonomyNormalization.text.includes('[USER_CLAIM] ตามข้อกำหนดของโจทย์'), 'User-provided requirements must not be labeled verified FACT');
+expect(!taxonomyNormalization.text.includes('[RISK]'), 'Legacy RISK tag must be normalized out of epistemic taxonomy');
+expect(taxonomyNormalization.text.includes('ความเสี่ยง:'), 'Risk content must remain visible as a natural-language category');
