@@ -41,7 +41,7 @@ export interface PreOutputQualityReport {
 // "recommendation", "approval boundary", or "decision owner"). Those are artifacts
 // being discussed, not a request to make or execute a decision.
 const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:นำ|ใช้|เริ่มใช้|ทดลองใช้|ติดตั้ง|เปิดใช้)[^?。\n]{0,100}(?:หรือไม่|ดีไหม|ได้ไหม|หรือเปล่า)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bdecide\s+(?:whether|which|what|if|between|on|for me)\b|\bmake\s+(?:a|the)\s+decision\s+(?:whether|which|what|if|between|on|about|for me)\b|\bapprove\b)/i;
-const HIGH_IMPACT_DOMAIN = /(กฎหมาย|legal|แพทย์|medical|สุขภาพ|รักษา|ลงทุน|investment|การเงิน|financial|ความปลอดภัย|security incident|incident response)/i;
+const HIGH_IMPACT_DOMAIN = /(กฎหมาย|legal|แพทย์|medical|สุขภาพ|รักษา|ลงทุน|investment|การเงิน|financial|ความปลอดภัย|security incident|incident response|พนักงาน|ผู้จัดการ|ประเมินผลงาน|ชี้ตัวบุคคล|แจ้งหัวหน้างาน|ข้อมูลวันลา|ข้อมูลส่วนบุคคล|ข้อมูลอ่อนไหว)/i;
 const ENGINEERING_CONTEXT = /(trace|review|inspect|debug|test|ทดสอบ|architecture|โค้ด|code|repo|repository|ไฟล์|file|deploy|deployment|production)/i;
 const INSPECTION_ONLY_ACTION = /(อ่าน|ดู|ตรวจ|ตรวจสอบ|review|inspect|debug|test|ทดสอบ|วิเคราะห์)/i;
 const ABSOLUTE_RECOMMENDATION = /(ควร(?:จะ)?|ต้อง|best|should|recommend)/i;
@@ -291,7 +291,7 @@ export function enforcePreOutputQuality(
     text = `ต้องทบทวนก่อนดำเนินการ: คำแนะนำนี้อยู่ในขอบเขตผลกระทบสูงและยังไม่มีหลักฐานที่เชื่อมโยงเพียงพอ ต้องให้ผู้เชี่ยวชาญเฉพาะทางและผู้มีอำนาจอนุมัติ\n\n${text}`;
   }
 
-  const approvalRequired = Boolean(decisionRequired && (input.approvalRequired || highImpactNeedsReview));
+  const approvalRequired = Boolean(decisionRequired && (input.approvalRequired || highImpactDomain));
   const decisionRecord = decisionRequired ? {
     currentRecommendation: recommendation,
     evidenceSupporting: recommendationHasSupport ? `มีหลักฐานที่เชื่อมโยงกับคำแนะนำ: ${recommendationClaim?.supportingEvidenceIds.join(', ') || 'ต้องตรวจทานแหล่งที่มา'}` : 'ยังไม่มีหลักฐานจากชุด Evidence ที่เชื่อมโยงกับคำแนะนำโดยตรง; เหตุผลจากข้อมูลในโจทย์ต้องคงสถานะเป็นข้อมูลที่ผู้ใช้ให้มา/ข้ออนุมาน',
