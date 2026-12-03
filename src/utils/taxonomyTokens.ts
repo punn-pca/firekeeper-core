@@ -17,7 +17,6 @@
  * 
  * 3. WHAT IS UNCERTAIN (สิ่งที่ไม่แน่นอน / มีความขัดแย้ง):
  *    - [UNCERTAINTY]      = Red         (#F87171 dark / #B91C1C light)
- *    - [RISK]             = Rose        (#FB7185 dark / #BE123C light)
  *    - [UNKNOWN]          = Gray        (#CBD5E1 dark / #475569 light)
  *    - [CONTRADICTION]    = Vermilion   (#FB923C dark / #C2410C light)
  * 
@@ -33,7 +32,6 @@ export const PRIMARY_TAXONOMY_TAGS = [
   'USER_CLAIM',
   'UNKNOWN',
   'INFERENCE',
-  'RISK',
   'TRADE_OFF',
 ] as const;
 
@@ -60,7 +58,6 @@ export type InformationTaxonomyType =
   | 'INFERENCE'
   | 'ASSUMPTION'
   | 'UNCERTAINTY'
-  | 'RISK'
   | 'HYPOTHESIS'
   | 'UNKNOWN'
   | 'SCENARIO'
@@ -717,7 +714,7 @@ export function normalizeTagInnerExplanations(text: string): string {
   if (!text) return '';
 
   // Match bracketed tags that contain a recognized taxonomy token followed by a colon, dash, parenthetical, or text
-  const tagWithTextRegex = /\[\s*(FACT|EVIDENCE|USER[ _]CLAIM|USERCLAIM|INFERENCE|ASSUMPTIONS?|UNCERTAINTY|UNCERTAIN|RISKS?|HYPOTHES(?:IS|ES)|UNKNOWN|CONTRADICTIONS?|CONFLICTS?|CONSTRAINTS?|DECISION[ _-]GAPS?|CRITICAL[ _-]GAPS?|TRADE[-_ ]OFFS?|TRADEOFFS?|SCENARIOS?|ESTIMAT(?:E|ION|ED)|MODEL[ _]KNOWLEDGE|UNVERIFIED)\s*(?:[:\-–—=]\s*|\s*\(([^)]+)\)\s*|\s+)([^\]]*)\]/gi;
+  const tagWithTextRegex = /\[\s*(FACT|EVIDENCE|USER[ _]CLAIM|USERCLAIM|INFERENCE|ASSUMPTIONS?|UNCERTAINTY|UNCERTAIN|HYPOTHES(?:IS|ES)|UNKNOWN|CONTRADICTIONS?|CONFLICTS?|CONSTRAINTS?|DECISION[ _-]GAPS?|CRITICAL[ _-]GAPS?|TRADE[-_ ]OFFS?|TRADEOFFS?|SCENARIOS?|ESTIMAT(?:E|ION|ED)|MODEL[ _]KNOWLEDGE|UNVERIFIED)\s*(?:[:\-–—=]\s*|\s*\(([^)]+)\)\s*|\s+)([^\]]*)\]/gi;
 
   return text.replace(tagWithTextRegex, (_match, rawType, parenText, remainingText) => {
     const norm = normalizeTaxonomyType(rawType);
@@ -814,7 +811,7 @@ export function sanitizeAndFilterTaxonomyTags(text: string): string {
       if (!norm) {
         // If it's a known non-canonical tag (e.g. [SUMMARY], [ANALYSIS], [NOTE]), strip brackets to prevent hallucinated tags
         const upper = rawInner.trim().toUpperCase();
-        if (['SUMMARY', 'ANALYSIS', 'RECOMMENDATION', 'CONCLUSION', 'NOTE', 'VERDICT', 'KEY_TAKEAWAY', 'OBSERVATION'].includes(upper)) {
+        if (['SUMMARY', 'ANALYSIS', 'RECOMMENDATION', 'CONCLUSION', 'NOTE', 'VERDICT', 'KEY_TAKEAWAY', 'OBSERVATION', 'RISK', 'RISKS'].includes(upper)) {
           return `${rawInner.trim()}:`;
         }
         return fullMatch;
