@@ -3296,7 +3296,7 @@ function formatTranscriptInline(text: string): string {
   str = str.replace(/\[INFERENCE\]/gi, '<span class="taxonomy-badge taxonomy-badge-inference">[INFERENCE]</span>');
   str = str.replace(/\[ASSUMPTIONS?\]/gi, '<span class="taxonomy-badge taxonomy-badge-assumption">[ASSUMPTION]</span>');
   str = str.replace(/\[(UNCERTAINTY|UNCERTAIN)\]/gi, '<span class="taxonomy-badge taxonomy-badge-uncertainty">[UNCERTAINTY]</span>');
-  str = str.replace(/\[(RISK|RISKS|RISK_LEVEL)\]/gi, '<span class="taxonomy-badge taxonomy-badge-risk">[RISK]</span>');
+  // RISK is an analytical category, not an epistemic taxonomy badge.
   str = str.replace(/\[(HYPOTHESIS|HYPOTHESES)\]/gi, '<span class="taxonomy-badge taxonomy-badge-hypothesis">[HYPOTHESIS]</span>');
   str = str.replace(/\[UNKNOWN\]/gi, '<span class="taxonomy-badge taxonomy-badge-unknown">[UNKNOWN]</span>');
   str = str.replace(/\[INSUFFICIENT[ _]EVIDENCE\]/gi, '<span class="taxonomy-badge taxonomy-badge-unknown">[INSUFFICIENT EVIDENCE]</span>');
