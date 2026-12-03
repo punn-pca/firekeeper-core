@@ -141,3 +141,25 @@ expect(philosophical.report.decisionRequired === false, 'Philosophical thought e
 expect(philosophical.report.decisionRecord === undefined, 'Philosophical thought experiment must not receive a Decision Record');
 expect(!philosophical.text.includes('ต้องทบทวนก่อนดำเนินการ'), 'Philosophical thought experiment must not receive high-impact review warning');
 expect(philosophical.report.claimLedger.every((claim) => claim.evidenceStatus === 'NOT_APPLICABLE'), 'External evidence is not required for a philosophical thought experiment');
+
+
+// Regression: Thai operational deployment question must enter decision workflow.
+const projectDeployment = enforcePreOutputQuality(`## Recommendation
+1. เริ่มจาก Scenario A (Piloted Assist) ก่อนขยายระบบ
+[DECISION_GAP] ยังไม่มีนิยามความเสี่ยง
+[DECISION_GAP] ยังไม่มีผล backtest
+
+### Decision Record
+- **Current recommendation:** ข้อความที่โมเดลแต่งเอง
+- **Unresolved gaps:** ยังขาดข้อมูล 1 ประเด็น
+- **Actions requiring approval:** NOT_REQUIRED`, {
+  query: 'ควรนำระบบ AI ประเมินความเสี่ยงโครงการไปใช้จริงหรือไม่',
+  evidence: [], conflictsCount: 0, missingInfoCount: 1, approvalRequired: true,
+});
+expect(projectDeployment.report.decisionRequired === true, 'Thai should-deploy question must be recognized as a decision request');
+expect(projectDeployment.report.decisionRecord?.currentRecommendation.includes('Scenario A'), 'Decision Record must use the recommendation section, not unrelated boilerplate');
+expect(projectDeployment.report.decisionRecord?.unresolvedGaps.includes('[DECISION_GAP] ยังไม่มีนิยามความเสี่ยง'), 'Decision Record must preserve explicit decision gaps');
+expect(projectDeployment.report.decisionRecord?.unresolvedGaps.includes('[DECISION_GAP] ยังไม่มีผล backtest'), 'Decision Record must preserve all explicit decision gaps');
+expect(projectDeployment.report.decisionRecord?.actionsRequiringApproval.startsWith('REQUIRED'), 'Approval metadata must override model-generated NOT_REQUIRED');
+expect(!projectDeployment.text.includes('NOT_REQUIRED'), 'Model-authored NOT_REQUIRED must not survive deterministic Decision Record replacement');
+expect(projectDeployment.text.includes('REQUIRED —'), 'Corrected Decision Record must state required approval');
