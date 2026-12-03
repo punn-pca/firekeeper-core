@@ -26,7 +26,7 @@ Only these six labels are part of the v1.0 user-facing vocabulary:
 - `[USER_CLAIM]`: supplied or asserted by the user; not independently verified.
 - `[UNKNOWN]`: not established from available evidence.
 - `[INFERENCE]`: conclusion derived from stated premises.
-- `[RISK]`: plausible adverse outcome; probability remains `UNKNOWN` unless measured.
+- Risk is an analytical category, not an epistemic tag. Risk statements must carry an appropriate epistemic status such as `[INFERENCE]`, `[HYPOTHESIS]`, `[UNCERTAINTY]`, or `[SCENARIO]`.
 - `[TRADE_OFF]`: material comparison of benefits, costs, or competing priorities.
 
 Tags are annotations, not headings and not a substitute for evidence. Legacy tags remain parseable for old records but should not be emitted routinely in v1.0.
