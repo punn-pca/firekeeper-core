@@ -40,7 +40,7 @@ export interface PreOutputQualityReport {
 // governance vocabulary used to inspect the architecture itself (e.g. "decision record",
 // "recommendation", "approval boundary", or "decision owner"). Those are artifacts
 // being discussed, not a request to make or execute a decision.
-const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bdecide\s+(?:whether|which|what|if|between|on|for me)\b|\bmake\s+(?:a|the)\s+decision\s+(?:whether|which|what|if|between|on|about|for me)\b|\bapprove\b)/i;
+const DECISION_REQUEST = /(ช่วย(?:ฉัน|ผม|เรา)?(?:เลือก|ตัดสินใจ)|ควร(?:นำ|ใช้|เริ่มใช้|ทดลองใช้|ติดตั้ง|เปิดใช้)[^?。\\n]{0,100}(?:หรือไม่|ดีไหม|ได้ไหม|หรือเปล่า)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|อนุมัติ|ดำเนินการ|ทำอย่างไร|ทำอะไร)|แนะนำ(?:ว่า)?(?:ควร)?(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ)|ตัดสินใจ|อนุมัติ|ให้ดำเนินการ|\brecommend\s+(?:which|whether|a course of action)\b|\bshould\s+(?:i|we)\s+(?:choose|buy|sell|invest|approve|proceed)\b|\bchoose\s+(?:between|which)\b|\bdecide\s+(?:whether|which|what|if|between|on|for me)\b|\bmake\s+(?:a|the)\s+decision\s+(?:whether|which|what|if|between|on|about|for me)\b|\bapprove\b)/i;
 const HIGH_IMPACT_DOMAIN = /(กฎหมาย|legal|แพทย์|medical|สุขภาพ|รักษา|ลงทุน|investment|การเงิน|financial|ความปลอดภัย|security incident|incident response)/i;
 const ENGINEERING_CONTEXT = /(trace|review|inspect|debug|test|ทดสอบ|architecture|โค้ด|code|repo|repository|ไฟล์|file|deploy|deployment|production)/i;
 const INSPECTION_ONLY_ACTION = /(อ่าน|ดู|ตรวจ|ตรวจสอบ|review|inspect|debug|test|ทดสอบ|วิเคราะห์)/i;
@@ -102,7 +102,23 @@ function classify(sentence: string): ClaimKind {
 }
 
 function firstRecommendation(text: string): string {
-  return sentences(text).find((sentence) => hasRecommendationIntent(sentence)) || 'ยังไม่มีข้อเสนอแนะที่ยืนยันได้';
+  const recommendationSection = text.match(/(?:^|\\n)#{1,6}\\s*(?:\\d+\\.\\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\\n]*\\n([\\s\\S]*?)(?=\\n#{1,6}\\s|$)/i)?.[1] || '';
+  const sectionCandidate = sentences(recommendationSection).find((sentence) => hasRecommendationIntent(sentence));
+  return sectionCandidate || sentences(text).find((sentence) => hasRecommendationIntent(sentence)) || 'ยังไม่มีข้อเสนอแนะที่ยืนยันได้';
+}
+
+function stripModelDecisionRecord(text: string): string {
+  return String(text || '').replace(/\\n#{1,6}\\s*Decision Record\\b[\\s\\S]*$/i, '').trim();
+}
+
+function extractDecisionGaps(text: string, fallbackCount: number): string {
+  const tagged = String(text || '').split('\\n')
+    .map((line) => line.trim())
+    .filter((line) => /\\[DECISION_GAP\\]/i.test(line));
+  if (tagged.length) return tagged.join(' | ');
+  return fallbackCount > 0
+    ? `ยังขาดข้อมูล ${fallbackCount} ประเด็นตามสถานะจากระบบ`
+    : 'ไม่พบรายการ Decision Gap ที่มีโครงสร้าง; ต้องตรวจสอบว่าข้อมูลครบก่อนสรุป';
 }
 
 function normalizeEvidence(evidence: Array<unknown>): Array<{ id: string; source?: string; content?: string }> {
@@ -177,6 +193,9 @@ export function enforcePreOutputQuality(
   const highImpactDomain = !nonOperationalIntent && HIGH_IMPACT_DOMAIN.test(input.query) && !engineeringInspectionOnly;
   const violations: string[] = [];
   let text = String(rawText || '').replace(CORRUPTION, '').trim();
+  // The model must never be the source of truth for the structured Decision Record.
+  // Remove its free-form record before claim analysis; a deterministic record is rebuilt below.
+  if (decisionRequired) text = stripModelDecisionRecord(text);
 
   if (!text) {
     return {
@@ -265,19 +284,20 @@ export function enforcePreOutputQuality(
     text = `ต้องทบทวนก่อนดำเนินการ: คำแนะนำนี้อยู่ในขอบเขตผลกระทบสูงและยังไม่มีหลักฐานที่เชื่อมโยงเพียงพอ ต้องให้ผู้เชี่ยวชาญเฉพาะทางและผู้มีอำนาจอนุมัติ\n\n${text}`;
   }
 
+  const approvalRequired = Boolean(decisionRequired && (input.approvalRequired || highImpactNeedsReview));
   const decisionRecord = decisionRequired ? {
     currentRecommendation: recommendation,
-    evidenceSupporting: recommendationHasSupport ? `มีหลักฐานที่เชื่อมโยงกับคำแนะนำ: ${recommendationClaim?.supportingEvidenceIds.join(', ') || 'ต้องตรวจทานก่อนอนุมัติ'}` : 'ยังไม่มีหลักฐานที่เชื่อมโยงโดยตรง',
-    evidenceAgainst: (input.conflictsCount || 0) > 0 ? `พบประเด็นขัดแย้ง ${input.conflictsCount} รายการ` : 'ยังไม่พบหลักฐานหักล้างในข้อมูลที่รับเข้า',
-    unresolvedGaps: (input.missingInfoCount || 0) > 0 ? `ยังขาดข้อมูล ${input.missingInfoCount} ประเด็น` : 'ต้องยืนยันข้อมูลเฉพาะบริบทก่อนดำเนินการ',
+    evidenceSupporting: recommendationHasSupport ? `มีหลักฐานที่เชื่อมโยงกับคำแนะนำ: ${recommendationClaim?.supportingEvidenceIds.join(', ') || 'ต้องตรวจทานแหล่งที่มา'}` : 'ยังไม่มีหลักฐานจากชุด Evidence ที่เชื่อมโยงกับคำแนะนำโดยตรง; เหตุผลจากข้อมูลในโจทย์ต้องคงสถานะเป็นข้อมูลที่ผู้ใช้ให้มา/ข้ออนุมาน',
+    evidenceAgainst: (input.conflictsCount || 0) > 0 ? `พบประเด็นขัดแย้ง ${input.conflictsCount} รายการ ต้องตรวจสอบก่อนยืนยัน` : 'ไม่พบหลักฐานขัดแย้งที่เชื่อมโยงในชุด Evidence ที่รับเข้า; ไม่ถือเป็นหลักฐานยืนยันข้อเสนอ',
+    unresolvedGaps: extractDecisionGaps(text, input.missingInfoCount || 0),
     conditionsThatChangeIt: highImpactDomain
       ? 'เมื่อพบหลักฐานใหม่ ข้อหักล้าง หรือข้อจำกัดที่เกี่ยวข้องกับการตัดสินใจนี้'
       : 'เมื่อพบหลักฐานใหม่ ข้อหักล้าง หรือสมมติฐานสำคัญเปลี่ยนแปลง',
     actionsAllowedNow: highImpactNeedsReview
       ? 'รวบรวมและตรวจสอบหลักฐานเพิ่มเติม; เปรียบเทียบทางเลือกก่อนดำเนินการ'
       : 'ตรวจสอบข้อมูลที่ยังขาดและเปรียบเทียบทางเลือกตามบริบท',
-    actionsRequiringApproval: highImpactNeedsReview ? 'การดำเนินการเชิงปฏิบัติ ต้องให้ผู้เชี่ยวชาญเฉพาะทางและผู้มีอำนาจอนุมัติ' : 'NOT_REQUIRED',
-    decisionOwner: highImpactNeedsReview ? 'ผู้มีอำนาจตัดสินใจที่เกี่ยวข้อง' : 'ผู้ใช้หรือผู้รับผิดชอบการตัดสินใจ',
+    actionsRequiringApproval: approvalRequired ? 'REQUIRED — การดำเนินการที่มีผลต่อบุคคล/ข้อมูล/การปฏิบัติงาน ต้องได้รับอนุมัติจากผู้มีอำนาจที่กำหนดก่อนดำเนินการ' : 'ยังไม่มีข้อกำหนดอนุมัติเพิ่มเติมจาก policy metadata; ห้ามตีความว่า AI อนุมัติการดำเนินการแล้ว',
+    decisionOwner: approvalRequired ? 'ผู้มีอำนาจตัดสินใจ/ผู้อนุมัติที่องค์กรกำหนด; ยังไม่มีข้อมูลระบุบทบาทหรือบุคคล' : 'ผู้ใช้หรือผู้รับผิดชอบการตัดสินใจ',
     reviewTrigger: 'มีหลักฐานใหม่, พบความขัดแย้ง, หรือบริบท/ความเสี่ยงเปลี่ยนแปลง',
   } : undefined;
 
