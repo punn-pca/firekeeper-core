@@ -102,13 +102,13 @@ function classify(sentence: string): ClaimKind {
 }
 
 function firstRecommendation(text: string): string {
-  const recommendationSection = text.match(/(?:^|\n)#{1,6}\s*(?:\\d+\\.\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|$)/i)?.[1] || '';
+  const recommendationSection = text.match(/(?:^|\n)#{1,6}\s*(?:\d+\\.\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|$)/i)?.[1] || '';
   const sectionCandidate = sentences(recommendationSection).find((sentence) => hasRecommendationIntent(sentence));
   return sectionCandidate || sentences(text).find((sentence) => hasRecommendationIntent(sentence)) || 'ยังไม่มีข้อเสนอแนะที่ยืนยันได้';
 }
 
 function stripModelDecisionRecord(text: string): string {
-  return String(text || '').replace(/\n#{1,6}\s*Decision Record\\b[\s\S]*$/i, '').trim();
+  return String(text || '').replace(/\n#{1,6}\s*Decision Record\b[\s\S]*$/i, '').trim();
 }
 
 function extractDecisionGaps(text: string, fallbackCount: number): string {
