@@ -343,8 +343,8 @@ export function enforcePreOutputQuality(
       ['Decision owner', decisionRecord.decisionOwner],
       ['Review trigger', decisionRecord.reviewTrigger],
     ] as const;
-    const record = fields.map(([label, value]) => `- **${label}:** ${normalizeDecisionRecordField(value, 'ยังไม่มีข้อมูลที่ยืนยันได้')}`).join('\\n');
-    text = `${stripModelDecisionRecord(text)}\\n\\n### Decision Record\\n${record}`.trim();
+    const record = fields.map(([label, value]) => `- **${label}:** ${normalizeDecisionRecordField(value, 'ยังไม่มีข้อมูลที่ยืนยันได้')}`).join('\n');
+    text = `${stripModelDecisionRecord(text)}\n\n### Decision Record\n${record}`.trim();
   }
 
   return {
