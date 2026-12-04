@@ -215,3 +215,35 @@ console.log('All Governed Prompt Mode tests passed!');
   assert.strictEqual(explicitDecisionAdaptive.query.type, 'decision_support');
   assert.ok(explicitDecisionAdaptive.external_ai_prompt.includes('DECISION CONTROL: The user is asking for a choice'), 'Explicit decisions must retain decision-specific controls');
 }
+
+
+{
+  const decisionRobustnessPkg = buildGovernedPromptPackage({
+    question: 'ควรเลือก A หรือ B สำหรับระบบสำคัญหรือไม่?',
+    depth: 'L3_DEEP_AUDIT',
+    activationPlan: {
+      temporalGrounding: 'NOT_REQUIRED',
+      evidenceGrounding: 'REQUIRED',
+      competingHypotheses: 'REQUIRED',
+      decisionRelevance: 'REQUIRED',
+      counterfactualAudit: 'REQUIRED',
+      deterministicValidation: 'REQUIRED',
+      epistemicLabeling: 'REQUIRED',
+      reasoning: {}
+    }
+  });
+  assert.equal(decisionRobustnessPkg.reasoning_policy.counterfactual_analysis_when_material, true);
+  assert.equal(decisionRobustnessPkg.reasoning_policy.adversarial_review_when_material, true);
+  assert.equal(decisionRobustnessPkg.reasoning_policy.decision_reversal_conditions_when_actionable, true);
+  assert.ok(decisionRobustnessPkg.external_ai_prompt.includes('strongest reasonable opposing case'), 'Deep decision audit must require an adversarial review');
+  assert.ok(decisionRobustnessPkg.external_ai_prompt.includes('Change one pivotal assumption at a time'), 'Deep decision audit must require counterfactual analysis');
+  assert.ok(decisionRobustnessPkg.external_ai_prompt.includes('observable evidence, events, or milestones'), 'Decision support must define reversal conditions');
+  assert.ok(decisionRobustnessPkg.external_ai_prompt.includes('Never invent weights, thresholds, probabilities, or percentages'), 'Sensitivity analysis must not fabricate numeric precision');
+
+  const nonDecisionPkg = buildGovernedPromptPackage({
+    question: 'แมวเป็นสัตว์เลี้ยงลูกด้วยนมหรือไม่?',
+    depth: 'L0_DIRECT'
+  });
+  assert.ok(!nonDecisionPkg.external_ai_prompt.includes('DECISION ROBUSTNESS — ADVERSARIAL REVIEW'), 'Routine factual answers must not receive decision audit boilerplate');
+  assert.ok(!nonDecisionPkg.external_ai_prompt.includes('DECISION ROBUSTNESS — REVERSAL CONDITIONS'), 'Routine factual answers must not receive decision reversal instructions');
+}

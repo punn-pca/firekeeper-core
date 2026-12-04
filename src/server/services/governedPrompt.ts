@@ -42,6 +42,9 @@ export type GovernedPromptPackage = {
     falsification_over_confirmation: true;
     diagnosticity_awareness: true;
     sensitivity_analysis_when_material: true;
+    counterfactual_analysis_when_material: true;
+    adversarial_review_when_material: true;
+    decision_reversal_conditions_when_actionable: true;
   };
   output_policy: {
     output_language: 'th';
@@ -130,6 +133,16 @@ function buildExternalPrompt(pkg: Omit<GovernedPromptPackage, 'external_ai_promp
     decisionMode
       ? 'DECISION CONTROL: The user is asking for a choice, recommendation, or consequential course of action. Apply decision-specific evidence, uncertainty, trade-off, and Human Agency controls proportionally to the stakes.'
       : 'DECISION CONTROL: No explicit choice or action decision was requested. Do not manufacture a recommendation, Decision Record, approval requirement, decision owner, or decision-authority boilerplate.',
+    ...(decisionMode || pkg.depth === 'L3_DEEP_AUDIT' ? [
+      'DECISION ROBUSTNESS — ADVERSARIAL REVIEW: Before presenting a material recommendation, construct the strongest reasonable opposing case, identify the recommendation\'s weakest premise, and state what evidence could disconfirm it. Do not invent objections or evidence. If no material recommendation exists, omit this review.',
+      'DECISION ROBUSTNESS — SENSITIVITY: Identify which assumptions or evidence items could materially change the conclusion. Prioritize them by decision impact using qualitative ordering unless comparable measured data support numeric sensitivity. Never invent weights, thresholds, probabilities, or percentages.',
+    ] : []),
+    ...(activation?.counterfactualAudit === 'REQUIRED' || pkg.depth === 'L3_DEEP_AUDIT' ? [
+      'DECISION ROBUSTNESS — COUNTERFACTUAL: Change one pivotal assumption at a time and explain whether the conclusion or preferred option changes. Keep stipulated scenarios separate from observed facts; counterfactuals are not forecasts.',
+    ] : []),
+    ...(decisionMode ? [
+      'DECISION ROBUSTNESS — REVERSAL CONDITIONS: State the observable evidence, events, or milestones that should trigger reconsideration or reversal of the recommendation. Use numeric thresholds only when supplied or supported by governed evidence; otherwise describe qualitative triggers and leave threshold-setting to the human decision owner.',
+    ] : []),
     'VISIBLE RESPONSE POLICY: Default to a concise, direct answer in plain language. Use technical jargon only when it is needed for accuracy or the user asks for it.',
     'VISIBLE RESPONSE POLICY: Do not print a full governance template. Include only sections and analytical modules that materially help answer this specific query.',
     'VISIBLE RESPONSE POLICY: Risk analysis, counterfactual audit, decision gaps, competing hypotheses, and uncertainty sections are conditional; omit them when they are not relevant or not activated.',
@@ -179,6 +192,9 @@ export function buildGovernedPromptPackage(input: {
       falsification_over_confirmation: true as const,
       diagnosticity_awareness: true as const,
       sensitivity_analysis_when_material: true as const,
+      counterfactual_analysis_when_material: true as const,
+      adversarial_review_when_material: true as const,
+      decision_reversal_conditions_when_actionable: true as const,
     },
     output_policy: {
       output_language: 'th' as const,
