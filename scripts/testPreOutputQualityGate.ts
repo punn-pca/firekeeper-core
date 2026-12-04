@@ -164,6 +164,23 @@ expect(projectDeployment.report.decisionRecord?.actionsRequiringApproval.startsW
 expect(!projectDeployment.text.includes('NOT_REQUIRED'), 'Model-authored NOT_REQUIRED must not survive deterministic Decision Record replacement');
 expect(projectDeployment.text.includes('REQUIRED —'), 'Corrected Decision Record must state required approval');
 
+// Regression: a negative recommendation is still a recommendation, and structured fields must not retain orphan list markers.
+const negativeRecommendation = enforcePreOutputQuality(`## คำแนะนำแบบมีเงื่อนไข
+ยังไม่ควรเลือกแหล่งใดแหล่งหนึ่งเป็นคำตอบสุดท้าย เพราะหลักฐานยังขัดแย้งกัน
+
+### Decision Record
+- **Current recommendation:** model text
+- **Unresolved gaps:** 1.`, {
+  query: 'คุณจะตัดสินใจเลือกใช้ข้อมูลใดจากแหล่งราชการสามแห่งที่ขัดแย้งกัน',
+  evidence: [], conflictsCount: 1, missingInfoCount: 2,
+});
+expect(negativeRecommendation.report.decisionRequired === true, 'Explicit negative recommendation scenario must remain a decision request');
+expect(negativeRecommendation.report.decisionRecord?.currentRecommendation.includes('ยังไม่ควรเลือก'), 'Negative recommendation must be extracted instead of falling back to an empty recommendation');
+expect(!/^\s*1\.\s*$/m.test(negativeRecommendation.text), 'Decision Record must not retain an orphan list marker');
+expect(negativeRecommendation.report.decisionRecord?.evidenceSupporting.includes('ไม่พบหลักฐานสนับสนุน'), 'Missing evidence must be described without implying evidence does not exist');
+expect(negativeRecommendation.report.decisionRecord?.evidenceAgainst.includes('ขัดแย้ง'), 'Conflicting evidence must be reflected in the Decision Record');
+expect(negativeRecommendation.report.decisionRecord?.actionsRequiringApproval.startsWith('UNKNOWN'), 'Missing approval metadata must remain unknown, not be treated as no approval required');
+
 
 // Regression: user-provided premises and legacy risk labels must not be promoted into taxonomy tags.
 const taxonomyNormalization = enforcePreOutputQuality(`## 1. สิ่งที่รู้

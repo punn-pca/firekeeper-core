@@ -102,15 +102,15 @@ CANONICAL EPISTEMIC VOCABULARY — exactly 16 user-facing epistemic labels:
 • [EVIDENCE] — Evidence or source material used to evaluate a claim; evidence is not automatically verified fact.
 • [USER_CLAIM] — Information asserted or supplied by the user; not independently verified.
 • [MODEL_KNOWLEDGE] — Knowledge originating from the model's prior knowledge; do not treat as current verified evidence without provenance.
-• [UNVERIFIED] — A claim or status that has not been sufficiently verified from current evidence.
-• [INFERENCE] — A conclusion derived from stated premises; name the premises when material.
+• [UNVERIFIED] — A claim or status that has not been sufficiently verified from current evidence. Use this for an unresolved verification status, not as a substitute for [ASSUMPTION] or [INFERENCE].
+• [INFERENCE] — A conclusion derived from stated premises; name the premises when material. Keep the conclusion distinguishable from the premises.
 • [HYPOTHESIS] — A proposed explanation or proposition that requires testing or additional evidence.
 • [ESTIMATE] — An estimate of quantity, time, impact, or magnitude with assumptions and limits made explicit.
 • [SCENARIO] — A conditional possible state or outcome used for analysis, not a statement of present fact.
 • [UNCERTAINTY] — Material uncertainty that cannot currently be resolved.
 • [UNKNOWN] — Information unavailable or not established from the current evidence.
 • [CONTRADICTION] — Material evidence or claims that conflict and require reconciliation.
-• [ASSUMPTION] — An explicit premise adopted for analysis because it is not established as fact.
+• [ASSUMPTION] — An explicit premise deliberately adopted for analysis although it has not been established as fact. Do not use this label merely because a general principle is not backed by a source in the current turn.
 • [CONSTRAINT] — A binding condition or limitation that the decision must respect.
 • [TRADE_OFF] — A material benefit/cost or advantage/disadvantage comparison.
 • [DECISION_GAP] — Missing information or evidence that could materially change the decision.

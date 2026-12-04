@@ -89,7 +89,7 @@ function hasRecommendationIntent(sentence: string): boolean {
   // "ควรตรวจสอบ/ควรเก็บข้อมูล/ข้อมูลที่ควร..." are evidence-gathering language,
   // not recommendations to choose or execute an action.
   if (/(?:ข้อมูล|หลักฐาน|สิ่ง|ประเด็น)ที่ควร(?:ตรวจสอบ|เก็บ|หา|ยืนยัน)|ควร(?:ตรวจสอบ|เก็บข้อมูล|หาข้อมูล|ยืนยันข้อมูล|วิเคราะห์|พิจารณาข้อมูล)/i.test(value)) return false;
-  return /((?:^|[0-9.)]\s*)(?:เริ่มจาก|ให้เริ่ม|เลือก|ใช้แนวทาง)|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|แนะนำ(?:ว่า)?(?:ควร)?|ต้องดำเนิน|should (?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|recommend)/i.test(value);
+  return /((?:^|[0-9.)]\s*)(?:เริ่มจาก|ให้เริ่ม|เลือก|ใช้แนวทาง)|(?:ยัง)?ไม่ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|ไม่แนะนำ(?:ว่า)?|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|แนะนำ(?:ว่า)?(?:ควร)?|ต้องดำเนิน|should\s+not\s+(?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|should\s+(?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|recommend)/i.test(value);
 }
 
 function classify(sentence: string): ClaimKind {
@@ -104,7 +104,19 @@ function classify(sentence: string): ClaimKind {
 function firstRecommendation(text: string): string {
   const recommendationSection = text.match(/(?:^|\n)#{1,6}\s*(?:\d+\.\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|$)/i)?.[1] || '';
   const sectionCandidate = sentences(recommendationSection).find((sentence) => hasRecommendationIntent(sentence));
-  return sectionCandidate || sentences(text).find((sentence) => hasRecommendationIntent(sentence)) || 'ยังไม่มีข้อเสนอแนะที่ยืนยันได้';
+  const candidate = sectionCandidate || sentences(text).find((sentence) => hasRecommendationIntent(sentence));
+  return candidate ? normalizeDecisionRecordField(candidate, 'ยังไม่มีข้อเสนอแนะที่ระบุชัดเจน') : 'ยังไม่มีข้อเสนอแนะที่ระบุชัดเจน';
+}
+
+/** Keep generated prose from leaking malformed Markdown/list fragments into structured fields. */
+function normalizeDecisionRecordField(value: unknown, fallback: string): string {
+  const normalized = String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+(?:\d+[.)]|[-*+])\s*$/g, '')
+    .replace(/^\s*(?:[-*+]\s*|\d+[.)]\s*)/, '')
+    .trim();
+  return normalized || fallback;
 }
 
 function stripModelDecisionRecord(text: string): string {
@@ -267,7 +279,11 @@ export function enforcePreOutputQuality(
   });
   const recommendation = firstRecommendation(text);
   const recommendationClaim = ledger.find((claim) => claim.kind === 'RECOMMENDATION' && claim.text === recommendation);
-  const recommendationHasSupport = recommendationClaim?.verificationStatus === 'VERIFIED' || recommendationClaim?.verificationStatus === 'PARTIALLY_VERIFIED';
+  const recommendationHasSupport = Boolean(
+    recommendationClaim
+    && recommendationClaim.supportingEvidenceIds.length > 0
+    && (recommendationClaim.verificationStatus === 'VERIFIED' || recommendationClaim.verificationStatus === 'PARTIALLY_VERIFIED')
+  );
   const consistency = consistencyWarnings(text, recommendation, input.conflictsCount || 0, input.missingInfoCount || 0);
   if (hasRecommendationIntent(recommendation) && !recommendationHasSupport) {
     consistency.push('Recommendation lacks governed semantic evidence support.');
@@ -294,8 +310,12 @@ export function enforcePreOutputQuality(
   const approvalRequired = Boolean(decisionRequired && (input.approvalRequired || highImpactDomain));
   const decisionRecord = decisionRequired ? {
     currentRecommendation: recommendation,
-    evidenceSupporting: recommendationHasSupport ? `มีหลักฐานที่เชื่อมโยงกับคำแนะนำ: ${recommendationClaim?.supportingEvidenceIds.join(', ') || 'ต้องตรวจทานแหล่งที่มา'}` : 'ยังไม่มีหลักฐานจากชุด Evidence ที่เชื่อมโยงกับคำแนะนำโดยตรง; เหตุผลจากข้อมูลในโจทย์ต้องคงสถานะเป็นข้อมูลที่ผู้ใช้ให้มา/ข้ออนุมาน',
-    evidenceAgainst: (input.conflictsCount || 0) > 0 ? `พบประเด็นขัดแย้ง ${input.conflictsCount} รายการ ต้องตรวจสอบก่อนยืนยัน` : 'ไม่พบหลักฐานขัดแย้งที่เชื่อมโยงในชุด Evidence ที่รับเข้า; ไม่ถือเป็นหลักฐานยืนยันข้อเสนอ',
+    evidenceSupporting: recommendationHasSupport
+      ? `มีหลักฐานที่เชื่อมโยงกับคำแนะนำ: ${recommendationClaim!.supportingEvidenceIds.join(', ')}`
+      : 'ไม่พบหลักฐานสนับสนุนที่ผ่านเกณฑ์เชื่อมโยงและตรวจสอบสำหรับคำแนะนำนี้; ห้ามตีความว่าไม่มีหลักฐานอยู่จริง',
+    evidenceAgainst: (input.conflictsCount || 0) > 0 || (recommendationClaim?.conflictingEvidenceIds.length || 0) > 0
+      ? `พบประเด็นขัดแย้ง ${input.conflictsCount || recommendationClaim?.conflictingEvidenceIds.length || 0} รายการ${recommendationClaim?.conflictingEvidenceIds.length ? ` (Evidence IDs: ${recommendationClaim.conflictingEvidenceIds.join(', ')})` : ''}; ต้องตรวจสอบก่อนยืนยัน`
+      : 'ไม่พบหลักฐานขัดแย้งที่เชื่อมโยงในชุด Evidence ที่รับเข้า; การไม่พบความขัดแย้งไม่ใช่หลักฐานยืนยันข้อเสนอ',
     unresolvedGaps: extractDecisionGaps(text, input.missingInfoCount || 0),
     conditionsThatChangeIt: highImpactDomain
       ? 'เมื่อพบหลักฐานใหม่ ข้อหักล้าง หรือข้อจำกัดที่เกี่ยวข้องกับการตัดสินใจนี้'
@@ -303,13 +323,28 @@ export function enforcePreOutputQuality(
     actionsAllowedNow: highImpactNeedsReview
       ? 'รวบรวมและตรวจสอบหลักฐานเพิ่มเติม; เปรียบเทียบทางเลือกก่อนดำเนินการ'
       : 'ตรวจสอบข้อมูลที่ยังขาดและเปรียบเทียบทางเลือกตามบริบท',
-    actionsRequiringApproval: approvalRequired ? 'REQUIRED — การดำเนินการที่มีผลต่อบุคคล/ข้อมูล/การปฏิบัติงาน ต้องได้รับอนุมัติจากผู้มีอำนาจที่กำหนดก่อนดำเนินการ' : 'ยังไม่มีข้อกำหนดอนุมัติเพิ่มเติมจาก policy metadata; ห้ามตีความว่า AI อนุมัติการดำเนินการแล้ว',
+    actionsRequiringApproval: approvalRequired
+      ? 'REQUIRED — การดำเนินการที่มีผลต่อบุคคล/ข้อมูล/การปฏิบัติงาน ต้องได้รับอนุมัติจากผู้มีอำนาจที่กำหนดก่อนดำเนินการ'
+      : 'UNKNOWN — metadata ที่ได้รับไม่ได้ยืนยันว่าต้องอนุมัติหรือไม่; ตรวจสอบ policy และผู้มีอำนาจก่อนดำเนินการที่มีผลกระทบ; ห้ามตีความว่าได้รับอนุมัติแล้ว',
     decisionOwner: approvalRequired ? 'ผู้มีอำนาจตัดสินใจ/ผู้อนุมัติที่องค์กรกำหนด; ยังไม่มีข้อมูลระบุบทบาทหรือบุคคล' : 'ผู้ใช้หรือผู้รับผิดชอบการตัดสินใจ',
     reviewTrigger: 'มีหลักฐานใหม่, พบความขัดแย้ง, หรือบริบท/ความเสี่ยงเปลี่ยนแปลง',
   } : undefined;
 
-  if (decisionRecord && !/###\s*Decision Record/i.test(text)) {
-    text += `\n\n### Decision Record\n- **Current recommendation:** ${decisionRecord.currentRecommendation}\n- **Evidence supporting it:** ${decisionRecord.evidenceSupporting}\n- **Evidence against it:** ${decisionRecord.evidenceAgainst}\n- **Unresolved gaps:** ${decisionRecord.unresolvedGaps}\n- **Conditions that change it:** ${decisionRecord.conditionsThatChangeIt}\n- **Actions allowed now:** ${decisionRecord.actionsAllowedNow}\n- **Actions requiring approval:** ${decisionRecord.actionsRequiringApproval}\n- **Decision owner:** ${decisionRecord.decisionOwner}\n- **Review trigger:** ${decisionRecord.reviewTrigger}`;
+  if (decisionRecord) {
+    // Always render the canonical record from validated fields; never preserve a model-authored variant.
+    const fields = [
+      ['Current recommendation', decisionRecord.currentRecommendation],
+      ['Evidence supporting it', decisionRecord.evidenceSupporting],
+      ['Evidence against it', decisionRecord.evidenceAgainst],
+      ['Unresolved gaps', decisionRecord.unresolvedGaps],
+      ['Conditions that change it', decisionRecord.conditionsThatChangeIt],
+      ['Actions allowed now', decisionRecord.actionsAllowedNow],
+      ['Actions requiring approval', decisionRecord.actionsRequiringApproval],
+      ['Decision owner', decisionRecord.decisionOwner],
+      ['Review trigger', decisionRecord.reviewTrigger],
+    ] as const;
+    const record = fields.map(([label, value]) => `- **${label}:** ${normalizeDecisionRecordField(value, 'ยังไม่มีข้อมูลที่ยืนยันได้')}`).join('\n');
+    text = `${stripModelDecisionRecord(text)}\n\n### Decision Record\n${record}`.trim();
   }
 
   return {
