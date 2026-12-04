@@ -176,7 +176,7 @@ const negativeRecommendation = enforcePreOutputQuality(`## คำแนะนำ
 });
 expect(negativeRecommendation.report.decisionRequired === true, 'Explicit negative recommendation scenario must remain a decision request');
 expect(negativeRecommendation.report.decisionRecord?.currentRecommendation.includes('ยังไม่ควรเลือก'), 'Negative recommendation must be extracted instead of falling back to an empty recommendation');
-expect(!/Current recommendation:.*\\b1\\.$/.test(negativeRecommendation.text), 'Decision Record must not retain an orphan list marker');
+expect(!/Current recommendation:.*\b1\.$/.test(negativeRecommendation.text), 'Decision Record must not retain an orphan list marker');
 expect(negativeRecommendation.report.decisionRecord?.evidenceSupporting.includes('ไม่พบหลักฐานสนับสนุน'), 'Missing evidence must be described without implying evidence does not exist');
 expect(negativeRecommendation.report.decisionRecord?.evidenceAgainst.includes('ขัดแย้ง'), 'Conflicting evidence must be reflected in the Decision Record');
 expect(negativeRecommendation.report.decisionRecord?.actionsRequiringApproval.startsWith('UNKNOWN'), 'Missing approval metadata must remain unknown, not be treated as no approval required');
