@@ -42,6 +42,9 @@ export type GovernedPromptPackage = {
     falsification_over_confirmation: true;
     diagnosticity_awareness: true;
     sensitivity_analysis_when_material: true;
+    counterfactual_analysis_when_material: true;
+    adversarial_review_when_material: true;
+    decision_reversal_conditions_when_actionable: true;
   };
   output_policy: {
     output_language: 'th';
