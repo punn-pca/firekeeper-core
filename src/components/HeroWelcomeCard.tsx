@@ -17,7 +17,7 @@ export const HeroWelcomeCard: React.FC<HeroWelcomeCardProps> = React.memo(({ has
 
   if (isCollapsed) {
     return (
-      <div className={`relative overflow-hidden rounded-lg border px-3 sm:px-4 py-2.5 shadow-sm flex items-center justify-between text-left transition-all ${
+      <div className={`relative overflow-hidden rounded-2xl border px-3 sm:px-4 py-3 shadow-sm flex items-center justify-between text-left transition-all ${
         isLight ? 'bg-white border-slate-200' : 'bg-[#080808] border-white/[0.08]'
       }`}>
         <div className="flex items-center gap-2.5 min-w-0">
@@ -26,7 +26,7 @@ export const HeroWelcomeCard: React.FC<HeroWelcomeCardProps> = React.memo(({ has
           </div>
           <div className="min-w-0 flex flex-wrap items-center gap-x-2">
             <span className={`font-semibold text-xs sm:text-sm font-mono uppercase tracking-wider ${isLight ? 'text-slate-900' : 'text-white'}`}>FIRE KEEPER</span>
-            <span className="text-[11px] text-slate-500 hidden sm:inline">Decision Intelligence & AI Governance</span>
+            <span className="text-[11px] text-slate-500 hidden sm:inline">Model-Agnostic AI Governance & Decision Intelligence Workspace</span>
           </div>
         </div>
         <button type="button" onClick={() => setIsCollapsed(false)} className={`px-2.5 py-1.5 rounded-md border text-[10px] font-mono flex items-center gap-1 transition-colors cursor-pointer shrink-0 ml-2 ${isLight ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200' : 'bg-white/[0.03] hover:bg-white/[0.06] text-slate-300 border-white/10'}`} title="แสดงรายละเอียด">
@@ -37,7 +37,7 @@ export const HeroWelcomeCard: React.FC<HeroWelcomeCardProps> = React.memo(({ has
   }
 
   return (
-    <div className={`relative overflow-hidden rounded-lg border p-4 shadow-sm text-left transition-all ${
+    <div className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 shadow-sm text-left transition-all ${
       isLight ? 'bg-white border-slate-200' : 'bg-[#080808] border-white/[0.08]'
     }`}>
       <button type="button" onClick={() => setIsCollapsed(true)} className={`absolute top-3 right-3 px-2 py-1 rounded-md border text-[9px] font-mono flex items-center gap-1 transition-colors cursor-pointer z-20 ${isLight ? 'bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200' : 'bg-white/[0.03] hover:bg-white/[0.06] text-slate-400 border-white/10'}`} title="ย่อรายละเอียด">
@@ -52,9 +52,9 @@ export const HeroWelcomeCard: React.FC<HeroWelcomeCardProps> = React.memo(({ has
           <div className="min-w-0 pr-16">
             <h1 className={`text-base sm:text-lg font-semibold tracking-tight font-mono uppercase ${isLight ? 'text-slate-900' : 'text-white'}`}>FIRE KEEPER</h1>
             <div className={`text-xs mt-2 space-y-1 font-medium leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-              <p className="font-semibold text-amber-500">คิดให้ลึกซึ้ง • ตัดสินใจให้ปลอดภัย</p>
-              <p>ระบบวิเคราะห์เชิงประจักษ์เพื่อการตัดสินใจระดับยุทธศาสตร์</p>
-              <p className="text-[10px] font-mono tracking-widest text-amber-400 uppercase pt-0.5">MODEL-AGNOSTIC AI GOVERNANCE · V1.0</p>
+              <p className="font-semibold text-amber-500">AI assists. Humans decide.</p>
+              <p>พื้นที่จัดโครงสร้างบริบท หลักฐาน ความไม่แน่นอน และทางเลือก</p>
+              <p className="text-[10px] font-mono tracking-widest text-amber-400 uppercase pt-0.5">WORKING AI GOVERNANCE MVP · HUMAN DECISION AUTHORITY</p>
             </div>
           </div>
         </div>
