@@ -236,12 +236,12 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onPaste={handlePaste as any}
-        className={`flex flex-col rounded-xl border transition-all ${
+        className={`fk-composer flex flex-col rounded-2xl border transition-all ${
           isDragging
             ? 'border-amber-500 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.3)]'
             : isLight
-            ? 'border-slate-200 bg-white shadow-sm'
-            : 'border-white/10 bg-[#060A16]'
+            ? 'border-amber-300/70 bg-white shadow-sm'
+            : 'border-amber-500/25 bg-[#0B0D12]'
         }`}
       >
         {/* Mobile Toolbar (Top Row) */}
@@ -356,7 +356,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
               ? 'วางไฟล์เพื่อแนบ...'
               : 'พิมพ์คำถามหรือข้อสั่งการ (หรือแนบไฟล์เอกสารเพื่อวิเคราะห์)...'
           }
-          className={`w-full bg-transparent p-3 text-sm resize-none outline-none min-h-[80px] font-mono ${
+          className={`w-full bg-transparent p-3.5 sm:p-4 text-sm resize-none outline-none min-h-[104px] font-sans leading-relaxed ${
             isLight ? 'text-[var(--fk-text-primary)] placeholder:text-slate-400' : 'text-[var(--fk-text-primary)] placeholder:text-slate-500'
           }`}
           onKeyDown={(e) => {
