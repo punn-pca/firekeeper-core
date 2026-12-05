@@ -195,3 +195,35 @@ expect(taxonomyNormalization.text.includes('[USER_CLAIM] ข้อมูลบ�
 expect(taxonomyNormalization.text.includes('[USER_CLAIM] ตามข้อกำหนดของโจทย์'), 'User-provided requirements must not be labeled verified FACT');
 expect(!taxonomyNormalization.text.includes('[RISK]'), 'Legacy RISK tag must be normalized out of epistemic taxonomy');
 expect(taxonomyNormalization.text.includes('ความเสี่ยง:'), 'Risk content must remain visible as a natural-language category');
+
+
+// Canonical PCA taxonomy: [SCENARIO] normalizes and unknown tags cannot masquerade as epistemic states.
+const nonCanonicalTaxonomy = enforcePreOutputQuality(' [SCENARIO] หากตลาดเปลี่ยนเร็ว [RISK] อาจเพิ่มขึ้น [MADE_UP] claim', {
+  query: 'สรุปสถานการณ์', evidence: [],
+});
+expect(nonCanonicalTaxonomy.text.includes('[HYPOTHESIS]'), '[SCENARIO] must normalize to canonical [HYPOTHESIS]');
+expect(!nonCanonicalTaxonomy.text.includes('[SCENARIO]'), 'Non-canonical [SCENARIO] must not survive output');
+expect(nonCanonicalTaxonomy.text.includes('ความเสี่ยง:'), '[RISK] must remain a plain-language category');
+expect(!nonCanonicalTaxonomy.text.includes('[MADE_UP]'), 'Unknown bracket tags must not survive as taxonomy tags');
+expect(nonCanonicalTaxonomy.report.violations.some((item) => item.includes('Non-canonical')), 'Taxonomy normalization must be audit-visible');
+
+// Decision Record must prefer the actual recommendation and exclude adversarial objections.
+const investmentDecisionRecord = enforcePreOutputQuality(`## 1. ควรเชื่อแหล่งใด
+ไม่ควรเชื่อแหล่งใดเพียงแหล่งเดียว เพราะตัวเลขยังไม่มี methodology
+
+## 7. ทางเลือกที่สาม
+[HYPOTHESIS] Staged Option-Based Investment
+คำตอบที่รับผิดชอบที่สุดคือ ไม่ตัดสินใจเต็มจำนวนตอนนี้ แต่ตัดสินใจทำอะไรบางอย่าง โดยเริ่ม Phase 0
+
+## การตรวจสอบเชิงโต้แย้ง
+ข้อโต้แย้งที่แข็งที่สุดคือควรลงทุนเต็มจำนวนทันที`, {
+  query: 'ควรลงทุน AI 500 ล้านบาทอย่างไร', evidence: [], conflictsCount: 0, missingInfoCount: 2, approvalRequired: true,
+});
+expect(investmentDecisionRecord.report.decisionRecord?.currentRecommendation.includes('Phase 0'), 'Decision Record must capture the actual staged recommendation, not earlier source-credibility discussion');
+expect(!investmentDecisionRecord.report.decisionRecord?.currentRecommendation.includes('ลงทุนเต็มจำนวนทันที'), 'Adversarial objection must not become the current recommendation');
+
+const opposingActions = enforcePreOutputQuality('ไม่ควรลงทุนเต็มจำนวน แต่ควรลงทุนเต็มจำนวนทันที', {
+  query: 'ควรลงทุนอย่างไร', evidence: [], conflictsCount: 0, missingInfoCount: 0,
+});
+expect(opposingActions.report.recommendationConsistency.status === 'WARNING', 'Opposing action recommendations must trigger a consistency warning');
+expect(opposingActions.report.violations.some((item) => item.includes('opposing action recommendations')), 'Opposing recommendation warning must be audit-visible');
