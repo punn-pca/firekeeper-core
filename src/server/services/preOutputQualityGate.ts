@@ -50,6 +50,34 @@ const CAUSAL_LANGUAGE = /(because|therefore|causes?|leads? to|results? in|ส่
 const UNSUPPORTED_SUPERLATIVE = /(ดีที่สุด|สำคัญที่สุด|แน่นอน|always|never|best|most important)/i;
 const HAN_CHARACTERS = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/g;
 
+export const PCA_EPISTEMIC_TAGS = [
+  'FACT', 'EVIDENCE', 'USER_CLAIM', 'MODEL_KNOWLEDGE', 'UNVERIFIED',
+  'INFERENCE', 'HYPOTHESIS', 'ESTIMATE', 'UNCERTAINTY', 'UNKNOWN',
+  'CONTRADICTION', 'ASSUMPTION', 'CONSTRAINT', 'TRADE_OFF', 'DECISION_GAP',
+] as const;
+
+export function validatePcaTaxonomy(markdown: string): { valid: boolean; invalidTags: string[] } {
+  const allowed = new Set<string>(PCA_EPISTEMIC_TAGS);
+  const tags = Array.from(String(markdown || '').matchAll(/\\[([A-Z][A-Z0-9_]*)\\]/g), (match) => match[1]);
+  const invalidTags = Array.from(new Set(tags.filter((tag) => !allowed.has(tag) && tag !== 'RISK' && tag !== 'RISKS')));
+  return { valid: invalidTags.length === 0, invalidTags };
+}
+
+function normalizeEpistemicTags(markdown: string): { text: string; issues: string[] } {
+  const issues: string[] = [];
+  let text = String(markdown || '').replace(/\\[SCENARIO\\]/g, () => {
+    issues.push('Non-canonical [SCENARIO] tag normalized to [HYPOTHESIS].');
+    return '[HYPOTHESIS]';
+  });
+  text = text.replace(/\\[([A-Z][A-Z0-9_]*)\\]/g, (whole, tag: string) => {
+    if (PCA_EPISTEMIC_TAGS.includes(tag as typeof PCA_EPISTEMIC_TAGS[number])) return whole;
+    if (tag === 'RISK' || tag === 'RISKS') return 'ความเสี่ยง:';
+    issues.push(`Non-canonical [${tag}] tag converted to plain-text label.`);
+    return `${tag}:`;
+  });
+  return { text, issues };
+}
+
 /** Deterministic QA for public Thai articles. Code, URLs and taxonomy tags are ignored. */
 export function validateThaiArticlePurity(markdown: string): { valid: boolean; offendingTokens: string[]; reason?: string } {
   let prose = String(markdown || '')
@@ -102,9 +130,17 @@ function classify(sentence: string): ClaimKind {
 }
 
 function firstRecommendation(text: string): string {
-  const recommendationSection = text.match(/(?:^|\n)#{1,6}\s*(?:\d+\.\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ)[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|$)/i)?.[1] || '';
-  const sectionCandidate = sentences(recommendationSection).find((sentence) => hasRecommendationIntent(sentence));
-  const candidate = sectionCandidate || sentences(text).find((sentence) => hasRecommendationIntent(sentence));
+  // Prefer an explicit recommendation/conclusion section. Exclude adversarial
+  // objections so the strongest counterargument cannot become the recorded decision.
+  const decisionBody = String(text || '').split(/\\n#{1,6}\\s*(?:Adversarial Review|การตรวจสอบเชิงโต้แย้ง)/i)[0];
+  const sectionPattern = /(?:^|\\n)#{1,6}\\s*(?:\\d+\\.\\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ|ข้อสรุป|สรุปสั้น|ทางเลือกที่สาม)[^\\n]*\\n([\\s\\S]*?)(?=\\n#{1,6}\\s|$)/gi;
+  const sectionCandidates: string[] = [];
+  for (const match of decisionBody.matchAll(sectionPattern)) {
+    const candidate = sentences(match[1]).find((sentence) => hasRecommendationIntent(sentence));
+    if (candidate) sectionCandidates.push(candidate);
+  }
+  const candidate = sectionCandidates.at(-1)
+    || sentences(decisionBody).filter((sentence) => hasRecommendationIntent(sentence)).at(-1);
   return candidate ? normalizeDecisionRecordField(candidate, 'ยังไม่มีข้อเสนอแนะที่ระบุชัดเจน') : 'ยังไม่มีข้อเสนอแนะที่ระบุชัดเจน';
 }
 
@@ -151,6 +187,17 @@ function consistencyWarnings(text: string, recommendation: string, conflictsCoun
   }
   if (missingInfoCount > 0 && /(ทันที|แน่นอน|always|must|ดีที่สุด|best)/i.test(recommendation)) {
     warnings.push('Recommendation is overly certain despite unresolved information gaps.');
+  }
+  const actionPairs = [
+    { negative: /(?:ไม่ควร|ห้าม|ไม่อนุญาตให้)\\s*(?:เลือก|ลงทุน|อนุมัติ|ดำเนินการ|เริ่ม|ทดลอง|ขยาย)/i, positive: /(?:ควร|ให้)\\s*(?:เลือก|ลงทุน|อนุมัติ|ดำเนินการ|เริ่ม|ทดลอง|ขยาย)/i },
+    { negative: /\\b(?:do not|don't|must not|should not)\\s+(?:choose|invest|approve|proceed|launch|deploy)\\b/i, positive: /\\b(?:should|must|recommend(?:ed)? to)\\s+(?:choose|invest|approve|proceed|launch|deploy)\\b/i },
+  ];
+  const bodyWithoutQuotedCounterarguments = String(text || '').split(/\\n#{1,6}\\s*(?:Adversarial Review|การตรวจสอบเชิงโต้แย้ง)/i)[0];
+  for (const pair of actionPairs) {
+    if (pair.negative.test(bodyWithoutQuotedCounterarguments) && pair.positive.test(bodyWithoutQuotedCounterarguments)) {
+      warnings.push('Response contains opposing action recommendations; reconcile scope, conditions, and timing.');
+      break;
+    }
   }
   if (/(ห้ามดำเนินการ|do not proceed)/i.test(text) && /(ให้ดำเนินการ|proceed immediately)/i.test(text)) {
     warnings.push('Response contains mutually inconsistent execution guidance.');
@@ -205,8 +252,9 @@ export function enforcePreOutputQuality(
   const highImpactDomain = !nonOperationalIntent && HIGH_IMPACT_DOMAIN.test(input.query) && !engineeringInspectionOnly;
   const violations: string[] = [];
   let text = String(rawText || '').replace(CORRUPTION, '').trim();
-  // Legacy [RISK] is a category label, never an epistemic tag.
-  text = text.replace(/\[(?:RISK|RISKS)\]/gi, 'ความเสี่ยง:');
+  const taxonomyNormalization = normalizeEpistemicTags(text);
+  text = taxonomyNormalization.text;
+  violations.push(...taxonomyNormalization.issues);
   // Claims explicitly attributed to the user's prompt are USER_CLAIM, not verified FACT.
   text = text.replace(/(สิ่งที่รู้\s*\(จากโจทย์ที่ผู้ใช้ให้มา\)[\s\S]*?)(?=\n#{1,6}\s|\n\s*---|$)/i, (section) =>
     section.replace(/\[FACT\]/g, '[USER_CLAIM]')
@@ -345,6 +393,11 @@ export function enforcePreOutputQuality(
     ] as const;
     const record = fields.map(([label, value]) => `- **${label}:** ${normalizeDecisionRecordField(value, 'ยังไม่มีข้อมูลที่ยืนยันได้')}`).join('\n');
     text = `${stripModelDecisionRecord(text)}\n\n### Decision Record\n${record}`.trim();
+  }
+
+  const taxonomyValidation = validatePcaTaxonomy(text);
+  if (!taxonomyValidation.valid) {
+    violations.push(`Non-canonical epistemic tags remain: ${taxonomyValidation.invalidTags.join(', ')}`);
   }
 
   return {
