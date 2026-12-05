@@ -117,7 +117,7 @@ function hasRecommendationIntent(sentence: string): boolean {
   // "ควรตรวจสอบ/ควรเก็บข้อมูล/ข้อมูลที่ควร..." are evidence-gathering language,
   // not recommendations to choose or execute an action.
   if (/(?:ข้อมูล|หลักฐาน|สิ่ง|ประเด็น)ที่ควร(?:ตรวจสอบ|เก็บ|หา|ยืนยัน)|ควร(?:ตรวจสอบ|เก็บข้อมูล|หาข้อมูล|ยืนยันข้อมูล|วิเคราะห์|พิจารณาข้อมูล)/i.test(value)) return false;
-  return /((?:^|[0-9.)]\s*)(?:เริ่มจาก|ให้เริ่ม|เลือก|ใช้แนวทาง)|(?:ยัง)?ไม่ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|ไม่แนะนำ(?:ว่า)?|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|แนะนำ(?:ว่า)?(?:ควร)?|ต้องดำเนิน|should\s+not\s+(?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|should\s+(?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|recommend)/i.test(value);
+  return /((?:^|[0-9.)]\s*)(?:เริ่มจาก|ให้เริ่ม|เลือก|ใช้แนวทาง)|(?:ยัง)?ไม่ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|ไม่ตัดสินใจ|ไม่แนะนำ(?:ว่า)?|ควร(?:เลือก|ซื้อ|ขาย|ลงทุน|ดำเนินการ|ทำ|ทดลอง|เริ่ม|หยุด|เปลี่ยน)|แนะนำ(?:ว่า)?(?:ควร)?|ต้องดำเนิน|should\s+not\s+(?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|should\s+(?:choose|buy|sell|invest|proceed|do|try|pilot|start|stop|change)|recommend)/i.test(value);
 }
 
 function classify(sentence: string): ClaimKind {
