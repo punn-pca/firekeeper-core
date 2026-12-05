@@ -58,18 +58,18 @@ export const PCA_EPISTEMIC_TAGS = [
 
 export function validatePcaTaxonomy(markdown: string): { valid: boolean; invalidTags: string[] } {
   const allowed = new Set<string>(PCA_EPISTEMIC_TAGS);
-  const tags = Array.from(String(markdown || '').matchAll(/\\[([A-Z][A-Z0-9_]*)\\]/g), (match) => match[1]);
+  const tags = Array.from(String(markdown || '').matchAll(/\[([A-Z][A-Z0-9_]*)\]/g), (match) => match[1]);
   const invalidTags = Array.from(new Set(tags.filter((tag) => !allowed.has(tag) && tag !== 'RISK' && tag !== 'RISKS')));
   return { valid: invalidTags.length === 0, invalidTags };
 }
 
 function normalizeEpistemicTags(markdown: string): { text: string; issues: string[] } {
   const issues: string[] = [];
-  let text = String(markdown || '').replace(/\\[SCENARIO\\]/g, () => {
+  let text = String(markdown || '').replace(/\[SCENARIO\]/g, () => {
     issues.push('Non-canonical [SCENARIO] tag normalized to [HYPOTHESIS].');
     return '[HYPOTHESIS]';
   });
-  text = text.replace(/\\[([A-Z][A-Z0-9_]*)\\]/g, (whole, tag: string) => {
+  text = text.replace(/\[([A-Z][A-Z0-9_]*)\]/g, (whole, tag: string) => {
     if (PCA_EPISTEMIC_TAGS.includes(tag as typeof PCA_EPISTEMIC_TAGS[number])) return whole;
     if (tag === 'RISK' || tag === 'RISKS') return 'ความเสี่ยง:';
     issues.push(`Non-canonical [${tag}] tag converted to plain-text label.`);
@@ -132,8 +132,8 @@ function classify(sentence: string): ClaimKind {
 function firstRecommendation(text: string): string {
   // Prefer an explicit recommendation/conclusion section. Exclude adversarial
   // objections so the strongest counterargument cannot become the recorded decision.
-  const decisionBody = String(text || '').split(/\\n#{1,6}\\s*(?:Adversarial Review|การตรวจสอบเชิงโต้แย้ง)/i)[0];
-  const sectionPattern = /(?:^|\\n)#{1,6}\\s*(?:\\d+\\.\\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ|ข้อสรุป|สรุปสั้น|ทางเลือกที่สาม)[^\\n]*\\n([\\s\\S]*?)(?=\\n#{1,6}\\s|$)/gi;
+  const decisionBody = String(text || '').split(/\n#{1,6}\s*(?:Adversarial Review|การตรวจสอบเชิงโต้แย้ง)/i)[0];
+  const sectionPattern = /(?:^|\n)#{1,6}\s*(?:\d+\.\s*)?(?:recommendation|ข้อเสนอ(?:แนะ)?|คำแนะนำ|ข้อสรุป|สรุปสั้น|ทางเลือกที่สาม)[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|$)/gi;
   const sectionCandidates: string[] = [];
   for (const match of decisionBody.matchAll(sectionPattern)) {
     const candidate = sentences(match[1]).find((sentence) => hasRecommendationIntent(sentence));
