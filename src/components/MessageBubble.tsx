@@ -325,7 +325,7 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
       <div className={'flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 ' + (isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-700 bg-slate-950/60')}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-bold tracking-wide text-amber-500">
-            {pcaState.execution_trace?.decision_id || ('DEC-' + String(pcaState.question || pcaState.user_input || 'ANALYSIS').replace(/\s+/g, '').slice(0, 8).toUpperCase())}
+            {pcaState.execution_trace?.execution_id || ('DEC-' + String(pcaState.question || pcaState.user_input || 'ANALYSIS').replace(/\s+/g, '').slice(0, 8).toUpperCase())}
           </span>
           <span className={'rounded-md border px-2 py-1 font-mono text-[10px] font-bold ' + (status === 'FULLY_VALID' || status === 'EVIDENCE_AVAILABLE' ? severityTone('LOW') : severityTone('HIGH'))}>{status}</span>
           <span className={'rounded-md border px-2 py-1 font-mono text-[10px] ' + panel + ' ' + muted}>{pcaState.reasoning_profile || 'PCA ANALYSIS'}</span>
