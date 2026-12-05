@@ -189,10 +189,10 @@ function consistencyWarnings(text: string, recommendation: string, conflictsCoun
     warnings.push('Recommendation is overly certain despite unresolved information gaps.');
   }
   const actionPairs = [
-    { negative: /(?:ไม่ควร|ห้าม|ไม่อนุญาตให้)\\s*(?:เลือก|ลงทุน|อนุมัติ|ดำเนินการ|เริ่ม|ทดลอง|ขยาย)/i, positive: /(?:ควร|ให้)\\s*(?:เลือก|ลงทุน|อนุมัติ|ดำเนินการ|เริ่ม|ทดลอง|ขยาย)/i },
-    { negative: /\\b(?:do not|don't|must not|should not)\\s+(?:choose|invest|approve|proceed|launch|deploy)\\b/i, positive: /\\b(?:should|must|recommend(?:ed)? to)\\s+(?:choose|invest|approve|proceed|launch|deploy)\\b/i },
+    { negative: /(?:ไม่ควร|ห้าม|ไม่อนุญาตให้)\s*(?:เลือก|ลงทุน|อนุมัติ|ดำเนินการ|เริ่ม|ทดลอง|ขยาย)/i, positive: /(?:ควร|ให้)\s*(?:เลือก|ลงทุน|อนุมัติ|ดำเนินการ|เริ่ม|ทดลอง|ขยาย)/i },
+    { negative: /\b(?:do not|don't|must not|should not)\s+(?:choose|invest|approve|proceed|launch|deploy)\b/i, positive: /\b(?:should|must|recommend(?:ed)? to)\s+(?:choose|invest|approve|proceed|launch|deploy)\b/i },
   ];
-  const bodyWithoutQuotedCounterarguments = String(text || '').split(/\\n#{1,6}\\s*(?:Adversarial Review|การตรวจสอบเชิงโต้แย้ง)/i)[0];
+  const bodyWithoutQuotedCounterarguments = String(text || '').split(/\n#{1,6}\s*(?:Adversarial Review|การตรวจสอบเชิงโต้แย้ง)/i)[0];
   for (const pair of actionPairs) {
     if (pair.negative.test(bodyWithoutQuotedCounterarguments) && pair.positive.test(bodyWithoutQuotedCounterarguments)) {
       warnings.push('Response contains opposing action recommendations; reconcile scope, conditions, and timing.');
