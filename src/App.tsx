@@ -1143,18 +1143,18 @@ function MainWorkspace() {
               isLight ? 'bg-white border-slate-200' : 'bg-black/40 border-white/10 backdrop-blur-sm'
             }`}>
                 {/* Executive Current Mission Context Directive & PUNN Predictive Cognitive Architecture (PCA) Banner */}
-                <div className={`shrink-0 border-b ${isLight ? 'bg-amber-50/80 border-amber-200/80' : 'bg-gradient-to-r from-[#080E1A] via-[#0F172A] to-[#080E1A] border-amber-500/30'} px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-md`}>
+                <div className={`shrink-0 border-b ${isLight ? 'bg-[#FFF9F1] border-amber-200/80' : 'bg-gradient-to-r from-[#0B0D12] via-[#15110D] to-[#0B0D12] border-amber-500/25'} px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-md`}>
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center w-7 h-7">
                       <span className="relative w-2.5 h-2.5 rounded-full bg-amber-500" />
                     </div>
                     <div>
                       <h2 className={`text-xs sm:text-sm font-mono font-extrabold tracking-wider uppercase flex items-center gap-2 ${isLight ? 'text-amber-950' : 'text-amber-300'}`}>
-                        <span>PUNN Predictive Cognitive Architecture (PCA)</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-400 border border-amber-500/40 uppercase">v3.0 Engine</span>
+                        <span>FIRE KEEPER WORKSPACE</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-400 border border-amber-500/40 uppercase">PUNN PCA</span>
                       </h2>
                       <p className={`text-[11px] font-medium ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                        Analysis & Conversation Executive Workspace
+                        Model-Agnostic AI Governance & Decision Intelligence Workspace
                       </p>
                     </div>
                   </div>

@@ -2297,3 +2297,19 @@ button, input, select, textarea { max-width: 100%; }
     background-image: none !important;
   }
 }
+
+
+/* Workspace composer treatment ported from the standalone FIRE KEEPER app. */
+.fk-composer {
+  background: var(--fk-card-bg);
+  border-color: color-mix(in srgb, var(--fk-brand-orange, #FF6A00) 32%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fk-brand-orange, #FF6A00) 9%, transparent), 0 14px 36px -22px rgba(0, 0, 0, 0.62);
+}
+.fk-composer:focus-within {
+  border-color: var(--fk-brand-orange, #FF6A00);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fk-brand-orange, #FF6A00) 22%, transparent), 0 16px 38px -20px color-mix(in srgb, var(--fk-brand-orange, #FF6A00) 30%, transparent);
+}
+[data-theme="light"] .fk-composer {
+  background: #fffdf9;
+  box-shadow: 0 0 0 1px rgba(255, 106, 0, 0.08), 0 10px 28px -20px rgba(120, 70, 20, 0.24);
+}
