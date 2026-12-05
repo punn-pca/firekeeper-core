@@ -277,6 +277,148 @@ const createMarkdownComponents = (isLight: boolean) => ({
   hr: ({ node, ...props }: any) => <hr className={`my-4 sm:my-5 ${isLight ? 'border-slate-200' : 'border-slate-800'}`} {...props} />,
 });
 
+
+type ExecutiveAnalysisPanelProps = {
+  pcaState: NonNullable<ConversationTurn['pcaState']>;
+  isLight: boolean;
+};
+
+/** Structured executive view backed only by persisted PCA decision data. */
+const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaState, isLight }) => {
+  const decision = pcaState.decisionObject || pcaState.decision_governance;
+  if (!decision) return null;
+
+  const surface = isLight ? 'border-slate-200 bg-white' : 'border-slate-700/80 bg-slate-900';
+  const muted = isLight ? 'text-slate-500' : 'text-slate-400';
+  const primary = isLight ? 'text-slate-900' : 'text-slate-100';
+  const panel = isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-700/70 bg-slate-800/50';
+  const status = pcaState.evidence_validity_status || (decision.evidence.length > 0 ? 'EVIDENCE_AVAILABLE' : 'INSUFFICIENT_EVIDENCE');
+  const confidenceLabel = decision.confidence?.label || 'UNKNOWN';
+  const recommendation = decision.recommendation
+    ? decision.options.find((option) => option.id === decision.recommendation?.optionId)
+    : undefined;
+  const approvalStatus = decision.human_decision?.status || pcaState.human_decision?.status ||
+    (decision.escalation_required ? 'HUMAN_REVIEW_REQUIRED' : 'ADVISORY_ONLY');
+  const factClaims = Array.isArray(pcaState.fact_claims) ? pcaState.fact_claims : [];
+  const decisionGaps = [
+    ...(Array.isArray(pcaState.missing_info) ? pcaState.missing_info : []),
+    ...(Array.isArray(pcaState.uncertainty) ? pcaState.uncertainty : []),
+  ].filter(Boolean);
+
+  const tagTone = (tag: string) => {
+    const value = String(tag || '').toUpperCase();
+    if (['FACT', 'EVIDENCE'].includes(value)) return isLight ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+    if (['USER_CLAIM', 'MODEL_KNOWLEDGE', 'UNVERIFIED'].includes(value)) return isLight ? 'border-sky-300 bg-sky-50 text-sky-800' : 'border-sky-500/40 bg-sky-500/10 text-sky-300';
+    if (['INFERENCE', 'HYPOTHESIS', 'SCENARIO'].includes(value)) return isLight ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-violet-500/40 bg-violet-500/10 text-violet-300';
+    if (value === 'CONTRADICTION') return isLight ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-rose-500/40 bg-rose-500/10 text-rose-300';
+    return isLight ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-amber-500/40 bg-amber-500/10 text-amber-300';
+  };
+  const severityTone = (severity: string) => {
+    const value = String(severity || '').toUpperCase();
+    if (value === 'HIGH' || value === 'CRITICAL') return isLight ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-rose-500/40 bg-rose-500/10 text-rose-300';
+    if (value === 'MEDIUM') return isLight ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-amber-500/40 bg-amber-500/10 text-amber-300';
+    return isLight ? 'border-slate-300 bg-slate-100 text-slate-700' : 'border-slate-600 bg-slate-700/60 text-slate-300';
+  };
+
+  return (
+    <section aria-label="Executive analysis" className={'mb-4 overflow-hidden rounded-2xl border shadow-lg ' + surface}>
+      <div className={'flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 ' + (isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-700 bg-slate-950/60')}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs font-bold tracking-wide text-amber-500">
+            {pcaState.execution_trace?.execution_id || ('DEC-' + String(pcaState.question || pcaState.user_input || 'ANALYSIS').replace(/\s+/g, '').slice(0, 8).toUpperCase())}
+          </span>
+          <span className={'rounded-md border px-2 py-1 font-mono text-[10px] font-bold ' + (status === 'FULLY_VALID' || status === 'EVIDENCE_AVAILABLE' ? severityTone('LOW') : severityTone('HIGH'))}>{status}</span>
+          <span className={'rounded-md border px-2 py-1 font-mono text-[10px] ' + panel + ' ' + muted}>{pcaState.reasoning_profile || 'PCA ANALYSIS'}</span>
+        </div>
+        <div className={'text-[10px] font-mono ' + muted}>CONFIDENCE: <strong className={primary}>{confidenceLabel}</strong></div>
+      </div>
+
+      <div className="space-y-4 p-4">
+        {decision.question && <p className={'text-sm font-semibold leading-relaxed ' + primary}>{decision.question}</p>}
+
+        {factClaims.length > 0 && (
+          <div className="space-y-2">
+            <h4 className={'text-[10px] font-bold uppercase tracking-widest ' + muted}>Epistemic Classification</h4>
+            <div className="space-y-2">
+              {factClaims.slice(0, 12).map((claim, index) => (
+                <div key={String(claim.classification) + '-' + index} className="flex items-start gap-2">
+                  <span className={'shrink-0 rounded border px-1.5 py-1 font-mono text-[9px] font-bold ' + tagTone(claim.classification)}>[{claim.classification}]</span>
+                  <p className={'min-w-0 text-xs leading-relaxed ' + primary}>{claim.claim}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(decision.hypotheses?.length > 0 || decision.risks?.length > 0) && (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {decision.hypotheses && decision.hypotheses.length > 0 && (
+              <div className={'rounded-xl border p-3 ' + panel}>
+                <h4 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-violet-400">Competing Hypotheses</h4>
+                <div className="space-y-3">
+                  {decision.hypotheses.map((hypothesis, index) => (
+                    <div key={hypothesis.id || 'hypothesis-' + index}>
+                      <div className="flex items-start gap-2">
+                        <strong className="shrink-0 font-mono text-xs text-amber-500">{hypothesis.id || 'H' + (index + 1)}</strong>
+                        <p className={'text-xs leading-relaxed ' + primary}>{hypothesis.claim}</p>
+                      </div>
+                      {hypothesis.qualitativeBasis && <p className={'mt-1 pl-7 text-[10px] leading-relaxed ' + muted}>{hypothesis.qualitativeBasis}</p>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {decision.risks?.length > 0 && (
+              <div className={'rounded-xl border p-3 ' + panel}>
+                <h4 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-rose-400">Analytical Risk</h4>
+                <div className="space-y-3">
+                  {decision.risks.map((risk, index) => (
+                    <div key={risk.id || 'risk-' + index} className="flex items-start gap-2">
+                      <span className={'shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ' + severityTone(risk.severity)}>{risk.severity}</span>
+                      <p className={'text-xs leading-relaxed ' + primary}>{risk.text}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {decisionGaps.length > 0 && (
+          <div className={'rounded-xl border p-3 ' + panel}>
+            <h4 className={'mb-2 text-[10px] font-bold uppercase tracking-widest ' + muted}>Uncertainty &amp; Decision Gaps</h4>
+            <ul className={'list-disc space-y-1 pl-4 text-xs leading-relaxed ' + primary}>
+              {decisionGaps.slice(0, 8).map((gap, index) => <li key={'gap-' + index}>{gap}</li>)}
+            </ul>
+          </div>
+        )}
+
+        {(recommendation || decision.recommendation) && (
+          <div className={'rounded-xl border p-3 ' + (isLight ? 'border-amber-300 bg-amber-50/70' : 'border-amber-500/40 bg-amber-500/5')}>
+            <h4 className="mb-2 text-[10px] font-bold uppercase tracking-widest text-amber-500">Recommendation</h4>
+            {recommendation && <p className={'text-sm font-semibold ' + primary}>{recommendation.text}</p>}
+            <p className={'mt-1 text-xs leading-relaxed ' + primary}>{decision.recommendation?.rationale}</p>
+          </div>
+        )}
+
+        <div className={'rounded-xl border p-3 ' + (isLight ? 'border-amber-400/70 bg-slate-50' : 'border-amber-500/40 bg-slate-950/50')}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-[10px] font-bold uppercase tracking-widest text-amber-500">Human Authority · AI Assists, Humans Decide</h4>
+            <span className={'rounded-md border px-2 py-1 font-mono text-[9px] font-bold ' + (approvalStatus === 'ACCEPTED' ? severityTone('LOW') : severityTone('MEDIUM'))}>{approvalStatus}</span>
+          </div>
+          <p className={'mt-2 text-xs leading-relaxed ' + muted}>
+            {decision.human_decision?.notes || pcaState.human_agency_audit?.summary || 'ข้อเสนอแนะจาก AI ไม่ใช่การอนุมัติ การตัดสินใจยังคงเป็นอำนาจของมนุษย์'}
+          </p>
+          <p className={'mt-2 text-[10px] ' + muted}>
+            {decision.escalation_required ? 'ต้องได้รับการทบทวนจากผู้มีอำนาจก่อนดำเนินการ' : 'ระบบแสดงผลเชิงคำแนะนำเท่านั้น ไม่มีการอนุมัติอัตโนมัติ'}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+};
+
 export const StreamingMessageBubble: React.FC<StreamingMessageBubbleProps> = (props) => {
   const {
     streamingStage,
@@ -785,6 +927,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
               })}
             </div>
           </div>
+        )}
+
+        {!isUser && turn.pcaState && (
+          <ExecutiveAnalysisPanel pcaState={turn.pcaState} isLight={isLight} />
         )}
 
         {/* Full Answer (Displayed Directly) */}
