@@ -18,6 +18,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useModel } from '../context/ModelContext';
 import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
 import { getTaxonomyMeta, normalizeTaxonomyType } from '../utils/taxonomyTokens';
+import { classifyEvidenceValidity, mapHypothesesForDecision } from '../utils/executiveAnalysis';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 interface MessageBubbleProps {
@@ -292,7 +293,9 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
   const primary = isLight ? 'text-slate-900' : 'text-slate-100';
   const panel = isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-700/70 bg-slate-800/50';
-  const status = pcaState.evidence_validity_status || (decision.evidence.length > 0 ? 'EVIDENCE_AVAILABLE' : 'INSUFFICIENT_EVIDENCE');
+  const evidenceItems = Array.isArray(pcaState.evidence_explorer) ? pcaState.evidence_explorer : [];
+  const status = pcaState.evidence_validity_status || classifyEvidenceValidity(evidenceItems);
+  const hypotheses = decision.hypotheses?.length ? decision.hypotheses : mapHypothesesForDecision(pcaState.hypotheses_v2 || []);
   const confidenceLabel = decision.confidence?.label || 'UNKNOWN';
   const recommendation = decision.recommendation
     ? decision.options.find((option) => option.id === decision.recommendation?.optionId)
@@ -305,9 +308,10 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
     ...(Array.isArray(pcaState.uncertainty) ? pcaState.uncertainty : []),
   ].filter(Boolean);
 
-  const tagTone = (tag: string) => {
+  const tagTone = (tag: string, verified = false) => {
     const value = String(tag || '').toUpperCase();
-    if (['FACT', 'EVIDENCE'].includes(value)) return isLight ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+    if (['FACT', 'EVIDENCE'].includes(value) && verified) return isLight ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+    if (['FACT', 'EVIDENCE'].includes(value)) return isLight ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-amber-500/40 bg-amber-500/10 text-amber-300';
     if (['USER_CLAIM', 'MODEL_KNOWLEDGE', 'UNVERIFIED'].includes(value)) return isLight ? 'border-sky-300 bg-sky-50 text-sky-800' : 'border-sky-500/40 bg-sky-500/10 text-sky-300';
     if (['INFERENCE', 'HYPOTHESIS', 'SCENARIO'].includes(value)) return isLight ? 'border-violet-300 bg-violet-50 text-violet-800' : 'border-violet-500/40 bg-violet-500/10 text-violet-300';
     if (value === 'CONTRADICTION') return isLight ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-rose-500/40 bg-rose-500/10 text-rose-300';
@@ -327,7 +331,7 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
           <span className="font-mono text-xs font-bold tracking-wide text-amber-500">
             {pcaState.execution_trace?.execution_id || ('DEC-' + String(pcaState.question || pcaState.user_input || 'ANALYSIS').replace(/\s+/g, '').slice(0, 8).toUpperCase())}
           </span>
-          <span className={'rounded-md border px-2 py-1 font-mono text-[10px] font-bold ' + (status === 'FULLY_VALID' || status === 'EVIDENCE_AVAILABLE' ? severityTone('LOW') : severityTone('HIGH'))}>{status}</span>
+          <span className={'rounded-md border px-2 py-1 font-mono text-[10px] font-bold ' + (status === 'FULLY_VALID' ? severityTone('LOW') : status === 'PARTIALLY_VALID' ? severityTone('MEDIUM') : severityTone('HIGH'))}>{status}</span>
           <span className={'rounded-md border px-2 py-1 font-mono text-[10px] ' + panel + ' ' + muted}>{pcaState.reasoning_profile || 'PCA ANALYSIS'}</span>
         </div>
         <div className={'text-[10px] font-mono ' + muted}>CONFIDENCE: <strong className={primary}>{confidenceLabel}</strong></div>
@@ -342,7 +346,7 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
             <div className="space-y-2">
               {factClaims.slice(0, 12).map((claim, index) => (
                 <div key={String(claim.classification) + '-' + index} className="flex items-start gap-2">
-                  <span className={'shrink-0 rounded border px-1.5 py-1 font-mono text-[9px] font-bold ' + tagTone(claim.classification)}>[{claim.classification}]</span>
+                  <span className={'shrink-0 rounded border px-1.5 py-1 font-mono text-[9px] font-bold ' + tagTone(claim.classification, claim.verified)}>[{claim.classification}{claim.classification === 'FACT' && !claim.verified ? ' · UNVERIFIED' : ''}]</span>
                   <p className={'min-w-0 text-xs leading-relaxed ' + primary}>{claim.claim}</p>
                 </div>
               ))}
@@ -350,13 +354,13 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
           </div>
         )}
 
-        {(decision.hypotheses?.length > 0 || decision.risks?.length > 0) && (
+        {(hypotheses.length > 0 || decision.risks?.length > 0) && (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {decision.hypotheses && decision.hypotheses.length > 0 && (
+            {hypotheses.length > 0 && (
               <div className={'rounded-xl border p-3 ' + panel}>
                 <h4 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-violet-400">Competing Hypotheses</h4>
                 <div className="space-y-3">
-                  {decision.hypotheses.map((hypothesis, index) => (
+                  {hypotheses.map((hypothesis, index) => (
                     <div key={hypothesis.id || 'hypothesis-' + index}>
                       <div className="flex items-start gap-2">
                         <strong className="shrink-0 font-mono text-xs text-amber-500">{hypothesis.id || 'H' + (index + 1)}</strong>
@@ -385,6 +389,29 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
           </div>
         )}
 
+
+        {evidenceItems.length > 0 && (
+          <div className="space-y-2">
+            <h4 className={'text-[10px] font-bold uppercase tracking-widest ' + muted}>Evidence &amp; Provenance</h4>
+            <div className="space-y-2">
+              {evidenceItems.slice(0, 8).map((item, index) => {
+                const verified = item.evidence_status === 'VERIFIED' && Boolean(item.source) && Boolean(item.content) && Boolean(item.sourceUrl || item.url || item.locator);
+                const itemStatus = verified ? 'VERIFIED' : (item.evidence_status || 'UNVERIFIED');
+                return (
+                  <div key={item.id || 'evidence-' + index} className={'rounded-lg border p-2 ' + panel}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={'text-xs font-medium ' + primary}>{item.source || 'Unspecified source'}</span>
+                      <span className={'rounded border px-1.5 py-0.5 font-mono text-[9px] ' + severityTone(verified ? 'LOW' : itemStatus === 'CONFLICTING' ? 'HIGH' : 'MEDIUM')}>{itemStatus}</span>
+                    </div>
+                    <p className={'mt-1 text-xs leading-relaxed ' + muted}>{item.content}</p>
+                    {(item.sourceUrl || item.url || item.locator) && <p className={'mt-1 break-all text-[10px] ' + muted}>{item.sourceUrl || item.url || item.locator}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {decisionGaps.length > 0 && (
           <div className={'rounded-xl border p-3 ' + panel}>
             <h4 className={'mb-2 text-[10px] font-bold uppercase tracking-widest ' + muted}>Uncertainty &amp; Decision Gaps</h4>
@@ -394,11 +421,21 @@ const ExecutiveAnalysisPanel: React.FC<ExecutiveAnalysisPanelProps> = ({ pcaStat
           </div>
         )}
 
-        {(recommendation || decision.recommendation) && (
+        {decision.recommendation && (
           <div className={'rounded-xl border p-3 ' + (isLight ? 'border-amber-300 bg-amber-50/70' : 'border-amber-500/40 bg-amber-500/5')}>
             <h4 className="mb-2 text-[10px] font-bold uppercase tracking-widest text-amber-500">Recommendation</h4>
-            {recommendation && <p className={'text-sm font-semibold ' + primary}>{recommendation.text}</p>}
-            <p className={'mt-1 text-xs leading-relaxed ' + primary}>{decision.recommendation?.rationale}</p>
+            {recommendation
+              ? <p className={'text-sm font-semibold ' + primary}>{recommendation.text}</p>
+              : <p className={'text-xs ' + muted}>Recommendation references an option that is not present in this decision record.</p>}
+            <p className={'mt-1 text-xs leading-relaxed ' + primary}>{decision.recommendation.rationale}</p>
+          </div>
+        )}
+
+        {!decision.recommendation && pcaState.decision && (
+          <div className={'rounded-xl border p-3 ' + panel}>
+            <h4 className={'mb-2 text-[10px] font-bold uppercase tracking-widest ' + muted}>Decision Posture · Advisory Only</h4>
+            <p className={'text-xs leading-relaxed ' + primary}>{pcaState.decision}</p>
+            <p className={'mt-1 text-[10px] ' + muted}>ยังไม่มีตัวเลือกที่ถูกระบุเป็น Recommendation ใน DecisionObject จึงไม่เลือกแทนระบบ</p>
           </div>
         )}
 

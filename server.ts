@@ -376,6 +376,7 @@ import { addWorkspaceMember, WorkspaceMemberConflict } from './src/server/servic
 import { sanitizeAuditEntryForStorage } from './src/utils/auditSanitizer';
 import { exportAuditEventToAzure } from './src/server/services/azureLogsIngestion';
 import { validateDecisionObject } from './src/shared/contracts/decision';
+import { classifyEvidenceValidity, mapHypothesesForDecision } from './src/utils/executiveAnalysis';
 import { DecisionObject } from './src/shared/contracts/decision';
 import { auditDecisionSemantics } from './src/server/services/semanticAuditor';
 import { formatModelTag, resolveProvider } from './src/utils/modelUtils';
@@ -3185,12 +3186,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         const decisionObj: DecisionObject = {
           question: state.question || state.user_input || '',
           context: state.context || [],
-          options: (state as any).hypotheses_v2?.map((h: any, i: number) => ({
-            id: `opt-${i}`,
-            text: h.claim,
-            rationale: h.claim,
-            isRecommended: i === 0,
-          })) || [],
+          // ACH hypotheses are competing explanations, not strategic options.
+          // Keep them in the hypotheses field and never auto-recommend the first item.
+          options: [],
+          hypotheses: mapHypothesesForDecision((state as any).hypotheses_v2 || []),
           risks: state.conflicts.map((c: string, i: number) => ({
               id: `risk-${i}`,
               text: c,
@@ -3958,6 +3957,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       endTimeIso: state.end_time,
     });
 
+    const evidenceValidityStatus = classifyEvidenceValidity(evidence_explorer);
     const pcaStateV2 = {
       user_input: state.user_input,
       start_time: state.start_time,
@@ -3968,13 +3968,11 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       sources_used,
       // Presence of retrieved items is not proof. Only expose this flag when at
       // least one externally locatable evidence item has passed verification.
-      has_external_evidence: evidence_explorer.some((e: any) =>
-        e?.evidence_status === 'VERIFIED' &&
-        Boolean(e?.source) &&
-        Boolean(e?.content) &&
-        Boolean(e?.sourceUrl || e?.provenance || e?.locator)
-      ),
+      has_external_evidence: evidenceValidityStatus !== 'UNSUPPORTED',
+      evidence_validity_status: evidenceValidityStatus,
       evidence_explorer,
+      hypotheses_v2: (state as any).hypotheses_v2 || [],
+      fact_claims: state.fact_claims || [],
       logical_argument_extraction: argumentExtraction,
       logical_argument: (state as any).logical_argument,
       logical_validation: logicalValidation,
