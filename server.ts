@@ -374,6 +374,7 @@ import { ConversationPersistenceError, readConversationOwnership, saveOwnedConve
 import { retentionDaysFor, RetainedResource } from './src/server/services/retentionPolicy';
 import { AccountPolicy, DEFAULT_ACCOUNT_POLICY, parseAccountPolicy, providerAllowed, requiresCustomEndpointOptIn, restrictedTopic, decisionApprovalHash, hasMatchingDecisionApproval } from './src/server/services/accountPolicy';
 import { addWorkspaceMember, WorkspaceMemberConflict } from './src/server/services/workspaceMembers';
+import { canRequestApproval, canReviewApproval, getWorkspaceRole } from './src/server/services/workspaceAuthorization';
 import { sanitizeAuditEntryForStorage } from './src/utils/auditSanitizer';
 import { exportAuditEventToAzure } from './src/server/services/azureLogsIngestion';
 import { validateDecisionObject } from './src/shared/contracts/decision';
@@ -1678,26 +1679,6 @@ function requireWorkspacePlan(planId: string): boolean {
   return ['team', 'business', 'enterprise'].includes(planId);
 }
 
-type WorkspaceRole = 'owner' | 'reviewer' | 'analyst' | 'viewer';
-
-function getWorkspaceRole(workspace: any, userId: string): WorkspaceRole | null {
-  if (!workspace || !userId) return null;
-  if (workspace.ownerId === userId) return 'owner';
-  const member = Array.isArray(workspace.members)
-    ? workspace.members.find((entry: any) => entry?.userId === userId)
-    : null;
-  return member && ['reviewer', 'analyst', 'viewer'].includes(member.role)
-    ? member.role as WorkspaceRole
-    : null;
-}
-
-function canRequestApproval(role: WorkspaceRole | null): boolean {
-  return role === 'owner' || role === 'reviewer' || role === 'analyst';
-}
-
-function canReviewApproval(role: WorkspaceRole | null): boolean {
-  return role === 'owner' || role === 'reviewer';
-}
 app.get('/api/workspaces', rateLimiter, requireAuth, async (req, res) => {
   const userId = (req as any).userId;
   const plan = await getRequestUserPlan(req);
