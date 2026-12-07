@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FIRE KEEPER HTTP API
-  version: 1.1.0
+  version: 1.1.1
   description: Documented subset of the implemented HTTP runtime; no deployment host or availability SLA is implied.
 servers:
 - url: /
@@ -203,8 +203,7 @@ paths:
               - decision
               properties:
                 decision:
-                  type: object
-                  additionalProperties: true
+                  $ref: './decision.schema.json'
                 conversationId:
                   type: string
                 metadata:
@@ -337,8 +336,7 @@ paths:
                 decisionId:
                   type: string
                 decision:
-                  type: object
-                  additionalProperties: true
+                  $ref: './decision.schema.json'
       responses:
         '201':
           description: Pending approval record, including decisionHash when a Decision Object was supplied
