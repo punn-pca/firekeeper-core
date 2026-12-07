@@ -6,6 +6,33 @@ info:
 servers:
 - url: /
 paths:
+  /api/v1/health:
+    get:
+      operationId: getV1Health
+      security: []
+      responses:
+        '200':
+          description: Versioned API health response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - timestamp
+                - apiVersion
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+                  apiVersion:
+                    type: string
+                    const: v1
+        '500':
+          $ref: '#/components/responses/Error'
   /api/health:
     get:
       operationId: getHealth
