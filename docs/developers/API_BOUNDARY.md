@@ -87,8 +87,12 @@ For the next compatible public contract:
 
 This foundation does not create a public SDK, Developer Portal, global network, governance certification, or an enterprise compliance claim. Those depend on a stable, independently reviewed API boundary.
 
+## Route inventory
+
+See [API_ROUTE_INVENTORY.md](./API_ROUTE_INVENTORY.md) for the current route-by-route snapshot, observed middleware, candidate v1 routes, and security review cautions. The inventory is descriptive and does not certify object-level authorization or tenant isolation.
+
 ## Related design contract
 
 See [API_ROUTE_INVENTORY.md](./API_ROUTE_INVENTORY.md) for the current route-by-route snapshot, observed middleware, candidate v1 routes, and security review cautions.
 
-See [ENTERPRISE_BOUNDARY.md](./ENTERPRISE_BOUNDARY.md) for the proposed tenant/workspace ownership model, role matrix, policy precedence, data model direction, and required isolation tests. That document explicitly separates current behavior from future requirements; it does not claim tenant isolation is implemented or certified.
+See [ENTERPRISE_BOUNDARY.md](./ENTERPRISE_BOUNDARY.md) for the proposed tenant/workspace ownership model, role matrix, policy precedence, data model direction, and required isolation tests. That document separates current behavior from future requirements; it does not claim tenant isolation is implemented or certified.
