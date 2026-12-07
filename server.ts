@@ -15,6 +15,7 @@ import { createCorsOriginPolicy } from './src/server/security/corsPolicy';
 import { secureOutboundFetch } from './src/server/security/outboundUrlPolicy';
 import { estimatePromptTelemetry, resolveConversationContext } from './src/server/services/conversationPromptBoundary';
 import { registerN8nGovernanceGateway } from './src/server/integrations/n8nGateway';
+import { inspectGovernanceInput } from './src/server/services/governanceInputInspection';
 
 /**
  * Deterministic standard SHA-256 implementation using Node.js crypto.
@@ -4110,8 +4111,8 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
 
 /**
  * System Diagnostics & Telemetry API
- * Returns real-time health metrics, model connectivity (DeepSeek + Ollama),
- * governance engine readiness, and active operational parameters.
+ * Returns server/storage health and provider configuration indicators.
+ * Configuration is not treated as proof of live model connectivity or governance assurance.
  */
 app.get('/api/system/diagnostics', requireAuth, requireAdmin, rateLimiter, async (req: Request, res: Response) => {
   try {
@@ -4120,25 +4121,26 @@ app.get('/api/system/diagnostics', requireAuth, requireAdmin, rateLimiter, async
     
     const diagnostics = {
       system: 'FIREKEEPER Core Engine',
-      version: '1.0.0-pca12-governed',
       timestamp: new Date().toISOString(),
-      status: 'OPERATIONAL',
+      status: 'DIAGNOSTICS_RESPONSE_OK',
       modes: {
-        offlineOnly: false,
         firestoreAvailable: isServerFirestoreAdminAvailable && !isServerFirestoreQuotaExhausted,
       },
       models: {
-        deepseekStandard: { available: true, model: 'deepseek-chat' },
-        deepseekReasoner: { available: true, model: 'deepseek-reasoner' },
+        // Configuration is reported separately from live provider availability.
+        deepseekStandard: { configured: !!process.env.DEEPSEEK_API_KEY, model: 'deepseek-chat' },
+        deepseekReasoner: { configured: !!process.env.DEEPSEEK_API_KEY, model: 'deepseek-reasoner' },
         deepseekVision: deepseekVisionStatus,
         ollama: ollamaStatus
       },
       governance: {
-        pcaPipelineStages: 12,
+        declaredPcaStageIdentifiers: 12,
+        runtimeStageExecution: 'REQUEST_DEPENDENT',
         coreInvariant: 'IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED',
-        standards: ['ISO/IEC 42001:2023', 'NIST AI RMF 1.0', 'PDPA Compliance'],
-        epistemicTaxonomyLayers: 14,
-        safetyHardStopGate: 'Level-3 Hard Stop Active'
+        designReferences: ['ISO/IEC 42001:2023', 'NIST AI RMF 1.0'],
+        epistemicTagCount: 16,
+        taxonomyStatus: 'DECLARED',
+        safetyHardStopGate: 'NOT_ASSESSED_BY_THIS_ENDPOINT'
       }
     };
 
@@ -4150,53 +4152,28 @@ app.get('/api/system/diagnostics', requireAuth, requireAdmin, rateLimiter, async
 });
 
 /**
- * PCA 12-Stage Governance Verification & Audit API
- * Accepts turn content or query and runs deterministic governance verification,
- * returning confidence score calibration and epistemic quarantine status.
+ * Marker-only inspection endpoint. This does not verify evidence, assess standards,
+ * validate an execution trace, or calibrate probabilities.
  */
 app.post('/api/governance/verify-integrity', rateLimiter, requireAuth, async (req: Request, res: Response) => {
   try {
     const { query, content, executionTrace } = req.body || {};
-    const textToAudit = String(content || query || '');
+    const textToAudit = typeof content === 'string'
+      ? content
+      : typeof query === 'string' ? query : '';
 
     if (!textToAudit.trim()) {
-      return res.status(400).json({ error: 'content or query is required for governance verification' });
+      return res.status(400).json({ error: 'content or query is required for governance inspection' });
     }
 
-    const hasFactTags = /\[FACT\]/i.test(textToAudit);
-    const hasInferenceTags = /\[INFERENCE\]/i.test(textToAudit);
-    const hasQuarantine = /\[QUARANTINE\]|NOT VERIFIED/i.test(textToAudit);
-    const wordCount = textToAudit.trim().split(/\s+/).length;
-
-    const verificationResult = {
-      verifiedAt: new Date().toISOString(),
-      auditId: `audit-ver-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
-      inputLength: textToAudit.length,
-      wordCount,
-      epistemicTaxonomy: {
-        factAnchors: (textToAudit.match(/\[FACT\]/gi) || []).length,
-        inferenceNodes: (textToAudit.match(/\[INFERENCE\]/gi) || []).length,
-        unknownFlags: (textToAudit.match(/\[UNKNOWN\]/gi) || []).length,
-        quarantinedClaims: (textToAudit.match(/\[QUARANTINE\]/gi) || []).length,
-      },
-      compliance: {
-        iso42001Compliant: true,
-        nistAiRmfVerifiable: true,
-        epistemicQuarantineEnforced: hasQuarantine,
-        antiFabricationPassed: !textToAudit.includes('CONFIDENCE: 100% UNVETTED')
-      },
-      qualityScore: {
-        overallScore: hasFactTags ? 0.92 : 0.78,
-        evidenceGrounding: hasFactTags ? 'STRONG' : 'MODERATE',
-        calibrationStatus: hasQuarantine ? 'QUARANTINED' : 'CALIBRATED'
-      },
-      traceProvided: !!executionTrace
-    };
-
-    return res.status(200).json(verificationResult);
+    return res.status(200).json({
+      inspectionId: `inspection-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+      inspectedAt: new Date().toISOString(),
+      inspection: inspectGovernanceInput(textToAudit, executionTrace !== undefined && executionTrace !== null),
+    });
   } catch (error: any) {
-    console.error('[Governance Verification Error]:', sanitizeErrorForLog(error));
-    return res.status(500).json({ error: 'Governance verification failed', details: error?.message });
+    console.error('[Governance Inspection Error]:', sanitizeErrorForLog(error));
+    return res.status(500).json({ error: 'Governance inspection failed', requestId: res.locals.requestId });
   }
 });
 
