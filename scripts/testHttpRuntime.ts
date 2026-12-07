@@ -14,7 +14,6 @@ const app = express();
 app.use(requestBoundary, securityHeaders, lifecycle.admission);
 app.use(express.json({ limit: '1kb' }));
 app.use('/api/v1', createV1Router());
-app.use('/api', (_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
 app.post('/api/body', (_req, res) => res.json({ ok: true }));
 app.get('/api/error', () => { throw new Error('secret-provider-token'); });
 app.get('/api/cors', (_req, _res, next) => next(new Error('CORS_ORIGIN_BLOCKED: Origin not allowed by security policy')));
@@ -25,6 +24,7 @@ app.get('/slow', (_req, res) => {
   release = () => res.end('completed');
   entered();
 });
+app.use('/api', (_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
 app.use(httpErrorBoundary);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
