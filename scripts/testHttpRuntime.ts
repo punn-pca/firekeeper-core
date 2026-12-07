@@ -74,7 +74,7 @@ try {
   assert.equal(unknownV1Route.status, 404);
   const unauthenticatedConversation = await fetch(`${base}/api/v1/conversations/owned`);
   assert.equal(unauthenticatedConversation.status, 401);
-  const ownedConversation = await fetch(`${base}/api/v1/conversations/owned`, {
+  const ownedConversation = await fetch(`${base}/api/v1/conversations/owned?userId=bob`, {
     headers: { Authorization: 'Bearer test-session' },
   });
   assert.equal(ownedConversation.status, 200);
