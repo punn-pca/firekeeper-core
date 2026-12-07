@@ -7,6 +7,7 @@
 | Method | Path | Current boundary | v1 status |
 |---|---|---|---|
 | GET | `/api/v1/health` | Explicit versioned router; no user data | Published |
+| GET | `/api/v1/conversations/:id` | Bearer/session authentication, rate limit, server-side ownership verification; no caller-supplied user identity | Published in branch; CI pending |
 
 No other legacy route is implicitly exposed through `/api/v1`. Do not add wildcard forwarding or mount the entire legacy router under a version prefix.
 
@@ -106,7 +107,7 @@ Do not promote routes solely because they already exist. Before an adapter is ad
 5. OpenAPI coverage generated or validated against the same canonical contract.
 6. A documented compatibility and deprecation policy for the legacy route.
 
-Potentially suitable after contract and isolation review: read-only account-scoped conversation retrieval or read-only workspace metadata. Workspace and approval routes are not safe defaults until membership/role enforcement is demonstrated by tests.
+Read-only conversation retrieval has been admitted as the first data-bearing v1 route after adding explicit authentication middleware, server-side ownership lookup, forbidden/not-found/storage-unavailable outcomes, OpenAPI coverage, and runtime tests. The runtime test uses a controlled authentication middleware and injected ownership outcomes; the hosted persistence helper has separate account-isolation and storage-fault tests. Workspace and approval routes remain excluded until membership/role enforcement is demonstrated by route-level tests.
 
 Do not expose the following as general public governance APIs without redesign/review: analysis streaming, policy mutation, approval mutation/execution authorization, billing, provider connection tests, custom-base-URL provider checks, admin diagnostics, or the current integrity-verification endpoint.
 
@@ -122,5 +123,5 @@ Do not expose the following as general public governance APIs without redesign/r
 ## Source and status
 
 - Source reviewed: `server.ts` and `src/server/integrations/n8nGateway.ts` on `feat/p1-governance-api-boundary`.
-- Status: implementation inventory for review; not a security audit, deployment record, or certification.
+- Status: implementation inventory for review; v1 conversation read is implemented on this branch but remains subject to CI and review. This is not a security audit, deployment record, or certification.
 - Update this document when routes or middleware change, and keep it aligned with OpenAPI and automated route tests.
