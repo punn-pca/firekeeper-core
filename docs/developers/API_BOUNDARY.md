@@ -86,3 +86,7 @@ For the next compatible public contract:
 ## Non-goals
 
 This foundation does not create a public SDK, Developer Portal, global network, governance certification, or an enterprise compliance claim. Those depend on a stable, independently reviewed API boundary.
+
+## Route inventory
+
+See [API_ROUTE_INVENTORY.md](./API_ROUTE_INVENTORY.md) for the current route-by-route snapshot, observed middleware, candidate v1 routes, and security review cautions. The inventory is descriptive and does not certify object-level authorization or tenant isolation.
