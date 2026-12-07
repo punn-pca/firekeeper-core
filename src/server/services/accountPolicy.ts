@@ -65,6 +65,13 @@ export function decisionApprovalHash(decision: unknown): string {
   return crypto.createHash('sha256').update(canonical(content)).digest('hex');
 }
 
+/** A recorded approval is valid only when the reviewer differs from its requester. */
+export function hasIndependentApproval(record: any): boolean {
+  return typeof record?.requestedBy === 'string' && record.requestedBy.length > 0 &&
+    typeof record?.reviewedBy === 'string' && record.reviewedBy.length > 0 &&
+    record.requestedBy !== record.reviewedBy;
+}
+
 export async function hasMatchingDecisionApproval(db: any, userId: string, workspaceId: string, approvalId: string, decision: unknown): Promise<boolean> {
   const workspaceRef = db.collection('workspaces').doc(workspaceId);
   const [workspace, approval] = await Promise.all([workspaceRef.get(), workspaceRef.collection('approvals').doc(approvalId).get()]);
@@ -73,5 +80,5 @@ export async function hasMatchingDecisionApproval(db: any, userId: string, works
   const role = (uid: string) => data.ownerId === uid ? 'owner' : data.members?.find((m: any) => m.userId === uid)?.role;
   const record = approval.data();
   return Boolean(role(userId)) && ['owner', 'reviewer'].includes(role(record.reviewedBy)) &&
-    record.status === 'APPROVED' && record.decisionHash === decisionApprovalHash(decision);
+    hasIndependentApproval(record) && record.status === 'APPROVED' && record.decisionHash === decisionApprovalHash(decision);
 }
