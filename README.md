@@ -76,25 +76,16 @@ A capability may exist in the codebase without having empirical verification or 
 
 ---
 
-## Calibrated Confidence Engine
+## Confidence and Uncertainty Boundaries
 
-FIRE KEEPER treats uncertainty and evidence quality as mathematical first-class concerns:
+FIRE KEEPER distinguishes evidence verification from model confidence and from any numeric confidence field in a Decision Object.
 
-- **No evidence does not become fact:** Unsupported claims remain inferences or hypotheses.
+- **No evidence does not become fact:** Unsupported claims remain unverified, inferred, or hypothetical as appropriate.
 - **Plausibility is not truth:** Fluent or persuasive language is not a substitute for verified evidence.
-- **Unknowns remain unknowns:** Epistemic gaps are explicitly exposed rather than filled with probabilistic guesses.
+- **Unknowns remain unknowns:** Missing or unmeasured information must remain explicit.
+- **No fabricated probability:** A numeric score is not a calibrated probability unless its provenance and empirical calibration basis are documented.
 
-### Mathematical Scoring Formulation
-
-When verified evidence is present, the Calibrated Confidence Engine computes an empirical score using multi-criteria weighted synthesis:
-
-Confidence is calculated only when the runtime has measured evidence and a stated calibration basis; otherwise it returns `null` / `N/A`. Heuristic signals are not statistical probabilities.
-
-- **Measured basis required:** coverage, source reliability, evidence quality, relevance/directness, and applicable penalties are evaluated only within the implemented calibration boundary.
-- **Conflict rule:** conflicting or unmeasured evidence can require `null` / `N/A` rather than a numeric score.
-- **Invariant Rule:** A score of `null` (`N/A`) is returned whenever evidence is absent or unmeasured, strictly preventing synthetic certainty.
-
----
+The shared Decision Object contract permits `confidence.score` to be a nullable number and supports qualitative confidence labels. This data shape does not, by itself, establish calibration. Bayesian posterior and empirical calibration claims remain deferred until probability provenance and an appropriate calibration dataset demonstrate measured performance. When no defensible numeric basis exists, use `null` and explain the limitation.
 
 ## Cryptographic Auditability & Integrity
 
@@ -111,13 +102,13 @@ FIRE KEEPER includes tamper-evident, audit-grade verification mechanisms:
 
 ## Repository Status
 
-**Status date: 30 September 2026.** Current controls include claim-to-evidence checks, self-audit, conditional recommendation, consistency checks, Decision Records, action-impact structure, sequential evidence plans, hypothesis separation, recommendation change tracking, and optional metadata-only Azure Monitor export.
+**Status:** Continuously maintained; see the latest commit and CI runs for current repository state. Current controls include claim-to-evidence checks, self-audit, conditional recommendation, consistency checks, Decision Records, action-impact structure, sequential evidence plans, hypothesis separation, recommendation change tracking, and optional metadata-only Azure Monitor export.
 
 - **Public repository:** FIRE KEEPER Core is publicly available and actively developed.
 - **Public API boundary:** The implemented HTTP subset is documented in [`docs/developers/openapi.yaml`](docs/developers/openapi.yaml) and the [developer API reference](docs/developers/API_REFERENCE.md). Other routes remain outside this published subset.
 - **License:** Current repository versions are source-available under the Business Source License 1.1 (BSL 1.1), not an Open Source license. Non-production use is permitted; production use requires a separate commercial license unless an Additional Use Grant says otherwise. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Earlier versions released under Apache License 2.0 retain their original license grant.
 - **Additional Use Grant:** The current `LICENSE` says `None`; it grants no additional production use before the applicable Change Date. An organization requiring Apache 2.0 terms for this version before conversion must negotiate separate terms with the licensor. No commercial terms or price are implied by this repository.
-- **Decision Object Schema:** The machine-readable schema is available at docs/developers/decision.schema.json.
+- **Decision Object Contract:** `src/shared/contracts/decision.ts` is the canonical runtime schema; `docs/developers/decision.schema.json` mirrors its accepted data shape, and `docs/developers/openapi.yaml` references that schema for public decision payloads.
 - **Security audit:** Security findings and audit material are maintained in SECURITY_AUDIT.md.
 - **Implementation status:** FIRE KEEPER Core is an implemented software repository containing executable application code, governance logic, decision contracts, and test suites. The public website primarily communicates architecture and product concepts; the repository contains the implementation layer.
 - **Evidence boundary:** Implementation does not automatically mean VERIFIED or CERTIFIED. Capability status must remain explicitly separated according to the evidence available.
