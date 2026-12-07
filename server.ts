@@ -15,6 +15,7 @@ import { createCorsOriginPolicy } from './src/server/security/corsPolicy';
 import { secureOutboundFetch } from './src/server/security/outboundUrlPolicy';
 import { estimatePromptTelemetry, resolveConversationContext } from './src/server/services/conversationPromptBoundary';
 import { registerN8nGovernanceGateway } from './src/server/integrations/n8nGateway';
+import { createV1Router } from './src/server/routes/v1';
 
 /**
  * Deterministic standard SHA-256 implementation using Node.js crypto.
@@ -709,6 +710,21 @@ app.get(['/healthz', '/health'], (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
+
+// Explicit allowlisted router: legacy routes are never wildcard-forwarded into v1.
+app.use('/api/v1', createV1Router({
+  rateLimit: rateLimiter,
+  requireAuth,
+  readConversation: async (userId, conversationId) => {
+    const check = await verifyConversationOwnership(userId, conversationId);
+    if (!check.exists) return { status: 'not_found' as const };
+    if (!check.authorized) {
+      await recordConversationIsolationEvent(userId, conversationId, 'conversation.read.denied');
+      return { status: 'forbidden' as const };
+    }
+    return { status: 'found' as const, conversation: check.conversation };
+  },
+}));
 
 // Test-only endpoint to create non-guest session. This is deliberately opt-in and unavailable outside the test runtime.
 if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_AUTH === 'true') {

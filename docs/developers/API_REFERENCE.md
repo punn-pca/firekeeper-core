@@ -7,6 +7,8 @@ Canonical runtime: PUNN Predictive Cognitive Architecture (PCA)
 
 ## 1. Documentation boundary
 
+The route classification, current limitations, authentication boundaries, and planned versioning policy are maintained in [`API_BOUNDARY.md`](API_BOUNDARY.md). The current unversioned `/api` paths must not be described as a versioned public API.
+
 - `/docs` describes the cognitive architecture, epistemology and information taxonomy.
 - `/developers` describes developer-facing contracts, runtime boundaries and integration concepts.
 - Implementation details are not automatically public contracts.

@@ -6,6 +6,78 @@ info:
 servers:
 - url: /
 paths:
+  /api/v1/health:
+    get:
+      operationId: getV1Health
+      security: []
+      responses:
+        '200':
+          description: Versioned API health response
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - timestamp
+                - apiVersion
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+                  apiVersion:
+                    type: string
+                    const: v1
+        '500':
+          $ref: '#/components/responses/Error'
+  /api/v1/conversations/{id}:
+    parameters:
+    - in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    get:
+      operationId: getV1Conversation
+      security:
+      - bearerAuth: []
+      description: Reads a conversation only after server-side ownership verification against the authenticated user. The user identity is never accepted from request parameters or body.
+      responses:
+        '200':
+          description: Conversation owned by the authenticated user
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - conversation
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  conversation:
+                    type: object
+                    additionalProperties: true
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
   /api/health:
     get:
       operationId: getHealth
