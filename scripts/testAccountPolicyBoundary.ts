@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_ACCOUNT_POLICY, parseAccountPolicy, providerAllowed, requiresCustomEndpointOptIn, restrictedTopic, decisionApprovalHash, hasMatchingDecisionApproval } from '../src/server/services/accountPolicy';
+import { DEFAULT_ACCOUNT_POLICY, parseAccountPolicy, providerAllowed, requiresCustomEndpointOptIn, restrictedTopic, decisionApprovalHash, hasMatchingDecisionApproval, hasIndependentApproval } from '../src/server/services/accountPolicy';
 import { retentionDaysFor } from '../src/server/services/retentionPolicy';
 import { getPlan } from '../src/config/plans';
 
@@ -24,10 +24,13 @@ assert(!providerAllowed({ ...policy, allowedProviders: [] }, 'openai'));
 const decision = { question: 'Proceed?', context: [], options: [], risks: [], uncertainties: [], consequences: [], evidence: [], assumptions: [],
   confidence: { score: null, label: 'UNKNOWN', breakdown: {} }, applicable_policies: [], policy_conflicts: [], escalation_required: false, controlLevel: 'LOW' };
 let workspace = { ownerId: 'owner', members: [{ userId: 'alice', role: 'analyst' }, { userId: 'reviewer', role: 'reviewer' }] };
-let approval = { status: 'APPROVED', reviewedBy: 'reviewer', decisionHash: decisionApprovalHash(decision) };
+let approval = { status: 'APPROVED', requestedBy: 'alice', reviewedBy: 'reviewer', decisionHash: decisionApprovalHash(decision) };
 const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: true, data: () => workspace }),
   collection: () => ({ doc: () => ({ get: async () => ({ exists: true, data: () => approval }) }) }) }) }) };
 assert(await hasMatchingDecisionApproval(db, 'alice', 'w', 'a', decision));
+assert(hasIndependentApproval(approval), 'approval must record distinct requester and reviewer');
+assert(!hasIndependentApproval({ ...approval, reviewedBy: 'alice' }), 'requester cannot approve their own request');
+assert(!hasIndependentApproval({ ...approval, requestedBy: undefined }), 'legacy approval without requester identity must fail closed');
 assert(!await hasMatchingDecisionApproval(db, 'outsider', 'w', 'a', decision));
 assert(!await hasMatchingDecisionApproval(db, 'alice', 'w', 'a', { ...decision, question: 'Changed' }));
 approval.status = 'REJECTED'; assert(!await hasMatchingDecisionApproval(db, 'alice', 'w', 'a', decision));
