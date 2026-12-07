@@ -372,7 +372,7 @@ import { buildTieredAuditLog, verifyStoredAuditLog } from './src/server/services
 import { reconcileConversationCache } from './src/server/services/conversationCache';
 import { ConversationPersistenceError, readConversationOwnership, saveOwnedConversation, deleteOwnedConversation } from './src/server/services/conversationPersistence';
 import { retentionDaysFor, RetainedResource } from './src/server/services/retentionPolicy';
-import { AccountPolicy, DEFAULT_ACCOUNT_POLICY, parseAccountPolicy, providerAllowed, requiresCustomEndpointOptIn, restrictedTopic, decisionApprovalHash, hasMatchingDecisionApproval } from './src/server/services/accountPolicy';
+import { AccountPolicy, DEFAULT_ACCOUNT_POLICY, parseAccountPolicy, providerAllowed, requiresCustomEndpointOptIn, restrictedTopic, decisionApprovalHash, hasMatchingDecisionApproval, hasIndependentApproval } from './src/server/services/accountPolicy';
 import { addWorkspaceMember, WorkspaceMemberConflict } from './src/server/services/workspaceMembers';
 import { sanitizeAuditEntryForStorage } from './src/utils/auditSanitizer';
 import { exportAuditEventToAzure } from './src/server/services/azureLogsIngestion';
@@ -1925,12 +1925,15 @@ app.patch('/api/workspaces/:workspaceId/approvals/:approvalId', rateLimiter, req
       const [currentWorkspace, approval] = await Promise.all([tx.get(workspaceRef), tx.get(ref)]);
       if (!currentWorkspace.exists || !canReviewApproval(getWorkspaceRole(currentWorkspace.data(), userId))) return 'FORBIDDEN';
       if (!approval.exists) return 'NOT_FOUND';
-      if (approval.data()?.status !== 'PENDING') return 'ALREADY_REVIEWED';
+      const approvalRecord = approval.data() || {};
+      if (!hasIndependentApproval({ ...approvalRecord, reviewedBy: userId })) return 'SELF_REVIEW';
+      if (approvalRecord.status !== 'PENDING') return 'ALREADY_REVIEWED';
       tx.update(ref, { status, reviewedBy: userId, reviewedAt: new Date().toISOString() });
       return 'REVIEWED';
     });
     if (result === 'FORBIDDEN') return res.status(403).json({ error: 'WORKSPACE_REVIEWER_REQUIRED' });
     if (result === 'NOT_FOUND') return res.status(404).json({ error: 'APPROVAL_NOT_FOUND' });
+    if (result === 'SELF_REVIEW') return res.status(403).json({ error: 'APPROVAL_INDEPENDENT_REVIEW_REQUIRED' });
     if (result === 'ALREADY_REVIEWED') return res.status(409).json({ error: 'APPROVAL_ALREADY_REVIEWED' });
     res.json({ success: true, status });
   } catch (err) {
