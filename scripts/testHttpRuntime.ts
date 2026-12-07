@@ -5,6 +5,7 @@ import express from 'express';
 import { requestBoundary, httpErrorBoundary } from '../src/server/middleware/httpBoundary';
 import { securityHeaders } from '../src/server/middleware/security';
 import { createHttpLifecycle } from '../src/server/services/httpLifecycle';
+import { createV1Router } from '../src/server/routes/v1';
 
 let resolveExit: (code: number) => void;
 const exited = new Promise<number>(resolve => { resolveExit = resolve; });
@@ -12,6 +13,8 @@ const lifecycle = createHttpLifecycle({ graceMs: 2_000, exit: code => resolveExi
 const app = express();
 app.use(requestBoundary, securityHeaders, lifecycle.admission);
 app.use(express.json({ limit: '1kb' }));
+app.use('/api/v1', createV1Router());
+app.use('/api', (_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
 app.post('/api/body', (_req, res) => res.json({ ok: true }));
 app.get('/api/error', () => { throw new Error('secret-provider-token'); });
 app.get('/api/cors', (_req, _res, next) => next(new Error('CORS_ORIGIN_BLOCKED: Origin not allowed by security policy')));
@@ -45,6 +48,15 @@ try {
     assert.match(result.requestId, /^[a-f0-9-]{36}$/);
     assert(!JSON.stringify(result).includes('broken'));
   }
+  const versionedHealth = await fetch(`${base}/api/v1/health`);
+  assert.equal(versionedHealth.status, 200);
+  const versionedHealthBody = await versionedHealth.json();
+  assert.equal(versionedHealthBody.status, 'ok');
+  assert.equal(versionedHealthBody.apiVersion, 'v1');
+  assert.doesNotThrow(() => new Date(versionedHealthBody.timestamp).toISOString());
+  const unknownV1Route = await fetch(`${base}/api/v1/not-published`);
+  assert.equal(unknownV1Route.status, 404);
+
   const error = await fetch(`${base}/api/error`);
   assert.equal(error.status, 500);
   assert(!(await error.text()).includes('secret-provider-token'));
