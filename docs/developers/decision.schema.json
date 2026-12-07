@@ -2,8 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://firekeeper.site/developers/schemas/decision-v1.json",
   "title": "FIRE KEEPER Decision Object",
+  "description": "Machine-readable mirror of src/shared/contracts/decision.ts. Zod object schemas strip unknown keys; additionalProperties is left open here to describe accepted input shape.",
   "type": "object",
-  "additionalProperties": false,
+  "additionalProperties": true,
   "required": [
     "question",
     "context",
@@ -28,6 +29,9 @@
       "items": {
         "type": "string"
       }
+    },
+    "activationPlan": {
+      "$ref": "#/$defs/controlActivationPlan"
     },
     "options": {
       "type": "array",
@@ -72,14 +76,7 @@
       }
     },
     "recommendation": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/recommendation"
-        },
-        {
-          "type": "null"
-        }
-      ]
+      "$ref": "#/$defs/recommendation"
     },
     "confidence": {
       "$ref": "#/$defs/confidence"
@@ -116,49 +113,74 @@
         "CRITICAL"
       ]
     },
-    "hypothesis": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "claim",
-        "prior",
-        "likelihood",
-        "posterior"
-      ],
-      "properties": {
-        "id": { "type": "string" },
-        "claim": { "type": "string" },
-        "prior": { "type": "number" },
-        "likelihood": { "type": "number" },
-        "posterior": { "type": "number" }
-      }
+    "controlStatus": {
+      "type": "string",
+      "enum": [
+        "REQUIRED",
+        "OPTIONAL",
+        "NOT_REQUIRED"
+      ]
     },
-    "humanDecision": {
+    "epistemicConfidence": {
+      "type": "string",
+      "enum": [
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "PLAUSIBLE",
+        "SUPPORTED",
+        "WEAKLY_SUPPORTED",
+        "UNDERDETERMINED",
+        "UNKNOWN"
+      ]
+    },
+    "controlActivationPlan": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
-        "status"
+        "temporalGrounding",
+        "evidenceGrounding",
+        "competingHypotheses",
+        "decisionRelevance",
+        "counterfactualAudit",
+        "deterministicValidation",
+        "epistemicLabeling",
+        "reasoning"
       ],
       "properties": {
-        "status": {
-          "type": "string",
-          "enum": [
-            "PENDING",
-            "ACCEPTED",
-            "MODIFIED",
-            "REJECTED",
-            "REQUEST_MORE_EVIDENCE"
-          ]
+        "temporalGrounding": {
+          "$ref": "#/$defs/controlStatus"
         },
-        "actor": { "type": "string" },
-        "timestamp": { "type": "string" },
-        "notes": { "type": "string" }
+        "evidenceGrounding": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "competingHypotheses": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "decisionRelevance": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "counterfactualAudit": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "deterministicValidation": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "epistemicLabeling": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "conflictDetection": {
+          "$ref": "#/$defs/controlStatus"
+        },
+        "reasoning": {
+          "type": "object",
+          "additionalProperties": true
+        }
       }
     },
     "option": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "text",
@@ -182,7 +204,7 @@
     },
     "risk": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "text",
@@ -208,7 +230,7 @@
     },
     "uncertainty": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "text",
@@ -233,7 +255,7 @@
     },
     "consequence": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "text"
@@ -252,7 +274,7 @@
     },
     "evidence": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "text",
@@ -292,9 +314,47 @@
         }
       }
     },
+    "hypothesis": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "claim"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "claim": {
+          "type": "string"
+        },
+        "prior": {
+          "type": "number"
+        },
+        "likelihood": {
+          "type": "number"
+        },
+        "posterior": {
+          "type": "number"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/epistemicConfidence"
+            }
+          ]
+        },
+        "qualitativeBasis": {
+          "type": "string"
+        }
+      }
+    },
     "recommendation": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "optionId",
         "rationale"
@@ -310,7 +370,7 @@
     },
     "confidence": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "score",
         "label",
@@ -320,7 +380,9 @@
         "score": {
           "anyOf": [
             {
-              "type": "number"
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
             },
             {
               "type": "null"
@@ -328,24 +390,26 @@
           ]
         },
         "label": {
-          "type": "string",
-          "enum": [
-            "LOW",
-            "MEDIUM",
-            "HIGH"
-          ]
+          "$ref": "#/$defs/epistemicConfidence"
         },
         "breakdown": {
           "type": "object",
           "additionalProperties": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         }
       }
     },
     "policy": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "name"
@@ -361,7 +425,7 @@
     },
     "policyConflict": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "policyId1",
         "policyId2",
@@ -379,6 +443,34 @@
           "$ref": "#/$defs/severity"
         },
         "rationale": {
+          "type": "string"
+        }
+      }
+    },
+    "humanDecision": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "ACCEPTED",
+            "MODIFIED",
+            "REJECTED",
+            "REQUEST_MORE_EVIDENCE"
+          ]
+        },
+        "actor": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "notes": {
           "type": "string"
         }
       }
