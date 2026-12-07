@@ -710,6 +710,11 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// First explicitly versioned public API operation. Keep the legacy route unchanged.
+app.get('/api/v1/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), apiVersion: 'v1' });
+});
+
 // Test-only endpoint to create non-guest session. This is deliberately opt-in and unavailable outside the test runtime.
 if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_AUTH === 'true') {
   app.post('/api/test/create-user-token', (req, res) => {
