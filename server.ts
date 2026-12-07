@@ -15,6 +15,7 @@ import { createCorsOriginPolicy } from './src/server/security/corsPolicy';
 import { secureOutboundFetch } from './src/server/security/outboundUrlPolicy';
 import { estimatePromptTelemetry, resolveConversationContext } from './src/server/services/conversationPromptBoundary';
 import { registerN8nGovernanceGateway } from './src/server/integrations/n8nGateway';
+import { createV1Router } from './src/server/routes/v1';
 
 /**
  * Deterministic standard SHA-256 implementation using Node.js crypto.
@@ -710,10 +711,8 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// First explicitly versioned public API operation. Keep the legacy route unchanged.
-app.get('/api/v1/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString(), apiVersion: 'v1' });
-});
+// Explicit allowlisted router: legacy routes are never wildcard-forwarded into v1.
+app.use('/api/v1', createV1Router());
 
 // Test-only endpoint to create non-guest session. This is deliberately opt-in and unavailable outside the test runtime.
 if (process.env.NODE_ENV === 'test' && process.env.ENABLE_TEST_AUTH === 'true') {
