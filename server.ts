@@ -4111,8 +4111,8 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
 
 /**
  * System Diagnostics & Telemetry API
- * Returns real-time health metrics, model connectivity (DeepSeek + Ollama),
- * governance engine readiness, and active operational parameters.
+ * Returns server/storage health and provider configuration indicators.
+ * Configuration is not treated as proof of live model connectivity or governance assurance.
  */
 app.get('/api/system/diagnostics', requireAuth, requireAdmin, rateLimiter, async (req: Request, res: Response) => {
   try {
