@@ -13,7 +13,23 @@ const lifecycle = createHttpLifecycle({ graceMs: 2_000, exit: code => resolveExi
 const app = express();
 app.use(requestBoundary, securityHeaders, lifecycle.admission);
 app.use(express.json({ limit: '1kb' }));
-app.use('/api/v1', createV1Router());
+app.use('/api/v1', createV1Router({
+  rateLimit: (_req, _res, next) => next(),
+  requireAuth: (req, res, next) => {
+    if (req.headers.authorization !== 'Bearer test-session') {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    (req as any).userId = 'alice';
+    next();
+  },
+  readConversation: async (userId, id) => {
+    assert.equal(userId, 'alice', 'identity must come from authenticated middleware');
+    if (id === 'owned') return { status: 'found', conversation: { id, title: 'Alice conversation', userId } };
+    if (id === 'foreign') return { status: 'forbidden' };
+    if (id === 'storage-down') throw Object.assign(new Error('storage down'), { code: 'PERSISTENCE_UNAVAILABLE' });
+    return { status: 'not_found' };
+  },
+}));
 app.post('/api/body', (_req, res) => res.json({ ok: true }));
 app.get('/api/error', () => { throw new Error('secret-provider-token'); });
 app.get('/api/cors', (_req, _res, next) => next(new Error('CORS_ORIGIN_BLOCKED: Origin not allowed by security policy')));
@@ -56,6 +72,27 @@ try {
   assert.doesNotThrow(() => new Date(versionedHealthBody.timestamp).toISOString());
   const unknownV1Route = await fetch(`${base}/api/v1/not-published`);
   assert.equal(unknownV1Route.status, 404);
+  const unauthenticatedConversation = await fetch(`${base}/api/v1/conversations/owned`);
+  assert.equal(unauthenticatedConversation.status, 401);
+  const ownedConversation = await fetch(`${base}/api/v1/conversations/owned`, {
+    headers: { Authorization: 'Bearer test-session' },
+  });
+  assert.equal(ownedConversation.status, 200);
+  assert.deepEqual((await ownedConversation.json()).conversation, {
+    id: 'owned', title: 'Alice conversation', userId: 'alice',
+  });
+  const foreignConversation = await fetch(`${base}/api/v1/conversations/foreign`, {
+    headers: { Authorization: 'Bearer test-session' },
+  });
+  assert.equal(foreignConversation.status, 403);
+  const missingConversation = await fetch(`${base}/api/v1/conversations/missing`, {
+    headers: { Authorization: 'Bearer test-session' },
+  });
+  assert.equal(missingConversation.status, 404);
+  const unavailableConversation = await fetch(`${base}/api/v1/conversations/storage-down`, {
+    headers: { Authorization: 'Bearer test-session' },
+  });
+  assert.equal(unavailableConversation.status, 503);
 
   const error = await fetch(`${base}/api/error`);
   assert.equal(error.status, 500);
