@@ -70,8 +70,8 @@ assert.deepStrictEqual(emptyPkg.risks, []);
   });
   assert.ok(interpretationPkg.external_ai_prompt.includes('distinguish source material from the user\'s summary or interpretation'), 'Evidence governance must preserve the boundary between original material and user commentary');
   assert.ok(interpretationPkg.external_ai_prompt.includes('observation → premise → reasoning bridge → inference'), 'Analytical depth must make material inferences traceable');
-  assert.ok(interpretationPkg.external_ai_prompt.includes('do not infer private intent, diagnosis, or lived experience from creative work alone'), 'Creative-work analysis must not infer author psychology without evidence');
-  assert.ok(interpretationPkg.external_ai_prompt.includes('genuinely different explanations'), 'ACH must compare materially distinct alternatives');
+  assert.ok(interpretationPkg.external_ai_prompt.includes('Do not infer private intent, diagnosis, or lived experience from creative work alone.'), 'Creative-work analysis must not infer author psychology without evidence');
+  assert.ok(interpretationPkg.external_ai_prompt.includes('genuinely different readings'), 'ACH must compare materially distinct interpretations');
   assert.ok(interpretationPkg.external_ai_prompt.includes('what evidence would discriminate between them'), 'ACH must identify discriminating evidence');
 }
 
