@@ -204,7 +204,7 @@ export function buildUnifiedPcaGovernancePrompt(options?: {
 
   const adaptiveModules = [];
   if (plan?.temporalGrounding === 'REQUIRED') adaptiveModules.push('• Temporal Grounding: Active. Verify current dates and time-sensitive facts.');
-  if (plan?.evidenceGrounding === 'REQUIRED') adaptiveModules.push('• Evidence Grounding: Active. Link material claims to specific evidence; distinguish source material from the user's summary or interpretation; do not equate retrieval with verification.');
+  if (plan?.evidenceGrounding === 'REQUIRED') adaptiveModules.push("• Evidence Grounding: Active. Link material claims to specific evidence; distinguish source material from the user's summary or interpretation; do not equate retrieval with verification.");
   if (plan?.competingHypotheses === 'REQUIRED') adaptiveModules.push('• ACH Framework: Active. Generate materially distinct explanations, compare what each explains and fails to explain, identify discriminating evidence, and leave alternatives unresolved when evidence cannot distinguish them. Do not invent probability rankings.');
   if (plan?.counterfactualAudit === 'REQUIRED') adaptiveModules.push('• Counterfactual Audit: Active. Evaluate what if key assumptions are wrong.');
   if (plan?.conflictDetection === 'REQUIRED') adaptiveModules.push('• Conflict Detection: Active. Identify the shared subject and opposing claims; distinguish a lexical conflict candidate from a semantically confirmed contradiction; disclose unresolved conflicts without choosing a winner unsupported by evidence.');
