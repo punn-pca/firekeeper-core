@@ -14,6 +14,7 @@ import MarkdownRenderer from './MarkdownRenderer';
 import ConfidenceCard from './ConfidenceCard';
 import ExecutionTraceModal from './ExecutionTraceModal';
 import JsonViewerModal from './JsonViewerModal';
+import { markdownToPlainText } from '../utils/markdownToPlainText';
 
 interface Props {
   message: ChatMessage;
@@ -32,7 +33,7 @@ export default function MessageBubble({ message, onGovernancePress, isLastAssist
 
   const handleCopy = async () => {
     if (!message.content) return;
-    await Clipboard.setStringAsync(message.content);
+    await Clipboard.setStringAsync(markdownToPlainText(message.content));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

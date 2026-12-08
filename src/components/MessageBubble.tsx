@@ -9,6 +9,7 @@ import 'katex/dist/katex.min.css';
 import { User, Flame, ChevronDown, ChevronUp, Clock, ShieldCheck, Activity, Timer, Paperclip, FileText, FileCode, Database, Eye, X, Printer, Cpu, Copy, Check, Info, Zap, Globe2, Loader2, ExternalLink } from 'lucide-react';
 import { AttachedFile, ConversationTurn, ความมั่นใจCalibration } from '../types';
 import { formatFileSize, getFileCategory, copyToClipboard } from '../utils/fileUtils';
+import { markdownToPlainText } from '../utils/markdownToPlainText';
 import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } from '../utils/tokenUtils';
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
@@ -569,7 +570,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   };
 
   const handleCopy = async () => {
-    const success = await copyToClipboard(turn.content);
+    const success = await copyToClipboard(markdownToPlainText(turn.content));
     if (success) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
