@@ -48,7 +48,7 @@ const OPPOSING_TERMS: Array<{ positive: string[]; negative: string[] }> = [
 
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'เป็น', 'และ', 'หรือ',
-  'ของ', 'ที่', 'ใน', 'ได้', 'ให้', 'จาก', 'โดย', 'ว่า', 'ซึ่ง', 'แต่', 'มี'
+  'ของ', 'ที่', 'ใน', 'ได้', 'ให้', 'จาก', 'โดย', 'ว่า', 'ซึ่ง', 'แต่'
 ]);
 
 function tokenizeEvidence(text: string): string[] {
