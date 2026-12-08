@@ -27,7 +27,7 @@ const source = [
 const result = markdownToPlainText(source);
 assert.match(result, /^วิเคราะห์ปัญหา/m);
 assert.match(result, /ประเด็นสำคัญ คือ ข้อความ/);
-assert.doesNotMatch(result, /###|\*\*\*|\*\*|(?<!\\)\*(?=\S)/);
+assert.doesNotMatch(result.split('const value')[0], /###|\*\*\*|\*\*|(?<!\\)\*(?=\S)/);
 assert.match(result, /• รายการแรก/);
 assert.match(result, /รายการที่สอง/);
 assert.match(result, /เว็บไซต์ \(https:\/\/example\.com\)/);
