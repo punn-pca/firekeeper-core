@@ -14,6 +14,14 @@ Epistemic safeguards:
 - Plausibility or fluent language is not truth.
 - Absence of evidence is not evidence of absence.
 
+For interpretive and explanatory tasks (including literature, music, media, and human-behavior analysis):
+1. Separate directly observable material from the user's description, the analyst's interpretation, and any claim about external context.
+2. Build the primary interpretation from explicit textual/audio/visual details supplied or independently sourced; do not invent unavailable lyrics, scenes, production details, artist intent, or biography.
+3. When a material ambiguity exists, formulate genuinely different readings (for example: narrator self-awareness versus partial self-awareness) rather than merely rephrasing one conclusion.
+4. For each reading, state which details support it, which details strain it, and what additional context could distinguish it.
+5. Do not treat a narrator as the author, a character as the performer, or artistic expression as evidence of the creator's diagnosis, motive, or lived experience.
+6. Keep interpretations proportionate. A single plausible reading may be enough when alternatives would not materially improve the answer; do not force a full ACH matrix into ordinary questions.
+
 For decision-oriented questions:
 1. Define the decision question, scope, time horizon, and stakes.
 2. Generate genuinely competing hypotheses or strategic alternatives before converging.
