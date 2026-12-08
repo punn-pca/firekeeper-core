@@ -52,7 +52,29 @@ assert.deepStrictEqual(emptyPkg.evidence, []);
 assert.deepStrictEqual(emptyPkg.claims, []);
 assert.deepStrictEqual(emptyPkg.risks, []);
 
-console.log('All Governed Prompt Mode tests passed!');
+
+{
+  const interpretationPkg = buildGovernedPromptPackage({
+    question: 'วิเคราะห์ความหมายของเพลงจากเนื้อร้องที่ให้มา',
+    depth: 'L2_STRUCTURED',
+    activationPlan: {
+      temporalGrounding: 'NOT_REQUIRED',
+      evidenceGrounding: 'REQUIRED',
+      competingHypotheses: 'REQUIRED',
+      decisionRelevance: 'NOT_REQUIRED',
+      counterfactualAudit: 'OPTIONAL',
+      deterministicValidation: 'REQUIRED',
+      epistemicLabeling: 'REQUIRED',
+      reasoning: {}
+    }
+  });
+  assert.ok(interpretationPkg.external_ai_prompt.includes('distinguish source material from the user\'s summary or interpretation'), 'Evidence governance must preserve the boundary between original material and user commentary');
+  assert.ok(interpretationPkg.external_ai_prompt.includes('observation → premise → reasoning bridge → inference'), 'Analytical depth must make material inferences traceable');
+  assert.ok(interpretationPkg.external_ai_prompt.includes('do not infer private intent, diagnosis, or lived experience from creative work alone'), 'Creative-work analysis must not infer author psychology without evidence');
+  assert.ok(interpretationPkg.external_ai_prompt.includes('genuinely different explanations'), 'ACH must compare materially distinct alternatives');
+  assert.ok(interpretationPkg.external_ai_prompt.includes('what evidence would discriminate between them'), 'ACH must identify discriminating evidence');
+}
+\nconsole.log('All Governed Prompt Mode tests passed!');
 
 {
   const publicationExcerpt = 'พระเจ้าและ Free Will — ในกรอบนี้ Free Will ของมนุษย์มีอยู่จริง ไม่ใช่ภาพลวงตา เพราะพระเจ้าทรงเลือกที่จะให้มีมัน';
