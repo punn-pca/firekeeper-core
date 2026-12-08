@@ -22,18 +22,18 @@ const source = [
   '~~~ts',
   'const value = "**keep**";',
   '~~~',
-].join('\\n');
+].join('\n');
 
 const result = markdownToPlainText(source);
 assert.match(result, /^วิเคราะห์ปัญหา/m);
 assert.match(result, /ประเด็นสำคัญ คือ ข้อความ/);
-assert.doesNotMatch(result.split('const value')[0], /###|\\*\\*\\*|\\*\\*|(?<!\\\\)\\*(?=\\S)/);
+assert.doesNotMatch(result.split('const value')[0], /###|\*\*\*|\*\*|(?<!\\)\*(?=\S)/);
 assert.match(result, /• รายการแรก/);
 assert.match(result, /• รายการที่สอง/);
-assert.match(result, /เว็บไซต์ \\(https:\\/\\/example\\.com\\)/);
+assert.match(result, /เว็บไซต์ \(https:\/\/example\.com\)/);
 assert.match(result, /inline code/);
-assert.match(result, /const value = "\\*\\*keep\\*\\*";/);
-assert.match(result, /A\\s+\\|\\s+B/);
+assert.match(result, /const value = "\*\*keep\*\*";/);
+assert.match(result, /A\s+\|\s+B/);
 assert.equal(markdownToPlainText(''), '');
 assert.equal(markdownToPlainText('ข้อความธรรมดา'), 'ข้อความธรรมดา');
 console.log('Markdown plain-text copy tests passed.');
