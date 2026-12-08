@@ -2,36 +2,24 @@ import { EvidenceItem, DecisionRelevance, CounterfactualImpact, ConflictRecord }
 
 /**
  * PCA v3.0 Epistemic Analysis Service.
- *
- * Deterministic checks in this module identify review candidates; they do not
- * perform semantic verification or promote evidence to FACT/VERIFIED.
+ * Deterministic checks identify review candidates; they do not perform semantic
+ * verification or promote evidence to FACT/VERIFIED.
  */
 
-/**
- * Evaluates the relevance of an evidence item to the current decision query.
- * This is a lightweight lexical heuristic, not a semantic relevance score.
- */
 export function evaluateDecisionRelevance(query: string, item: EvidenceItem): DecisionRelevance {
   const q = query.toLowerCase();
   const text = item.content.toLowerCase();
   const keywords = q.split(/\s+/).filter(t => t.length > 3);
   let matches = 0;
-  for (const keyword of keywords) {
-    if (text.includes(keyword)) matches++;
-  }
-
+  for (const keyword of keywords) if (text.includes(keyword)) matches++;
   const overlap = keywords.length > 0 ? matches / keywords.length : 0;
   const hasUrgentModifier = /(must|required|essential|critical|mandatory|necessary|ควร|ต้อง|จำเป็น)/i.test(text);
-
   if (overlap > 0.7 || (overlap >= 0.2 && hasUrgentModifier)) return 'CRITICAL';
   if (overlap > 0.2) return 'RELEVANT';
   return 'NON_CRITICAL';
 }
 
-/**
- * "What happens if this evidence is removed or proven false?"
- * The output is a qualitative heuristic, not a calibrated impact estimate.
- */
+/** Qualitative counterfactual heuristic; not a calibrated impact estimate. */
 export function performCounterfactualAudit(item: EvidenceItem): CounterfactualImpact {
   if (item.relevance === 'CRITICAL') {
     if (typeof item.credibilityScore === 'number' && item.credibilityScore > 80) return 'DECISION_CRITICAL';
@@ -72,42 +60,35 @@ function tokenizeEvidence(text: string): string[] {
     .filter(token => token.length >= 2 && !STOP_WORDS.has(token));
 }
 
-function hasTerm(tokens: Set<string>, text: string, term: string): boolean {
-  // English terms are matched as whole tokens to avoid safe/unsafe substring hits.
-  if (/^[a-z]+$/i.test(term)) return tokens.has(term);
-  // Thai phrases are whitespace-tokenized; phrase matching is intentionally exact.
-  return tokens.has(term) || text.includes(term);
+function hasTerm(tokens: Set<string>, term: string): boolean {
+  // Whole-token matching prevents negated Thai phrases and safe/unsafe
+  // English words from accidentally matching both sides of a polarity pair.
+  return tokens.has(term);
 }
 
 /**
  * Detects a possible contradiction between two evidence items.
- *
- * It requires (1) an explicit opposing-term signal and (2) at least two shared
- * contextual tokens. This is deliberately conservative. A returned record is
- * a candidate for semantic/human review, not a verified contradiction.
+ * Requires an explicit opposing-term signal plus at least two shared context
+ * tokens. The result is a review candidate, never a verified semantic finding.
  */
 export function detectConflicts(itemA: EvidenceItem, itemB: EvidenceItem): ConflictRecord | null {
   if (!itemA?.content?.trim() || !itemB?.content?.trim() || itemA.id === itemB.id) return null;
 
-  const textA = itemA.content.toLocaleLowerCase();
-  const textB = itemB.content.toLocaleLowerCase();
-  const tokensA = new Set(tokenizeEvidence(textA));
-  const tokensB = new Set(tokenizeEvidence(textB));
+  const tokensA = new Set(tokenizeEvidence(itemA.content));
+  const tokensB = new Set(tokenizeEvidence(itemB.content));
   const sharedContext = [...tokensA].filter(token => tokensB.has(token) && !OPPOSING_TERMS.some(pair =>
     pair.positive.includes(token) || pair.negative.includes(token)
   ));
-
   if (sharedContext.length < 2) return null;
 
   const opposingSignal = OPPOSING_TERMS.some(({ positive, negative }) => {
-    const aPositive = positive.some(term => hasTerm(tokensA, textA, term));
-    const aNegative = negative.some(term => hasTerm(tokensA, textA, term));
-    const bPositive = positive.some(term => hasTerm(tokensB, textB, term));
-    const bNegative = negative.some(term => hasTerm(tokensB, textB, term));
+    const aPositive = positive.some(term => hasTerm(tokensA, term));
+    const aNegative = negative.some(term => hasTerm(tokensA, term));
+    const bPositive = positive.some(term => hasTerm(tokensB, term));
+    const bNegative = negative.some(term => hasTerm(tokensB, term));
     return (aPositive && bNegative && !aNegative && !bPositive) ||
       (aNegative && bPositive && !aPositive && !bNegative);
   });
-
   if (!opposingSignal) return null;
 
   const decisionCritical = itemA.relevance === 'CRITICAL' || itemB.relevance === 'CRITICAL';
@@ -117,7 +98,7 @@ export function detectConflicts(itemA: EvidenceItem, itemB: EvidenceItem): Confl
     sourceB: itemB.source,
     type: 'CONTRADICTION',
     severity: decisionCritical ? 'HIGH' : 'MEDIUM',
-    description: `Potential contradiction candidate: opposing wording appears in both items with shared context (${sharedContext.slice(0, 6).join(', ')}). This lexical signal requires semantic or human review; it does not establish which item is correct.`,
+    description: `Potential contradiction candidate: opposing wording appears with shared context (${sharedContext.slice(0, 6).join(', ')}). This lexical signal requires semantic or human review and does not establish which item is correct.`,
     impactOnDecision: decisionCritical ? 'HIGH' : 'MEDIUM',
     resolutionStatus: 'UNDER_REVIEW'
   };
