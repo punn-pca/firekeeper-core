@@ -47,8 +47,14 @@ const OPPOSING_TERMS: Array<{ positive: string[]; negative: string[] }> = [
 ];
 
 const STOP_WORDS = new Set([
-  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'เป็น', 'และ', 'หรือ',
-  'ของ', 'ที่', 'ใน', 'ได้', 'ให้', 'จาก', 'โดย', 'ว่า', 'ซึ่ง', 'แต่'
+  // Function words and generic operational language are not useful for
+  // establishing that two statements concern the same subject.
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'these', 'those',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'during', 'while',
+  'in', 'on', 'at', 'by', 'to', 'of', 'as', 'it', 'its', 'a', 'an',
+  'normal', 'operation', 'operations', 'system', 'currently',
+  'เป็น', 'และ', 'หรือ', 'ของ', 'ที่', 'ใน', 'ได้', 'ให้', 'จาก',
+  'โดย', 'ว่า', 'ซึ่ง', 'แต่'
 ]);
 
 function tokenizeEvidence(text: string): string[] {
