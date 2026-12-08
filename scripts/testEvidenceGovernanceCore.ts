@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { assessClaimEvidence } from '../src/server/services/evidenceGovernanceCore';
 import { buildDecisionAlternatives } from '../src/server/services/evidenceGovernanceLegacy';
+import { detectConflicts } from '../src/server/services/pcaEpistemicAnalysis';
 
 const evidence = [
   {
@@ -52,5 +53,27 @@ const legacyGovernanceSource = fs.readFileSync(new URL('../src/server/services/e
 assert(pcaSource.includes('assessClaimEvidence('), 'Production retrieval must use the shared evidence governance primitive.');
 assert(passportSource.includes('assessClaimEvidence('), 'AI Passport adapter must use the shared evidence governance primitive.');
 assert(legacyGovernanceSource.includes("const signature_status = 'NOT_SIGNED';"), 'A dossier without signature verification must not claim VERIFIED.');
+
+
+
+const positiveConflict = detectConflicts(
+  { id: 'ev-high', source: 'source-a', content: 'The battery temperature is high during normal operation', type: 'Empirical' },
+  { id: 'ev-low', source: 'source-b', content: 'The battery temperature is low during normal operation', type: 'Empirical' }
+);
+assert(positiveConflict, 'Opposing claims about the same shared context should be flagged for review.');
+assert.equal(positiveConflict?.resolutionStatus, 'UNDER_REVIEW', 'A lexical conflict candidate must remain unresolved pending semantic review.');
+assert.equal(positiveConflict?.severity, 'MEDIUM', 'Non-critical lexical candidates must not be escalated to critical severity.');
+
+const unrelatedStatements = detectConflicts(
+  { id: 'ev-unrelated-a', source: 'source-a', content: 'The battery temperature is high during normal operation', type: 'Empirical' },
+  { id: 'ev-unrelated-b', source: 'source-b', content: 'The network latency is low during normal operation', type: 'Empirical' }
+);
+assert.equal(unrelatedStatements, null, 'Opposing terms about unrelated subjects must not be treated as a contradiction.');
+
+const sameEvidence = detectConflicts(
+  { id: 'ev-same', source: 'source-a', content: 'The battery temperature is high during normal operation', type: 'Empirical' },
+  { id: 'ev-same', source: 'source-a', content: 'The battery temperature is low during normal operation', type: 'Empirical' }
+);
+assert.equal(sameEvidence, null, 'An evidence item must not conflict with itself.');
 
 console.log('Shared evidence governance core checks passed.');
