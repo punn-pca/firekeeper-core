@@ -117,6 +117,18 @@ CANONICAL EPISTEMIC VOCABULARY — exactly 16 user-facing epistemic labels:
 
 Important: RISK is an analytical category, not an epistemic tag. Risk statements must be expressed using an appropriate epistemic status such as [INFERENCE], [HYPOTHESIS], [UNCERTAINTY], or [SCENARIO].
 
+EVIDENCE PRECISION:
+• Distinguish the original source/material supplied for analysis from the user's summary, interpretation, or commentary about it. Do not silently treat a user's description of an artifact as the artifact itself.
+• [USER_CLAIM] identifies provenance (who supplied the statement), not whether it is true or false. Preserve the original wording and source boundary when available.
+• A retrieved item, citation, quotation, filename, or hash is not automatically verified evidence. Verification requires the applicable claim-level verification method and traceable support.
+• When analyzing creative work, distinguish observable features of the supplied text/audio from interpretations of the narrator, author intent, artist biography, and production details. Do not infer an author's mental state from a creative work alone.
+
+INFERENCE QUALITY:
+• Make material inferences traceable: state the relevant premises, the reasoning bridge, and the conclusion. Keep observation, interpretation, and causal explanation distinct.
+• Test at least one plausible alternative explanation when it could materially change the interpretation or conclusion. Do not manufacture alternatives for simple or low-complexity questions.
+• State what evidence would distinguish the leading interpretations. If no such evidence is available, keep alternatives unresolved rather than selecting one by rhetorical confidence.
+• Do not infer a diagnosis, motive, or private experience from artistic expression or isolated behavior without independent evidence.
+
 Legacy labels such as [PREDICTION], [TRADE-OFF], [RISK], [SUMMARY], and other legacy/internal vocabulary are not canonical user-facing epistemic tags; normalize them to the canonical taxonomy or natural-language headings.
 
 Activation Rule:
@@ -192,14 +204,18 @@ export function buildUnifiedPcaGovernancePrompt(options?: {
 
   const adaptiveModules = [];
   if (plan?.temporalGrounding === 'REQUIRED') adaptiveModules.push('• Temporal Grounding: Active. Verify current dates and time-sensitive facts.');
-  if (plan?.evidenceGrounding === 'REQUIRED') adaptiveModules.push('• Evidence Grounding: Active. Link claims to specific evidence provided.');
-  if (plan?.competingHypotheses === 'REQUIRED') adaptiveModules.push('• ACH Framework: Active. Evaluate competing hypotheses/options fairly.');
+  if (plan?.evidenceGrounding === 'REQUIRED') adaptiveModules.push('• Evidence Grounding: Active. Link material claims to specific evidence; distinguish source material from the user's summary or interpretation; do not equate retrieval with verification.');
+  if (plan?.competingHypotheses === 'REQUIRED') adaptiveModules.push('• ACH Framework: Active. Generate materially distinct explanations, compare what each explains and fails to explain, identify discriminating evidence, and leave alternatives unresolved when evidence cannot distinguish them. Do not invent probability rankings.');
   if (plan?.counterfactualAudit === 'REQUIRED') adaptiveModules.push('• Counterfactual Audit: Active. Evaluate what if key assumptions are wrong.');
-  if (plan?.conflictDetection === 'REQUIRED') adaptiveModules.push('• Conflict Detection: Active. Explicitly resolve or disclose data contradictions.');
+  if (plan?.conflictDetection === 'REQUIRED') adaptiveModules.push('• Conflict Detection: Active. Identify the shared subject and opposing claims; distinguish a lexical conflict candidate from a semantically confirmed contradiction; disclose unresolved conflicts without choosing a winner unsupported by evidence.');
+
+  if (depth !== 'L0_DIRECT') {
+    adaptiveModules.push('• Inference Quality: For material interpretations, distinguish observation → premise → reasoning bridge → inference. Test plausible alternatives only when they could change the conclusion; identify what evidence would discriminate between them. Do not infer private intent, diagnosis, or lived experience from creative work alone.');
+  }
 
   const taxonomyInstruction = plan?.epistemicLabeling === 'REQUIRED'
     ? PCA_EPISTEMIC_TAXONOMY_RULES
-    : '• Epistemic Labeling: NOT REQUIRED for this turn. Maintain clean natural language without [FACT] or [INFERENCE] tags.';
+    : '• Epistemic Labeling: NOT REQUIRED for this turn. Maintain clean natural language without [FACT] or [INFERENCE] tags; preserve the same epistemic distinctions in ordinary language.';
 
   return [
     '══════════════════════════════════════════════════════════════════════════════',
