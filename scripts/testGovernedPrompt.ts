@@ -74,7 +74,8 @@ assert.deepStrictEqual(emptyPkg.risks, []);
   assert.ok(interpretationPkg.external_ai_prompt.includes('genuinely different explanations'), 'ACH must compare materially distinct alternatives');
   assert.ok(interpretationPkg.external_ai_prompt.includes('what evidence would discriminate between them'), 'ACH must identify discriminating evidence');
 }
-\nconsole.log('All Governed Prompt Mode tests passed!');
+
+console.log('All Governed Prompt Mode tests passed!');
 
 {
   const publicationExcerpt = 'พระเจ้าและ Free Will — ในกรอบนี้ Free Will ของมนุษย์มีอยู่จริง ไม่ใช่ภาพลวงตา เพราะพระเจ้าทรงเลือกที่จะให้มีมัน';
