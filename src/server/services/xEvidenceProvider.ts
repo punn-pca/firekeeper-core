@@ -5,6 +5,7 @@ export interface XEvidenceSearchResult {
   evidenceList: EvidenceItem[];
   searchQuery: string;
   error?: string;
+  status: 'NOT_REQUESTED' | 'DISABLED' | 'NOT_CONFIGURED' | 'SUCCEEDED' | 'NO_RESULTS' | 'FAILED';
 }
 
 type XApiTweet = {
@@ -47,9 +48,9 @@ export async function searchXEvidence(query: string, maxResults = 10): Promise<X
   const enabled = process.env.X_EVIDENCE_ENABLED === 'true';
   const bearerToken = process.env.X_BEARER_TOKEN;
 
-  if (!enabled || !bearerToken || !searchQuery) {
-    return { enabled, evidenceList: [], searchQuery };
-  }
+  if (!enabled) return { enabled: false, evidenceList: [], searchQuery, status: 'DISABLED' };
+  if (!bearerToken) return { enabled: true, evidenceList: [], searchQuery, status: 'NOT_CONFIGURED' };
+  if (!searchQuery) return { enabled: true, evidenceList: [], searchQuery, status: 'NO_RESULTS' };
 
   const boundedMaxResults = Math.max(10, Math.min(100, Math.floor(maxResults || 10)));
   const params = new URLSearchParams({
@@ -77,6 +78,7 @@ export async function searchXEvidence(query: string, maxResults = 10): Promise<X
         evidenceList: [],
         searchQuery,
         error: `X_API_HTTP_${response.status}`,
+        status: 'FAILED',
       };
     }
 
@@ -114,13 +116,14 @@ export async function searchXEvidence(query: string, maxResults = 10): Promise<X
         };
       });
 
-    return { enabled: true, evidenceList, searchQuery };
+    return { enabled: true, evidenceList, searchQuery, status: evidenceList.length > 0 ? 'SUCCEEDED' : 'NO_RESULTS' };
   } catch {
     return {
       enabled: true,
       evidenceList: [],
       searchQuery,
       error: 'X_API_UNAVAILABLE',
+      status: 'FAILED',
     };
   }
 }

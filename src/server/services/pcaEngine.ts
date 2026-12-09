@@ -511,11 +511,11 @@ export async function retrieveExternalEvidenceAsync(
     if (options?.searchEnabled === false) return false;
     const normalizedQuery = String(query || '').toLowerCase();
     const signals = [
-      /(^|\\s)x(\\s|$)/,
+      /(^|\s)x(\s|$)/,
       /twitter/,
       /ทวิต(?:เตอร์)?/,
       /โซเชียล/,
-      /social\\s+media/,
+      /social\s+media/,
       /กระแส/,
       /คนพูดถึง/,
       /พูดถึงอะไร/,
@@ -533,7 +533,7 @@ export async function retrieveExternalEvidenceAsync(
 
   const xResult = shouldSearchX
     ? await searchXEvidence(query)
-    : { enabled: false, evidenceList: [], searchQuery: query };
+    : { enabled: false, evidenceList: [], searchQuery: query, status: 'NOT_REQUESTED' as const };
 
   const combinedEvidence = [
     ...rawEvidence,
@@ -561,7 +561,13 @@ export async function retrieveExternalEvidenceAsync(
       searchQueries: [query],
       evidenceList: [],
       isUnavailable: true,
-      conflicts: []
+      conflicts: [],
+       xSearchStatus: {
+        requested: shouldSearchX,
+        status: xResult.status,
+        resultCount: xResult.evidenceList.length,
+        ...(xResult.error ? { error: xResult.error } : {}),
+      },
     };
   }
 
@@ -601,6 +607,12 @@ export async function retrieveExternalEvidenceAsync(
     ...result,
     evidenceList,
     conflicts,
+    xSearchStatus: {
+      requested: shouldSearchX,
+      status: xResult.status,
+      resultCount: xResult.evidenceList.length,
+      ...(xResult.error ? { error: xResult.error } : {}),
+    },
     claimEvidenceLinks: assessment.links,
     claimEvidenceLinkScores: assessment.linkScores,
     claimEvidenceLinkMethod: assessment.linkMethod,
