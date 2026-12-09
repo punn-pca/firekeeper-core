@@ -192,3 +192,17 @@ Added `src/server/storage/ports.ts` on the migration branch. It defines domain-l
 These are domain contracts rather than a Firestore-shaped generic query abstraction. They make atomic operations explicit (for example, `reserveAnalysis`, `transitionApproval`, and `applyIfNewer`) so a D1 implementation cannot silently weaken the existing invariants.
 
 **Important status boundary:** this commit does not yet wire existing services to the interfaces and does not provide a D1 or Firestore adapter. Existing Firestore paths remain the runtime source of truth. The next step is to implement and contract-test one Firestore adapter at a time, starting with conversations and memory ownership, before changing any call sites.
+
+
+## Phase 1a — Firestore compatibility adapters
+
+Added `src/server/storage/firestoreAdapter.ts` with concrete `FirestoreConversationStore` and `FirestoreMemoryStore` implementations of the domain ports. The adapter delegates to the existing transaction-backed persistence helpers rather than reimplementing their behavior.
+
+Added `scripts/testFirestoreStorageAdapter.ts` and included it in `npm test`. The contract test covers:
+- Conversation owner assignment (ignores a caller-supplied spoofed `userId`)
+- Owner/non-owner reads
+- Non-owner deletion rejection without deleting the record
+- Owner deletion
+- Memory deletion only by its owner
+
+**Scope boundary:** existing application routes still call the established persistence helpers directly. The new adapter is additive and not yet injected into production routes. The test uses a Firestore transaction fake; it is not a live Firestore integration test. CI/build status must be checked separately before treating this change as validated.
