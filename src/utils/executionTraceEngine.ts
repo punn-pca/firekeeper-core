@@ -712,7 +712,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'REVIEW_VERIFICATION',
       stage_label_th: '11. การทบทวนและตรวจสอบความสอดคล้อง (Review & Verification)',
       stage_label_en: 'Review & Verification',
-      status_badge: 'REVIEW_COMPLETED',
+      status_badge: !(pcaState as any)?.logical_argument_extraction
+        ? 'NOT_ATTEMPTED'
+        : (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
+          ? 'FAILED'
+          : (!hasVerifiedEvidence || logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')
+            ? 'INCONCLUSIVE'
+            : 'REVIEW_COMPLETED',
       input_ref: 'event_010_output',
       output_ref: 'event_012_agency',
       evidence_refs: allEvRefs,
@@ -745,14 +751,22 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         ];
         return {
           reflection_verdict: semanticIssues.length === 0 ? 'PASSED' : 'INCONCLUSIVE',
-          integrity_score: Math.max(0, 1 - semanticIssues.length * 0.2),
+          // Do not turn issue counts into a synthetic integrity percentage.
+          integrity_score: semanticIssues.length === 0 ? 1 : null,
+          review_status: !(pcaState as any)?.logical_argument_extraction
+            ? 'NOT_ATTEMPTED'
+            : (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
+              ? 'FAILED'
+              : (!hasVerifiedEvidence || logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')
+                ? 'INCONCLUSIVE'
+                : 'REVIEW_COMPLETED',
           self_correction_applied: false,
           semantic_issues: semanticIssues,
           logical_extraction_status: extraction?.status || 'NOT_ATTEMPTED',
           logical_validity: logicalValidation.validity,
           logical_soundness: logicalValidation.soundness,
           formalization_review_status: extraction?.formalization?.review_status || 'NOT_AVAILABLE',
-          self_correction_required: semanticIssues.some(x => x !== 'NO_VERIFIED_EVIDENCE')
+          self_correction_required: semanticIssues.length > 0
         };
       },
       dataGen: () => {
@@ -1036,7 +1050,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     user_role: userRole,
     model_name: modelName,
     overall_status: 'COMPLETED',
-    overall_confidence: pcaState?.confidence || 'ไม่สามารถประเมินได้',
+    // Runtime/process confidence is not answer confidence. Without verified evidence,
+    // answer confidence remains explicitly unassessed.
+    overall_confidence: hasVerifiedEvidence ? (pcaState?.confidence || 'ไม่สามารถประเมินได้') : 'ไม่สามารถประเมินได้',
     governance_status: 'ENFORCED',
     human_agency_level: 'Advisory boundary: no autonomous approval authority',
     steps,
