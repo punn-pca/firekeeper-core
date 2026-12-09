@@ -100,3 +100,75 @@ Complete Phase 0 as a repository-wide inventory before changing runtime or data.
 - [ ] Worker route parity, streaming, security, and integration tests pass
 - [ ] Production cutover approved
 - [ ] Firebase and Cloud Run retired only after acceptance
+
+
+## Phase 0 inventory — repository scan (2026-12-09)
+
+This inventory is based on the repository source at the migration branch base and targeted code searches. It is a code-reference inventory, not a live Firestore export. Runtime data volume, unused collections, indexes, TTL policies, and actual provider settings still require inspection of the Firebase project before migration.
+
+### Confirmed Firestore collection families
+
+| Collection / path | Purpose evidenced in code | Migration notes |
+|---|---|---|
+| `users/{uid}` | Profile, plan, usage counters, Stripe customer/subscription state, login/activity timestamps | Critical account and entitlement record; preserve stable UID and server-owned fields |
+| `users/{uid}/analysis_requests/{requestId}` | Analysis quota reservation, idempotency, completion/failure/clarification state | Requires atomic transaction semantics and idempotency |
+| `users/{uid}/document_resources/{documentId}` | User-owned uploaded knowledge resource metadata | Preserve owner and metadata |
+| `users/{uid}/document_resources/{documentId}/chunks/{chunkId}` | Split document content, locators, authority score, chunk order | Preserve complete content and ordering; consider R2 for source files, D1 for metadata, and an appropriate content/index strategy |
+| `users/{uid}/pca_audit_logs/{auditId}` | User-scoped PCA audit records | High-integrity records; preserve hashes, timestamps, and append-only policy |
+| `conversations/{conversationId}` | Hosted conversation persistence and ownership | Transactional owner check/write/delete; preserve expiry and stable IDs |
+| `memories/{memoryId}` | User-owned memory records | Preserve owner isolation and deletion semantics |
+| `daily_stats/{date}` | Aggregated operational usage telemetry | Atomic counters or aggregation strategy needed |
+| `governance_policies/{uid}` | Account governance policy | Server-owned policy and default behavior must remain consistent |
+| `workspaces/{workspaceId}` | Workspace policy/approval context | Inspect membership and nested records before schema design |
+| `approvals/{approvalId}` | Approval records used by account policy workflows | Preserve state transitions and authority boundaries |
+| `n8n_decisions/{decisionId}` | n8n governance decisions | Preserve service authentication and transactional decision updates |
+| `rate_limits/{key}` | Distributed rate-limit counters | Replace with a shared, atomic limiter; process-local fallback is not equivalent |
+| `decision_audits/{id}` | Decision audit collection referenced in backend | Confirm writers/readers and retention from full route inventory |
+| `public_articles/{id}` | Public article records referenced in backend | Confirm public read/write rules and whether content is still active |
+
+Additional collection references are defined through helper functions or dynamic path construction and may not appear in a literal-string search. The list above must not be treated as a complete export manifest until the remaining server routes and all service modules are enumerated.
+
+### Confirmed Firebase Authentication flows
+
+- Web client initializes Firebase Auth in `src/lib/firebase.ts`; `AuthModal.tsx` uses email/password sign-up, email/password sign-in, Google popup sign-in, auth-state subscription, and sign-out.
+- `App.tsx` and the conversation context subscribe to Firebase auth state.
+- Backend `src/server/middleware/auth.ts` verifies Firebase ID tokens using Google Secure Token public certificates and validates issuer/audience against Firebase project IDs.
+- Backend also maintains process-local `activeSessions` and `userDatabase` Maps. These are not durable, not shared between isolates/instances, and cannot be the production session store on Workers.
+- Mobile `mobile/src/lib/firebaseRestAuth.ts` uses Firebase Identity Toolkit REST for email/password sign-in, registration, Google ID-token exchange, guest account creation, and refresh-token exchange. Mobile `mobile/src/lib/firebase.ts` also initializes Firebase Auth.
+- Admin identity is derived from backend environment/claims and policy checks; client-provided role/plan values must never become authoritative.
+
+Migration implications:
+1. Decide whether Google sign-in remains as an external identity provider (OAuth/OIDC) or is retired too. Removing Firebase does not require removing Google identity, but the new flow must validate Google tokens independently.
+2. Preserve Firebase UID as a legacy subject/mapping key so existing records remain linked to the same person.
+3. Inventory password provider accounts and credential migration feasibility. Firebase password hashes are not automatically portable without the required export format/parameters and secure migration procedure. If safe hash import is unavailable, use a verified password-reset flow.
+4. Replace ID token verification, refresh, guest identity, logout, revocation, and admin claims together; do not accept old Firebase ID tokens after cutover unless explicitly within a bounded transition design.
+5. Use durable sessions and secure cookie/CSRF protections for browser sessions; do not store authoritative sessions in Worker memory or KV without a deliberate security/consistency design.
+
+### Firestore behaviors that must be preserved
+
+- Transactions: analysis quota reservation and idempotency; analysis completion/failure/refund; billing event ordering and subscription binding; conversation ownership writes/deletes; memory deletion; rate-limit counters; governance/n8n approval state.
+- Batches: document resource summary + chunk writes and chunk deletion.
+- Realtime listeners: web conversation synchronization and recent-decision subscriptions using `onSnapshot`.
+- Atomic transforms: server timestamps, increments, array union, and merge writes.
+- Ownership/security: Firestore rules are default-deny with explicit access policies; backend Admin SDK bypasses those rules. Equivalent authorization must be enforced in the new API/database layer, not assumed from D1 itself.
+- Audit integrity: security rules do not provide hardware WORM. Preserve the existing SHA-256 tamper-evident audit chain and verify continuity during migration.
+
+### Runtime compatibility findings
+
+- Current `server.ts` uses Express, Node crypto, filesystem/path access, process event handlers, Node HTTP server lifecycle, and Firebase Admin SDK. It is not a drop-in Cloudflare Worker entry point.
+- `src/server/middleware/rateLimit.ts` uses a Node interval and an in-memory fallback; both require redesign for Workers.
+- Realtime Firestore listeners need an explicit replacement design (polling, WebSocket/Durable Objects, or another supported mechanism) before removing the client SDK.
+- Mobile currently has direct Firebase client and Identity Toolkit dependencies; a backend API migration alone does not finish mobile migration.
+
+### Phase 0 gaps still open
+
+- Export actual Firestore collection/document counts and inspect nested subcollections, indexes, TTL, and security rules in the live project.
+- Enumerate all dynamic collection/document paths and every query/write across the complete repository.
+- Confirm current Firebase Auth providers, linked identities, guest-account count, disabled/deleted users, and password-hash export options.
+- Confirm Cloudflare deployment bindings, Worker entry point, routes, D1 databases, KV namespaces, R2 buckets, Durable Objects, and current production traffic path.
+- Inventory Stripe webhook idempotency, workspace membership, approvals, audit retention, and document file storage end-to-end.
+- Produce a data export/restore rehearsal and field-level reconciliation plan before implementing a production cutover.
+
+### Revised next implementation gate
+
+Do not implement a generic Firestore-to-D1 adapter that imitates the Firestore SDK. First define domain-specific ports for identity/session, account/entitlement, conversation, memory, document resources, governance policy/approvals, usage/idempotency, billing, rate limiting, and audit. Then implement the existing Firestore adapter behind those ports and contract-test it. D1 transaction design must explicitly cover the atomic invariants listed above.
