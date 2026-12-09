@@ -5,7 +5,7 @@ export interface XEvidenceSearchResult {
   evidenceList: EvidenceItem[];
   searchQuery: string;
   error?: string;
-  status: 'DISABLED' | 'NOT_CONFIGURED' | 'SUCCEEDED' | 'NO_RESULTS' | 'FAILED';
+  status: 'NOT_REQUESTED' | 'DISABLED' | 'NOT_CONFIGURED' | 'SUCCEEDED' | 'NO_RESULTS' | 'FAILED';
 }
 
 type XApiTweet = {
