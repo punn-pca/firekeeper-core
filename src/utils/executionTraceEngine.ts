@@ -910,9 +910,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // represents the user's retrieval request (not an assertion that every source
   // proves a factual statement). This makes provenance visible without promoting
   // X/web retrieval to VERIFIED or SUPPORTS.
-  const retrievedEvidenceIds = matrixEvidence
-    .filter((evidence: any) => evidence?.id && evidence?.source && evidence?.content)
-    .map((evidence: any) => evidence.id);
+  const hasTraceableMatrixOrigin = (evidence: any) => {
+    const hasUrl = typeof evidence?.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(evidence.sourceUrl.trim());
+    const hasLocator = Boolean(String(evidence?.locator || '').trim() || String(evidence?.documentId || '').trim());
+    return Boolean(evidence?.id && evidence?.source?.trim() && evidence?.content?.trim() && (hasUrl || hasLocator));
+  };
+  const traceableMatrixEvidence = matrixEvidence.filter(hasTraceableMatrixOrigin);
+  const retrievedEvidenceIds = traceableMatrixEvidence.map((evidence: any) => evidence.id);
 
   const userClaimsForMatrix = userClaimCandidates.map((claim) => ({
     id: claim.id,
@@ -946,12 +950,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // structured contradictions remain CONTRADICTS, and only an upstream explicit
   // semantic verifier may supply SUPPORTS. Evidence without a traceable origin is
   // not eligible for automatic linking.
-  const traceableMatrixEvidence = matrixEvidence.filter((evidence: any) => {
-    const hasUrl = typeof evidence?.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(evidence.sourceUrl.trim());
-    const hasLocator = Boolean(String(evidence?.locator || '').trim() || String(evidence?.documentId || '').trim());
-    return Boolean(evidence?.id && evidence?.source?.trim() && evidence?.content?.trim() && (hasUrl || hasLocator));
-  });
-
   const claimsWithEvidenceLinks = claimsForMatrix.map((claim: any) => {
     const explicitIds = Array.isArray(claim.linkedEvidenceIds) ? claim.linkedEvidenceIds : [];
     const discovered = linkClaimEvidence(String(claim.text || ''), traceableMatrixEvidence);
