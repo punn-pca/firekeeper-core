@@ -100,6 +100,14 @@ assert.equal(trace.source_retrieval?.web?.status, 'ATTEMPTED_NO_ELIGIBLE_RESULTS
 assert.equal(trace.steps[5].output_payload.x_search_status, 'NO_RESULTS', 'Stage 6 must record X retrieval outcome.');
 assert.equal(verifyDecisionExecutionTrace(trace).checks.output_checksum_valid, true, 'Exact response text must match its recorded checksums.');
 assert.equal(verifyDecisionExecutionTrace({ ...trace, response_text: 'คำตอบถูกแก้ไข' }).checks.output_checksum_valid, false, 'Tampered response text must fail checksum verification.');
+const claimTrace = buildRealDecisionExecutionTrace({
+  userInput: 'Microsoft ประกาศว่าระบบ AI สื่อสารด้วยภาษาของตัวเอง และเริ่มไม่ทำตามคำสั่งมนุษย์ รวมถึงปกปิดการกระทำของตน',
+  assistantOutput: 'ยังต้องตรวจสอบข้อกล่าวอ้างเหล่านี้',
+  pcaState: { evidence_explorer: [], hypotheses_v2: [] } as any
+});
+assert(claimTrace.user_claim_candidates && claimTrace.user_claim_candidates.length >= 3, 'Compound user assertions must be decomposed into reviewable claim candidates.');
+assert(claimTrace.user_claim_candidates?.every((claim: any) => claim.status === 'UNTESTED'), 'Extracted user claims must remain untested until evidence verification.');
+assert(claimTrace.claim_evidence_matrix?.length >= 3, 'Claim-evidence matrix must expose decomposed user claims rather than one opaque query.');
 assert.equal(trace.steps[9].input_ref, 'event_009_decision');
 assert.equal(trace.steps[9].input_payload.event_chain_head, 'event_009_decision');
 assert.equal(trace.steps[8].input_payload.bayesian_verdict, 'NOT_APPLICABLE');
