@@ -511,11 +511,11 @@ export async function retrieveExternalEvidenceAsync(
     if (options?.searchEnabled === false) return false;
     const normalizedQuery = String(query || '').toLowerCase();
     const signals = [
-      /(^|\\s)x(\\s|$)/,
+      /(^|\s)x(\s|$)/,
       /twitter/,
       /ทวิต(?:เตอร์)?/,
       /โซเชียล/,
-      /social\\s+media/,
+      /social\s+media/,
       /กระแส/,
       /คนพูดถึง/,
       /พูดถึงอะไร/,
