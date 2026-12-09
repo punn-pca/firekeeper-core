@@ -108,6 +108,7 @@ const claimTrace = buildRealDecisionExecutionTrace({
 assert(claimTrace.user_claim_candidates && claimTrace.user_claim_candidates.length >= 3, 'Compound user assertions must be decomposed into reviewable claim candidates.');
 assert(claimTrace.user_claim_candidates?.every((claim: any) => claim.status === 'UNTESTED'), 'Extracted user claims must remain untested until evidence verification.');
 assert(claimTrace.claim_evidence_matrix?.length >= 3, 'Claim-evidence matrix must expose decomposed user claims rather than one opaque query.');
+assert(claimTrace.claim_evidence_matrix?.every((claim: any) => claim.category === 'USER_CLAIM' && claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
 assert.equal(trace.steps[9].input_ref, 'event_009_decision');
 assert.equal(trace.steps[9].input_payload.event_chain_head, 'event_009_decision');
 assert.equal(trace.steps[8].input_payload.bayesian_verdict, 'NOT_APPLICABLE');
