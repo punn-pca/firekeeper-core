@@ -28,7 +28,7 @@
     "test:production-http": "node --import tsx scripts/testProductionHttp.ts",
     "test:grounding": "node --import tsx scripts/testRuntimeGrounding.ts && node --import tsx scripts/testTemporalResponseCheck.ts && node --import tsx scripts/testEvidenceOrigin.ts && node --import tsx scripts/testFinalClaimGuard.ts",
     "test:executive-analysis": "node --import tsx scripts/testExecutiveAnalysis.ts",
-    "test:cloudflare-bridge": "node --import tsx scripts/testCloudflareBackendBridge.ts && node --import tsx scripts/testXWorkerEvidence.ts && node --import tsx scripts/testCloudflareTaxonomyPrompt.ts"
+    "test:cloudflare-bridge": "node --import tsx scripts/testCloudflareBackendBridge.ts && node --import tsx scripts/testXWorkerEvidence.ts && node --import tsx scripts/testCloudflareTaxonomyPrompt.ts && node --import tsx scripts/testCloudflareTraceContract.ts"
   },
   "dependencies": {
     "@google-cloud/firestore": "^7.11.0",
