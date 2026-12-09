@@ -108,7 +108,12 @@ const claimTrace = buildRealDecisionExecutionTrace({
 assert(claimTrace.user_claim_candidates && claimTrace.user_claim_candidates.length >= 3, 'Compound user assertions must be decomposed into reviewable claim candidates.');
 assert(claimTrace.user_claim_candidates?.every((claim: any) => claim.status === 'UNTESTED'), 'Extracted user claims must remain untested until evidence verification.');
 assert(claimTrace.claim_evidence_matrix?.length >= 3, 'Claim-evidence matrix must expose decomposed user claims rather than one opaque query.');
-assert(claimTrace.claim_evidence_matrix?.every((claim: any) => claim.category === 'USER_CLAIM' && claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
+const userAssertionRows = claimTrace.claim_evidence_matrix?.filter((claim: any) => claim.category === 'USER_CLAIM') || [];
+const assistantOutputRows = claimTrace.claim_evidence_matrix?.filter((claim: any) => claim.category === 'MODEL_OUTPUT_CLAIM') || [];
+assert(userAssertionRows.length >= 3, 'User assertions must remain separate from assistant output claims.');
+assert(userAssertionRows.every((claim: any) => claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
+assert(assistantOutputRows.length >= 1, 'Assistant output claims must be represented separately in the matrix.');
+assert(assistantOutputRows.every((claim: any) => claim.status === 'UNTESTED'), 'Assistant output claims must remain untested without explicit verification.');
 
 const queryWithRetrievedEvidence = buildRealDecisionExecutionTrace({
   userInput: 'ช่วงเวลาเดินทางนอกเวลางาน มีสิทธิได้ค่าโอทีไหม',
