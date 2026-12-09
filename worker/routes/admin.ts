@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getPlan, type PlanId } from '../../src/config/plans';
 import { sha256Hex } from '../lib/crypto';
+import { testXConnection } from '../lib/xEvidence';
 import { appendAuditLog, isoNow, retentionExpiryIso, utcDateKey } from '../lib/db';
 import { callLlmOnce, resolveProviderConfig } from '../lib/llm';
 import { isConfiguredAdmin, requireAdmin, requireAuth } from '../middleware/auth';
