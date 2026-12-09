@@ -3827,7 +3827,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       formalization: null,
       limitations: ['Natural-language argument extraction was not attempted for this response.'],
     };
-    const shouldAuditNewsArgument = /วิเคราะห์ข่าว|วิเคราะห์.*ข่าว|ตรวจสอบ(?:ข้อกล่าวอ้าง|.*ข่าว)|fact.?check/i.test(question || '');
+    const shouldAuditNewsArgument = /วิเคราะห์ข่าว|วิเคราะ.{0,3}ข่าว|ตรวจสอบ(?:ข้อกล่าวอ้าง|.*ข่าว)|fact.?check|ดึงข้อมูลจาก\s*x/i.test(question || '');
     if (shouldExtractNaturalLanguageArgument(generatedText) || shouldAuditNewsArgument) {
       try {
         requestAbortController.signal.throwIfAborted();
