@@ -123,7 +123,11 @@ export function determineControlActivation(
   }
 
   // 2. Evidence Grounding
-  if (isL2Plus || options?.attachmentCount || intent === 'DOCUMENT_ANALYSIS' || plan.temporalGrounding === 'REQUIRED' || /ตามข้อมูล|อ้างอิง|หลักฐาน|source|evidence/i.test(q)) {
+  // Legal, employment, tax, medical, insurance and financial-rights questions
+  // need current/source-backed material even when the router classifies them
+  // as ordinary informational questions. Generic explanations stay optional.
+  const requiresAuthoritativeEvidence = /(?:กฎหมาย|พ\\.ร\\.บ\\.|พระราชบัญญัติ|มาตรา\\s*\\d+|สิทธิ(?:ได้รับ|ตามกฎหมาย)?|แรงงาน|ลูกจ้าง|นายจ้าง|ค่า\\s*โอที|\\bot\\b|ค่าล่วงเวลา|ภาษี|ประกันสังคม|ประกันภัย|สินเชื่อ|ข้อบังคับ|ระเบียบ|วินิจฉัย|การรักษา|ยา(?:รักษา)?|อาการป่วย|ลงทุน|หุ้น|กองทุน|ประกันชีวิต|legal|law|statute|regulation|employment|labor|overtime|tax|medical|diagnosis|treatment|insurance|loan|investment|financial rights)/i.test(q);
+  if (isL2Plus || options?.attachmentCount || intent === 'DOCUMENT_ANALYSIS' || plan.temporalGrounding === 'REQUIRED' || requiresAuthoritativeEvidence || /ตามข้อมูล|อ้างอิง|หลักฐาน|source|evidence/i.test(q)) {
     plan.evidenceGrounding = 'REQUIRED';
     plan.reasoning.evidenceGrounding = 'High complexity, document analysis, temporal query, or explicit evidence request.';
   }
