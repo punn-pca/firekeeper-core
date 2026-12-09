@@ -2287,6 +2287,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       systemKnowledgeCount: firekeeperSystemKnowledge.length,
       publicationCount: publicationKnowledge.length,
       inventoryCount: publicationInventory.length,
+      publicationRetrievalStatus: !publicationIntent ? 'NOT_APPLICABLE' : publicationKnowledge.length > 0 ? 'RETRIEVED' : publicationInventory.length > 0 ? 'INVENTORY_ONLY' : 'EMPTY',
       webSupplement: publicationNeedsWeb && Boolean(webSearch),
       reason: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM_KNOWLEDGE' : publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : 'GENERAL_QUERY'
     });
@@ -3302,7 +3303,10 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
       depth: runtimeConfig.depth
     });
 
-    const systemPrompt = `${buildRuntimeGrounding()}\n\n${governedPackage.external_ai_prompt}`;
+    const publicationGroundingInstruction = publicationIntent && publicationKnowledge.length > 0
+      ? `\n\nPUBLICATION RAG GROUNDING REQUIREMENT:\nThe user explicitly asked about a Firekeeper publication and this turn contains retrieved passages from that publication. You MUST answer from those passages. Do not claim that the theory, definition, publication, or source does not exist; do not say you lack information about it. Describe what the author/text proposes, not as universally established scientific fact. Cite supporting excerpts with their exact [FK-PUB-n] markers. If the passages are insufficient for a sub-question, state only that narrow limitation while still explaining what they do establish.`
+      : '';
+    const systemPrompt = `${buildRuntimeGrounding()}\n\n${governedPackage.external_ai_prompt}${publicationGroundingInstruction}`;
     let generatedText = '';
     const userParts: any[] = [];
 

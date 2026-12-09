@@ -62,10 +62,15 @@ assert.equal((await resolvePublicationEvidence('RAG คืออะไร')).int
 assert.equal((await resolvePublicationEvidence('official publication ของ WHO คืออะไร')).intent, false);
 assert.equal((await resolvePublicationEvidence('AI Governance ของ WHO คืออะไร')).intent, false);
 assert.equal((await resolvePublicationEvidence('Practical Guide ของ WHO')).intent, false);
-assert.equal(detectNamedPublication('ทฤษฎี firekeeper คืออะไร'), 'Firekeeper Theory');
-assert.equal(hasExplicitPublicationIntent('ทฤษฎี firekeeper คืออะไร'), true);
-const contentRoute = await resolvePublicationEvidence('ทฤษฎี firekeeper คืออะไร');
-assert.ok(contentRoute.chunks.length > 0 && contentRoute.chunks.every(c => c.source === 'Firekeeper Theory'));
+for (const query of ['ทฤษฎี firekeeper คืออะไร', 'ทฤษฎีผู้เฝ้าไฟคืออะไร', 'Firekeeper Theory คืออะไร']) {
+  assert.equal(detectNamedPublication(query), 'Firekeeper Theory', `Thai/English theory alias must resolve: ${query}`);
+  assert.equal(hasExplicitPublicationIntent(query), true, `Theory question must activate Publication RAG: ${query}`);
+  const route = await resolvePublicationEvidence(query);
+  assert.ok(route.chunks.length > 0 && route.chunks.every(c => c.source === 'Firekeeper Theory'), `Theory question must retrieve only the canonical Theory corpus: ${query}`);
+}
+const contentRoute = await resolvePublicationEvidence('ทฤษฎีผู้เฝ้าไฟคืออะไร');
+assert.ok(contentRoute.chunks.some(c => /^(คำนำ|บทที่ 12:\s*Firekeeper|เกี่ยวกับผู้เขียน)/i.test(c.section)),
+  'Overview questions must prioritize the preface, core Firekeeper chapter, or author note');
 const chapterRoute = await resolvePublicationEvidence('บทที่ 17 ของ Firekeeper Theory พูดถึงอะไร');
 assert.ok(chapterRoute.chunks.length > 0 && chapterRoute.chunks.every(c => c.source === 'Firekeeper Theory' && /บทที่\s*17(?!\d)/.test(c.section)));
 const chapterInRag = await resolvePublicationEvidence('มีข้อมูลใน RAG มั้ย เรื่อง firekeeper บทที่ 17');

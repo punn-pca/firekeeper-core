@@ -34,7 +34,7 @@ let cache: PublicationKnowledgeChunk[] | null = null;
 
 const PUBLICATION_ALIASES: Record<string, string[]> = {
   'Sacred Flame': ['sacred flame', 'firekeeper and the sacred flame', 'ผู้เฝ้าไฟและเปลวไฟศักดิ์สิทธิ์', 'เปลวไฟศักดิ์สิทธิ์'],
-  'Firekeeper Theory': ['firekeeper theory', 'ทฤษฎี firekeeper', 'ทฤษฎีไฟร์คีปเปอร์'],
+  'Firekeeper Theory': ['firekeeper theory', 'ทฤษฎี firekeeper', 'ทฤษฎีไฟร์คีปเปอร์', 'ทฤษฎีผู้เฝ้าไฟ', 'ผู้เฝ้าไฟ', 'fire keeper theory'],
   'Practical Guide': ['practical guide', 'firekeeper practical guide'],
   'Case Studies': ['case studies', 'firekeeper case studies'],
   'Quick Start': ['quick start', 'firekeeper quick start'],
@@ -298,8 +298,20 @@ export async function retrievePublicationKnowledgeHybrid(query:string,limit=6):P
       let score = 100;
       for (const t of queryTokens) if (hay.includes(t)) score += t.length >= 5 ? 3 : 1;
       return {...c, score, lexicalScore: score, retrievalMode: 'LEXICAL' as const};
-    }).sort((a,b)=>(b.score||0)-(a.score||0)).slice(0,limit);
-    if (ranked.length) return ranked;
+    }).sort((a,b)=>(b.score||0)-(a.score||0));
+
+    // Broad definition questions should receive the publication's own framing
+    // before incidental keyword-heavy passages: preface, core Firekeeper chapter,
+    // and author note are the canonical overview sources.
+    const asksForOverview = /คืออะไร|หมายถึงอะไร|นิยาม|หลักการ|แนวคิด|อธิบาย|overview|definition|what is|meaning/i.test(query);
+    if (asksForOverview) {
+      const overview = corpus.filter(c =>
+        /^(คำนำ|บทที่ 12:\s*Firekeeper|เกี่ยวกับผู้เขียน)/i.test(c.section)
+      );
+      const selected = [...overview, ...ranked.filter(c => !overview.some(o => o.id === c.id))].slice(0, limit);
+      if (selected.length) return selected;
+    }
+    if (ranked.length) return ranked.slice(0, limit);
   }
   const idx=await semanticIndex();
   if(!idx) return lexical.slice(0,limit);
