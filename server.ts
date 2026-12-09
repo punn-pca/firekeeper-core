@@ -4013,9 +4013,9 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
             status: !allowWebRetrieval ? 'NOT_REQUESTED' :
               ambiguousContextualSearch ? 'BLOCKED_AMBIGUOUS' :
               deepWebRetrievalResult?.hasSummaryEligibleEvidence ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES' :
-              liveWebSearchResult?.success && (liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' :
+              liveWebSearchResult?.success ? ((liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' : 'COMPLETED_NO_RESULTS') :
               webRetrievalError ? 'FAILED' :
-              deepWebRetrievalResult ? 'NO_ELIGIBLE_ARTICLES' : 'ATTEMPTED_NO_RESULT_OBJECT',
+              deepWebRetrievalResult ? 'COMPLETED_NO_ELIGIBLE_RESULTS' : 'RESULT_NOT_RECORDED',
             resultCount: deepWebRetrievalResult?.articles?.length || liveWebSearchResult?.results?.length || 0,
           },
         },
