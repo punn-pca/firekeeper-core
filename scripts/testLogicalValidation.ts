@@ -109,6 +109,63 @@ assert(claimTrace.user_claim_candidates && claimTrace.user_claim_candidates.leng
 assert(claimTrace.user_claim_candidates?.every((claim: any) => claim.status === 'UNTESTED'), 'Extracted user claims must remain untested until evidence verification.');
 assert(claimTrace.claim_evidence_matrix?.length >= 3, 'Claim-evidence matrix must expose decomposed user claims rather than one opaque query.');
 assert(claimTrace.claim_evidence_matrix?.every((claim: any) => claim.category === 'USER_CLAIM' && claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
+
+const queryWithRetrievedEvidence = buildRealDecisionExecutionTrace({
+  userInput: 'ช่วงเวลาเดินทางนอกเวลางาน มีสิทธิได้ค่าโอทีไหม',
+  assistantOutput: 'ต้องพิจารณากฎหมายและข้อเท็จจริงที่เกี่ยวข้อง',
+  pcaState: {
+    evidence_explorer: [{
+      id: 'labour-act-72',
+      source: 'พระราชบัญญัติคุ้มครองแรงงาน พ.ศ. 2541 มาตรา 72',
+      content: 'ในกรณีที่นายจ้างให้ลูกจ้างเดินทางไปทำงานในท้องที่อื่น ลูกจ้างไม่มีสิทธิได้รับค่าล่วงเวลาในระหว่างเดินทาง เว้นแต่นายจ้างตกลงจ่าย',
+      sourceUrl: 'https://example.org/labour-act/section-72'
+    }],
+    hypotheses_v2: []
+  } as any
+});
+const queryClaim = queryWithRetrievedEvidence.claim_evidence_matrix?.find((claim: any) => claim.category === 'USER_QUERY');
+assert(queryClaim, 'A generic user question must produce a USER_QUERY claim in the trace.');
+assert.equal(queryClaim.status, 'UNTESTED', 'Contextual query provenance must not be promoted to factual support.');
+assert.equal(queryClaim.evidence_links.length, 1, 'Traceable retrieved evidence must be linked to the USER_QUERY for provenance.');
+assert.equal(queryClaim.evidence_links[0].relation, 'CONTEXTUAL', 'Query provenance must remain CONTEXTUAL, never SUPPORTS.');
+assert.equal(queryClaim.evidence_links[0].source_url_or_locator, 'https://example.org/labour-act/section-72');
+
+const claimWithCandidateEvidence = buildRealDecisionExecutionTrace({
+  userInput: 'ตรวจสอบข้อมูลรายได้บริษัท A',
+  assistantOutput: 'รายงานระบุรายได้ 100 ล้านบาทในปี 2026',
+  pcaState: {
+    fact_claims: [{ id: 'claim-revenue', text: 'บริษัท A มีรายได้ 100 ล้านบาท ในปี 2026', classification: 'FACT' }],
+    evidence_explorer: [{
+      id: 'revenue-source',
+      source: 'รายงานบริษัท A',
+      content: 'บริษัท A มีรายได้ 100 ล้านบาท ในปี 2026',
+      sourceUrl: 'https://example.org/company-a/report'
+    }],
+    hypotheses_v2: []
+  } as any
+});
+const revenueClaim = claimWithCandidateEvidence.claim_evidence_matrix?.find((claim: any) => claim.claim_id === 'claim-revenue');
+assert(revenueClaim?.evidence_links.length === 1, 'Claims without explicit sourceIds must still receive traceable candidate evidence links.');
+assert.equal(revenueClaim?.evidence_links[0].relation, 'CONTEXTUAL', 'Automatic lexical candidate links must never become SUPPORTS.');
+assert.equal(revenueClaim?.status, 'UNTESTED', 'Candidate linkage alone must not verify a factual claim.');
+
+const contradictoryClaim = buildRealDecisionExecutionTrace({
+  userInput: 'ตรวจสอบตัวเลข',
+  assistantOutput: 'ตัวเลขอาจไม่ตรงกัน',
+  pcaState: {
+    fact_claims: [{ id: 'claim-number', text: 'บริษัท A มีรายได้ 100 ล้านบาท ในปี 2026', classification: 'FACT' }],
+    evidence_explorer: [{
+      id: 'counter-source',
+      source: 'รายงานอีกฉบับ',
+      content: 'บริษัท A มีรายได้ 80 ล้านบาท ในปี 2026',
+      sourceUrl: 'https://example.org/company-a/alternate-report'
+    }],
+    hypotheses_v2: []
+  } as any
+});
+const contradictedClaim = contradictoryClaim.claim_evidence_matrix?.find((claim: any) => claim.claim_id === 'claim-number');
+assert.equal(contradictedClaim?.evidence_links[0]?.relation, 'CONTRADICTS', 'Structured numeric mismatch must remain visible as counter-evidence.');
+assert.equal(contradictedClaim?.status, 'CONTRADICTED', 'A linked structured contradiction must not be hidden as an unlinked claim.');
 assert.equal(trace.steps[9].input_ref, 'event_009_decision');
 assert.equal(trace.steps[9].input_payload.event_chain_head, 'event_009_decision');
 assert.equal(trace.steps[8].input_payload.bayesian_verdict, 'NOT_APPLICABLE');
