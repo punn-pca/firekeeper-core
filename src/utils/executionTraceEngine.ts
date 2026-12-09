@@ -87,6 +87,28 @@ function extractUserClaimCandidates(input: string): Array<{ id: string; text: st
     status: 'UNTESTED' as const,
   }));
 }
+function extractAssistantOutputClaims(output: string): Array<{ id: string; text: string; category: 'MODEL_OUTPUT_CLAIM'; linkedEvidenceIds: string[] }> {
+  const source = String(output || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[[A-Z_]+(?::[^\]]+)?\]/g, ' ');
+  const statements = source
+    .split(/(?<=[.!?。！？])\s+|\n+/)
+    .map((part) => part
+      .replace(/^\s*(?:#{1,6}\s*|[-*+]\s+|>\s*)/, '')
+      .replace(/[*_`]/g, '')
+      .trim())
+    .filter((part) => part.length >= 24)
+    .filter((part) => !/^(?:ข้อจำกัด|หมายเหตุ|สรุป|แหล่งอ้างอิง|references?|sources?)\s*[:：]?$/i.test(part))
+    .slice(0, 30);
+
+  return statements.map((text, index) => ({
+    id: `CLM-OUTPUT-${String(index + 1).padStart(3, '0')}`,
+    text,
+    category: 'MODEL_OUTPUT_CLAIM' as const,
+    linkedEvidenceIds: [],
+  }));
+}
+
 export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): DecisionExecutionTrace {
   const {
     userInput,
@@ -712,7 +734,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'REVIEW_VERIFICATION',
       stage_label_th: '11. การทบทวนและตรวจสอบความสอดคล้อง (Review & Verification)',
       stage_label_en: 'Review & Verification',
-      status_badge: 'REVIEW_COMPLETED',
+      status_badge: !(pcaState as any)?.logical_argument_extraction
+        ? 'NOT_ATTEMPTED'
+        : (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
+          ? 'FAILED'
+          : (!hasVerifiedEvidence || logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')
+            ? 'INCONCLUSIVE'
+            : 'REVIEW_COMPLETED',
       input_ref: 'event_010_output',
       output_ref: 'event_012_agency',
       evidence_refs: allEvRefs,
@@ -745,14 +773,22 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         ];
         return {
           reflection_verdict: semanticIssues.length === 0 ? 'PASSED' : 'INCONCLUSIVE',
-          integrity_score: Math.max(0, 1 - semanticIssues.length * 0.2),
+          // Do not turn issue counts into a synthetic integrity percentage.
+          integrity_score: semanticIssues.length === 0 ? 1 : null,
+          review_status: !(pcaState as any)?.logical_argument_extraction
+            ? 'NOT_ATTEMPTED'
+            : (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
+              ? 'FAILED'
+              : (!hasVerifiedEvidence || logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')
+                ? 'INCONCLUSIVE'
+                : 'REVIEW_COMPLETED',
           self_correction_applied: false,
           semantic_issues: semanticIssues,
           logical_extraction_status: extraction?.status || 'NOT_ATTEMPTED',
           logical_validity: logicalValidation.validity,
           logical_soundness: logicalValidation.soundness,
           formalization_review_status: extraction?.formalization?.review_status || 'NOT_AVAILABLE',
-          self_correction_required: semanticIssues.some(x => x !== 'NO_VERIFIED_EVIDENCE')
+          self_correction_required: semanticIssues.length > 0
         };
       },
       dataGen: () => {
@@ -877,6 +913,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // ── 5.1 CLAIM-EVIDENCE MATRIX & BAYESIAN PROOF COMPUTATION ────────────────
   const rawClaims = (pcaState as any)?.fact_claims || (pcaState as any)?.claim_registry || [];
   const userClaimCandidates = extractUserClaimCandidates(userInput);
+  // Capture factual-looking statements emitted to the user so they cannot
+  // disappear from the trace when the runtime omits fact_claims.
+  const assistantOutputClaims = extractAssistantOutputClaims(assistantOutput);
 
   // Normalize the governance/temporal claim shape into the canonical matrix shape.
   // FactClaim uses { claim, classification, sourceIds }, while the matrix expects
@@ -928,22 +967,25 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const claimsForMatrix = [
     ...matrixClaims,
     ...userClaimsForMatrix,
-  ].length > 0
-    ? [...matrixClaims, ...userClaimsForMatrix]
-    : hypothesesNodes.length > 0
+    ...assistantOutputClaims,
+    ...(matrixClaims.length === 0 && userClaimsForMatrix.length === 0
+      ? [{
+          id: 'CLM-USER-QUERY',
+          text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
+          category: 'USER_QUERY' as const,
+          confidence: 0,
+          linkedEvidenceIds: retrievedEvidenceIds,
+        }]
+      : []),
+    ...(matrixClaims.length === 0 && userClaimsForMatrix.length === 0 && assistantOutputClaims.length === 0
       ? hypothesesNodes.map((h, i) => ({
           id: `CLM-HYP-${i + 1}`,
           text: h.claim,
           category: 'HYPOTHESIS' as const,
           linkedEvidenceIds: retrievedEvidenceIds,
         }))
-      : [{
-          id: 'CLM-USER-QUERY',
-          text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
-          category: 'USER_QUERY' as const,
-          confidence: 0,
-          linkedEvidenceIds: retrievedEvidenceIds,
-        }];
+      : []),
+  ];
 
   // Automatically discover candidate evidence links for every trace claim.
   // Discovery is deliberately non-affirmative: lexical overlap yields CONTEXTUAL,
@@ -1036,7 +1078,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     user_role: userRole,
     model_name: modelName,
     overall_status: 'COMPLETED',
-    overall_confidence: pcaState?.confidence || 'ไม่สามารถประเมินได้',
+    // Runtime/process confidence is not answer confidence. Without verified evidence,
+    // answer confidence remains explicitly unassessed.
+    overall_confidence: hasVerifiedEvidence && pcaState?.confidence_calibration?.calibrationStatus === 'EMPIRICAL_VERIFIED'
+      ? (pcaState?.confidence || 'ไม่สามารถประเมินได้')
+      : 'ไม่สามารถประเมินได้',
     governance_status: 'ENFORCED',
     human_agency_level: 'Advisory boundary: no autonomous approval authority',
     steps,

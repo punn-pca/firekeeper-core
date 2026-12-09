@@ -2281,7 +2281,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // browser toggle was previously saved as OFF. This prevents silent fallback to
     // the no-evidence response for queries such as "ข่าวเอไอ" or "ข่าวล่าสุด".
     const autoWebSearch = /ข่าว|ล่าสุด|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|current|latest|news|twitter|ทวิต(?:เตอร์)?|โซเชียล|กระแส|(?:^|\s)x(?:\s|$)/i.test(question || '');
-    const allowWebRetrieval = Boolean(webSearch || autoWebSearch) && (!publicationIntent || publicationNeedsWeb);
+    const allowWebRetrieval = Boolean(webSearch || autoWebSearch || activationPlan.evidenceGrounding === 'REQUIRED') && (!publicationIntent || publicationNeedsWeb || activationPlan.evidenceGrounding === 'REQUIRED');
     sendSSE('knowledge_route', {
       scope: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : publicationIntent ? 'PUBLICATION' : 'GENERAL',
       systemKnowledgeCount: firekeeperSystemKnowledge.length,
@@ -4013,9 +4013,9 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
             status: !allowWebRetrieval ? 'NOT_REQUESTED' :
               ambiguousContextualSearch ? 'BLOCKED_AMBIGUOUS' :
               deepWebRetrievalResult?.hasSummaryEligibleEvidence ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES' :
-              liveWebSearchResult?.success && (liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' :
+              liveWebSearchResult?.success ? ((liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' : 'COMPLETED_NO_RESULTS') :
               webRetrievalError ? 'FAILED' :
-              deepWebRetrievalResult ? 'NO_ELIGIBLE_ARTICLES' : 'ATTEMPTED_NO_RESULT_OBJECT',
+              deepWebRetrievalResult ? 'COMPLETED_NO_ELIGIBLE_RESULTS' : 'RESULT_NOT_RECORDED',
             resultCount: deepWebRetrievalResult?.articles?.length || liveWebSearchResult?.results?.length || 0,
           },
         },

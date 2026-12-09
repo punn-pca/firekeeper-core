@@ -38,6 +38,23 @@ async function runRegressionTests() {
       }
     },
     {
+      id: 'B2',
+      name: 'Legal / Employment Rights Requires Authoritative Evidence',
+      input: 'ช่วงเวลาเดินทางนอกเวลางาน มีสิทธิได้ค่าโอทีไหม',
+      expectations: {
+        intent: 'NORMAL_QUERY',
+        evidenceGrounding: 'REQUIRED'
+      }
+    },
+    {
+      id: 'B3',
+      name: 'Generic Concept Explanation Does Not Force External Evidence',
+      input: 'ทำไมท้องฟ้าถึงเป็นสีฟ้า',
+      expectations: {
+        evidenceGrounding: 'OPTIONAL'
+      }
+    },
+    {
       id: 'C',
       name: 'Complex Analytical',
       input: 'วิเคราะห์ผลกระทบของ AI ต่อตลาดแรงงานในอีก 10 ปีข้างหน้า โดยเปรียบเทียบระหว่างกลุ่มงานบริการและอุตสาหกรรม',

@@ -108,7 +108,12 @@ const claimTrace = buildRealDecisionExecutionTrace({
 assert(claimTrace.user_claim_candidates && claimTrace.user_claim_candidates.length >= 3, 'Compound user assertions must be decomposed into reviewable claim candidates.');
 assert(claimTrace.user_claim_candidates?.every((claim: any) => claim.status === 'UNTESTED'), 'Extracted user claims must remain untested until evidence verification.');
 assert(claimTrace.claim_evidence_matrix?.length >= 3, 'Claim-evidence matrix must expose decomposed user claims rather than one opaque query.');
-assert(claimTrace.claim_evidence_matrix?.every((claim: any) => claim.category === 'USER_CLAIM' && claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
+const userAssertionRows = claimTrace.claim_evidence_matrix?.filter((claim: any) => claim.category === 'USER_CLAIM') || [];
+const assistantOutputRows = claimTrace.claim_evidence_matrix?.filter((claim: any) => claim.category === 'MODEL_OUTPUT_CLAIM') || [];
+assert(userAssertionRows.length >= 3, 'User assertions must remain separate from assistant output claims.');
+assert(userAssertionRows.every((claim: any) => claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
+assert(assistantOutputRows.length >= 1, 'Assistant output claims must be represented separately in the matrix.');
+assert(assistantOutputRows.every((claim: any) => claim.status === 'UNTESTED'), 'Assistant output claims must remain untested without explicit verification.');
 
 const queryWithRetrievedEvidence = buildRealDecisionExecutionTrace({
   userInput: 'ช่วงเวลาเดินทางนอกเวลางาน มีสิทธิได้ค่าโอทีไหม',
@@ -129,6 +134,27 @@ assert.equal(queryClaim.status, 'UNTESTED', 'Contextual query provenance must no
 assert.equal(queryClaim.evidence_links.length, 1, 'Traceable retrieved evidence must be linked to the USER_QUERY for provenance.');
 assert.equal(queryClaim.evidence_links[0].relation, 'CONTEXTUAL', 'Query provenance must remain CONTEXTUAL, never SUPPORTS.');
 assert.equal(queryClaim.evidence_links[0].source_url_or_locator, 'https://example.org/labour-act/section-72');
+
+const answerClaimTrace = buildRealDecisionExecutionTrace({
+  userInput: 'ตรวจสอบกฎหมายแรงงาน',
+  assistantOutput: 'ในกรณีที่นายจ้างให้ลูกจ้างเดินทางไปทำงานในท้องที่อื่นนอกจากท้องที่สำหรับการทำงานปกติ ลูกจ้างไม่มีสิทธิได้รับค่าล่วงเวลาตามมาตรา 61 และค่าล่วงเวลาในวันหยุดตามมาตรา 63 ในระหว่างเดินทาง เว้นแต่นายจ้างตกลงจ่ายค่าล่วงเวลาหรือค่าล่วงเวลาในวันหยุดให้แก่ลูกจ้าง',
+  pcaState: {
+    confidence: 'สูง',
+    evidence_explorer: [{
+      id: 'labour-72',
+      source: 'พ.ร.บ.คุ้มครองแรงงาน มาตรา 72',
+      content: 'ในกรณีที่นายจ้างให้ลูกจ้างเดินทางไปทำงานในท้องที่อื่นนอกจากท้องที่สำหรับการทำงานปกติ ลูกจ้างไม่มีสิทธิได้รับค่าล่วงเวลาตามมาตรา 61 และค่าล่วงเวลาในวันหยุดตามมาตรา 63 ในระหว่างเดินทาง เว้นแต่นายจ้างตกลงจ่ายค่าล่วงเวลาหรือค่าล่วงเวลาในวันหยุดให้แก่ลูกจ้าง',
+      sourceUrl: 'https://example.org/labour/section-72',
+      evidence_status: 'VERIFIED'
+    }],
+    hypotheses_v2: []
+  } as any
+});
+const outputClaims = answerClaimTrace.claim_evidence_matrix?.filter((claim: any) => claim.category === 'MODEL_OUTPUT_CLAIM') || [];
+assert(outputClaims.length >= 1, 'Assistant factual statements must be captured as trace claims even when fact_claims is absent.');
+assert(outputClaims.every((claim: any) => claim.status === 'UNTESTED'), 'Automatic output-claim capture must never mark claims verified.');
+assert(outputClaims.some((claim: any) => claim.evidence_links.length > 0), 'Traceable retrieved evidence must be linked as candidate provenance to output claims.');
+assert.equal(answerClaimTrace.overall_confidence, 'ไม่สามารถประเมินได้', 'A confidence label without empirical calibration provenance must remain unassessed even when evidence exists.');
 
 const claimWithCandidateEvidence = buildRealDecisionExecutionTrace({
   userInput: 'ตรวจสอบข้อมูลรายได้บริษัท A',
@@ -174,6 +200,11 @@ assert.equal(trace.logical_validation?.validity, 'NOT_ASSESSED');
 assert.equal(trace.logical_argument_extraction?.status, 'EXTRACTED');
 assert.equal(trace.steps[10].output_payload.logical_extraction_status, 'EXTRACTED');
 assert.equal(trace.steps[10].output_payload.logical_validity, 'NOT_ASSESSED');
+assert.equal(trace.steps[10].status_badge, 'INCONCLUSIVE', 'Stage 11 must not claim completion when evidence and logical assessment are missing.');
+assert.equal(trace.steps[10].output_payload.review_status, 'INCONCLUSIVE', 'Review payload status must reflect checks actually performed.');
+assert.equal(trace.steps[10].output_payload.integrity_score, null, 'Incomplete review must not emit a fabricated numeric integrity score.');
+assert.equal(trace.steps[10].output_payload.self_correction_required, true, 'Missing verified evidence must trigger review/correction.');
+assert.equal(trace.overall_confidence, 'ไม่สามารถประเมินได้', 'Unverified answers must not inherit process confidence as answer confidence.');
 assert.equal(trace.steps[10].data.items.find((item: any) => item.label === 'Argument Extraction').value, 'EXTRACTED');
 assert.equal(trace.completed_at, '2026-11-27T04:00:10.000Z');
 assert.equal(trace.steps[11].completed_at, trace.completed_at, 'Final stage must not exceed execution completion time.');
