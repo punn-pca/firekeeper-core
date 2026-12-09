@@ -87,7 +87,7 @@ function extractUserClaimCandidates(input: string): Array<{ id: string; text: st
     status: 'UNTESTED' as const,
   }));
 }
-function extractAssistantOutputClaims(output: string): Array<{ id: string; text: string; category: 'MODEL_OUTPUT_CLAIM'; confidence: null; linkedEvidenceIds: string[] }> {
+function extractAssistantOutputClaims(output: string): Array<{ id: string; text: string; category: 'MODEL_OUTPUT_CLAIM'; linkedEvidenceIds: string[] }> {
   const source = String(output || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[[A-Z_]+(?::[^\]]+)?\]/g, ' ');
@@ -105,7 +105,6 @@ function extractAssistantOutputClaims(output: string): Array<{ id: string; text:
     id: `CLM-OUTPUT-${String(index + 1).padStart(3, '0')}`,
     text,
     category: 'MODEL_OUTPUT_CLAIM' as const,
-    confidence: null,
     linkedEvidenceIds: [],
   }));
 }
