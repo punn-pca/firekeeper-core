@@ -402,6 +402,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         llm_model: `${providerConfig.provider}/${providerConfig.model}`,
         provider: providerConfig.provider,
         question,
+        external_evidence: xResult.evidence,
         input_summary: {
           topic_preview: question.slice(0, 120) || 'Attachment Analysis',
           attachment_count: attachments.length,
