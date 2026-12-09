@@ -3346,11 +3346,45 @@ MEMORY GOVERNANCE:
       });
     }
 
-    // Tell the model which live retrieval capabilities actually succeeded in this
-    // turn. This is capability metadata, not evidence and not a truth claim.
+    // Capability state is sent on every turn so the model can distinguish
+    // unavailable, disabled, unrequested, failed, and successful retrieval.
+    // A successful retrieval still does not verify the truth of retrieved claims.
     const liveXEvidenceForPrompt = evidence_explorer.filter((item: any) =>
       String(item?.source || '').startsWith('X @') && Boolean(item?.sourceUrl)
     );
+    const xSearchStatus = evidenceResult?.xSearchStatus || {
+      requested: false,
+      status: 'NOT_REQUESTED',
+      resultCount: 0,
+    };
+    const webRetrievalStatus = !allowWebRetrieval
+      ? 'DISABLED_OR_NOT_AUTHORIZED'
+      : deepWebRetrievalResult?.hasSummaryEligibleEvidence
+        ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES'
+        : deepWebRetrievalResult
+          ? 'ATTEMPTED_WITHOUT_ELIGIBLE_ARTICLES'
+          : evidenceResult?.isUnavailable
+            ? 'ATTEMPTED_WITHOUT_VERIFIABLE_RESULTS'
+            : 'REQUESTED_STATUS_UNAVAILABLE';
+    const capabilityStatus = {
+      web_search: allowWebRetrieval ? 'ENABLED_AND_REQUESTED' : 'DISABLED_OR_NOT_REQUESTED',
+      web_retrieval: webRetrievalStatus,
+      web_articles_retrieved: liveWebSearchResult?.results?.length || 0,
+      x_recent_search: xSearchStatus.status,
+      x_search_requested: Boolean(xSearchStatus.requested),
+      x_posts_retrieved: liveXEvidenceForPrompt.length,
+      x_error: xSearchStatus.error || null,
+    };
+    userParts.push({
+      text: `RUNTIME SOURCE CAPABILITY STATUS (this turn; metadata, not evidence):
+${JSON.stringify(capabilityStatus, null, 2)}
+
+INTERPRETATION RULES:
+- SUCCEEDED means the provider returned results; NO_RESULTS means the provider search completed but returned zero posts; NOT_CONFIGURED means credentials are absent; DISABLED means the provider is disabled; FAILED means the provider request failed; NOT_REQUESTED means this query did not trigger X search.
+- Do not collapse these distinct states into "I cannot search". State the specific status.
+- A search result, URL, retrieval timestamp, or source listing does NOT by itself verify the truth of a claim.
+- If web retrieval was attempted but returned no eligible articles, say that no eligible source was retrieved in this attempt; do not claim web search is impossible.`
+    });
     if (liveXEvidenceForPrompt.length > 0) {
       const xCitationMap = liveXEvidenceForPrompt.map((item: any, index: number) => ({
         ref: `X${index + 1}`,
@@ -3360,7 +3394,13 @@ MEMORY GOVERNANCE:
         publishedAt: item.publishedAt || null,
       }));
       userParts.push({
-        text: `RUNTIME CAPABILITY STATUS:\n- X_RECENT_SEARCH: SUCCEEDED_THIS_TURN\n- X_POSTS_RETRIEVED: ${liveXEvidenceForPrompt.length}\n- IMPORTANT: You DO have X recent-search evidence for this turn. Never say you cannot access/search X in this session.\n- Epistemic boundary: retrieval proves only that the posts were returned by X API; it does NOT make their claims verified facts.\n\nX CITATION MAP (server supplied; never invent or rewrite these URLs):\n${JSON.stringify(xCitationMap, null, 2)}\n\nCITATION REQUIREMENTS:\n- Every bullet or material statement based on an X post MUST include its matching canonical URL as a Markdown link, for example [ต้นฉบับบน X](https://x.com/.../status/...).\n- Do not cite only an account handle such as (X — @name); include the direct post URL.\n- Use only URLs present in X CITATION MAP. Never fabricate a post URL.\n- If no matching URL exists for a statement, label it as lacking a direct source instead of inventing one.\n- Keep the epistemic tag (FACT/EVIDENCE/UNCERTAINTY) separate from the clickable citation.`
+        text: `X CITATION MAP (server supplied; never invent or rewrite these URLs):
+${JSON.stringify(xCitationMap, null, 2)}
+
+CITATION REQUIREMENTS:
+- Every material statement based on an X post MUST include its matching canonical URL as a Markdown link.
+- Use only URLs present in X CITATION MAP. Never fabricate a post URL.
+- X post content remains [RETRIEVED] and [UNVERIFIED] unless independently corroborated; do not label its claims [FACT] merely because X returned it.`
       });
     }
 
