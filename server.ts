@@ -4319,7 +4319,7 @@ async function startServer() {
   app.use('/api', (_req, res) => res.status(404).json({
     error: 'NOT_FOUND', requestId: res.locals.requestId,
   }));
-  const distPath = path.join(process.cwd(), 'dist');
+  const distPath = path.join(process.cwd(), 'dist/client');
   const isProdMode = process.env.NODE_ENV === 'production' || fs.existsSync(distPath);
 
   if (!isProdMode) {
