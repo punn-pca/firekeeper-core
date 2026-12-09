@@ -74,7 +74,7 @@ function extractUserClaimCandidates(input: string): Array<{ id: string; text: st
   const candidates = source
     .replace(/[‼️]/g, '')
     .split(/[\n.!?。！？]+/)
-    .flatMap((sentence) => sentence.split(/\s+และ\s+|\s+รวมถึง\s+|\s+หรือที่เรียกว่า\s+|\s+หลังจากนี้\s+/))
+    .flatMap((sentence) => sentence.split(/\s+และ\s*|\s+รวมถึง\s*|\s+หรือที่เรียกว่า\s*|\s+หลังจากนี้\s*/))
     .map((text) => text.replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '').trim())
     .filter((text) => text.length >= 18)
     .filter((text) => !/^(วิเคราะห์|วิเคราะ|ดึงข้อมูล|พร้อมดึง|ช่วยตรวจ|กรุณา)/i.test(text))
