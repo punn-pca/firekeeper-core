@@ -1235,7 +1235,7 @@ export function verifyDecisionExecutionTrace(trace: DecisionExecutionTrace): Tra
       details.push('FAIL: Step 10 final checksum does not match the exact response_text.');
     }
   }
-  if (typeof trace.response_text === 'string' && sha256(trace.response_text) !== trace.provenance_hashes?.output_sha256) {
+  if (typeof trace.response_text === 'string' && sha256(trace.response_text || 'EMPTY_OUTPUT') !== trace.provenance_hashes?.output_sha256) {
     outputChecksumValid = false;
     details.push('FAIL: response_text does not match provenance_hashes.output_sha256.');
   }
