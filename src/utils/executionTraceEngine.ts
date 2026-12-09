@@ -947,7 +947,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // semantic verifier may supply SUPPORTS. Evidence without a traceable origin is
   // not eligible for automatic linking.
   const traceableMatrixEvidence = matrixEvidence.filter((evidence: any) => {
-    const hasUrl = typeof evidence?.sourceUrl === 'string' && /^https?:\\/\\/[^\\s]+$/i.test(evidence.sourceUrl.trim());
+    const hasUrl = typeof evidence?.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(evidence.sourceUrl.trim());
     const hasLocator = Boolean(String(evidence?.locator || '').trim() || String(evidence?.documentId || '').trim());
     return Boolean(evidence?.id && evidence?.source?.trim() && evidence?.content?.trim() && (hasUrl || hasLocator));
   });
