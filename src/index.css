@@ -2246,7 +2246,7 @@ button, input, select, textarea { max-width: 100%; }
   print-color-adjust: exact !important;
 }
 [data-theme="dark"] .fk-answer-surface .markdown-body,
-[data-theme="dark"] .fk-answer-surface .markdown-body :is(p, ul, ol, li, strong, em, span) {
+[data-theme="dark"] .fk-answer-surface .markdown-body :is(p, ul, ol, li, strong, em, span):not(.taxonomy-badge) {
   background-color: transparent !important;
   color: #E2E8F0 !important;
 }
