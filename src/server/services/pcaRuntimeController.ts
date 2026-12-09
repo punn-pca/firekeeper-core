@@ -149,10 +149,18 @@ export function determineControlActivation(
     plan.reasoning.conflictDetection = 'Conflict detection required for document analysis or reported conflicts.';
   }
 
-  // 6. Epistemic Labeling (No "Label Theater" rule)
-  if (hasConflicts || isL2Plus || /\b(fact|inference|uncertainty|verify)\b|(ข้อเท็จจริง|วิเคราะห์|ไม่แน่ใจ|พิสูจน์)/i.test(q)) {
+  // 6. Epistemic Labeling
+  // Every substantive response receives at least one accurate epistemic label.
+  // Greetings and acknowledgements remain natural and untagged.
+  const isNonSubstantiveExchange =
+    intent === 'GREETING' ||
+    /^(สวัสดี(?:ครับ|ค่ะ)?|หวัดดี(?:ครับ|ค่ะ)?|hello|hi|hey|ขอบคุณ(?:ครับ|ค่ะ)?|thank you|thanks|thx|ok|โอเค|รับทราบ|เข้าใจแล้ว|bye|ลาก่อน)$/i.test(query.trim());
+
+  if (!isNonSubstantiveExchange || hasConflicts || isL2Plus) {
     plan.epistemicLabeling = 'REQUIRED';
-    plan.reasoning.epistemicLabeling = 'Epistemic ambiguity detected; labeling required for clarity.';
+    plan.reasoning.epistemicLabeling = isNonSubstantiveExchange
+      ? 'Material conflict or deep analysis requires epistemic labeling.'
+      : 'Substantive response requires at least one accurate epistemic label.';
   }
 
   return plan;
@@ -375,30 +383,34 @@ export interface TaxonomyActivationPlan {
 
 /**
  * Determines which taxonomy tags are activated for the current context.
- * For low-complexity or simple factual queries, taxonomy tags are suppressed.
+ * L0/L1 responses may still carry a concise epistemic label; only greetings
+ * and acknowledgements suppress taxonomy entirely.
  */
 export function getTaxonomyActivationPlan(
   depth: ProcessDepth,
   hasFactEvidence: boolean,
   hasHypotheses: boolean,
   hasConflicts: boolean,
-  hasConstraints: boolean
+  hasConstraints: boolean,
+  intent?: string
 ): TaxonomyActivationPlan {
   const allowed = new Set<string>();
 
-  // In L0 (Direct) or L1 (Analytical), avoid distracting taxonomy markers
-  if (depth === 'L0_DIRECT') {
+  if (intent === 'GREETING') {
     return {
       allowedLabels: allowed,
       suppressAllTaxonomy: true,
-      reason: 'Taxonomy suppressed for L0_DIRECT to maintain clean natural conversation.'
+      reason: 'Taxonomy suppressed for greetings and acknowledgements.'
     };
   }
 
   if (hasFactEvidence) {
     allowed.add('FACT');
+  } else {
+    allowed.add('MODEL_KNOWLEDGE');
+    allowed.add('UNVERIFIED');
   }
-  allowed.add('INFERENCE'); // Allowed in L1-L3 when reasoning derived from facts
+  allowed.add('INFERENCE');
 
   if (hasHypotheses || depth === 'L2_STRUCTURED' || depth === 'L3_DEEP_AUDIT') {
     allowed.add('HYPOTHESIS');
@@ -414,7 +426,7 @@ export function getTaxonomyActivationPlan(
   }
 
   if (depth === 'L2_STRUCTURED' || depth === 'L3_DEEP_AUDIT') {
-    allowed.add('DECISION GAP');
+    allowed.add('DECISION_GAP');
     allowed.add('UNCERTAINTY');
   }
 
