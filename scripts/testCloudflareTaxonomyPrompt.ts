@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildPcaSystemPrompt } from '../worker/routes/pcaStream';
+import { readFileSync } from 'node:fs';
 import { getTaxonomyMeta, sanitizeAndFilterTaxonomyTags } from '../src/utils/taxonomyTokens';
 
 const prompt = buildPcaSystemPrompt({
@@ -31,3 +32,7 @@ assert.equal(
   '[FACT] Verified claim.\n[INFERENCE] Derived conclusion.',
 );
 console.log('PASS: Cloudflare prompt instructs canonical taxonomy and every tag has light/dark badge colors.');
+
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+assert.match(css, /\.fk-answer-surface \.markdown-body :is\(p, ul, ol, li, strong, em, span\):not\(\.taxonomy-badge\)/);
+console.log('PASS: Dark-mode text override excludes taxonomy badges so their inline colors remain visible.');
