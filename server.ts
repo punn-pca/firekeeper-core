@@ -2466,6 +2466,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Deep Web Access & Live Retrieval Engine (Opens destination sites, extracts full bodies, verifies dates & sources)
     let liveWebSearchResult: WebSearchExecutionResult | null = null;
     let deepWebRetrievalResult: DeepWebRetrievalResult | null = null;
+    let webRetrievalError = false;
 
     // The explicit Web Search toggle authorizes retrieval. Context resolution
     // improves the query, but must not become a second gate that silently
@@ -2503,6 +2504,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         }
 
       } catch (err) {
+        webRetrievalError = true;
         console.warn('[PCA Stream] deepWebRetrieve error:', sanitizeErrorForLog(err));
       }
     }
@@ -3992,14 +3994,24 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         hypotheses_v2,
         knowledge_router: routerResult,
         source_retrieval: {
-          overall_status: evidence_explorer.length > 0 ? 'RESULTS_RETRIEVED' : (allowWebRetrieval || Boolean(evidenceResult?.xSearchStatus?.requested) ? 'ATTEMPTED_NO_EVIDENCE' : 'NOT_REQUESTED'),
-          attempted_source_count: Number(Boolean(allowWebRetrieval)) + Number(Boolean(evidenceResult?.xSearchStatus?.requested)),
+          overall_status: evidence_explorer.some((item: any) => item?.isExternal !== false && Boolean(item?.sourceUrl))
+            ? 'EXTERNAL_RESULTS_RETRIEVED'
+            : (Boolean(evidenceResult?.xSearchStatus?.requested) || Boolean(allowWebRetrieval && !ambiguousContextualSearch && effectiveSearchQuery.trim().length > 0))
+              ? 'ATTEMPTED_NO_EXTERNAL_RESULTS'
+              : 'NOT_REQUESTED',
+          attempted_source_count:
+            Number(Boolean(evidenceResult?.xSearchStatus?.requested)) +
+            Number(Boolean(allowWebRetrieval && !ambiguousContextualSearch && effectiveSearchQuery.trim().length > 0)),
           x: evidenceResult?.xSearchStatus || { requested: false, status: 'NOT_REQUESTED', resultCount: 0 },
           web: {
             requested: Boolean(allowWebRetrieval),
-            status: deepWebRetrievalResult?.hasSummaryEligibleEvidence ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES' :
+            attempted: Boolean(allowWebRetrieval && !ambiguousContextualSearch && effectiveSearchQuery.trim().length > 0),
+            status: !allowWebRetrieval ? 'NOT_REQUESTED' :
+              ambiguousContextualSearch ? 'BLOCKED_AMBIGUOUS' :
+              deepWebRetrievalResult?.hasSummaryEligibleEvidence ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES' :
               liveWebSearchResult?.success && (liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' :
-              allowWebRetrieval ? 'ATTEMPTED_NO_ELIGIBLE_RESULTS' : 'NOT_REQUESTED',
+              webRetrievalError ? 'FAILED' :
+              deepWebRetrievalResult ? 'NO_ELIGIBLE_ARTICLES' : 'ATTEMPTED_NO_RESULT_OBJECT',
             resultCount: deepWebRetrievalResult?.articles?.length || liveWebSearchResult?.results?.length || 0,
           },
         },
