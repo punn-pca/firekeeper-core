@@ -69,7 +69,9 @@ export interface BuildTraceOptions {
  * Version Manifest, and Cryptographic Integrity Report.
  */
 function extractUserClaimCandidates(input: string): Array<{ id: string; text: string; category: 'USER_CLAIM'; status: 'UNTESTED' }> {
-  const candidates = String(input || '')
+  const source = String(input || '');
+  if (!/(ข่าว|ประกาศว่า|กล่าวว่า|อ้างว่า|ระบุว่า|ข้อกล่าวอ้าง|fact.?check)/i.test(source)) return [];
+  const candidates = source
     .replace(/[‼️]/g, '')
     .split(/[\n.!?。！？]+/)
     .flatMap((sentence) => sentence.split(/\s+และ\s+|\s+รวมถึง\s+|\s+หรือที่เรียกว่า\s+|\s+หลังจากนี้\s+/))
@@ -911,8 +913,18 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     .filter((evidence: any) => evidence?.id && evidence?.source && evidence?.content)
     .map((evidence: any) => evidence.id);
 
-  const claimsForMatrix = matrixClaims.length > 0
-    ? matrixClaims
+  const userClaimsForMatrix = userClaimCandidates.map((claim) => ({
+    id: claim.id,
+    text: claim.text,
+    category: claim.category,
+    confidence: 0,
+    linkedEvidenceIds: retrievedEvidenceIds,
+  }));
+  const claimsForMatrix = [
+    ...matrixClaims,
+    ...userClaimsForMatrix,
+  ].length > 0
+    ? [...matrixClaims, ...userClaimsForMatrix]
     : hypothesesNodes.length > 0
       ? hypothesesNodes.map((h, i) => ({
           id: `CLM-HYP-${i + 1}`,
@@ -920,21 +932,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           category: 'HYPOTHESIS' as const,
           linkedEvidenceIds: retrievedEvidenceIds,
         }))
-      : userClaimCandidates.length > 0
-        ? userClaimCandidates.map((claim) => ({
-            id: claim.id,
-            text: claim.text,
-            category: claim.category,
-            confidence: 0,
-            linkedEvidenceIds: retrievedEvidenceIds,
-          }))
-        : [{
-            id: 'CLM-USER-QUERY',
-            text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
-            category: 'USER_QUERY' as const,
-            confidence: 0,
-            linkedEvidenceIds: retrievedEvidenceIds,
-          }];
+      : [{
+          id: 'CLM-USER-QUERY',
+          text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
+          category: 'USER_QUERY' as const,
+          confidence: 0,
+          linkedEvidenceIds: retrievedEvidenceIds,
+        }];
 
   // Fallback query links are provenance/context links, not proof. Explicit
   // claim links keep their upstream SUPPORTS/CONTRADICTS relation.
