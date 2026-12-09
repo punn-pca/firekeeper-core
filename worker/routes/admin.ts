@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getPlan, type PlanId } from '../../src/config/plans';
 import { sha256Hex } from '../lib/crypto';
+import { testXConnection } from '../lib/xEvidence';
 import { appendAuditLog, isoNow, retentionExpiryIso, utcDateKey } from '../lib/db';
 import { callLlmOnce, resolveProviderConfig } from '../lib/llm';
 import { isConfiguredAdmin, requireAdmin, requireAuth } from '../middleware/auth';
@@ -508,21 +509,9 @@ adminRoutes.get('/api/admin/security-events', requireAuth, async (c) => {
 // ── Admin X Status & System Diagnostics & Integrity Endpoints ───────────────
 
 adminRoutes.get('/api/admin/x/status', requireAuth, requireAdmin, async (c) => {
-  const token = c.env.X_BEARER_TOKEN?.trim() || c.env.X_API_KEY?.trim();
-  if (!token) {
-    return c.json({
-      status: 'NOT_CONFIGURED',
-      ok: false,
-      enabled: false,
-      message: 'ยังไม่ได้ตั้งค่า X_BEARER_TOKEN ใน Cloudflare Worker Secrets',
-    });
-  }
-  return c.json({
-    status: 'CONNECTED',
-    ok: true,
-    enabled: true,
-    message: 'X API credentials configured on Cloudflare Worker',
-  });
+  // Verify the actual X v2 recent-search endpoint; presence of a secret alone is not connectivity.
+  const result = await testXConnection(c.env);
+  return c.json(result, result.ok ? 200 : result.status === 'NOT_CONFIGURED' || result.status === 'DISABLED' ? 200 : 502);
 });
 
 adminRoutes.get('/api/system/diagnostics', requireAuth, requireAdmin, async (c) => {

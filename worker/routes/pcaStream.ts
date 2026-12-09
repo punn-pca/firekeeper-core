@@ -17,6 +17,7 @@ import { callLlmOnce, resolveProviderConfig, streamLlmCompletion, type LlmMessag
 import { requireAuth } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 import { loadAccountPolicy } from './admin';
+import { searchXEvidence } from '../lib/xEvidence';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
 
@@ -306,6 +307,20 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         .map((d) => `Source (${d.docName}):\n${d.content}`)
         .join('\n\n');
 
+      // Search X only for explicit social/current-events queries. Retrieved posts remain UNVERIFIED.
+      const xResult = await searchXEvidence(c.env, question);
+      const xEvidenceText = xResult.evidence.length
+        ? [
+            '[External X Posts — UNVERIFIED; retrieval does not establish truth]',
+            ...xResult.evidence.map((item) =>
+              `[UNVERIFIED] ${item.source} (${item.publishedAt || 'date unavailable'})\n${item.content}\nSource: ${item.sourceUrl}`
+            ),
+          ].join('\n\n')
+        : xResult.error
+          ? `[X search unavailable: ${xResult.error}; do not imply that X was searched successfully]`
+          : '';
+      const combinedDocsText = [docsText, xEvidenceText].filter(Boolean).join('\n\n');
+
       const compressedSummary =
         typeof body.compressedContext === 'string'
           ? body.compressedContext
@@ -316,7 +331,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         deepReasoning: Boolean(body.deepReasoning),
         reasoningProfile: body.reasoningProfile,
         memoriesText,
-        docsText,
+        docsText: combinedDocsText,
         compressedSummary,
       });
 
@@ -392,6 +407,9 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
           attachment_count: attachments.length,
           document_chunks_used: docChunks.length,
           memories_used: Math.min(memories.length, 12),
+          x_evidence_enabled: xResult.enabled,
+          x_evidence_count: xResult.evidence.length,
+          x_evidence_error: xResult.error || null,
         },
         confidence: {
           calibrated_level: docChunks.length > 0 ? 'สูง' : 'ปานกลาง',
