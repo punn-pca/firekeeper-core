@@ -2279,7 +2279,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Current-news and time-sensitive requests must use live web evidence even if the
     // browser toggle was previously saved as OFF. This prevents silent fallback to
     // the no-evidence response for queries such as "ข่าวเอไอ" or "ข่าวล่าสุด".
-    const autoWebSearch = /ข่าว|ล่าสุด|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|current|latest|news|twitter|ทวิต(?:เตอร์)?|โซเชียล|กระแส|(?:^|\\s)x(?:\\s|$)/i.test(question || '');
+    const autoWebSearch = /ข่าว|ล่าสุด|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|current|latest|news|twitter|ทวิต(?:เตอร์)?|โซเชียล|กระแส|(?:^|\s)x(?:\s|$)/i.test(question || '');
     const allowWebRetrieval = Boolean(webSearch || autoWebSearch) && (!publicationIntent || publicationNeedsWeb);
     sendSSE('knowledge_route', {
       scope: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : publicationIntent ? 'PUBLICATION' : 'GENERAL',
