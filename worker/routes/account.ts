@@ -75,7 +75,8 @@ accountRoutes.get('/api/vision/status', (c) => {
 
 accountRoutes.get('/api/account/plan', requireAuth, async (c) => {
   const user = c.get('authUser')!;
-  const plan = getPlan(user.planId);
+  const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
+  const plan = getPlan(effectivePlanId);
   const dailyUsed = await getDailyAnalysisCount(c.env.DB, user.userId);
   const convDays = Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30;
   const memDays = Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90;

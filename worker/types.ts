@@ -23,6 +23,12 @@ export interface WorkerEnv {
   ADMIN_UID?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_PRICE_BYOK?: string;
+  STRIPE_PRICE_PROFESSIONAL?: string;
+  STRIPE_PRICE_TEAM?: string;
+  STRIPE_PRICE_BUSINESS?: string;
+  X_BEARER_TOKEN?: string;
+  X_API_KEY?: string;
   N8N_SERVICE_TOKEN?: string;
 }
 

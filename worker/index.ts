@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { accountRoutes } from './routes/account';
+import { adminRoutes, renderPublicArticleSsrIfPresent } from './routes/admin';
 import { authRoutes } from './routes/auth';
+import { billingRoutes } from './routes/billing';
 import { conversationRoutes } from './routes/conversations';
 import { documentRoutes } from './routes/documents';
 import { memoryRoutes } from './routes/memory';
 import { pcaStreamRoutes } from './routes/pcaStream';
+import { workspaceRoutes } from './routes/workspaces';
 import type { WorkerAppEnv, WorkerEnv } from './types';
 
 export type Env = WorkerEnv;
@@ -63,13 +66,30 @@ app.use(
   }),
 );
 
-// Mount Phase 1 native Cloudflare Workers + D1 + R2 routes
+// Mount Phase 1 + Phase 2 native Cloudflare Workers + D1 + R2 routes
 app.route('/', accountRoutes);
 app.route('/', authRoutes);
 app.route('/', conversationRoutes);
 app.route('/', memoryRoutes);
 app.route('/', documentRoutes);
 app.route('/', pcaStreamRoutes);
+app.route('/', workspaceRoutes);
+app.route('/', billingRoutes);
+app.route('/', adminRoutes);
+
+// Crawler SSR for /publication?article=<slug>; normal browser navigation serves SPA
+app.get('/publication', async (c) => {
+  const ua = (c.req.header('user-agent') || '').toLowerCase();
+  const isCrawler = /bot|crawler|spider|facebookexternalhit|twitterbot|slackbot|linkedinbot|discordbot|whatsapp|line/.test(ua);
+  if (isCrawler) {
+    const ssr = await renderPublicArticleSsrIfPresent(c);
+    if (ssr) return ssr;
+  }
+  if (c.env.ASSETS) {
+    return c.env.ASSETS.fetch(c.req.raw as any) as unknown as Promise<Response>;
+  }
+  return c.json({ error: 'NOT_FOUND' }, 404);
+});
 
 // Explicit JSON 404 for unknown /api/* routes (never fall through to SPA HTML)
 app.all('/api/*', (c) => {

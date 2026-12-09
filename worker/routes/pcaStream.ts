@@ -16,6 +16,7 @@ import {
 import { callLlmOnce, resolveProviderConfig, streamLlmCompletion, type LlmMessage } from '../lib/llm';
 import { requireAuth } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
+import { loadAccountPolicy } from './admin';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
 
@@ -216,8 +217,35 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
     return c.json({ error: 'INVALID_PROVIDER_CONFIG', message: err instanceof Error ? err.message : 'Invalid provider config' }, 400);
   }
 
-  // Check daily quota for non-BYOK usage
-  const plan = getPlan(user.planId);
+  // Load D1 Account Governance Policy & enforce provider / custom URL / restricted topics
+  const accountPolicy = await loadAccountPolicy(c.env.DB, user.userId);
+  const normalizedProv = providerConfig.provider.toLowerCase();
+  if (
+    !accountPolicy.allowedProviders.includes(normalizedProv) &&
+    !(normalizedProv === 'deepseek_vision' && accountPolicy.allowedProviders.includes('deepseek'))
+  ) {
+    return c.json({ error: 'POLICY_PROVIDER_DENIED', message: 'POLICY_PROVIDER_DENIED' }, 403);
+  }
+  if (
+    body.customBaseUrl &&
+    String(body.customBaseUrl).trim() &&
+    normalizedProv !== 'custom' &&
+    !accountPolicy.allowedProviders.includes('custom')
+  ) {
+    return c.json({ error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' }, 403);
+  }
+  if (accountPolicy.restrictedTopics.length > 0) {
+    const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
+    const hay = norm(question);
+    const hit = accountPolicy.restrictedTopics.find((t) => hay.includes(norm(t)));
+    if (hit) {
+      return c.json({ error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' }, 403);
+    }
+  }
+
+  // Check daily quota for non-BYOK usage (admins resolve to enterprise unlimited plan)
+  const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
+  const plan = getPlan(effectivePlanId);
   if (!providerConfig.usesByok && plan.dailyAnalysisLimit !== null) {
     const usedToday = await getDailyAnalysisCount(c.env.DB, user.userId);
     if (usedToday >= plan.dailyAnalysisLimit) {
@@ -348,6 +376,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         }),
       );
 
+      const turnApprovalRequired = Boolean(accountPolicy.approvalRequired);
       const pcaState: Record<string, unknown> = {
         execution_id: executionId,
         trace_id: traceId,
@@ -373,13 +402,15 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
           executionTimeMs,
         },
         human_agency_audit: {
-          approval_required: false,
-          approval_status: 'ADVISORY_ONLY',
+          approval_required: turnApprovalRequired,
+          approval_status: turnApprovalRequired ? 'PENDING_HUMAN_APPROVAL' : 'ADVISORY_ONLY',
           status: 'BOUNDARY_APPLIED',
-          decision_authority: 'NO_AUTONOMOUS_APPROVAL_GRANTED',
+          decision_authority: turnApprovalRequired ? 'HUMAN_APPROVAL_REQUIRED' : 'NO_AUTONOMOUS_APPROVAL_GRANTED',
           role: 'AI_ANALYTICAL_ADVISORY',
           coercion_free: true,
-          summary: 'เทิร์นนี้ไม่ได้รับอำนาจอนุมัติหรือดำเนินการแทนมนุษย์โดยอัตโนมัติ',
+          summary: turnApprovalRequired
+            ? 'บัญชีกำหนดให้ decision turn นี้ต้องผ่าน Human Approval ก่อนใช้เป็นผลที่อนุมัติ'
+            : 'เทิร์นนี้ไม่ได้รับอำนาจอนุมัติหรือดำเนินการแทนมนุษย์โดยอัตโนมัติ',
         },
       };
 
@@ -408,9 +439,9 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         formatSse('complete', {
           accountPolicy: {
             scope: 'ACCOUNT',
-            approvalRequired: false,
-            turnApprovalRequired: false,
-            decisionUseStatus: 'ADVISORY_ONLY',
+            approvalRequired: turnApprovalRequired,
+            turnApprovalRequired,
+            decisionUseStatus: turnApprovalRequired ? 'PENDING_HUMAN_APPROVAL' : 'ADVISORY_ONLY',
           },
           pcaState,
           response: generatedText,

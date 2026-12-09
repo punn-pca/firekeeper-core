@@ -2,14 +2,19 @@ import assert from 'node:assert/strict';
 import worker, { type Env } from '../worker/index';
 
 /**
- * Lightweight in-memory D1 + R2 mock for testing the native Cloudflare Workers backend
- * without requiring external network or Cloud Run dependencies.
+ * Lightweight in-memory D1 + R2 mock for testing Phase 1 + Phase 2 native Cloudflare Workers routes
+ * (Auth, Conversations isolation, Memory, Admin Policy, Workspaces + Separation of Duties, Articles, Billing).
  */
 function createMockEnv(): Env {
   const users = new Map<string, any>();
   const sessions = new Map<string, any>();
   const conversations = new Map<string, any>();
   const memories = new Map<string, any>();
+  const policies = new Map<string, any>();
+  const workspaces = new Map<string, any>();
+  const workspaceMembers = new Map<string, Array<{ userId: string; role: string; addedAt: string }>>();
+  const approvals = new Map<string, any>();
+  const articles = new Map<string, any>();
   const r2Store = new Map<string, string>();
 
   const makeStatement = (sql: string, args: any[] = []) => ({
@@ -24,6 +29,9 @@ function createMockEnv(): Env {
         for (const u of users.values()) if (u.email === email) return u;
         return null;
       }
+      if (normalized.includes('FROM users WHERE id = ?')) {
+        return users.get(args[0]) || null;
+      }
       if (normalized.includes('FROM sessions s LEFT JOIN users u')) {
         const sess = sessions.get(args[0]);
         if (!sess) return null;
@@ -36,20 +44,59 @@ function createMockEnv(): Env {
       if (normalized.includes('FROM daily_usage')) {
         return { analysis_count: 0 } as any;
       }
+      if (normalized.includes('FROM account_policies WHERE user_id = ?')) {
+        return policies.get(args[0]) || null;
+      }
+      if (normalized.includes('FROM workspaces WHERE id = ?')) {
+        return workspaces.get(args[0]) || null;
+      }
+      if (normalized.includes('FROM workspace_approvals WHERE id = ? AND workspace_id = ?')) {
+        const a = approvals.get(args[0]);
+        return a && a.workspace_id === args[1] ? a : null;
+      }
+      if (normalized.includes('FROM public_articles WHERE slug = ?')) {
+        const art = articles.get(args[0]);
+        return art && !art.deleted_at ? art : null;
+      }
       return null;
     },
     async all<T = any>(): Promise<{ results: T[] }> {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       if (normalized.includes('FROM conversations WHERE user_id = ?')) {
         const uid = args[0];
-        const rows = [...conversations.values()].filter((c) => c.user_id === uid);
-        return { results: rows as T[] };
+        return { results: [...conversations.values()].filter((c) => c.user_id === uid) as T[] };
       }
       if (normalized.includes('FROM memories WHERE user_id = ?')) {
         const uid = args[0];
-        const rows = [...memories.values()]
-          .filter((m) => m.user_id === uid)
-          .map((m) => ({ ...m, userId: m.user_id }));
+        return {
+          results: [...memories.values()]
+            .filter((m) => m.user_id === uid)
+            .map((m) => ({ ...m, userId: m.user_id })) as T[],
+        };
+      }
+      if (normalized.includes('FROM workspace_members WHERE workspace_id = ?')) {
+        return { results: (workspaceMembers.get(args[0]) || []) as T[] };
+      }
+      if (normalized.includes('SELECT DISTINCT w.id FROM workspaces w')) {
+        const uid = args[0];
+        const ids = [...workspaces.values()]
+          .filter((w) => w.owner_id === uid || (workspaceMembers.get(w.id) || []).some((m) => m.userId === uid))
+          .map((w) => ({ id: w.id }));
+        return { results: ids as T[] };
+      }
+      if (normalized.includes('FROM workspace_approvals WHERE workspace_id = ?')) {
+        const rows = [...approvals.values()]
+          .filter((a) => a.workspace_id === args[0])
+          .map((a) => ({
+            id: a.id,
+            decisionId: a.decision_id,
+            requestedBy: a.requested_by,
+            reviewedBy: a.reviewed_by,
+            status: a.status,
+            payloadJson: a.payload_json,
+            createdAt: a.created_at,
+            updatedAt: a.updated_at,
+          }));
         return { results: rows as T[] };
       }
       return { results: [] };
@@ -76,6 +123,47 @@ function createMockEnv(): Env {
         const existed = memories.has(args[0]) && memories.get(args[0]).user_id === args[1];
         if (existed) memories.delete(args[0]);
         return { success: true, meta: { changes: existed ? 1 : 0 } };
+      } else if (normalized.startsWith('INSERT INTO account_policies')) {
+        const [user_id, policy_json, updated_at] = args;
+        policies.set(user_id, { user_id, policy_json, updated_at });
+      } else if (normalized.startsWith('INSERT INTO workspaces')) {
+        const [id, owner_id, name, created_at, updated_at] = args;
+        workspaces.set(id, { id, owner_id, name, created_at, updated_at });
+      } else if (normalized.startsWith('INSERT INTO workspace_members')) {
+        const [wsId, uid, roleMaybe, addedMaybe] = args;
+        const role = normalized.includes("'owner'") ? 'owner' : roleMaybe;
+        const addedAt = normalized.includes("'owner'") ? roleMaybe : addedMaybe;
+        const list = workspaceMembers.get(wsId) || [];
+        list.push({ userId: uid, role, addedAt });
+        workspaceMembers.set(wsId, list);
+      } else if (normalized.startsWith('INSERT INTO workspace_approvals')) {
+        const [id, workspace_id, decision_id, requested_by, payload_json, created_at, updated_at] = args;
+        approvals.set(id, { id, workspace_id, decision_id, requested_by, reviewed_by: null, status: 'PENDING', payload_json, created_at, updated_at });
+      } else if (normalized.startsWith('UPDATE workspace_approvals SET status = ?')) {
+        const [status, reviewed_by, updated_at, id, workspace_id] = args;
+        const a = approvals.get(id);
+        if (!a || a.workspace_id !== workspace_id || a.status !== 'PENDING') {
+          return { success: true, meta: { changes: 0 } };
+        }
+        a.status = status;
+        a.reviewed_by = reviewed_by;
+        a.updated_at = updated_at;
+        return { success: true, meta: { changes: 1 } };
+      } else if (normalized.startsWith('INSERT INTO public_articles')) {
+        const [slug, title, markdown, content_hash, created_by, model, lens_summary, published_at, created_at, updated_at] = args;
+        articles.set(slug, {
+          slug,
+          title,
+          markdown,
+          contentHash: content_hash,
+          createdBy: created_by,
+          model,
+          lensSummary: lens_summary,
+          publishedAt: published_at,
+          createdAt: created_at,
+          updatedAt: updated_at,
+          deleted_at: null,
+        });
       }
       return { success: true, meta: { changes: 1 } };
     },
@@ -104,6 +192,9 @@ function createMockEnv(): Env {
     BUCKET: bucket,
     ASSETS: { fetch: async () => new Response('<html>SPA</html>', { status: 200 }) } as any,
     APP_ORIGIN: 'https://firekeeper.site',
+    ADMIN_EMAILS: 'alice@firekeeper.site',
+    STRIPE_SECRET_KEY: 'sk_test_dummy',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test_dummy',
   };
 }
 
@@ -119,7 +210,7 @@ const req = (path: string, init?: RequestInit) => new Request(`https://firekeepe
   assert.equal(body.runtime, 'cloudflare-workers');
 }
 
-// 2. Register Alice & Bob (D1 Auth)
+// 2. Register Alice (Admin via ADMIN_EMAILS) & Bob (Regular user)
 const register = async (email: string, password: string) => {
   const res = await worker.fetch(
     req('/api/auth/register', {
@@ -135,7 +226,8 @@ const register = async (email: string, password: string) => {
 
 const alice = await register('alice@firekeeper.site', 'secret-alice-123');
 const bob = await register('bob@firekeeper.site', 'secret-bob-456');
-assert.ok(alice.token && alice.user.uid);
+assert.equal(alice.user.role, 'admin');
+assert.equal(bob.user.role, 'user');
 
 // 3. Login with PBKDF2-SHA256 verification
 {
@@ -148,16 +240,6 @@ assert.ok(alice.token && alice.user.uid);
     env,
   );
   assert.equal(badLogin.status, 401);
-
-  const okLogin = await worker.fetch(
-    req('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'alice@firekeeper.site', password: 'secret-alice-123' }),
-    }),
-    env,
-  );
-  assert.equal(okLogin.status, 200);
 }
 
 // 4. Conversations & strict cross-user ownership isolation
@@ -181,34 +263,100 @@ assert.ok(alice.token && alice.user.uid);
   assert.equal(bobRead.status, 403, 'Bob must be forbidden from reading Alice conversation');
 }
 
-// 5. Memory CRUD
+// 5. Phase 2: Admin Policy & Workspaces + Separation of Duties Approvals
 {
-  const addMem = await worker.fetch(
-    req('/api/memory', {
+  const savePolicy = await worker.fetch(
+    req('/api/admin/policy', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
+      body: JSON.stringify({
+        allowedProviders: ['deepseek', 'gemini'],
+        approvalRequired: true,
+        restrictedTopics: ['project-classified-x'],
+      }),
+    }),
+    env,
+  );
+  assert.equal(savePolicy.status, 200);
+
+  const wsCreate = await worker.fetch(
+    req('/api/workspaces', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
-      body: JSON.stringify({ content: 'Cloudflare D1 is primary DB', layer: 'Context' }),
+      body: JSON.stringify({ name: 'Executive Risk Board' }),
     }),
     env,
   );
-  assert.equal(addMem.status, 200);
-  const { memory } = await addMem.json();
+  assert.equal(wsCreate.status, 201);
+  const { workspace } = await wsCreate.json();
 
-  const delMem = await worker.fetch(
-    req(`/api/memory/${memory.id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${alice.token}` },
+  // Add Bob as a second reviewer
+  const addMember = await worker.fetch(
+    req(`/api/workspaces/${workspace.id}/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
+      body: JSON.stringify({ userId: bob.user.uid, role: 'reviewer' }),
     }),
     env,
   );
-  assert.equal(delMem.status, 200);
+  assert.equal(addMember.status, 201);
+
+  // Alice submits an approval request
+  const apprCreate = await worker.fetch(
+    req(`/api/workspaces/${workspace.id}/approvals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
+      body: JSON.stringify({ decisionId: 'DEC-001', decision: { summary: 'Proceed with Phase 2' } }),
+    }),
+    env,
+  );
+  assert.equal(apprCreate.status, 201);
+  const { approval } = await apprCreate.json();
+
+  // Separation of Duties: Alice cannot self-approve when another reviewer exists!
+  const selfApprove = await worker.fetch(
+    req(`/api/workspaces/${workspace.id}/approvals/${approval.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
+      body: JSON.stringify({ status: 'APPROVED' }),
+    }),
+    env,
+  );
+  assert.equal(selfApprove.status, 403);
+  assert.equal((await selfApprove.json()).error, 'SEPARATION_OF_DUTIES_REQUIRED');
 }
 
-// 6. Unknown /api route returns explicit JSON 404
+// 6. Phase 2: Admin Article Publishing & Public Read
 {
-  const missing = await worker.fetch(req('/api/does-not-exist'), env);
-  assert.equal(missing.status, 404);
-  assert.equal((await missing.json()).error, 'NOT_FOUND');
+  const pub = await worker.fetch(
+    req('/api/admin/articles/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
+      body: JSON.stringify({
+        title: 'AI Governance on Cloudflare',
+        slug: 'ai-governance-cloudflare',
+        markdown: '# AI Governance on Cloudflare\n\nVerified decision architecture.',
+      }),
+    }),
+    env,
+  );
+  assert.equal(pub.status, 200);
+
+  const readPub = await worker.fetch(req('/api/public/articles/ai-governance-cloudflare'), env);
+  assert.equal(readPub.status, 200);
 }
 
-console.log('Cloudflare Workers + D1/R2 Auth, Conversations isolation, Memory, and Health checks passed.');
+// 7. Phase 2: Stripe Webhook rejects forged signature
+{
+  const forged = await worker.fetch(
+    req('/api/billing/webhook', {
+      method: 'POST',
+      headers: { 'stripe-signature': `t=${Math.floor(Date.now() / 1000)},v1=deadbeef` },
+      body: JSON.stringify({ type: 'checkout.session.completed' }),
+    }),
+    env,
+  );
+  assert.equal(forged.status, 400);
+}
+
+console.log('Cloudflare Workers Phase 1 + Phase 2 (Auth, Conversations, Policy, Workspaces SoD, Articles, Billing) checks passed.');

@@ -1,0 +1,273 @@
+import { Hono } from 'hono';
+import type { PlanId } from '../../src/config/plans';
+import { bytesToHex, constantTimeEquals } from '../lib/crypto';
+import { findUserById, isoNow } from '../lib/db';
+import { requireAuth } from '../middleware/auth';
+import type { WorkerAppEnv, WorkerEnv } from '../types';
+
+const STRIPE_API_BASE = 'https://api.stripe.com/v1';
+const WEBHOOK_TOLERANCE_SECONDS = 300;
+
+function getPriceMap(env: WorkerEnv): Record<string, string | undefined> {
+  return {
+    byok: env.STRIPE_PRICE_BYOK,
+    professional: env.STRIPE_PRICE_PROFESSIONAL,
+    team: env.STRIPE_PRICE_TEAM,
+    business: env.STRIPE_PRICE_BUSINESS,
+  };
+}
+
+function resolveAppOrigin(env: WorkerEnv, requestUrl: string): string {
+  const configured = env.APP_ORIGIN?.trim().replace(/\/$/, '');
+  if (configured && configured.startsWith('https://')) return configured;
+  return new URL(requestUrl).origin;
+}
+
+async function stripeFormPost(secretKey: string, path: string, params: Record<string, string>): Promise<any> {
+  const res = await fetch(`${STRIPE_API_BASE}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams(params),
+  });
+  const data = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `Stripe error (${res.status})`);
+  }
+  return data;
+}
+
+async function stripeGet(secretKey: string, path: string): Promise<any> {
+  const res = await fetch(`${STRIPE_API_BASE}${path}`, {
+    headers: { Authorization: `Bearer ${secretKey}` },
+  });
+  const data = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `Stripe error (${res.status})`);
+  }
+  return data;
+}
+
+async function verifyStripeWebhookSignature(
+  rawBody: string,
+  signatureHeader: string,
+  webhookSecret: string,
+): Promise<boolean> {
+  const parts = signatureHeader.split(',').map((p) => p.trim());
+  const timestampPart = parts.find((p) => p.startsWith('t='));
+  const signatures = parts.filter((p) => p.startsWith('v1=')).map((p) => p.slice(3));
+
+  if (!timestampPart || signatures.length === 0) return false;
+  const timestamp = Number(timestampPart.slice(2));
+  if (!Number.isFinite(timestamp)) return false;
+
+  const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - timestamp);
+  if (ageSeconds > WEBHOOK_TOLERANCE_SECONDS) return false;
+
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(webhookSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signed = await crypto.subtle.sign('HMAC', key, encoder.encode(`${timestamp}.${rawBody}`));
+  const expectedHex = bytesToHex(new Uint8Array(signed));
+
+  for (const sig of signatures) {
+    if (await constantTimeEquals(sig, expectedHex)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export const billingRoutes = new Hono<WorkerAppEnv>();
+
+billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c) => {
+  const user = c.get('authUser')!;
+  if (user.role === 'admin') {
+    return c.json({ currentPlan: 'enterprise', isAdmin: true, checkoutRequired: false });
+  }
+
+  const body: { planId?: string } = await c.req.json().catch(() => ({}));
+  const planId = String(body.planId || '').toLowerCase();
+  const prices = getPriceMap(c.env);
+  const priceId = prices[planId];
+  const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
+
+  if (!secretKey || !priceId) {
+    return c.json(
+      { error: 'BILLING_NOT_CONFIGURED', message: 'ระบบชำระเงินยังไม่ได้ตั้งค่าแพ็กเกจนี้' },
+      503,
+    );
+  }
+
+  const dbUser = await findUserById(c.env.DB, user.userId);
+  if (!dbUser) {
+    return c.json({ error: 'USER_NOT_FOUND' }, 404);
+  }
+  if (dbUser.stripe_subscription_id) {
+    return c.json(
+      { error: 'SUBSCRIPTION_EXISTS', message: 'ใช้ปุ่มจัดการสมาชิกเพื่อเปลี่ยนหรือยกเลิกแพ็กเกจ' },
+      409,
+    );
+  }
+
+  const origin = resolveAppOrigin(c.env, c.req.url);
+  const formParams: Record<string, string> = {
+    mode: 'subscription',
+    'line_items[0][price]': priceId,
+    'line_items[0][quantity]': '1',
+    success_url: `${origin}/plans?checkout=success`,
+    cancel_url: `${origin}/plans?checkout=cancelled`,
+    client_reference_id: user.userId,
+    'metadata[userId]': user.userId,
+    'metadata[planId]': planId,
+    'subscription_data[metadata][userId]': user.userId,
+    'subscription_data[metadata][planId]': planId,
+  };
+  if (dbUser.stripe_customer_id?.startsWith('cus_')) {
+    formParams.customer = dbUser.stripe_customer_id;
+  } else {
+    formParams.customer_email = user.email;
+  }
+
+  try {
+    const session = await stripeFormPost(secretKey, '/checkout/sessions', formParams);
+    return c.json({ url: session.url });
+  } catch (err) {
+    console.error(JSON.stringify({ message: 'stripe checkout error', error: err instanceof Error ? err.message : String(err) }));
+    return c.json({ error: 'CHECKOUT_FAILED', message: 'ไม่สามารถสร้างหน้าชำระเงินได้' }, 500);
+  }
+});
+
+billingRoutes.post('/api/billing/create-portal-session', requireAuth, async (c) => {
+  const user = c.get('authUser')!;
+  const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
+  if (!secretKey) {
+    return c.json({ error: 'BILLING_NOT_CONFIGURED' }, 503);
+  }
+
+  const dbUser = await findUserById(c.env.DB, user.userId);
+  if (!dbUser?.stripe_customer_id || !dbUser.stripe_customer_id.startsWith('cus_')) {
+    return c.json({ error: 'BILLING_CUSTOMER_NOT_FOUND' }, 404);
+  }
+
+  const origin = resolveAppOrigin(c.env, c.req.url);
+  try {
+    const portal = await stripeFormPost(secretKey, '/billing_portal/sessions', {
+      customer: dbUser.stripe_customer_id,
+      return_url: `${origin}/plans`,
+    });
+    return c.json({ url: portal.url });
+  } catch (err) {
+    console.error(JSON.stringify({ message: 'stripe portal error', error: err instanceof Error ? err.message : String(err) }));
+    return c.json({ error: 'BILLING_PORTAL_UNAVAILABLE' }, 503);
+  }
+});
+
+billingRoutes.post('/api/billing/webhook', async (c) => {
+  const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
+  const webhookSecret = c.env.STRIPE_WEBHOOK_SECRET?.trim();
+  const signature = c.req.header('stripe-signature');
+
+  if (!secretKey || !webhookSecret || !signature) {
+    return c.text('Webhook is not configured', 400);
+  }
+
+  const rawBody = await c.req.text();
+  const valid = await verifyStripeWebhookSignature(rawBody, signature, webhookSecret);
+  if (!valid) {
+    return c.text('Invalid webhook signature', 400);
+  }
+
+  let event: any;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return c.text('Invalid webhook payload', 400);
+  }
+
+  const prices = getPriceMap(c.env);
+  const now = isoNow();
+
+  try {
+    if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
+      const session = event.data?.object || {};
+      const userId = session.metadata?.userId || session.client_reference_id;
+      const planId = session.metadata?.planId as PlanId | undefined;
+      const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+      const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
+
+      if (!userId || !planId || !prices[planId] || !customerId || !subscriptionId) {
+        return c.text('Invalid checkout session', 400);
+      }
+
+      const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+      if (sub.status === 'active' || sub.status === 'trialing') {
+        await c.env.DB.prepare(
+          'UPDATE users SET plan_id = ?, stripe_customer_id = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?',
+        )
+          .bind(planId, customerId, subscriptionId, now, userId)
+          .run();
+      }
+      return c.json({ received: true });
+    }
+
+    if (event.type === 'customer.subscription.deleted') {
+      const sub = event.data?.object || {};
+      const userId = sub.metadata?.userId;
+      if (!userId) return c.text('Missing subscription owner', 400);
+
+      await c.env.DB.prepare(
+        "UPDATE users SET plan_id = 'free', stripe_subscription_id = NULL, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?",
+      )
+        .bind(now, userId, sub.id)
+        .run();
+      return c.json({ received: true });
+    }
+
+    if (
+      [
+        'customer.subscription.updated',
+        'customer.subscription.paused',
+        'customer.subscription.resumed',
+        'invoice.paid',
+        'invoice.payment_failed',
+      ].includes(event.type)
+    ) {
+      const obj = event.data?.object || {};
+      const subId = event.type.startsWith('invoice.')
+        ? typeof obj.subscription === 'string'
+          ? obj.subscription
+          : obj.parent?.subscription_details?.subscription
+        : obj.id;
+
+      if (!subId) return c.json({ received: true });
+
+      const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subId)}`);
+      const userId = sub.metadata?.userId;
+      if (!userId) return c.text('Missing subscription owner', 400);
+
+      const priceId = sub.items?.data?.[0]?.price?.id;
+      const matchedPlan = (Object.entries(prices).find(([, p]) => p && p === priceId)?.[0] || 'free') as PlanId;
+      const isActive = sub.status === 'active' || sub.status === 'trialing';
+
+      await c.env.DB.prepare(
+        'UPDATE users SET plan_id = ?, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?',
+      )
+        .bind(isActive ? matchedPlan : 'free', now, userId, sub.id)
+        .run();
+      return c.json({ received: true });
+    }
+
+    return c.json({ received: true });
+  } catch (err) {
+    console.error(JSON.stringify({ message: 'stripe webhook error', error: err instanceof Error ? err.message : String(err) }));
+    return c.text('Webhook processing failed', 500);
+  }
+});
