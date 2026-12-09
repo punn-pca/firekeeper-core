@@ -623,6 +623,8 @@ export interface DecisionExecutionTrace {
   response_text?: string;
   /** Provider execution state; retrieval status is not evidence verification. */
   source_retrieval?: any;
+  /** Sentence/clause candidates from user-provided claims; extraction is not verification. */
+  user_claim_candidates?: any[];
   claim_evidence_matrix?: any[];
   bayesian_proof?: any;
   logical_argument_extraction?: any;
