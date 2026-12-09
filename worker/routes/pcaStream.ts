@@ -18,6 +18,7 @@ import { requireAuth } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 import { loadAccountPolicy } from './admin';
 import { searchXEvidence } from '../lib/xEvidence';
+import { createWorkerTraceEntry, type WorkerTraceEntry } from '../lib/trace';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
 
@@ -289,8 +290,12 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
   const startTimeIso = isoNow();
   const startMs = Date.now();
 
+  const workerTrace: WorkerTraceEntry[] = [];
+  let activeStage: { stage: WorkerTraceEntry['stage']; startedAtMs: number } | null = null;
+
   const pipelinePromise = (async () => {
     try {
+      activeStage = { stage: 'context_hydration', startedAtMs: Date.now() };
       await writeRaw(
         formatSse('pipeline_stage', {
           stage: 'context_hydration',
@@ -360,6 +365,22 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         messages.push({ role: 'user', content: combinedUserText });
       }
 
+      if (activeStage?.stage === 'context_hydration') {
+        workerTrace.push(createWorkerTraceEntry({
+          stage: 'context_hydration',
+          startedAtMs: activeStage.startedAtMs,
+          endedAtMs: Date.now(),
+          status: 'COMPLETED',
+          output: {
+            memories_used: Math.min(memories.length, 12),
+            document_chunks_used: docChunks.length,
+            attachment_count: attachments.length,
+            x_evidence_count: xResult.evidence.length,
+          },
+        }));
+      }
+      activeStage = { stage: 'model_reasoning', startedAtMs: Date.now() };
+
       await writeRaw(
         formatSse('pipeline_stage', {
           stage: 'model_reasoning',
@@ -387,6 +408,20 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         totalTokens = Math.max(1, Math.ceil((combinedUserText.length + generatedText.length) / 3.5));
       }
 
+      if (activeStage?.stage === 'model_reasoning') {
+        workerTrace.push(createWorkerTraceEntry({
+          stage: 'model_reasoning',
+          startedAtMs: activeStage.startedAtMs,
+          endedAtMs: Date.now(),
+          status: 'COMPLETED',
+          output: {
+            generated_characters: generatedText.length,
+            total_tokens: totalTokens,
+          },
+        }));
+      }
+      activeStage = null;
+
       const endTimeIso = isoNow();
       const executionTimeMs = Date.now() - startMs;
 
@@ -405,6 +440,10 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         start_time: startTimeIso,
         end_time: endTimeIso,
         execution_time_ms: executionTimeMs,
+        trace_contract_version: '1.0.0',
+        trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS',
+        trace_completeness: 'PARTIAL_RUNTIME_TRACE',
+        trace: workerTrace,
         llm_model: `${providerConfig.provider}/${providerConfig.model}`,
         provider: providerConfig.provider,
         question,
@@ -482,9 +521,18 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
       await writeRaw('data: [DONE]\n\n');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Cognitive pipeline processing failed';
+      if (activeStage) {
+        workerTrace.push(createWorkerTraceEntry({
+          stage: activeStage.stage,
+          startedAtMs: activeStage.startedAtMs,
+          endedAtMs: Date.now(),
+          status: 'FAILED',
+          output: { error: 'stage_execution_failed' },
+        }));
+      }
       console.error(JSON.stringify({ message: 'pca stream failed', executionId, error: message }));
       await failAnalysisRequest(c.env.DB, analysisRequestId, user.userId, message).catch(() => {});
-      await writeRaw(formatSse('error', { message })).catch(() => {});
+      await writeRaw(formatSse('error', { message, trace_contract_version: '1.0.0', trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS', trace: workerTrace })).catch(() => {});
     } finally {
       await writer.close().catch(() => {});
     }
