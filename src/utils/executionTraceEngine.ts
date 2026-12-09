@@ -68,6 +68,22 @@ export interface BuildTraceOptions {
  * Builds the canonical 10-Step Real Execution Trace, Evidence Lineage, Decision Lineage,
  * Version Manifest, and Cryptographic Integrity Report.
  */
+function extractUserClaimCandidates(input: string): Array<{ id: string; text: string; category: 'USER_CLAIM'; status: 'UNTESTED' }> {
+  const candidates = String(input || '')
+    .replace(/[‼️]/g, '')
+    .split(/[\n.!?。！？]+/)
+    .flatMap((sentence) => sentence.split(/\s+และ\s+|\s+รวมถึง\s+|\s+หรือที่เรียกว่า\s+|\s+หลังจากนี้\s+/))
+    .map((text) => text.replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '').trim())
+    .filter((text) => text.length >= 18)
+    .filter((text) => !/^(วิเคราะห์|วิเคราะ|ดึงข้อมูล|พร้อมดึง|ช่วยตรวจ|กรุณา)/i.test(text))
+    .slice(0, 12);
+  return candidates.map((text, index) => ({
+    id: 'CLM-USER-' + String(index + 1).padStart(3, '0'),
+    text,
+    category: 'USER_CLAIM' as const,
+    status: 'UNTESTED' as const,
+  }));
+}
 export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): DecisionExecutionTrace {
   const {
     userInput,
@@ -857,6 +873,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   // ── 5.1 CLAIM-EVIDENCE MATRIX & BAYESIAN PROOF COMPUTATION ────────────────
   const rawClaims = (pcaState as any)?.fact_claims || (pcaState as any)?.claim_registry || [];
+  const userClaimCandidates = extractUserClaimCandidates(userInput);
 
   // Normalize the governance/temporal claim shape into the canonical matrix shape.
   // FactClaim uses { claim, classification, sourceIds }, while the matrix expects
@@ -901,18 +918,23 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           id: `CLM-HYP-${i + 1}`,
           text: h.claim,
           category: 'HYPOTHESIS' as const,
-          // Retrieval provenance must remain visible even when the hypothesis
-          // generator did not emit explicit evidence IDs. CONTEXTUAL below
-          // prevents this fallback from being misreported as factual support.
           linkedEvidenceIds: retrievedEvidenceIds,
         }))
-      : [{
-          id: 'CLM-USER-QUERY',
-          text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
-          category: 'USER_QUERY' as const,
-          confidence: 0,
-          linkedEvidenceIds: retrievedEvidenceIds,
-        }];
+      : userClaimCandidates.length > 0
+        ? userClaimCandidates.map((claim) => ({
+            id: claim.id,
+            text: claim.text,
+            category: claim.category,
+            confidence: 0,
+            linkedEvidenceIds: retrievedEvidenceIds,
+          }))
+        : [{
+            id: 'CLM-USER-QUERY',
+            text: userInput ? `ข้อความที่ต้องตรวจสอบ: "${userInput.slice(0, 100)}"` : 'คำขอค้นหาของผู้ใช้',
+            category: 'USER_QUERY' as const,
+            confidence: 0,
+            linkedEvidenceIds: retrievedEvidenceIds,
+          }];
 
   // Fallback query links are provenance/context links, not proof. Explicit
   // claim links keep their upstream SUPPORTS/CONTRADICTS relation.
@@ -976,6 +998,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     decision_lineage: decisionLineage,
     response_text: assistantOutput,
     source_retrieval: sourceRetrieval || undefined,
+    user_claim_candidates: userClaimCandidates,
     version_manifest: versionManifest,
     claim_evidence_matrix: claimMatrixResult.matrix,
     bayesian_proof: bayesianProof,
