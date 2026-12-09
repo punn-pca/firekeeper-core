@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { calculateExactBayesianPosterior, BayesianProof } from './bayesianEngine';
 import { buildClaimEvidenceMatrix, ClaimEvidenceMatrixResult } from './claimEvidenceMatrix';
+import { linkClaimEvidence } from './claimEvidenceLinker';
 import { formatModelTag } from './modelUtils';
 import { validateFormalArgument, LogicalValidationResult } from './logicalValidation';
 
@@ -909,9 +910,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // represents the user's retrieval request (not an assertion that every source
   // proves a factual statement). This makes provenance visible without promoting
   // X/web retrieval to VERIFIED or SUPPORTS.
-  const retrievedEvidenceIds = matrixEvidence
-    .filter((evidence: any) => evidence?.id && evidence?.source && evidence?.content)
-    .map((evidence: any) => evidence.id);
+  const hasTraceableMatrixOrigin = (evidence: any) => {
+    const hasUrl = typeof evidence?.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(evidence.sourceUrl.trim());
+    const hasLocator = Boolean(String(evidence?.locator || '').trim() || String(evidence?.documentId || '').trim());
+    return Boolean(evidence?.id && evidence?.source?.trim() && evidence?.content?.trim() && (hasUrl || hasLocator));
+  };
+  const traceableMatrixEvidence = matrixEvidence.filter(hasTraceableMatrixOrigin);
+  const retrievedEvidenceIds = traceableMatrixEvidence.map((evidence: any) => evidence.id);
 
   const userClaimsForMatrix = userClaimCandidates.map((claim) => ({
     id: claim.id,
@@ -940,8 +945,45 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
           linkedEvidenceIds: retrievedEvidenceIds,
         }];
 
-  // Fallback query links are provenance/context links, not proof. Explicit
-  // claim links keep their upstream SUPPORTS/CONTRADICTS relation.
+  // Automatically discover candidate evidence links for every trace claim.
+  // Discovery is deliberately non-affirmative: lexical overlap yields CONTEXTUAL,
+  // structured contradictions remain CONTRADICTS, and only an upstream explicit
+  // semantic verifier may supply SUPPORTS. Evidence without a traceable origin is
+  // not eligible for automatic linking.
+  const claimsWithEvidenceLinks = claimsForMatrix.map((claim: any) => {
+    const explicitIds = Array.isArray(claim.linkedEvidenceIds) ? claim.linkedEvidenceIds : [];
+    const discovered = linkClaimEvidence(String(claim.text || ''), traceableMatrixEvidence);
+    const discoveredRelations = Object.fromEntries(
+      discovered.links
+        .filter((link) => link.relation !== 'NEUTRAL')
+        .map((link) => [link.evidenceId, link.relation])
+    );
+    const explicitRelations = Object.fromEntries(
+      explicitIds
+        .map((id: string) => [id, matrixEvidence.find((item: any) => item.id === id)?.relation || discoveredRelations[id] || 'CONTEXTUAL'])
+    );
+    const linkedIds = new Set<string>([
+      ...explicitIds,
+      ...discovered.links.filter((link) => link.relation !== 'NEUTRAL').map((link) => link.evidenceId),
+    ]);
+
+    // A USER_QUERY is a request for information, not a factual proposition.
+    // If no proposition-level match exists, attach traceable retrieved sources
+    // as CONTEXTUAL provenance so the trace shows what was consulted without
+    // claiming that those sources support the answer.
+    if (String(claim.category || '').toUpperCase() === 'USER_QUERY' && linkedIds.size === 0) {
+      traceableMatrixEvidence.forEach((item: any) => linkedIds.add(item.id));
+    }
+
+    return {
+      ...claim,
+      linkedEvidenceIds: Array.from(linkedIds),
+      evidenceRelations: { ...discoveredRelations, ...explicitRelations },
+    };
+  });
+
+  // Keep the evidence-level fallback conservative for legacy consumers. Per-claim
+  // evidenceRelations above take precedence in the claim matrix.
   if (matrixClaims.length === 0) {
     matrixEvidence.forEach((evidence: any) => {
       if (!evidence.relation) evidence.relation = 'CONTEXTUAL';
@@ -949,7 +991,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   }
 
   const claimMatrixResult = buildClaimEvidenceMatrix(
-    claimsForMatrix,
+    claimsWithEvidenceLinks,
     matrixEvidence,
     userInput
   );
