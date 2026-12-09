@@ -73,7 +73,7 @@ export default {
       body: request.body,
       redirect: 'manual',
       duplex: 'half',
-    });
+    } as RequestInit & { duplex: 'half' });
 
     try {
       const upstreamResponse = await fetch(upstreamRequest);
