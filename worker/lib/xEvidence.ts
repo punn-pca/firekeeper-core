@@ -20,10 +20,10 @@ type XUser = { id?: string; username?: string };
 const API = 'https://api.x.com/2';
 
 function isXRelevant(query: string): boolean {
-  return /(^|\\s)x(\\s|$)|twitter|ทวิต(?:เตอร์)?|โซเชียล|social\\s+media|กระแส|คนพูดถึง|พูดถึงอะไร|ล่าสุด|ข่าวล่าสุด|วันนี้|ตอนนี้|current|latest|breaking|trending/i.test(query);
+  return /(^|\s)x(\s|$)|twitter|ทวิต(?:เตอร์)?|โซเชียล|social\s+media|กระแส|คนพูดถึง|พูดถึงอะไร|ล่าสุด|ข่าวล่าสุด|วันนี้|ตอนนี้|current|latest|breaking|trending/i.test(query);
 }
 function toSearchQuery(query: string): string {
-  return query.replace(/https?:\\/\\/\\S+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 400);
+  return query.replace(/https?:\/\/\\S+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400);
 }
 function mapStatus(status: number): XConnectionResult {
   if (status === 401) return { status: 'UNAUTHORIZED', ok: false, enabled: true, httpStatus: status, message: 'X ปฏิเสธ Bearer Token' };
