@@ -18,6 +18,16 @@ async function runRegressionTests() {
       }
     },
     {
+      id: 'A2',
+      name: 'Simple Factual Question',
+      input: 'เมืองหลวงของประเทศไทยคืออะไร',
+      expectations: {
+        intent: 'SIMPLE_QUERY',
+        depth: 'L0_DIRECT',
+        epistemicLabeling: 'REQUIRED'
+      }
+    },
+    {
       id: 'B',
       name: 'Temporal Informational Query',
       input: 'ราคา Bitcoin วันนี้เท่าไหร่และแนวโน้มเป็นอย่างไร',
@@ -73,7 +83,7 @@ async function runRegressionTests() {
       expectations: {
         intent: 'NORMAL_QUERY',
         depth: 'L1_ANALYTICAL',
-        epistemicLabeling: 'NOT_REQUIRED'
+        epistemicLabeling: 'REQUIRED'
       }
     },
     {
