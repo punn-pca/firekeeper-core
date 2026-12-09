@@ -69,7 +69,7 @@ for (const query of ['ทฤษฎี firekeeper คืออะไร', 'ทฤ
   assert.ok(route.chunks.length > 0 && route.chunks.every(c => c.source === 'Firekeeper Theory'), `Theory question must retrieve only the canonical Theory corpus: ${query}`);
 }
 const contentRoute = await resolvePublicationEvidence('ทฤษฎีผู้เฝ้าไฟคืออะไร');
-assert.ok(contentRoute.chunks.some(c => /^(คำนำ|บทที่ 12:\\s*Firekeeper|เกี่ยวกับผู้เขียน)/i.test(c.section)),
+assert.ok(contentRoute.chunks.some(c => /^(คำนำ|บทที่ 12:\s*Firekeeper|เกี่ยวกับผู้เขียน)/i.test(c.section)),
   'Overview questions must prioritize the preface, core Firekeeper chapter, or author note');
 const chapterRoute = await resolvePublicationEvidence('บทที่ 17 ของ Firekeeper Theory พูดถึงอะไร');
 assert.ok(chapterRoute.chunks.length > 0 && chapterRoute.chunks.every(c => c.source === 'Firekeeper Theory' && /บทที่\s*17(?!\d)/.test(c.section)));

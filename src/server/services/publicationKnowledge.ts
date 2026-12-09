@@ -276,7 +276,7 @@ export async function retrievePublicationKnowledgeHybrid(query:string,limit=6):P
       const chapters = last >= first && last - first <= 10
         ? Array.from({ length: last - first + 1 }, (_, i) => first + i)
         : [first];
-      const chapterPatterns = chapters.map(n => new RegExp(`(?:บทที่|chapter)\\s*${n}(?!\\d)`, 'i'));
+      const chapterPatterns = chapters.map(n => new RegExp(`(?:บทที่|chapter)\s*${n}(?!\\d)`, 'i'));
       const matching = loadPublicationKnowledge()
         .filter(c => c.source === source && chapterPatterns.some(pattern => pattern.test(c.section)));
       const firstPerChapter = chapterPatterns
@@ -306,7 +306,7 @@ export async function retrievePublicationKnowledgeHybrid(query:string,limit=6):P
     const asksForOverview = /คืออะไร|หมายถึงอะไร|นิยาม|หลักการ|แนวคิด|อธิบาย|overview|definition|what is|meaning/i.test(query);
     if (asksForOverview) {
       const overview = corpus.filter(c =>
-        /^(คำนำ|บทที่ 12:\\s*Firekeeper|เกี่ยวกับผู้เขียน)/i.test(c.section)
+        /^(คำนำ|บทที่ 12:\s*Firekeeper|เกี่ยวกับผู้เขียน)/i.test(c.section)
       );
       const selected = [...overview, ...ranked.filter(c => !overview.some(o => o.id === c.id))].slice(0, limit);
       if (selected.length) return selected;
