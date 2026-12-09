@@ -49,7 +49,7 @@ async function runRegressionTests() {
     {
       id: 'B3',
       name: 'Generic Concept Explanation Does Not Force External Evidence',
-      input: 'อธิบายความแตกต่างระหว่างเหตุผลกับหลักฐาน',
+      input: 'ทำไมท้องฟ้าถึงเป็นสีฟ้า',
       expectations: {
         evidenceGrounding: 'OPTIONAL'
       }
