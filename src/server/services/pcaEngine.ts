@@ -533,7 +533,7 @@ export async function retrieveExternalEvidenceAsync(
 
   const xResult = shouldSearchX
     ? await searchXEvidence(query)
-    : { enabled: false, evidenceList: [], searchQuery: query };
+    : { enabled: false, evidenceList: [], searchQuery: query, status: 'DISABLED' as const };
 
   const combinedEvidence = [
     ...rawEvidence,
