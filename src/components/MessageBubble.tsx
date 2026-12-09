@@ -261,7 +261,7 @@ const createMarkdownComponents = (isLight: boolean) => ({
       <code className={`px-1.5 py-0.5 rounded font-mono text-[11px] sm:text-xs border break-all ${
         isLight ? 'bg-slate-100 text-amber-800 border-slate-300' : 'bg-slate-800 text-amber-300 border-slate-700'
       }`} {...props}>
-        {children}
+        {renderTaxonomyBadges(children, isLight)}
       </code>
     ) : (
       <div className={`my-2.5 sm:my-3 rounded-xl overflow-hidden border max-w-full ${
