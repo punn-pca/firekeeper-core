@@ -3826,7 +3826,8 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       formalization: null,
       limitations: ['Natural-language argument extraction was not attempted for this response.'],
     };
-    if (shouldExtractNaturalLanguageArgument(generatedText)) {
+    const shouldAuditNewsArgument = /วิเคราะห์ข่าว|วิเคราะห์.*ข่าว|ตรวจสอบ(?:ข้อกล่าวอ้าง|.*ข่าว)|fact.?check/i.test(question || '');
+    if (shouldExtractNaturalLanguageArgument(generatedText) || shouldAuditNewsArgument) {
       try {
         requestAbortController.signal.throwIfAborted();
         const extractionResult = await callUnifiedLlmContent(
@@ -3989,6 +3990,18 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         sources_used,
         hypotheses_v2,
         knowledge_router: routerResult,
+        source_retrieval: {
+          overall_status: evidence_explorer.length > 0 ? 'RESULTS_RETRIEVED' : (allowWebRetrieval || Boolean(evidenceResult?.xSearchStatus?.requested) ? 'ATTEMPTED_NO_EVIDENCE' : 'NOT_REQUESTED'),
+          attempted_source_count: Number(Boolean(allowWebRetrieval)) + Number(Boolean(evidenceResult?.xSearchStatus?.requested)),
+          x: evidenceResult?.xSearchStatus || { requested: false, status: 'NOT_REQUESTED', resultCount: 0 },
+          web: {
+            requested: Boolean(allowWebRetrieval),
+            status: deepWebRetrievalResult?.hasSummaryEligibleEvidence ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES' :
+              liveWebSearchResult?.success && (liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' :
+              allowWebRetrieval ? 'ATTEMPTED_NO_ELIGIBLE_RESULTS' : 'NOT_REQUESTED',
+            resultCount: deepWebRetrievalResult?.articles?.length || liveWebSearchResult?.results?.length || 0,
+          },
+        },
       } as any,
       modelName: model,
       userRole: 'Authenticated Decision Maker',
