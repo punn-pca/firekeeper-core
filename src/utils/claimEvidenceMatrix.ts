@@ -74,6 +74,8 @@ export function buildClaimEvidenceMatrix(
     category?: string;
     confidence?: number;
     linkedEvidenceIds?: string[];
+    /** Per-claim relation discovered or explicitly supplied for each evidence ID. */
+    evidenceRelations?: Record<string, EvidenceRelation>;
   }>,
   evidenceItems: Array<{
     id: string;
@@ -122,7 +124,7 @@ export function buildClaimEvidenceMatrix(
       const relevance = normalizeScore(e.relevanceScore);
       // Missing relation is not affirmative support. Only an explicit
       // claim-evidence linker/governance result may establish SUPPORTS.
-      const relation: EvidenceRelation = e.relation || 'CONTEXTUAL';
+      const relation: EvidenceRelation = claim.evidenceRelations?.[e.id] || e.relation || 'CONTEXTUAL';
       const evidenceContent = typeof e.content === 'string'
         ? e.content
         : typeof e.claim === 'string'
