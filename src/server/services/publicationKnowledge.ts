@@ -276,7 +276,7 @@ export async function retrievePublicationKnowledgeHybrid(query:string,limit=6):P
       const chapters = last >= first && last - first <= 10
         ? Array.from({ length: last - first + 1 }, (_, i) => first + i)
         : [first];
-      const chapterPatterns = chapters.map(n => new RegExp(`(?:บทที่|chapter)\s*${n}(?!\\d)`, 'i'));
+      const chapterPatterns = chapters.map(n => new RegExp(`(?:บทที่|chapter)\\s*${n}(?!\\d)`, 'i'));
       const matching = loadPublicationKnowledge()
         .filter(c => c.source === source && chapterPatterns.some(pattern => pattern.test(c.section)));
       const firstPerChapter = chapterPatterns
