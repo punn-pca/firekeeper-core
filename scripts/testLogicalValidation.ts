@@ -130,6 +130,27 @@ assert.equal(queryClaim.evidence_links.length, 1, 'Traceable retrieved evidence 
 assert.equal(queryClaim.evidence_links[0].relation, 'CONTEXTUAL', 'Query provenance must remain CONTEXTUAL, never SUPPORTS.');
 assert.equal(queryClaim.evidence_links[0].source_url_or_locator, 'https://example.org/labour-act/section-72');
 
+const answerClaimTrace = buildRealDecisionExecutionTrace({
+  userInput: 'ตรวจสอบกฎหมายแรงงาน',
+  assistantOutput: 'มาตรา 72 กำหนดการเดินทางไปทำงานในท้องที่อื่นนอกเหนือจากท้องที่ทำงานปกติ และระหว่างเดินทางลูกจ้างไม่มีสิทธิได้รับค่าล่วงเวลาตามมาตรา 61 เว้นแต่นายจ้างตกลงจ่าย',
+  pcaState: {
+    confidence: 'สูง',
+    evidence_explorer: [{
+      id: 'labour-72',
+      source: 'พ.ร.บ.คุ้มครองแรงงาน มาตรา 72',
+      content: 'ระหว่างเดินทางไปทำงานในท้องที่อื่น ลูกจ้างไม่มีสิทธิได้รับค่าล่วงเวลาตามมาตรา 61 เว้นแต่นายจ้างตกลงจ่าย',
+      sourceUrl: 'https://example.org/labour/section-72',
+      evidence_status: 'VERIFIED'
+    }],
+    hypotheses_v2: []
+  } as any
+});
+const outputClaims = answerClaimTrace.claim_evidence_matrix?.filter((claim: any) => claim.category === 'MODEL_OUTPUT_CLAIM') || [];
+assert(outputClaims.length >= 1, 'Assistant factual statements must be captured as trace claims even when fact_claims is absent.');
+assert(outputClaims.every((claim: any) => claim.status === 'UNTESTED'), 'Automatic output-claim capture must never mark claims verified.');
+assert(outputClaims.some((claim: any) => claim.evidence_links.length > 0), 'Traceable retrieved evidence must be linked as candidate provenance to output claims.');
+assert.equal(answerClaimTrace.overall_confidence, 'ไม่สามารถประเมินได้', 'A confidence label without empirical calibration provenance must remain unassessed even when evidence exists.');
+
 const claimWithCandidateEvidence = buildRealDecisionExecutionTrace({
   userInput: 'ตรวจสอบข้อมูลรายได้บริษัท A',
   assistantOutput: 'รายงานระบุรายได้ 100 ล้านบาทในปี 2026',
