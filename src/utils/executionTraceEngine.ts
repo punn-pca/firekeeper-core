@@ -99,6 +99,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     : measuredDuration;
 
   const traceArr = (pcaState?.trace && Array.isArray(pcaState.trace)) ? pcaState.trace : [];
+  const sourceRetrieval = (pcaState as any)?.source_retrieval || null;
   const logicalArgument = (pcaState as any)?.logical_argument;
   const suppliedLogicalValidation = (pcaState as any)?.logical_validation;
   const logicalValidation: LogicalValidationResult = suppliedLogicalValidation &&
@@ -520,20 +521,29 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       timeFractionEnd: 0.50,
       summaryGen: () => {
         const verifiedCount = actualEvidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
-        if (actualEvidenceLineage.length === 0) return 'ไม่พบหลักฐานที่ดึงมาได้จริง (Retrieved: 0, Verified: 0) — INCONCLUSIVE';
+        if (actualEvidenceLineage.length === 0) {
+          const xStatus = sourceRetrieval?.x?.status || 'NOT_RECORDED';
+          const webStatus = sourceRetrieval?.web?.status || 'NOT_RECORDED';
+          return `ไม่พบหลักฐานที่ดึงมาได้จริง (Retrieved: 0, Verified: 0; X: ${xStatus}; Web: ${webStatus}) — INCONCLUSIVE`;
+        }
         return `ประเมินหลักฐานที่ดึงมาได้จริง ${actualEvidenceLineage.length} รายการ (Verified: ${verifiedCount})`;
       },
       inputPayloadGen: () => ({
         evidence_count: actualEvidenceLineage.length,
-        attempted_evidence_count: evidenceLineage.length,
+        attempted_evidence_count: Number(sourceRetrieval?.attempted_source_count || 0),
+        retrieval_status: sourceRetrieval || { overall_status: 'NOT_RECORDED' },
       }),
       outputPayloadGen: () => ({
         verified_count: verifiedItems,
         retrieved_count: actualEvidenceLineage.length,
+        retrieval_status: sourceRetrieval?.overall_status || 'NOT_RECORDED',
+        x_search_status: sourceRetrieval?.x?.status || 'NOT_RECORDED',
+        web_search_status: sourceRetrieval?.web?.status || 'NOT_RECORDED',
         verdict: verifiedEvidenceCount === 0 ? 'INCONCLUSIVE' : 'PASSED',
       }),
       dataGen: () => ({
         title: 'Evidence Evaluation & Taxonomy',
+        retrieval: sourceRetrieval || { overall_status: 'NOT_RECORDED' },
         evidence: evidenceLineage,
       }),
     },
@@ -964,6 +974,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     steps,
     evidence_lineage: evidenceLineage,
     decision_lineage: decisionLineage,
+    response_text: assistantOutput,
+    source_retrieval: sourceRetrieval || undefined,
     version_manifest: versionManifest,
     claim_evidence_matrix: claimMatrixResult.matrix,
     bayesian_proof: bayesianProof,
@@ -1191,6 +1203,14 @@ export function verifyDecisionExecutionTrace(trace: DecisionExecutionTrace): Tra
       outputChecksumValid = false;
       details.push('FAIL: Final checksum in Step 10 output payload does not match data.sha256_hash.');
     }
+    if (typeof trace.response_text === 'string' && recordedFinalChecksum !== sha256(trace.response_text + trace.execution_id)) {
+      outputChecksumValid = false;
+      details.push('FAIL: Step 10 final checksum does not match the exact response_text.');
+    }
+  }
+  if (typeof trace.response_text === 'string' && sha256(trace.response_text) !== trace.provenance_hashes?.output_sha256) {
+    outputChecksumValid = false;
+    details.push('FAIL: response_text does not match provenance_hashes.output_sha256.');
   }
 
   // 7. Canonical Trace Hash Check
