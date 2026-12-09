@@ -561,7 +561,13 @@ export async function retrieveExternalEvidenceAsync(
       searchQueries: [query],
       evidenceList: [],
       isUnavailable: true,
-      conflicts: []
+      conflicts: [],
+       xSearchStatus: {
+        requested: shouldSearchX,
+        status: xResult.status,
+        resultCount: xResult.evidenceList.length,
+        ...(xResult.error ? { error: xResult.error } : {}),
+      },
     };
   }
 
