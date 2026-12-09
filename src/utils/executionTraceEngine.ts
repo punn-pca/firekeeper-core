@@ -89,16 +89,16 @@ function extractUserClaimCandidates(input: string): Array<{ id: string; text: st
 }
 function extractAssistantOutputClaims(output: string): Array<{ id: string; text: string; category: 'MODEL_OUTPUT_CLAIM'; confidence: null; linkedEvidenceIds: string[] }> {
   const source = String(output || '')
-    .replace(/```[\\s\\S]*?```/g, ' ')
-    .replace(/\\[[A-Z_]+(?::[^\\]]+)?\\]/g, ' ');
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[[A-Z_]+(?::[^\]]+)?\]/g, ' ');
   const statements = source
-    .split(/(?<=[.!?。！？])\\s+|\\n+/)
+    .split(/(?<=[.!?。！？])\s+|\n+/)
     .map((part) => part
-      .replace(/^\\s*(?:#{1,6}\\s*|[-*+]\\s+|>\\s*)/, '')
+      .replace(/^\s*(?:#{1,6}\s*|[-*+]\s+|>\s*)/, '')
       .replace(/[*_`]/g, '')
       .trim())
     .filter((part) => part.length >= 24)
-    .filter((part) => !/^(?:ข้อจำกัด|หมายเหตุ|สรุป|แหล่งอ้างอิง|references?|sources?)\\s*[:：]?$/i.test(part))
+    .filter((part) => !/^(?:ข้อจำกัด|หมายเหตุ|สรุป|แหล่งอ้างอิง|references?|sources?)\s*[:：]?$/i.test(part))
     .slice(0, 30);
 
   return statements.map((text, index) => ({
