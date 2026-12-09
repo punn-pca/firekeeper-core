@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { validateFormalArgument } from '../src/utils/logicalValidation';
-import { buildRealDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
+import { buildRealDecisionExecutionTrace, verifyDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
 
 // Modus ponens: valid form, but premise truth is not established.
 const validUndetermined = validateFormalArgument({
@@ -98,6 +98,8 @@ assert.equal(trace.response_text, 'คำตอบตัวอย่าง', 'Tr
 assert.equal(trace.source_retrieval?.x?.status, 'NO_RESULTS', 'Trace must preserve the actual X provider result.');
 assert.equal(trace.source_retrieval?.web?.status, 'ATTEMPTED_NO_ELIGIBLE_RESULTS', 'Trace must distinguish a web attempt with no eligible articles.');
 assert.equal(trace.steps[5].output_payload.x_search_status, 'NO_RESULTS', 'Stage 6 must record X retrieval outcome.');
+assert.equal(verifyDecisionExecutionTrace(trace).checks.output_checksum_valid, true, 'Exact response text must match its recorded checksums.');
+assert.equal(verifyDecisionExecutionTrace({ ...trace, response_text: 'คำตอบถูกแก้ไข' }).checks.output_checksum_valid, false, 'Tampered response text must fail checksum verification.');
 assert.equal(trace.steps[9].input_ref, 'event_009_decision');
 assert.equal(trace.steps[9].input_payload.event_chain_head, 'event_009_decision');
 assert.equal(trace.steps[8].input_payload.bayesian_verdict, 'NOT_APPLICABLE');
