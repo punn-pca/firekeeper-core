@@ -426,7 +426,7 @@ export function getTaxonomyActivationPlan(
   }
 
   if (depth === 'L2_STRUCTURED' || depth === 'L3_DEEP_AUDIT') {
-    allowed.add('DECISION GAP');
+    allowed.add('DECISION_GAP');
     allowed.add('UNCERTAINTY');
   }
 
