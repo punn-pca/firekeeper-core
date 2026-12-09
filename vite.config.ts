@@ -13,6 +13,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      outDir: path.resolve(__dirname, 'dist/client'),
       rollupOptions: {
         output: {
           // Keep large, stable third-party libraries out of the application chunk.
