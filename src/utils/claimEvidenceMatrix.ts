@@ -7,7 +7,7 @@
  * verification and Bayesian probability.
  */
 
-export type ClaimCategory = 'FACT' | 'INFERENCE' | 'HYPOTHESIS' | 'STRATEGIC_OPTION' | 'USER_QUERY';
+export type ClaimCategory = 'FACT' | 'INFERENCE' | 'HYPOTHESIS' | 'STRATEGIC_OPTION' | 'USER_CLAIM' | 'USER_QUERY';
 export type EvidenceRelation = 'SUPPORTS' | 'CONTRADICTS' | 'NEUTRAL' | 'CONTEXTUAL';
 export type ClaimVerificationStatus = 'SUPPORTED' | 'PARTIAL' | 'CONTRADICTED' | 'UNTESTED';
 
@@ -109,7 +109,7 @@ export function buildClaimEvidenceMatrix(
     const claimId = claim.id || `CLM-${String(idx + 1).padStart(3, '0')}`;
     const rawCategory = claim.category?.toUpperCase() || 'USER_QUERY';
     const claimCategory: ClaimCategory = (
-      ['FACT', 'INFERENCE', 'HYPOTHESIS', 'STRATEGIC_OPTION', 'USER_QUERY'].includes(rawCategory)
+      ['FACT', 'INFERENCE', 'HYPOTHESIS', 'STRATEGIC_OPTION', 'USER_CLAIM', 'USER_QUERY'].includes(rawCategory)
         ? rawCategory
         : 'USER_QUERY'
     ) as ClaimCategory;

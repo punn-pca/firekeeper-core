@@ -619,6 +619,12 @@ export interface DecisionExecutionTrace {
   steps: ExecutionStepRecord[];
   evidence_lineage: EvidenceLineageItem[];
   decision_lineage: DecisionLineageTree;
+  /** Exact user-visible answer text, bound to provenance_hashes.output_sha256. */
+  response_text?: string;
+  /** Provider execution state; retrieval status is not evidence verification. */
+  source_retrieval?: any;
+  /** Sentence/clause candidates from user-provided claims; extraction is not verification. */
+  user_claim_candidates?: any[];
   claim_evidence_matrix?: any[];
   bayesian_proof?: any;
   logical_argument_extraction?: any;

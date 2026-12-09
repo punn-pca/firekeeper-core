@@ -68,6 +68,24 @@ export interface BuildTraceOptions {
  * Builds the canonical 10-Step Real Execution Trace, Evidence Lineage, Decision Lineage,
  * Version Manifest, and Cryptographic Integrity Report.
  */
+function extractUserClaimCandidates(input: string): Array<{ id: string; text: string; category: 'USER_CLAIM'; status: 'UNTESTED' }> {
+  const source = String(input || '');
+  if (!/(ข่าว|ประกาศว่า|กล่าวว่า|อ้างว่า|ระบุว่า|ข้อกล่าวอ้าง|fact.?check)/i.test(source)) return [];
+  const candidates = source
+    .replace(/[‼️]/g, '')
+    .split(/[\n.!?。！？]+/)
+    .flatMap((sentence) => sentence.split(/\s+และ\s*|\s+รวมถึง\s*|\s+หรือที่เรียกว่า\s*|\s+หลังจากนี้\s*/))
+    .map((text) => text.replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '').trim())
+    .filter((text) => text.length >= 18)
+    .filter((text) => !/^(วิเคราะห์|วิเคราะ|ดึงข้อมูล|พร้อมดึง|ช่วยตรวจ|กรุณา)/i.test(text))
+    .slice(0, 12);
+  return candidates.map((text, index) => ({
+    id: 'CLM-USER-' + String(index + 1).padStart(3, '0'),
+    text,
+    category: 'USER_CLAIM' as const,
+    status: 'UNTESTED' as const,
+  }));
+}
 export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): DecisionExecutionTrace {
   const {
     userInput,
@@ -99,6 +117,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     : measuredDuration;
 
   const traceArr = (pcaState?.trace && Array.isArray(pcaState.trace)) ? pcaState.trace : [];
+  const sourceRetrieval = (pcaState as any)?.source_retrieval || null;
   const logicalArgument = (pcaState as any)?.logical_argument;
   const suppliedLogicalValidation = (pcaState as any)?.logical_validation;
   const logicalValidation: LogicalValidationResult = suppliedLogicalValidation &&
@@ -520,20 +539,29 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       timeFractionEnd: 0.50,
       summaryGen: () => {
         const verifiedCount = actualEvidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
-        if (actualEvidenceLineage.length === 0) return 'ไม่พบหลักฐานที่ดึงมาได้จริง (Retrieved: 0, Verified: 0) — INCONCLUSIVE';
+        if (actualEvidenceLineage.length === 0) {
+          const xStatus = sourceRetrieval?.x?.status || 'NOT_RECORDED';
+          const webStatus = sourceRetrieval?.web?.status || 'NOT_RECORDED';
+          return `ไม่พบหลักฐานที่ดึงมาได้จริง (Retrieved: 0, Verified: 0; X: ${xStatus}; Web: ${webStatus}) — INCONCLUSIVE`;
+        }
         return `ประเมินหลักฐานที่ดึงมาได้จริง ${actualEvidenceLineage.length} รายการ (Verified: ${verifiedCount})`;
       },
       inputPayloadGen: () => ({
         evidence_count: actualEvidenceLineage.length,
-        attempted_evidence_count: evidenceLineage.length,
+        attempted_evidence_count: Number(sourceRetrieval?.attempted_source_count || 0),
+        retrieval_status: sourceRetrieval || { overall_status: 'NOT_RECORDED' },
       }),
       outputPayloadGen: () => ({
         verified_count: verifiedItems,
         retrieved_count: actualEvidenceLineage.length,
+        retrieval_status: sourceRetrieval?.overall_status || 'NOT_RECORDED',
+        x_search_status: sourceRetrieval?.x?.status || 'NOT_RECORDED',
+        web_search_status: sourceRetrieval?.web?.status || 'NOT_RECORDED',
         verdict: verifiedEvidenceCount === 0 ? 'INCONCLUSIVE' : 'PASSED',
       }),
       dataGen: () => ({
         title: 'Evidence Evaluation & Taxonomy',
+        retrieval: sourceRetrieval || { overall_status: 'NOT_RECORDED' },
         evidence: evidenceLineage,
       }),
     },
@@ -847,6 +875,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   // ── 5.1 CLAIM-EVIDENCE MATRIX & BAYESIAN PROOF COMPUTATION ────────────────
   const rawClaims = (pcaState as any)?.fact_claims || (pcaState as any)?.claim_registry || [];
+  const userClaimCandidates = extractUserClaimCandidates(userInput);
 
   // Normalize the governance/temporal claim shape into the canonical matrix shape.
   // FactClaim uses { claim, classification, sourceIds }, while the matrix expects
@@ -884,16 +913,23 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     .filter((evidence: any) => evidence?.id && evidence?.source && evidence?.content)
     .map((evidence: any) => evidence.id);
 
-  const claimsForMatrix = matrixClaims.length > 0
-    ? matrixClaims
+  const userClaimsForMatrix = userClaimCandidates.map((claim) => ({
+    id: claim.id,
+    text: claim.text,
+    category: claim.category,
+    confidence: 0,
+    linkedEvidenceIds: retrievedEvidenceIds,
+  }));
+  const claimsForMatrix = [
+    ...matrixClaims,
+    ...userClaimsForMatrix,
+  ].length > 0
+    ? [...matrixClaims, ...userClaimsForMatrix]
     : hypothesesNodes.length > 0
       ? hypothesesNodes.map((h, i) => ({
           id: `CLM-HYP-${i + 1}`,
           text: h.claim,
           category: 'HYPOTHESIS' as const,
-          // Retrieval provenance must remain visible even when the hypothesis
-          // generator did not emit explicit evidence IDs. CONTEXTUAL below
-          // prevents this fallback from being misreported as factual support.
           linkedEvidenceIds: retrievedEvidenceIds,
         }))
       : [{
@@ -964,6 +1000,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     steps,
     evidence_lineage: evidenceLineage,
     decision_lineage: decisionLineage,
+    response_text: assistantOutput,
+    source_retrieval: sourceRetrieval || undefined,
+    user_claim_candidates: userClaimCandidates,
     version_manifest: versionManifest,
     claim_evidence_matrix: claimMatrixResult.matrix,
     bayesian_proof: bayesianProof,
@@ -1191,6 +1230,14 @@ export function verifyDecisionExecutionTrace(trace: DecisionExecutionTrace): Tra
       outputChecksumValid = false;
       details.push('FAIL: Final checksum in Step 10 output payload does not match data.sha256_hash.');
     }
+    if (typeof trace.response_text === 'string' && recordedFinalChecksum !== sha256(trace.response_text + trace.execution_id)) {
+      outputChecksumValid = false;
+      details.push('FAIL: Step 10 final checksum does not match the exact response_text.');
+    }
+  }
+  if (typeof trace.response_text === 'string' && sha256(trace.response_text || 'EMPTY_OUTPUT') !== trace.provenance_hashes?.output_sha256) {
+    outputChecksumValid = false;
+    details.push('FAIL: response_text does not match provenance_hashes.output_sha256.');
   }
 
   // 7. Canonical Trace Hash Check

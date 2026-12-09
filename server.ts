@@ -2224,6 +2224,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // 0. Intent Classification (Deterministic Gate)
     const intentClassification = classifyIntent(question || '');
     const intent = intentClassification.type;
+    const requiresEvidenceAnalysis = /วิเคราะห์ข่าว|วิเคราะห์.*ข่าว|ตรวจสอบ.*ข่าว|fact.?check|ดึงข้อมูลจาก\s*x/i.test(question || '');
     sendSSE('intent_classification', intentClassification);
 
     // 0.1 Adaptive Control Activation Gate
@@ -2465,6 +2466,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Deep Web Access & Live Retrieval Engine (Opens destination sites, extracts full bodies, verifies dates & sources)
     let liveWebSearchResult: WebSearchExecutionResult | null = null;
     let deepWebRetrievalResult: DeepWebRetrievalResult | null = null;
+    let webRetrievalError = false;
 
     // The explicit Web Search toggle authorizes retrieval. Context resolution
     // improves the query, but must not become a second gate that silently
@@ -2502,6 +2504,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         }
 
       } catch (err) {
+        webRetrievalError = true;
         console.warn('[PCA Stream] deepWebRetrieve error:', sanitizeErrorForLog(err));
       }
     }
@@ -3066,7 +3069,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     });
 
     // Stage 7: Hypothesis Formation
-    if (intent !== 'GREETING' && intent !== 'SIMPLE_QUERY') {
+    if (intent !== 'GREETING' && (intent !== 'SIMPLE_QUERY' || requiresEvidenceAnalysis)) {
       sendSSE('pipeline_stage', { stage: 'Reasoning', detail: 'STAGE 07: การสร้างสมมติฐานทางเลือกคู่ขนาน ACH (Hypothesis Formation)...' });
       await runStage(state, 'HYPOTHESIS_FORMATION', 7, 'การสร้างสมมติฐานทางเลือกคู่ขนาน (ACH)', startMs, () => {
         // Now using actual evidence_explorer
@@ -3826,7 +3829,8 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
       formalization: null,
       limitations: ['Natural-language argument extraction was not attempted for this response.'],
     };
-    if (shouldExtractNaturalLanguageArgument(generatedText)) {
+    const shouldAuditNewsArgument = /วิเคราะห์ข่าว|วิเคราะ.{0,3}ข่าว|ตรวจสอบ(?:ข้อกล่าวอ้าง|.*ข่าว)|fact.?check|ดึงข้อมูลจาก\s*x/i.test(question || '');
+    if (shouldExtractNaturalLanguageArgument(generatedText) || shouldAuditNewsArgument) {
       try {
         requestAbortController.signal.throwIfAborted();
         const extractionResult = await callUnifiedLlmContent(
@@ -3989,6 +3993,28 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         sources_used,
         hypotheses_v2,
         knowledge_router: routerResult,
+        source_retrieval: {
+          overall_status: evidence_explorer.some((item: any) => item?.isExternal !== false && Boolean(item?.sourceUrl))
+            ? 'EXTERNAL_RESULTS_RETRIEVED'
+            : (Boolean(evidenceResult?.xSearchStatus?.requested) || Boolean(allowWebRetrieval && !ambiguousContextualSearch && effectiveSearchQuery.trim().length > 0))
+              ? 'ATTEMPTED_NO_EXTERNAL_RESULTS'
+              : 'NOT_REQUESTED',
+          attempted_source_count:
+            Number(Boolean(evidenceResult?.xSearchStatus?.requested)) +
+            Number(Boolean(allowWebRetrieval && !ambiguousContextualSearch && effectiveSearchQuery.trim().length > 0)),
+          x: evidenceResult?.xSearchStatus || { requested: false, status: 'NOT_REQUESTED', resultCount: 0 },
+          web: {
+            requested: Boolean(allowWebRetrieval),
+            attempted: Boolean(allowWebRetrieval && !ambiguousContextualSearch && effectiveSearchQuery.trim().length > 0),
+            status: !allowWebRetrieval ? 'NOT_REQUESTED' :
+              ambiguousContextualSearch ? 'BLOCKED_AMBIGUOUS' :
+              deepWebRetrievalResult?.hasSummaryEligibleEvidence ? 'SUCCEEDED_WITH_ELIGIBLE_ARTICLES' :
+              liveWebSearchResult?.success && (liveWebSearchResult.results?.length || 0) > 0 ? 'SUCCEEDED' :
+              webRetrievalError ? 'FAILED' :
+              deepWebRetrievalResult ? 'NO_ELIGIBLE_ARTICLES' : 'ATTEMPTED_NO_RESULT_OBJECT',
+            resultCount: deepWebRetrievalResult?.articles?.length || liveWebSearchResult?.results?.length || 0,
+          },
+        },
       } as any,
       modelName: model,
       userRole: 'Authenticated Decision Maker',

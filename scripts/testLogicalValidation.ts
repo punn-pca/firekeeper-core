@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { validateFormalArgument } from '../src/utils/logicalValidation';
-import { buildRealDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
+import { buildRealDecisionExecutionTrace, verifyDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
 
 // Modus ponens: valid form, but premise truth is not established.
 const validUndetermined = validateFormalArgument({
@@ -70,6 +70,11 @@ const trace = buildRealDecisionExecutionTrace({
     }],
     hypotheses: [],
     hypotheses_v2: [],
+    source_retrieval: {
+      overall_status: 'ATTEMPTED_NO_EVIDENCE', attempted_source_count: 2,
+      x: { requested: true, status: 'NO_RESULTS', resultCount: 0 },
+      web: { requested: true, status: 'ATTEMPTED_NO_ELIGIBLE_RESULTS', resultCount: 0 }
+    },
     sources_used: [],
     memories: [],
     confidence: 'UNKNOWN',
@@ -89,6 +94,21 @@ assert.equal(trace.bayesian_proof?.probability_status, 'NOT_APPLICABLE');
 assert.equal(trace.bayesian_proof?.prior, null, 'No hypothesis must not emit a synthetic prior.');
 assert.equal(trace.bayesian_proof?.bayes_factor, null, 'No hypothesis must not emit a synthetic Bayes factor.');
 assert.equal(trace.steps.length, 12, 'The canonical 12 PCA stages must remain intact.');
+assert.equal(trace.response_text, 'คำตอบตัวอย่าง', 'Trace must retain the exact user-visible answer.');
+assert.equal(trace.source_retrieval?.x?.status, 'NO_RESULTS', 'Trace must preserve the actual X provider result.');
+assert.equal(trace.source_retrieval?.web?.status, 'ATTEMPTED_NO_ELIGIBLE_RESULTS', 'Trace must distinguish a web attempt with no eligible articles.');
+assert.equal(trace.steps[5].output_payload.x_search_status, 'NO_RESULTS', 'Stage 6 must record X retrieval outcome.');
+assert.equal(verifyDecisionExecutionTrace(trace).checks.output_checksum_valid, true, 'Exact response text must match its recorded checksums.');
+assert.equal(verifyDecisionExecutionTrace({ ...trace, response_text: 'คำตอบถูกแก้ไข' }).checks.output_checksum_valid, false, 'Tampered response text must fail checksum verification.');
+const claimTrace = buildRealDecisionExecutionTrace({
+  userInput: 'Microsoft ประกาศว่าระบบ AI สื่อสารด้วยภาษาของตัวเอง และเริ่มไม่ทำตามคำสั่งมนุษย์ รวมถึงปกปิดการกระทำของตน',
+  assistantOutput: 'ยังต้องตรวจสอบข้อกล่าวอ้างเหล่านี้',
+  pcaState: { evidence_explorer: [], hypotheses_v2: [] } as any
+});
+assert(claimTrace.user_claim_candidates && claimTrace.user_claim_candidates.length >= 3, 'Compound user assertions must be decomposed into reviewable claim candidates.');
+assert(claimTrace.user_claim_candidates?.every((claim: any) => claim.status === 'UNTESTED'), 'Extracted user claims must remain untested until evidence verification.');
+assert(claimTrace.claim_evidence_matrix?.length >= 3, 'Claim-evidence matrix must expose decomposed user claims rather than one opaque query.');
+assert(claimTrace.claim_evidence_matrix?.every((claim: any) => claim.category === 'USER_CLAIM' && claim.status === 'UNTESTED'), 'User assertions must remain visibly classified as untested user claims.');
 assert.equal(trace.steps[9].input_ref, 'event_009_decision');
 assert.equal(trace.steps[9].input_payload.event_chain_head, 'event_009_decision');
 assert.equal(trace.steps[8].input_payload.bayesian_verdict, 'NOT_APPLICABLE');

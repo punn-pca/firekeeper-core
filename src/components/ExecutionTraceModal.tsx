@@ -687,6 +687,27 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                         </div>
                       </div>
                     )}
+
+                    {currentStep.stage_key === 'ANALYSIS_COMMUNICATION' && typeof trace.response_text === 'string' && (
+                      <div className={`space-y-2 p-4 rounded-xl border ${isLight ? 'bg-white border-teal-200' : 'bg-slate-900/80 border-teal-900/50'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-bold text-sm">Final Response — คำตอบที่ผู้ใช้ได้รับจริง</h3>
+                            <p className="text-[11px] text-slate-500">SHA-256: {trace.provenance_hashes.output_sha256}</p>
+                          </div>
+                          <button
+                            onClick={() => handleCopy(trace.response_text || '', 'final_response')}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded border text-xs cursor-pointer ${isLight ? 'bg-slate-50 border-slate-300 text-slate-700' : 'bg-slate-800 border-slate-700 text-slate-200'}`}
+                          >
+                            {copiedField === 'final_response' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedField === 'final_response' ? 'คัดลอกแล้ว' : 'คัดลอกคำตอบ'}</span>
+                          </button>
+                        </div>
+                        <pre className={`whitespace-pre-wrap break-words text-xs leading-relaxed p-3 rounded-lg border max-h-[55vh] overflow-y-auto ${isLight ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-950 border-slate-800 text-slate-200'}`}>
+                          {trace.response_text}
+                        </pre>
+                      </div>
+                    )}
                   </>
                 )}
 
