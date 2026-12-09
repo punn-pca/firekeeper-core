@@ -70,6 +70,11 @@ const trace = buildRealDecisionExecutionTrace({
     }],
     hypotheses: [],
     hypotheses_v2: [],
+    source_retrieval: {
+      overall_status: 'ATTEMPTED_NO_EVIDENCE', attempted_source_count: 2,
+      x: { requested: true, status: 'NO_RESULTS', resultCount: 0 },
+      web: { requested: true, status: 'ATTEMPTED_NO_ELIGIBLE_RESULTS', resultCount: 0 }
+    },
     sources_used: [],
     memories: [],
     confidence: 'UNKNOWN',
@@ -89,6 +94,10 @@ assert.equal(trace.bayesian_proof?.probability_status, 'NOT_APPLICABLE');
 assert.equal(trace.bayesian_proof?.prior, null, 'No hypothesis must not emit a synthetic prior.');
 assert.equal(trace.bayesian_proof?.bayes_factor, null, 'No hypothesis must not emit a synthetic Bayes factor.');
 assert.equal(trace.steps.length, 12, 'The canonical 12 PCA stages must remain intact.');
+assert.equal(trace.response_text, 'คำตอบตัวอย่าง', 'Trace must retain the exact user-visible answer.');
+assert.equal(trace.source_retrieval?.x?.status, 'NO_RESULTS', 'Trace must preserve the actual X provider result.');
+assert.equal(trace.source_retrieval?.web?.status, 'ATTEMPTED_NO_ELIGIBLE_RESULTS', 'Trace must distinguish a web attempt with no eligible articles.');
+assert.equal(trace.steps[5].output_payload.x_search_status, 'NO_RESULTS', 'Stage 6 must record X retrieval outcome.');
 assert.equal(trace.steps[9].input_ref, 'event_009_decision');
 assert.equal(trace.steps[9].input_payload.event_chain_head, 'event_009_decision');
 assert.equal(trace.steps[8].input_payload.bayesian_verdict, 'NOT_APPLICABLE');
