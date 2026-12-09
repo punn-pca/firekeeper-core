@@ -172,3 +172,23 @@ Migration implications:
 ### Revised next implementation gate
 
 Do not implement a generic Firestore-to-D1 adapter that imitates the Firestore SDK. First define domain-specific ports for identity/session, account/entitlement, conversation, memory, document resources, governance policy/approvals, usage/idempotency, billing, rate limiting, and audit. Then implement the existing Firestore adapter behind those ports and contract-test it. D1 transaction design must explicitly cover the atomic invariants listed above.
+
+
+## Phase 1 — domain storage contract foundation
+
+Added `src/server/storage/ports.ts` on the migration branch. It defines domain-level interfaces for:
+
+- Conversations and ownership-safe persistence
+- User memories
+- Document resources and chunks
+- Accounts and entitlements
+- Billing event idempotency/order
+- Governance policies, workspaces, and approval transitions
+- Audit append/read
+- Usage reservations and daily counters
+- Distributed rate limits
+- Identity verification and durable sessions
+
+These are domain contracts rather than a Firestore-shaped generic query abstraction. They make atomic operations explicit (for example, `reserveAnalysis`, `transitionApproval`, and `applyIfNewer`) so a D1 implementation cannot silently weaken the existing invariants.
+
+**Important status boundary:** this commit does not yet wire existing services to the interfaces and does not provide a D1 or Firestore adapter. Existing Firestore paths remain the runtime source of truth. The next step is to implement and contract-test one Firestore adapter at a time, starting with conversations and memory ownership, before changing any call sites.
