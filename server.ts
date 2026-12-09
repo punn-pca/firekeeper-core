@@ -2224,6 +2224,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // 0. Intent Classification (Deterministic Gate)
     const intentClassification = classifyIntent(question || '');
     const intent = intentClassification.type;
+    const requiresEvidenceAnalysis = /วิเคราะห์ข่าว|วิเคราะห์.*ข่าว|ตรวจสอบ.*ข่าว|fact.?check|ดึงข้อมูลจาก\s*x/i.test(question || '');
     sendSSE('intent_classification', intentClassification);
 
     // 0.1 Adaptive Control Activation Gate
@@ -3066,7 +3067,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     });
 
     // Stage 7: Hypothesis Formation
-    if (intent !== 'GREETING' && intent !== 'SIMPLE_QUERY') {
+    if (intent !== 'GREETING' && (intent !== 'SIMPLE_QUERY' || requiresEvidenceAnalysis)) {
       sendSSE('pipeline_stage', { stage: 'Reasoning', detail: 'STAGE 07: การสร้างสมมติฐานทางเลือกคู่ขนาน ACH (Hypothesis Formation)...' });
       await runStage(state, 'HYPOTHESIS_FORMATION', 7, 'การสร้างสมมติฐานทางเลือกคู่ขนาน (ACH)', startMs, () => {
         // Now using actual evidence_explorer
