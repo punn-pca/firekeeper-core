@@ -607,6 +607,12 @@ export async function retrieveExternalEvidenceAsync(
     ...result,
     evidenceList,
     conflicts,
+    xSearchStatus: {
+      requested: shouldSearchX,
+      status: xResult.status,
+      resultCount: xResult.evidenceList.length,
+      ...(xResult.error ? { error: xResult.error } : {}),
+    },
     claimEvidenceLinks: assessment.links,
     claimEvidenceLinkScores: assessment.linkScores,
     claimEvidenceLinkMethod: assessment.linkMethod,
