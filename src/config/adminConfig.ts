@@ -1,64 +1,37 @@
-import { getDoc, doc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import type { User as FirebaseUser } from 'firebase/auth';
+import type { AuthUser } from '../lib/firebase';
+import { fetchWithAuthorization } from './authFetch';
 
 /**
- * Enterprise Admin Access Control Configuration
- * Hardened ABAC & RBAC Verification for Fire Keeper (UID-based only)
+ * Enterprise Admin Access Control Configuration.
+ * Server-authoritative role resolution backed by Cloudflare D1 (`/api/account/plan`).
  */
-
-// Admin identities are provisioned in Firebase (/admins/{uid}) or through
-// server-side custom claims. Never ship personal emails or test UIDs in the
-// public client bundle.
 export const ADMIN_WHITELIST_UIDS: readonly string[] = [];
 export const ADMIN_WHITELIST_EMAILS: readonly string[] = [];
 
-/**
- * Synchronously checks if a user is an administrator based on verified UID or email whitelist
- */
-export function checkIsAdminSync(user: FirebaseUser | { uid?: string; email?: string | null } | null): boolean {
+export function checkIsAdminSync(
+  user: AuthUser | { uid?: string; email?: string | null; role?: string } | null,
+): boolean {
   if (!user) return false;
+  if ('role' in user && user.role === 'admin') return true;
   if (user.uid && ADMIN_WHITELIST_UIDS.includes(user.uid)) return true;
   if (user.email && ADMIN_WHITELIST_EMAILS.includes(user.email.toLowerCase())) return true;
   return false;
 }
 
-/**
- * Asynchronously verifies admin status against Firestore /admins/{uid} collection and user profile role
- */
-export async function verifyAdminStatusAsync(user: FirebaseUser | { uid?: string; email?: string | null } | null): Promise<boolean> {
+export async function verifyAdminStatusAsync(
+  user: AuthUser | { uid?: string; email?: string | null; role?: string } | null,
+): Promise<boolean> {
   if (!user || !user.uid) return false;
+  if (checkIsAdminSync(user)) return true;
 
-  // 1. Check in-memory whitelist UIDs and Emails
-  if (checkIsAdminSync(user)) {
-    return true;
-  }
-
-  // 2. Verification against Firestore /admins/{uid} registry (Server/Admin provisioned)
   try {
-    const adminDocRef = doc(db, 'admins', user.uid);
-    const adminSnap = await getDoc(adminDocRef);
-    if (adminSnap.exists()) {
-      return true;
+    const response = await fetchWithAuthorization('/api/account/plan');
+    if (response.ok) {
+      const data = await response.json();
+      return Boolean(data?.isAdmin);
     }
   } catch (err) {
-    // Non-blocking catch to prevent app stalls if network drops
-    console.warn('[Admin Security] Firestore admin doc check error:', err);
+    console.warn('[Admin Security] Worker admin check error:', err);
   }
-
-  // 3. Verification against user profile role in /users/{uid}
-  try {
-    const userDocRef = doc(db, 'users', user.uid);
-    const userSnap = await getDoc(userDocRef);
-    if (userSnap.exists()) {
-      const data = userSnap.data();
-      if (data?.role === 'admin') {
-        return true;
-      }
-    }
-  } catch (err) {
-    console.warn('[Admin Security] User role check error:', err);
-  }
-
   return false;
 }

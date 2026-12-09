@@ -3,10 +3,44 @@
   "name": "firekeeper-core",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*"]
+    "run_worker_first": ["/api", "/api/*", "/healthz", "/health"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "firekeeper-core-db",
+      "database_id": "d1b393ec-bfa5-4d04-aaea-78527c8ad668",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Uncomment after clicking "Enable R2" once in Cloudflare Dashboard > R2 Object Storage
+  // and running: npx wrangler r2 bucket create firekeeper-core-assets
+  // "r2_buckets": [
+  //   {
+  //     "binding": "BUCKET",
+  //     "bucket_name": "firekeeper-core-assets"
+  //   }
+  // ],
+  "vars": {
+    "APP_ORIGIN": "https://firekeeper.site",
+    "CONVERSATION_RETENTION_DAYS": "30",
+    "MEMORY_RETENTION_DAYS": "90",
+    "AUDIT_LOG_RETENTION_DAYS": "365"
   }
 }

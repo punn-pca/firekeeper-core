@@ -1,0 +1,47 @@
+import type { D1Database, Fetcher, R2Bucket } from '@cloudflare/workers-types';
+import type { PlanId } from '../src/config/plans';
+
+export interface WorkerEnv {
+  DB: D1Database;
+  BUCKET?: R2Bucket;
+  ASSETS: Fetcher;
+
+  // Non-secret vars from wrangler.jsonc
+  APP_ORIGIN?: string;
+  CONVERSATION_RETENTION_DAYS?: string;
+  MEMORY_RETENTION_DAYS?: string;
+  AUDIT_LOG_RETENTION_DAYS?: string;
+
+  // Secrets configured via `wrangler secret put`
+  DEEPSEEK_API_KEY?: string;
+  DEEPSEEK_BASE_URL?: string;
+  GEMINI_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  OLLAMA_BASE_URL?: string;
+  ADMIN_EMAILS?: string;
+  ADMIN_UID?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  N8N_SERVICE_TOKEN?: string;
+}
+
+export interface AuthUser {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: 'admin' | 'user';
+  planId: PlanId;
+  isGuest: boolean;
+  token: string;
+}
+
+export interface HonoVariables {
+  authUser: AuthUser | null;
+  requestId: string;
+}
+
+export type WorkerAppEnv = {
+  Bindings: WorkerEnv;
+  Variables: HonoVariables;
+};

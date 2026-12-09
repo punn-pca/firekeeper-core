@@ -1,292 +1,285 @@
-import { initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  initializeAuth,
-  browserLocalPersistence,
-  browserSessionPersistence,
-  inMemoryPersistence,
-  browserPopupRedirectResolver
-} from 'firebase/auth';
-import {
-  getFirestore,
-  initializeFirestore,
-  memoryLocalCache,
-  setLogLevel
-} from 'firebase/firestore';
-import config from '../../firebase-applet-config.json';
+/**
+ * Cloudflare Workers + D1 Authentication Client.
+ * Replaces the legacy Firebase Auth & Firestore client SDK while preserving the
+ * exported auth interface used across Firekeeper UI components.
+ */
 
-const firebaseConfig = {
-  apiKey: config.apiKey,
-  authDomain: config.authDomain,
-  projectId: config.projectId,
-  storageBucket: config.storageBucket,
-  messagingSenderId: config.messagingSenderId,
-  appId: config.appId,
-  measurementId: config.measurementId
-};
+import { APP_CONFIG, getApiEndpoint } from '../config/env';
+import { safeLocalStorage } from '../utils/safeStorage';
 
-const app = initializeApp(firebaseConfig);
-export { app };
+export interface AuthUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  role?: 'admin' | 'user';
+  planId?: string;
+  isGuest?: boolean;
+  providerData?: Array<{ providerId: string }>;
+  getIdToken: (forceRefresh?: boolean) => Promise<string>;
+}
 
-let authInstance: any;
-let isStorageBlocked = false;
+export interface UserCredential {
+  user: AuthUser;
+}
 
-try {
-  if (typeof window === 'undefined') {
-    isStorageBlocked = true;
-  } else {
-    try {
-      const storage = window.localStorage;
-      const testKey = '__fk_auth_storage_test__';
-      storage.setItem(testKey, '1');
-      storage.removeItem(testKey);
-    } catch {
-      isStorageBlocked = true;
+type AuthStateListener = (user: AuthUser | null) => void;
+
+interface StoredAuthPayload {
+  token: string;
+  user: {
+    uid: string;
+    email: string | null;
+    displayName?: string | null;
+    role?: 'admin' | 'user';
+    planId?: string;
+    isGuest?: boolean;
+  };
+}
+
+class CloudflareAuthError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'CloudflareAuthError';
+    this.code = code;
+  }
+}
+
+function createAuthUser(payload: StoredAuthPayload): AuthUser {
+  const token = payload.token;
+  return {
+    uid: payload.user.uid,
+    email: payload.user.email ?? null,
+    displayName: payload.user.displayName ?? null,
+    role: payload.user.role,
+    planId: payload.user.planId,
+    isGuest: Boolean(payload.user.isGuest),
+    providerData: [{ providerId: 'password' }],
+    async getIdToken(forceRefresh?: boolean): Promise<string> {
+      if (forceRefresh) {
+        try {
+          const res = await fetch(getApiEndpoint('/api/auth/me'), {
+            credentials: 'include',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.authenticated && data?.token) {
+              return data.token;
+            }
+          }
+        } catch {}
+      }
+      return token;
+    },
+  };
+}
+
+function readCachedAuth(): StoredAuthPayload | null {
+  try {
+    const token = safeLocalStorage.getItem(APP_CONFIG.TOKEN_KEY);
+    const rawUser = safeLocalStorage.getItem(APP_CONFIG.USER_KEY);
+    if (!token || !rawUser) return null;
+    const parsed = JSON.parse(rawUser);
+    if (!parsed?.uid) return null;
+    return { token, user: parsed };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAuth(payload: StoredAuthPayload | null): void {
+  try {
+    if (!payload) {
+      safeLocalStorage.removeItem(APP_CONFIG.TOKEN_KEY);
+      safeLocalStorage.removeItem(APP_CONFIG.USER_KEY);
+    } else {
+      safeLocalStorage.setItem(APP_CONFIG.TOKEN_KEY, payload.token);
+      safeLocalStorage.setItem(APP_CONFIG.USER_KEY, JSON.stringify(payload.user));
     }
+  } catch {}
+}
 
-    if (!isStorageBlocked) {
+class CloudflareD1Auth {
+  currentUser: AuthUser | null = null;
+  private listeners = new Set<AuthStateListener>();
+  private hydrated = false;
+
+  constructor() {
+    const cached = readCachedAuth();
+    if (cached) {
+      this.currentUser = createAuthUser(cached);
+    }
+    if (typeof window !== 'undefined') {
+      void this.hydrateFromServer();
+    }
+  }
+
+  private emit() {
+    for (const listener of this.listeners) {
       try {
-        const storage = window.sessionStorage;
-        const testKey = '__fk_auth_session_test__';
-        storage.setItem(testKey, '1');
-        storage.removeItem(testKey);
-      } catch {
-        isStorageBlocked = true;
+        listener(this.currentUser);
+      } catch (err) {
+        console.warn('[CloudflareAuth] Listener error:', err);
       }
     }
   }
-} catch {
-  isStorageBlocked = true;
-}
 
-const globalAny = globalThis as any;
-
-if (globalAny._firebaseAuthInstance) {
-  authInstance = globalAny._firebaseAuthInstance;
-} else {
-  try {
-    authInstance = initializeAuth(app, {
-      persistence: isStorageBlocked
-        ? inMemoryPersistence
-        : [browserLocalPersistence, browserSessionPersistence, inMemoryPersistence],
-      popupRedirectResolver: typeof window !== 'undefined' ? browserPopupRedirectResolver : undefined
-    });
-  } catch (e) {
-    if (typeof window !== 'undefined') {
-      console.warn('[Firebase Auth] initializeAuth failed, falling back to getAuth', e);
-    }
-    authInstance = getAuth(app);
+  setSession(payload: StoredAuthPayload | null) {
+    writeCachedAuth(payload);
+    this.currentUser = payload ? createAuthUser(payload) : null;
+    this.hydrated = true;
+    this.emit();
   }
 
-  if (authInstance?.app) globalAny._firebaseAuthInstance = authInstance;
-}
-
-export const auth = authInstance;
-
-// Mute non-fatal Firestore network retry and internal sandbox noise in console
-try {
-  setLogLevel('silent');
-} catch {}
-
-let dbInstance: any;
-
-if (globalAny._firebaseDbInstance) {
-  dbInstance = globalAny._firebaseDbInstance;
-} else {
-  try {
-    dbInstance = initializeFirestore(app, {
-      localCache: memoryLocalCache(),
-      experimentalAutoDetectLongPolling: true
-    }, config.firestoreDatabaseId || undefined);
-  } catch (err) {
+  async hydrateFromServer(): Promise<void> {
     try {
-      dbInstance = getFirestore(app, config.firestoreDatabaseId || undefined);
+      const cached = readCachedAuth();
+      const headers: Record<string, string> = {};
+      if (cached?.token) {
+        headers.Authorization = `Bearer ${cached.token}`;
+      }
+      const res = await fetch(getApiEndpoint('/api/auth/me'), {
+        credentials: 'include',
+        headers,
+      });
+      if (!res.ok) {
+        this.hydrated = true;
+        return;
+      }
+      const data = await res.json();
+      if (data?.authenticated && data?.user?.uid && data?.token) {
+        this.setSession({ token: data.token, user: data.user });
+      } else if (this.currentUser) {
+        this.setSession(null);
+      } else {
+        this.hydrated = true;
+        this.emit();
+      }
     } catch {
-      dbInstance = null;
+      this.hydrated = true;
     }
   }
 
-  if (dbInstance?.app) globalAny._firebaseDbInstance = dbInstance;
+  subscribe(listener: AuthStateListener): () => void {
+    this.listeners.add(listener);
+    // Notify immediately with current user state
+    listener(this.currentUser);
+    if (!this.hydrated && typeof window !== 'undefined') {
+      void this.hydrateFromServer();
+    }
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
 }
 
-export const db = dbInstance;
+export const auth = new CloudflareD1Auth();
+export const app = null;
+export const db = null;
 
-import {
-  doc,
-  collection,
-  query,
-  where,
-  orderBy,
-  serverTimestamp,
-  increment,
-  onSnapshot,
-  limit,
-  setDoc as rawSetDoc,
-  getDoc as rawGetDoc,
-  getDocs as rawGetDocs,
-  addDoc as rawAddDoc,
-  updateDoc as rawUpdateDoc,
-  deleteDoc as rawDeleteDoc,
-  arrayUnion,
-} from 'firebase/firestore';
-
-/**
- * Firestore errors are intentionally NOT converted into fake success values.
- * Callers must be able to distinguish a persisted operation from a failed one.
- * Quota state is retained only as diagnostic telemetry; it never suppresses a
- * Firestore request or manufactures local document IDs / empty snapshots.
- */
-let isFirestoreQuotaExhausted = false;
-
-try {
-  if (typeof window !== 'undefined') {
-    const today = new Date().toISOString().split('T')[0];
-    const cachedQuotaKey = `__fk_quota_exhausted_${today}`;
-    if (window.sessionStorage?.getItem(cachedQuotaKey) === '1' || window.localStorage?.getItem(cachedQuotaKey) === '1') {
-      isFirestoreQuotaExhausted = true;
-    }
+function mapServerErrorToCode(serverCode?: string): string {
+  switch (serverCode) {
+    case 'INVALID_EMAIL':
+      return 'auth/invalid-email';
+    case 'WEAK_PASSWORD':
+      return 'auth/weak-password';
+    case 'EMAIL_ALREADY_IN_USE':
+      return 'auth/email-already-in-use';
+    case 'INVALID_CREDENTIALS':
+      return 'auth/invalid-credential';
+    default:
+      return 'auth/internal-error';
   }
-} catch {}
+}
 
-export function setFirestoreQuotaExhausted(val: boolean = true) {
-  isFirestoreQuotaExhausted = val;
+export async function signInWithEmailAndPassword(
+  _authInstance: CloudflareD1Auth,
+  email: string,
+  password: string,
+): Promise<UserCredential> {
+  const response = await fetch(getApiEndpoint('/api/auth/login'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.user || !data?.token) {
+    throw new CloudflareAuthError(
+      mapServerErrorToCode(data?.error),
+      data?.message || 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+    );
+  }
+
+  auth.setSession({ token: data.token, user: data.user });
+  return { user: auth.currentUser! };
+}
+
+export async function createUserWithEmailAndPassword(
+  _authInstance: CloudflareD1Auth,
+  email: string,
+  password: string,
+): Promise<UserCredential> {
+  const response = await fetch(getApiEndpoint('/api/auth/register'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.user || !data?.token) {
+    throw new CloudflareAuthError(
+      mapServerErrorToCode(data?.error),
+      data?.message || 'ไม่สามารถสร้างบัญชีผู้ใช้ได้',
+    );
+  }
+
+  auth.setSession({ token: data.token, user: data.user });
+  return { user: auth.currentUser! };
+}
+
+export async function signOut(_authInstance?: CloudflareD1Auth): Promise<void> {
+  const token = safeLocalStorage.getItem(APP_CONFIG.TOKEN_KEY);
   try {
-    if (typeof window !== 'undefined' && val) {
-      const today = new Date().toISOString().split('T')[0];
-      window.sessionStorage?.setItem(`__fk_quota_exhausted_${today}`, '1');
-    }
+    await fetch(getApiEndpoint('/api/auth/logout'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
   } catch {}
-  if (val) console.warn('[Firebase] Firestore quota limit reached for today. Application active in local cache fallback mode.');
+  auth.setSession(null);
 }
 
+export function onAuthStateChanged(
+  authInstance: CloudflareD1Auth,
+  callback: AuthStateListener,
+): () => void {
+  return authInstance.subscribe(callback);
+}
+
+// Compatibility exports for legacy callers that check Firestore quota/persistence helpers
+export const inMemoryPersistence = {};
+export async function setPersistence(): Promise<void> {}
 export function getIsFirestoreQuotaExhausted(): boolean {
-  return isFirestoreQuotaExhausted;
+  return false;
 }
-
-export function handleFirestoreError(err: any, context: string = 'operation'): boolean {
-  const code = String(err?.code || '').toLowerCase();
-  const message = String(err?.message || err || '').toLowerCase();
-  const isQuota =
-    code.includes('resource-exhausted') ||
-    message.includes('resource_exhausted') ||
-    message.includes('quota limit exceeded') ||
-    message.includes('quota metric') ||
-    message.includes('quota');
-
-  if (isQuota) {
-    setFirestoreQuotaExhausted(true);
-    console.warn(`[Firebase] Firestore quota notice during ${context}. Switched to local offline resilience.`);
-    return true;
-  }
-
-  const isUnavailable =
-    code.includes('unavailable') ||
-    message.includes('could not reach cloud firestore') ||
-    message.includes('offline') ||
-    message.includes('network');
-
-  if (isUnavailable) {
-    console.info(`[Firebase] Firestore backend in offline/reconnect state during ${context}; using cached state.`);
-    return true;
-  }
-
-  console.warn(`[Firebase] Firestore ${context} issue (handled via local fallback):`, err?.message || err);
+export function setFirestoreQuotaExhausted(): void {}
+export function handleFirestoreError(_err: unknown, _context?: string): boolean {
   return false;
 }
 
-export async function setDoc(reference: any, data: any, options?: any): Promise<void> {
-  if (isFirestoreQuotaExhausted) {
-    return;
-  }
-  try {
-    return await rawSetDoc(reference, data, options);
-  } catch (err: any) {
-    handleFirestoreError(err, 'setDoc');
-  }
+export class GoogleAuthProvider {
+  setCustomParameters(_params: Record<string, string>) {}
 }
-
-export async function updateDoc(reference: any, dataOrField: any, ...moreFieldsAndValues: any[]): Promise<void> {
-  if (isFirestoreQuotaExhausted) {
-    return;
-  }
-  try {
-    if (moreFieldsAndValues.length > 0) {
-      return await (rawUpdateDoc as any)(reference, dataOrField, ...moreFieldsAndValues);
-    }
-    return await rawUpdateDoc(reference, dataOrField);
-  } catch (err: any) {
-    handleFirestoreError(err, 'updateDoc');
-  }
+export class OAuthProvider {
+  constructor(public providerId: string) {}
 }
-
-export async function addDoc(reference: any, data: any): Promise<any> {
-  if (isFirestoreQuotaExhausted) {
-    return { id: `local-${Date.now()}` };
-  }
-  try {
-    return await rawAddDoc(reference, data);
-  } catch (err: any) {
-    handleFirestoreError(err, 'addDoc');
-    return { id: `local-${Date.now()}` };
-  }
+export async function signInWithPopup(): Promise<UserCredential> {
+  throw new CloudflareAuthError(
+    'auth/operation-not-allowed',
+    'กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน (Cloudflare D1 Auth)',
+  );
 }
-
-export async function deleteDoc(reference: any): Promise<void> {
-  if (isFirestoreQuotaExhausted) {
-    return;
-  }
-  try {
-    return await rawDeleteDoc(reference);
-  } catch (err: any) {
-    handleFirestoreError(err, 'deleteDoc');
-  }
-}
-
-export async function getDoc(reference: any): Promise<any> {
-  if (isFirestoreQuotaExhausted) {
-    return { exists: () => false, data: () => undefined, id: reference?.id || 'local' };
-  }
-  try {
-    return await rawGetDoc(reference);
-  } catch (err: any) {
-    handleFirestoreError(err, 'getDoc');
-    return { exists: () => false, data: () => undefined, id: reference?.id || 'local' };
-  }
-}
-
-export async function getDocs(queryRef: any): Promise<any> {
-  if (isFirestoreQuotaExhausted) {
-    return { empty: true, docs: [], size: 0, forEach: () => {} };
-  }
-  try {
-    return await rawGetDocs(queryRef);
-  } catch (err: any) {
-    handleFirestoreError(err, 'getDocs');
-    return { empty: true, docs: [], size: 0, forEach: () => {} };
-  }
-}
-
-export {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  OAuthProvider,
-  signInWithPopup,
-  signOut,
-  onAuthStateChanged,
-  setPersistence,
-  inMemoryPersistence
-} from 'firebase/auth';
-
-export {
-  doc,
-  collection,
-  query,
-  where,
-  orderBy,
-  serverTimestamp,
-  increment,
-  onSnapshot,
-  limit,
-  arrayUnion
-};

@@ -1,17 +1,3 @@
-import {
-  doc,
-  setDoc,
-  getDoc,
-  updateDoc,
-  collection,
-  getDocs,
-  serverTimestamp,
-  query,
-  orderBy,
-  getIsFirestoreQuotaExhausted,
-  handleFirestoreError
-} from '../lib/firebase';
-import { db } from '../lib/firebase';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 export interface UserUsageProfile {
@@ -56,130 +42,19 @@ export interface AdminAnalyticsSummary {
   lastRefreshedAt: string;
 }
 
-
 /**
- * 1. Record User Sign Up in Firestore
+ * Signup, login, usage counts, and PCA audit logs are persisted authoritatively
+ * by Cloudflare Workers into D1 during /api/auth/* and /api/pca/stream.
+ * These client hooks remain as clean no-ops for UI caller compatibility.
  */
-export async function recordUserSignUp(user: { uid: string; email?: string | null }): Promise<void> {
-  if (!user || !user.uid || getIsFirestoreQuotaExhausted()) return;
-  try {
-    const userDocRef = doc(db, 'users', user.uid);
+export async function recordUserSignUp(_user: { uid: string; email?: string | null }): Promise<void> {}
+export async function recordUserLogin(_user: { uid: string; email?: string | null }): Promise<void> {}
+export async function recordAnalysisStarted(_uid: string): Promise<void> {}
+export async function recordAnalysisCompleted(_uid: string, _options: { hasPdf?: boolean } = {}): Promise<void> {}
+export async function recordPdfUploaded(_uid: string): Promise<void> {}
+export async function recordQuestionSubmitted(_uid: string): Promise<void> {}
+export async function recordPcaAuditLog(_uid: string, _log: any): Promise<void> {}
 
-    await setDoc(
-      userDocRef,
-      {
-        uid: user.uid,
-        email: user.email || 'user@firebase',
-        createdAt: serverTimestamp(),
-        lastLoginAt: serverTimestamp(),
-        lastActiveAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
-
-  } catch (err) {
-    handleFirestoreError(err, 'recordUserSignUp');
-  }
-}
-
-/**
- * 2. Record User Login in Firestore
- */
-export async function recordUserLogin(user: { uid: string; email?: string | null }): Promise<void> {
-  if (!user || !user.uid || getIsFirestoreQuotaExhausted()) return;
-  try {
-    const userDocRef = doc(db, 'users', user.uid);
-    const existingSnap = await getDoc(userDocRef);
-
-    if (!existingSnap.exists()) {
-      // First-time doc creation on login
-      await recordUserSignUp(user);
-    } else {
-      await updateDoc(userDocRef, {
-        lastLoginAt: serverTimestamp(),
-        lastActiveAt: serverTimestamp(),
-        ...(user.email ? { email: user.email } : {}),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(err, 'recordUserLogin');
-  }
-}
-
-// In-memory debounce / deduplication maps to reduce repetitive Firestore writes
-const recentActiveUserWrites = new Map<string, number>();
-const ACTIVE_USER_WRITE_DEBOUNCE_MS = 60000; // 1 minute debounce for generic active events
-
-/**
- * 3. Record Analysis Started (In-memory tracking to avoid redundant intermediate writes)
- */
-export async function recordAnalysisStarted(uid: string): Promise<void> {
-  if (!uid || getIsFirestoreQuotaExhausted()) return;
-  // Non-blocking in-memory timestamp update; full write is batched in recordAnalysisCompleted
-  recentActiveUserWrites.set(uid, Date.now());
-}
-
-/**
- * 4. Client activity hook; hosted analysis counts are server-owned.
- */
-export async function recordAnalysisCompleted(uid: string, options: { hasPdf?: boolean } = {}): Promise<void> {
-  if (!uid || getIsFirestoreQuotaExhausted()) return;
-  // Completed-analysis counters are written by the trusted backend.
-  // Keep this compatibility hook limited to the user's activity timestamp.
-  await recordQuestionSubmitted(uid);
-}
-
-/**
- * 5. Record PDF Uploaded (Active User event with 1-min debounce to reduce redundant writes)
- */
-export async function recordPdfUploaded(uid: string): Promise<void> {
-  if (!uid || getIsFirestoreQuotaExhausted()) return;
-  const lastWrite = recentActiveUserWrites.get(uid) || 0;
-  if (Date.now() - lastWrite < ACTIVE_USER_WRITE_DEBOUNCE_MS) {
-    return;
-  }
-  try {
-    const userDocRef = doc(db, 'users', uid);
-    await setDoc(
-      userDocRef,
-      {
-        lastActiveAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
-    recentActiveUserWrites.set(uid, Date.now());
-  } catch (err) {
-    handleFirestoreError(err, 'recordPdfUploaded');
-  }
-}
-
-/**
- * 6. Record Question Submitted (Active User event with 1-min debounce)
- */
-export async function recordQuestionSubmitted(uid: string): Promise<void> {
-  if (!uid || getIsFirestoreQuotaExhausted()) return;
-  const lastWrite = recentActiveUserWrites.get(uid) || 0;
-  if (Date.now() - lastWrite < ACTIVE_USER_WRITE_DEBOUNCE_MS) {
-    return;
-  }
-  try {
-    const userDocRef = doc(db, 'users', uid);
-    await setDoc(
-      userDocRef,
-      {
-        lastActiveAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
-    recentActiveUserWrites.set(uid, Date.now());
-  } catch (err) {
-    handleFirestoreError(err, 'recordQuestionSubmitted');
-  }
-}
-
-/**
- * 7. Admin Analytics Dashboard Data Aggregator
- */
 export async function fetchAdminAnalyticsSummary(): Promise<AdminAnalyticsSummary> {
   const response = await fetchWithAuthorization('/api/admin/usage', {
     headers: { Accept: 'application/json' },
@@ -190,7 +65,6 @@ export async function fetchAdminAnalyticsSummary(): Promise<AdminAnalyticsSummar
   }
   return payload.summary as AdminAnalyticsSummary;
 }
-
 
 export interface AdminXStatus {
   status: 'CONNECTED' | 'DISABLED' | 'NOT_CONFIGURED' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'RATE_LIMITED' | 'ERROR';
@@ -236,21 +110,4 @@ export async function lookupAdminAuditReference(reference: string): Promise<Admi
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload?.message || 'ไม่สามารถค้นหา audit reference ได้');
   return payload?.result || null;
-}
-/**
- * 8. Record PCA Audit Log
- */
-export async function recordPcaAuditLog(uid: string, log: any): Promise<void> {
-  if (!uid || getIsFirestoreQuotaExhausted()) return;
-  try {
-    const auditId = log.execution_id || `audit-${crypto.randomUUID()}`;
-    const auditDocRef = doc(db, 'users', uid, 'pca_audit_logs', auditId);
-    
-    await setDoc(auditDocRef, {
-      ...log,
-      timestamp: serverTimestamp(),
-    });
-  } catch (err) {
-    handleFirestoreError(err, 'recordPcaAuditLog');
-  }
 }

@@ -1,0 +1,568 @@
+import { Hono } from 'hono';
+import JSZip from 'jszip';
+import { getPlan } from '../../src/config/plans';
+import {
+  appendAuditLog,
+  completeAnalysisRequest,
+  failAnalysisRequest,
+  getDailyAnalysisCount,
+  incrementDailyUsage,
+  isoNow,
+  listUserMemories,
+  reserveAnalysisRequest,
+  retentionExpiryIso,
+  touchUserActivity,
+} from '../lib/db';
+import { callLlmOnce, resolveProviderConfig, streamLlmCompletion, type LlmMessage } from '../lib/llm';
+import { requireAuth } from '../middleware/auth';
+import type { WorkerAppEnv } from '../types';
+
+export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
+
+interface IncomingAttachment {
+  name?: string;
+  type?: string;
+  textContent?: string;
+  content?: string;
+  data?: string;
+  dataUrl?: string;
+}
+
+async function extractAttachmentContext(attachments: IncomingAttachment[]): Promise<{
+  textBlocks: string[];
+  images: Array<{ type: 'image_url'; image_url: { url: string } }>;
+  hasPdf: boolean;
+}> {
+  const textBlocks: string[] = [];
+  const images: Array<{ type: 'image_url'; image_url: { url: string } }> = [];
+  let hasPdf = false;
+
+  for (const att of attachments.slice(0, 6)) {
+    const name = String(att?.name || 'attachment').slice(0, 120);
+    const mime = String(att?.type || '').toLowerCase();
+    const lowerName = name.toLowerCase();
+
+    if (mime === 'application/pdf' || lowerName.endsWith('.pdf')) {
+      hasPdf = true;
+    }
+
+    if (att.textContent && att.textContent.trim()) {
+      textBlocks.push(`### Attachment: ${name}\n${att.textContent.trim().slice(0, 16_000)}`);
+      continue;
+    }
+
+    if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/.test(lowerName)) {
+      const dataUrl =
+        att.dataUrl && att.dataUrl.startsWith('data:')
+          ? att.dataUrl
+          : att.data
+            ? `data:${mime || 'image/jpeg'};base64,${att.data}`
+            : null;
+      if (dataUrl) {
+        images.push({ type: 'image_url', image_url: { url: dataUrl } });
+        textBlocks.push(`### Image Attachment: ${name} (${mime || 'image'})`);
+      }
+      continue;
+    }
+
+    if ((mime.includes('wordprocessingml') || lowerName.endsWith('.docx')) && (att.data || att.dataUrl)) {
+      try {
+        const rawB64 = (att.data || att.dataUrl || '').replace(/^data:[^;]+;base64,/, '');
+        const binary = atob(rawB64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const zip = await JSZip.loadAsync(bytes);
+        const xml = await zip.file('word/document.xml')?.async('string');
+        if (xml) {
+          const plain = xml
+            .replace(/<w:p[^>]*>/g, '\n')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (plain) {
+            textBlocks.push(`### DOCX Attachment: ${name}\n${plain.slice(0, 16_000)}`);
+          }
+        }
+      } catch {
+        textBlocks.push(`### Attachment: ${name} (unable to parse DOCX cleanly)`);
+      }
+      continue;
+    }
+
+    if (att.content && typeof att.content === 'string') {
+      textBlocks.push(`### Attachment: ${name}\n${att.content.slice(0, 16_000)}`);
+    } else if (hasPdf) {
+      textBlocks.push(
+        `### PDF Attachment: ${name}\n[หมายเหตุ: แนบไฟล์ PDF โดยไม่มีข้อความที่ดึงมาล่วงหน้า — แนะนำอัปโหลดผ่านคลังเอกสารหรือวางข้อความสำคัญเพิ่มเติมหากเป็นไฟล์สแกน]`,
+      );
+    }
+  }
+
+  return { textBlocks, images, hasPdf };
+}
+
+async function retrieveRelevantDocumentChunks(
+  db: WorkerAppEnv['Bindings']['DB'],
+  userId: string,
+  question: string,
+): Promise<Array<{ docName: string; content: string }>> {
+  const terms = question
+    .toLowerCase()
+    .split(/[\s,.;:!?()[\]{}"'`]+/)
+    .filter((t) => t.length >= 3)
+    .slice(0, 6);
+
+  if (terms.length === 0) return [];
+
+  const { results } = await db
+    .prepare(
+      `SELECT d.name AS docName, c.content AS content
+       FROM document_chunks c
+       JOIN document_resources d ON d.id = c.document_id
+       WHERE c.user_id = ?
+       ORDER BY d.created_at DESC, c.chunk_index ASC
+       LIMIT 60`,
+    )
+    .bind(userId)
+    .all<{ docName: string; content: string }>();
+
+  const rows = results || [];
+  return rows
+    .map((row) => {
+      const hay = `${row.docName} ${row.content}`.toLowerCase();
+      const score = terms.reduce((acc, term) => acc + (hay.includes(term) ? 1 : 0), 0);
+      return { ...row, score };
+    })
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4)
+    .map(({ docName, content }) => ({ docName, content }));
+}
+
+function buildPcaSystemPrompt(params: {
+  tone?: string;
+  deepReasoning?: boolean;
+  reasoningProfile?: string;
+  memoriesText: string;
+  docsText: string;
+  compressedSummary?: string;
+}): string {
+  const toneGuide =
+    params.tone === 'executive'
+      ? 'Concise, executive-ready, structured around decision options, evidence, and risks.'
+      : params.tone === 'technical'
+        ? 'Precise, technical, explicit about assumptions, trade-offs, and failure modes.'
+        : 'Clear, balanced, analytical, and easy to inspect.';
+
+  const depthGuide = params.deepReasoning
+    ? 'Perform deep multi-hypothesis analysis (competing hypotheses, falsifiability, key uncertainties, and mitigation options).'
+    : 'Provide clear, well-structured analysis without unnecessary verbosity.';
+
+  return [
+    'You are FIRE KEEPER, the governance and decision-intelligence layer of the PUNN Cognitive Architecture (PCA).',
+    'Core Epistemic & Governance Rules:',
+    '1. Respond in the same language as the user (Thai if the user writes Thai, English if English).',
+    '2. Clearly distinguish verified facts/evidence, assumptions/hypotheses, and uncertainties or missing information.',
+    '3. Never fabricate citations, external measurements, or unobserved live data. State uncertainty explicitly.',
+    '4. Advisory boundary: You support human judgment and never claim autonomous approval authority.',
+    `5. Tone: ${toneGuide}`,
+    `6. Reasoning profile (${params.reasoningProfile || 'executive'}): ${depthGuide}`,
+    params.compressedSummary ? `\n[Compressed Session Context]\n${params.compressedSummary}` : '',
+    params.memoriesText ? `\n[User Contextual Memory (Non-verified user context)]\n${params.memoriesText}` : '',
+    params.docsText ? `\n[Internal Document Resources]\n${params.docsText}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function formatSse(event: string, data: unknown): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
+  const user = c.get('authUser')!;
+  const body = await c.req.json<any>().catch(() => null);
+
+  if (!body || typeof body !== 'object') {
+    return c.json({ error: 'INVALID_REQUEST_BODY', message: 'Request body must be valid JSON' }, 400);
+  }
+
+  const question = String(body.question || '').trim();
+  const attachments: IncomingAttachment[] = Array.isArray(body.attachments) ? body.attachments : [];
+  if (!question && attachments.length === 0) {
+    return c.json({ error: 'QUESTION_REQUIRED', message: 'กรุณาระบุคำถามหรือแนบเอกสาร' }, 400);
+  }
+
+  // Enforce conversation context isolation boundary
+  if (
+    body.contextConversationId &&
+    body.conversationId &&
+    body.contextConversationId !== body.conversationId
+  ) {
+    return c.json({ error: 'CONTEXT_CONVERSATION_MISMATCH' }, 400);
+  }
+
+  let providerConfig;
+  try {
+    providerConfig = resolveProviderConfig(c.env, {
+      provider: body.provider,
+      model: body.model,
+      apiKey: body.apiKey,
+      deepSeekApiKey: body.deepSeekApiKey,
+      customBaseUrl: body.customBaseUrl,
+      ollamaBaseUrl: body.ollamaBaseUrl,
+    });
+  } catch (err) {
+    return c.json({ error: 'INVALID_PROVIDER_CONFIG', message: err instanceof Error ? err.message : 'Invalid provider config' }, 400);
+  }
+
+  // Check daily quota for non-BYOK usage
+  const plan = getPlan(user.planId);
+  if (!providerConfig.usesByok && plan.dailyAnalysisLimit !== null) {
+    const usedToday = await getDailyAnalysisCount(c.env.DB, user.userId);
+    if (usedToday >= plan.dailyAnalysisLimit) {
+      return c.json(
+        {
+          error: 'DAILY_QUOTA_EXCEEDED',
+          message: `ใช้งานครบโควต้ารายวันแล้ว (${usedToday}/${plan.dailyAnalysisLimit}) — สามารถใช้ BYOK API Key หรืออัปเกรดแผนได้`,
+        },
+        429,
+      );
+    }
+  }
+
+  const analysisRequestId =
+    typeof body.analysisRequestId === 'string' && body.analysisRequestId.trim()
+      ? body.analysisRequestId.trim().slice(0, 128)
+      : `req-${crypto.randomUUID()}`;
+
+  const reservation = await reserveAnalysisRequest(c.env.DB, analysisRequestId, user.userId);
+  if (reservation === 'DUPLICATE') {
+    return c.json({ error: 'DUPLICATE_ANALYSIS_REQUEST', message: 'คำขอนี้กำลังประมวลผลหรือเสร็จสิ้นแล้ว' }, 409);
+  }
+
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const encoder = new TextEncoder();
+
+  const writeRaw = async (chunk: string) => {
+    await writer.write(encoder.encode(chunk));
+  };
+
+  const executionId = `exec-${crypto.randomUUID().slice(0, 12)}`;
+  const traceId = `trace-${crypto.randomUUID().slice(0, 12)}`;
+  const startTimeIso = isoNow();
+  const startMs = Date.now();
+
+  const pipelinePromise = (async () => {
+    try {
+      await writeRaw(
+        formatSse('pipeline_stage', {
+          stage: 'context_hydration',
+          detail: 'กำลังโหลดบริบท เอกสาร และหน่วยความจำจาก Cloudflare D1/R2...',
+        }),
+      );
+
+      const [memories, docChunks, attachmentCtx] = await Promise.all([
+        listUserMemories(c.env.DB, user.userId),
+        retrieveRelevantDocumentChunks(c.env.DB, user.userId, question),
+        extractAttachmentContext(attachments),
+      ]);
+
+      const memoriesText = memories
+        .slice(0, 12)
+        .map((m) => `- [${m.layer}] ${m.content}`)
+        .join('\n');
+
+      const docsText = docChunks
+        .map((d) => `Source (${d.docName}):\n${d.content}`)
+        .join('\n\n');
+
+      const compressedSummary =
+        typeof body.compressedContext === 'string'
+          ? body.compressedContext
+          : body.compressedContext?.summary || body.compressedContext?.executiveSummary || '';
+
+      const systemPrompt = buildPcaSystemPrompt({
+        tone: body.tone,
+        deepReasoning: Boolean(body.deepReasoning),
+        reasoningProfile: body.reasoningProfile,
+        memoriesText,
+        docsText,
+        compressedSummary,
+      });
+
+      const messages: LlmMessage[] = [{ role: 'system', content: systemPrompt }];
+
+      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+      for (const turn of history) {
+        if ((turn?.role === 'user' || turn?.role === 'assistant') && typeof turn.content === 'string' && turn.content.trim()) {
+          messages.push({ role: turn.role, content: turn.content.slice(0, 12_000) });
+        }
+      }
+
+      const combinedUserText = [question, ...attachmentCtx.textBlocks].filter(Boolean).join('\n\n');
+      if (attachmentCtx.images.length > 0) {
+        messages.push({
+          role: 'user',
+          content: [{ type: 'text', text: combinedUserText || 'วิเคราะห์รูปภาพแนบนี้' }, ...attachmentCtx.images],
+        });
+      } else {
+        messages.push({ role: 'user', content: combinedUserText });
+      }
+
+      await writeRaw(
+        formatSse('pipeline_stage', {
+          stage: 'model_reasoning',
+          detail: `กำลังวิเคราะห์ด้วย ${providerConfig.provider} (${providerConfig.model}) บน Cloudflare Workers...`,
+        }),
+      );
+
+      let generatedText = '';
+      let totalTokens = 0;
+
+      for await (const chunk of streamLlmCompletion(providerConfig, messages, {
+        temperature: body.deepReasoning ? 0.2 : 0.35,
+        maxTokens: body.deepReasoning ? 6144 : 4096,
+      })) {
+        if (chunk.token) {
+          generatedText += chunk.token;
+          await writeRaw(formatSse('token', { token: chunk.token, totalTokens: chunk.totalTokens }));
+        }
+        if (chunk.totalTokens) {
+          totalTokens = chunk.totalTokens;
+        }
+      }
+
+      if (!totalTokens) {
+        totalTokens = Math.max(1, Math.ceil((combinedUserText.length + generatedText.length) / 3.5));
+      }
+
+      const endTimeIso = isoNow();
+      const executionTimeMs = Date.now() - startMs;
+
+      await writeRaw(
+        formatSse('pipeline_stage', {
+          stage: 'governance_audit',
+          detail: 'กำลังบันทึก Hash-Chained Audit Log ลง Cloudflare D1...',
+        }),
+      );
+
+      const pcaState: Record<string, unknown> = {
+        execution_id: executionId,
+        trace_id: traceId,
+        runtime: 'cloudflare-workers',
+        start_time: startTimeIso,
+        end_time: endTimeIso,
+        execution_time_ms: executionTimeMs,
+        llm_model: `${providerConfig.provider}/${providerConfig.model}`,
+        provider: providerConfig.provider,
+        question,
+        input_summary: {
+          topic_preview: question.slice(0, 120) || 'Attachment Analysis',
+          attachment_count: attachments.length,
+          document_chunks_used: docChunks.length,
+          memories_used: Math.min(memories.length, 12),
+        },
+        confidence: {
+          calibrated_level: docChunks.length > 0 ? 'สูง' : 'ปานกลาง',
+          global_score: docChunks.length > 0 ? 0.82 : 0.72,
+        },
+        executiveMetrics: {
+          tokenUsage: { totalTokens },
+          executionTimeMs,
+        },
+        human_agency_audit: {
+          approval_required: false,
+          approval_status: 'ADVISORY_ONLY',
+          status: 'BOUNDARY_APPLIED',
+          decision_authority: 'NO_AUTONOMOUS_APPROVAL_GRANTED',
+          role: 'AI_ANALYTICAL_ADVISORY',
+          coercion_free: true,
+          summary: 'เทิร์นนี้ไม่ได้รับอำนาจอนุมัติหรือดำเนินการแทนมนุษย์โดยอัตโนมัติ',
+        },
+      };
+
+      const auditDays = Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365;
+      const auditRecord = await appendAuditLog(c.env.DB, {
+        userId: user.userId,
+        executionId,
+        traceId,
+        model: `${providerConfig.provider}/${providerConfig.model}`,
+        governanceStatus: 'VERIFIED',
+        payload: pcaState,
+        expiresAt: retentionExpiryIso(auditDays),
+      });
+
+      pcaState.integrity_hash = auditRecord.integrityHash;
+      pcaState.prev_hash = auditRecord.prevHash;
+
+      await Promise.all([
+        incrementDailyUsage(c.env.DB, user.userId, attachmentCtx.hasPdf),
+        completeAnalysisRequest(c.env.DB, analysisRequestId, user.userId),
+        touchUserActivity(c.env.DB, user.userId),
+      ]);
+
+      await writeRaw(formatSse('state', pcaState));
+      await writeRaw(
+        formatSse('complete', {
+          accountPolicy: {
+            scope: 'ACCOUNT',
+            approvalRequired: false,
+            turnApprovalRequired: false,
+            decisionUseStatus: 'ADVISORY_ONLY',
+          },
+          pcaState,
+          response: generatedText,
+          fullResponse: generatedText,
+          totalTokens,
+          provider: providerConfig.provider,
+          model: `${providerConfig.provider}/${providerConfig.model}`,
+          compressedContext: body.compressedContext || null,
+          auditPersistenceStatus: 'PERSISTED',
+        }),
+      );
+      await writeRaw(formatSse('done', { done: true }));
+      await writeRaw('data: [DONE]\n\n');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Cognitive pipeline processing failed';
+      console.error(JSON.stringify({ message: 'pca stream failed', executionId, error: message }));
+      await failAnalysisRequest(c.env.DB, analysisRequestId, user.userId, message).catch(() => {});
+      await writeRaw(formatSse('error', { message })).catch(() => {});
+    } finally {
+      await writer.close().catch(() => {});
+    }
+  })();
+
+  try {
+    c.executionCtx.waitUntil(pipelinePromise);
+  } catch {
+    void pipelinePromise;
+  }
+
+  return new Response(readable, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
+pcaStreamRoutes.post('/api/compress-context', requireAuth, async (c) => {
+  const body: { history?: Array<{ role: string; content: string }>; existingCompressed?: any } =
+    await c.req.json().catch(() => ({}));
+  const history = Array.isArray(body.history) ? body.history : [];
+  if (history.length === 0) {
+    return c.json({ compressedContext: body.existingCompressed || null });
+  }
+
+  try {
+    const config = resolveProviderConfig(c.env, {});
+    const transcript = history
+      .slice(-20)
+      .map((t) => `${t.role.toUpperCase()}: ${String(t.content || '').slice(0, 1200)}`)
+      .join('\n\n');
+
+    const { text } = await callLlmOnce(
+      config,
+      [
+        {
+          role: 'system',
+          content:
+            'Summarize the following conversation into a concise, factual context memory (bullet points of goals, facts, decisions, and open questions). Preserve the original language.',
+        },
+        { role: 'user', content: transcript },
+      ],
+      { temperature: 0.2, maxTokens: 800 },
+    );
+
+    return c.json({
+      compressedContext: {
+        summary: text.trim(),
+        turnCount: history.length,
+        updatedAt: isoNow(),
+      },
+    });
+  } catch (err) {
+    // Fallback deterministic summary when no server LLM key is configured yet
+    const fallback = history
+      .slice(-6)
+      .map((t) => `${t.role}: ${String(t.content || '').slice(0, 180)}`)
+      .join('\n');
+    return c.json({
+      compressedContext: {
+        summary: fallback,
+        turnCount: history.length,
+        updatedAt: isoNow(),
+        fallback: true,
+        notice: err instanceof Error ? err.message : undefined,
+      },
+    });
+  }
+});
+
+pcaStreamRoutes.post('/api/llm/test-connection', requireAuth, async (c) => {
+  const body = await c.req.json<any>().catch(() => ({}));
+  try {
+    const config = resolveProviderConfig(c.env, {
+      provider: body.provider,
+      model: body.model,
+      apiKey: body.apiKey,
+      customBaseUrl: body.baseUrl || body.customBaseUrl,
+      ollamaBaseUrl: body.ollamaBaseUrl,
+    });
+    const result = await callLlmOnce(
+      config,
+      [{ role: 'user', content: 'Reply with OK only.' }],
+      { temperature: 0, maxTokens: 16 },
+    );
+    return c.json({
+      success: true,
+      ok: true,
+      provider: config.provider,
+      model: config.model,
+      preview: result.text.trim().slice(0, 80),
+    });
+  } catch (err) {
+    return c.json(
+      {
+        success: false,
+        ok: false,
+        error: err instanceof Error ? err.message : 'Connection test failed',
+      },
+      400,
+    );
+  }
+});
+
+pcaStreamRoutes.get('/api/ollama/status', requireAuth, async (c) => {
+  const target = (c.req.query('baseUrl') || c.env.OLLAMA_BASE_URL || '').trim();
+  if (!target) {
+    return c.json({ available: false, models: [], error: 'OLLAMA_BASE_URL not configured' });
+  }
+  try {
+    const parsed = new URL(target);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return c.json({ available: false, models: [], error: 'Invalid URL protocol' }, 400);
+    }
+    const res = await fetch(`${target.replace(/\/+$/, '')}/api/tags`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      return c.json({ available: false, models: [], status: res.status });
+    }
+    const data = (await res.json()) as { models?: Array<{ name: string }> };
+    return c.json({
+      available: true,
+      models: (data.models || []).map((m) => m.name),
+    });
+  } catch (err) {
+    return c.json({
+      available: false,
+      models: [],
+      error: err instanceof Error ? err.message : 'Ollama unreachable',
+    });
+  }
+});

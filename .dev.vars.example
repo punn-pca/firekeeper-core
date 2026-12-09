@@ -1,0 +1,20 @@
+# Local Cloudflare Workers development secrets (never commit .dev.vars!)
+# For production, set these using: npx wrangler secret put <NAME>
+
+# Default LLM provider API keys (set at least one, or users can supply BYOK in Settings)
+DEEPSEEK_API_KEY=
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+
+# Admin privileges (comma-separated emails or single user ID)
+ADMIN_EMAILS=
+ADMIN_UID=
+
+# Optional Stripe billing secrets (for Phase 2 billing routes)
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+
+# Optional n8n integration secret
+N8N_SERVICE_TOKEN=

@@ -36,6 +36,9 @@ Thumbs.db
 .env.test.local
 .env.production.local
 !.env.example
+.dev.vars
+.wrangler/
+worker-configuration.d.ts
 
 # Runtime Data, Logs, and Local Persistent State
 .data/

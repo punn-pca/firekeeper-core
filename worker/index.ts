@@ -1,92 +1,119 @@
-export interface Env {
-  /**
-   * Public HTTPS origin of the existing Node/Express backend.
-   * Configure this in Cloudflare Workers > Settings > Variables.
-   * Example: https://<existing-service-host>
-   */
-  BACKEND_ORIGIN?: string;
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { accountRoutes } from './routes/account';
+import { authRoutes } from './routes/auth';
+import { conversationRoutes } from './routes/conversations';
+import { documentRoutes } from './routes/documents';
+import { memoryRoutes } from './routes/memory';
+import { pcaStreamRoutes } from './routes/pcaStream';
+import type { WorkerAppEnv, WorkerEnv } from './types';
+
+export type Env = WorkerEnv;
+
+export interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+  passThroughOnException(): void;
 }
 
-function resolveBackendOrigin(rawOrigin: string | undefined): URL | null {
-  if (!rawOrigin) return null;
+const app = new Hono<WorkerAppEnv>();
 
-  try {
-    const parsed = new URL(rawOrigin);
-    if (
-      parsed.protocol !== 'https:' ||
-      parsed.username ||
-      parsed.password ||
-      parsed.pathname !== '/' ||
-      parsed.search ||
-      parsed.hash
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
+// Request ID + structured JSON request logging + security headers
+app.use('*', async (c, next) => {
+  const requestId = crypto.randomUUID();
+  c.set('requestId', requestId);
+  c.set('authUser', null);
+  const start = Date.now();
+
+  await next();
+
+  c.header('X-Request-Id', requestId);
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (c.req.path.startsWith('/api')) {
+    c.header('Cache-Control', 'no-store');
   }
-}
 
-function jsonError(status: number, error: string): Response {
-  return Response.json(
-    { error },
-    {
-      status,
-      headers: {
-        'Cache-Control': 'no-store',
-        'Content-Type': 'application/json; charset=utf-8',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    },
+  console.log(
+    JSON.stringify({
+      message: 'request_completed',
+      requestId,
+      method: c.req.method,
+      path: c.req.path,
+      status: c.res.status,
+      durationMs: Date.now() - start,
+    }),
   );
-}
+});
 
-/**
- * Temporary API bridge:
- * - Browser requests remain same-origin at /api/*.
- * - The existing Express service remains responsible for auth, sessions,
- *   Firestore, governance, provider calls and streaming responses.
- * - Static frontend assets are served directly by Cloudflare Assets.
- */
+// Strict CORS policy matching APP_ORIGIN + local wrangler/vite dev
+app.use(
+  '/api/*',
+  cors({
+    origin: (origin, c) => {
+      if (!origin) return origin;
+      const configured = c.env.APP_ORIGIN?.trim().replace(/\/$/, '');
+      if (configured && origin === configured) return origin;
+      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+      if (/^https:\/\/.*\.workers\.dev$/.test(origin)) return origin;
+      return '';
+    },
+    credentials: true,
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Refresh-Token'],
+  }),
+);
+
+// Mount Phase 1 native Cloudflare Workers + D1 + R2 routes
+app.route('/', accountRoutes);
+app.route('/', authRoutes);
+app.route('/', conversationRoutes);
+app.route('/', memoryRoutes);
+app.route('/', documentRoutes);
+app.route('/', pcaStreamRoutes);
+
+// Explicit JSON 404 for unknown /api/* routes (never fall through to SPA HTML)
+app.all('/api/*', (c) => {
+  return c.json(
+    {
+      error: 'NOT_FOUND',
+      message: `Endpoint not yet migrated or not found: ${c.req.method} ${c.req.path}`,
+      requestId: c.get('requestId'),
+    },
+    404,
+  );
+});
+
+// Non-API routes fall back to Cloudflare Static Assets (SPA)
+app.all('*', async (c) => {
+  if (c.env.ASSETS) {
+    return c.env.ASSETS.fetch(c.req.raw as any) as unknown as Promise<Response>;
+  }
+  return c.json({ error: 'NOT_FOUND' }, 404);
+});
+
+app.onError((err, c) => {
+  console.error(
+    JSON.stringify({
+      message: 'unhandled_worker_error',
+      requestId: c.get('requestId'),
+      path: c.req.path,
+      error: err instanceof Error ? err.message : String(err),
+    }),
+  );
+  return c.json(
+    {
+      error: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+      requestId: c.get('requestId'),
+    },
+    500,
+  );
+});
+
+export { app };
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const incomingUrl = new URL(request.url);
-
-    if (incomingUrl.pathname !== '/api' && !incomingUrl.pathname.startsWith('/api/')) {
-      return jsonError(404, 'NOT_FOUND');
-    }
-
-    const backendOrigin = resolveBackendOrigin(env.BACKEND_ORIGIN);
-    if (!backendOrigin) {
-      return jsonError(503, 'BACKEND_ORIGIN_NOT_CONFIGURED');
-    }
-
-    const upstreamUrl = new URL(incomingUrl.pathname + incomingUrl.search, backendOrigin);
-    const headers = new Headers(request.headers);
-    headers.set('x-forwarded-host', incomingUrl.host);
-    headers.set('x-forwarded-proto', 'https');
-
-    const upstreamRequest = new Request(upstreamUrl, {
-      method: request.method,
-      headers,
-      body: request.body,
-      redirect: 'manual',
-      duplex: 'half',
-    } as RequestInit & { duplex: 'half' });
-
-    try {
-      const upstreamResponse = await fetch(upstreamRequest);
-      const responseHeaders = new Headers(upstreamResponse.headers);
-      responseHeaders.set('Cache-Control', 'no-store');
-      responseHeaders.set('X-Content-Type-Options', 'nosniff');
-      return new Response(upstreamResponse.body, {
-        status: upstreamResponse.status,
-        statusText: upstreamResponse.statusText,
-        headers: responseHeaders,
-      });
-    } catch {
-      return jsonError(502, 'BACKEND_UNAVAILABLE');
-    }
+  fetch(request: Request, env: WorkerEnv, ctx?: WorkerExecutionContext): Promise<Response> | Response {
+    return app.fetch(request, env, ctx as any);
   },
 };

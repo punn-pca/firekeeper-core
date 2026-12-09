@@ -1,13 +1,5 @@
 import { useState, useEffect } from 'react';
-import { 
-  collection, 
-  query, 
-  orderBy, 
-  limit, 
-  onSnapshot, 
-  db,
-  getIsFirestoreQuotaExhausted
-} from '../lib/firebase';
+import { fetchWithAuthorization } from '../config/authFetch';
 
 export interface PcaDecision {
   id: string;
@@ -24,94 +16,72 @@ export function useRecentDecisions(userId: string | null) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!userId || getIsFirestoreQuotaExhausted()) {
+    if (!userId) {
+      setDecisions([]);
       setLoading(false);
       return;
     }
 
-    const logsRef = collection(db, 'users', userId, 'pca_audit_logs');
-    const q = query(logsRef, orderBy('timestamp', 'desc'), limit(5));
+    let cancelled = false;
+    setLoading(true);
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(doc => {
-        const data = doc.data();
-        
-        let dateObj: Date;
-        if (data.timestamp?.toDate) {
-          dateObj = data.timestamp.toDate();
-        } else if (data.timestamp) {
-          dateObj = new Date(data.timestamp);
-        } else if (data.start_time) {
-          dateObj = new Date(data.start_time);
-        } else {
-          dateObj = new Date();
-        }
+    fetchWithAuthorization('/api/audit/recent?limit=5')
+      .then((res) => (res.ok ? res.json() : { logs: [] }))
+      .then((body) => {
+        if (cancelled) return;
+        const rows = Array.isArray(body?.logs) ? body.logs : [];
+        const mapped: PcaDecision[] = rows.map((row: any) => {
+          const data = row.payload || {};
+          const dateObj = new Date(row.created_at || data.start_time || Date.now());
+          const isToday = new Date().toDateString() === dateObj.toDateString();
+          const timeStr = dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+          const dateStr = dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+          const displayTime = isToday ? timeStr : `${dateStr} ${timeStr}`;
 
-        const isToday = new Date().toDateString() === dateObj.toDateString();
-        const timeStr = dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-        const dateStr = dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-        const displayTime = isToday ? timeStr : `${dateStr} ${timeStr}`;
-        
-        // Map status based on either structured confidence object, confidence string, or legacy metric
-        const confidenceVal = data.confidence;
-        let status: PcaDecision['status'] = 'VERIFIED';
-        let statusColor = 'border-emerald-500/30 text-emerald-400 bg-emerald-500/5';
-        
-        let extractedConfStr = '';
-        let extractedScore = 0.8;
+          let status: PcaDecision['status'] = 'VERIFIED';
+          let statusColor = 'border-emerald-500/30 text-emerald-400 bg-emerald-500/5';
 
-        if (typeof confidenceVal === 'string') {
-          extractedConfStr = confidenceVal;
-        } else if (confidenceVal && typeof confidenceVal === 'object') {
-          if (typeof confidenceVal.calibrated_level === 'string') {
-            extractedConfStr = confidenceVal.calibrated_level;
-          }
-          if (typeof confidenceVal.global_score === 'number') {
-            extractedScore = confidenceVal.global_score;
-          } else if (typeof confidenceVal.posterior_score === 'number') {
-            extractedScore = confidenceVal.posterior_score;
-          }
-        }
+          const conf = data.confidence;
+          const level = typeof conf === 'string' ? conf : conf?.calibrated_level || '';
+          const score = typeof conf?.global_score === 'number' ? conf.global_score : 0.8;
 
-        if (extractedConfStr) {
-          const lowerConf = extractedConfStr.toLowerCase();
-          if (lowerConf === 'ต่ำ' || lowerConf === 'low') {
+          if (level === 'ต่ำ' || level.toLowerCase() === 'low' || score < 0.6) {
             status = 'CRITICAL';
             statusColor = 'border-rose-500/30 text-rose-400 bg-rose-500/5';
-          } else if (lowerConf === 'ปานกลาง' || lowerConf === 'medium' || lowerConf === 'ไม่สามารถประเมินได้' || lowerConf === 'unknown') {
+          } else if (level === 'ปานกลาง' || level.toLowerCase() === 'medium' || score < 0.8) {
             status = 'ADVISORY';
             statusColor = 'border-amber-500/30 text-amber-400 bg-amber-500/5';
           }
-        } else if (extractedScore !== undefined) {
-          if (extractedScore < 0.6) {
-            status = 'CRITICAL';
-            statusColor = 'border-rose-500/30 text-rose-400 bg-rose-500/5';
-          } else if (extractedScore < 0.8) {
-            status = 'ADVISORY';
-            statusColor = 'border-amber-500/30 text-amber-400 bg-amber-500/5';
-          }
+
+          const title =
+            data.input_summary?.topic_preview ||
+            data.question ||
+            data.user_input ||
+            'Analysis Session';
+
+          return {
+            id: row.id,
+            title,
+            time: displayTime,
+            status,
+            statusColor,
+            timestamp: row.created_at,
+            fullLog: data,
+          };
+        });
+        setDecisions(mapped);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn('[useRecentDecisions] Failed to fetch D1 audit logs:', err);
+          setLoading(false);
         }
-
-        const title = data.input_summary?.topic_preview || data.question || data.user_input || data.purpose || data.input_summary?.intent || 'Analysis Session';
-
-        return {
-          id: doc.id,
-          title,
-          time: displayTime,
-          status,
-          statusColor,
-          timestamp: data.timestamp,
-          fullLog: data
-        } as PcaDecision;
       });
-      setDecisions(docs);
-      setLoading(false);
-    }, (err) => {
-      console.warn('[useRecentDecisions] Error fetching logs:', err);
-      setLoading(false);
-    });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   return { decisions, loading };

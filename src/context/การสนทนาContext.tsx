@@ -1,23 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { AttachedFile, ConversationSession, ConversationTurn, PCAState, CompressedContextSummary } from '../types';
-import { APP_CONFIG } from '../config/env';
 import { safeLocalStorage, safeSessionStorage, purgeLegacyUnscopedStorage } from '../utils/safeStorage';
-import {
-  auth,
-  db,
-  collection,
-  doc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  onSnapshot,
-  arrayUnion,
-  onAuthStateChanged,
-  getIsFirestoreQuotaExhausted,
-  handleFirestoreError
-} from '../lib/firebase';
+import { auth, onAuthStateChanged } from '../lib/firebase';
+import { fetchWithAuthorization } from '../config/authFetch';
 import { sanitizeConversationForFirestore } from '../utils/auditSanitizer';
 import { appendTurnPair } from '../utils/conversationTurnMerge';
 
@@ -80,15 +65,8 @@ interface ConversationContextType {
 
 const ConversationContext = createContext<ConversationContextType | undefined>(undefined);
 
-const sanitizeSession = (session: ConversationSession) => {
-  return sanitizeConversationForFirestore(session);
-};
+const sanitizeSession = (session: ConversationSession) => sanitizeConversationForFirestore(session);
 
-/**
- * Conversation titles are derived from the first user turn, not from a generic
- * session label. This keeps the history drawer useful even when many sessions
- * were created before the title was assigned.
- */
 const GENERIC_CONVERSATION_TITLES = new Set([
   'การวิเคราะห์ PCA ใหม่',
   'เซสชันการวิเคราะห์เริ่มต้น',
@@ -101,15 +79,11 @@ const deriveConversationTitle = (session: ConversationSession): string => {
   if (!firstUserTurn) {
     return session.title || 'การสนทนาใหม่';
   }
-
   const normalized = firstUserTurn.content
     .replace(/\s+/g, ' ')
-    .replace(/^[#>*\\-\\s]+/, '')
+    .replace(/^[#>*\-\s]+/, '')
     .trim();
-
   if (!normalized) return session.title || 'การสนทนาใหม่';
-
-  // Keep enough context to distinguish conversations while avoiding a full message in the drawer.
   const maxLength = 60;
   return normalized.length > maxLength
     ? normalized.slice(0, maxLength).trimEnd() + '…'
@@ -133,10 +107,6 @@ export const getCurrentConversationKey = (userId: string | null): string => {
   return `fire_keeper_current_conversation_id_user_${uid}`;
 };
 
-/**
- * Persists conversations to local cache ONLY.
- * Local Storage is strictly a secondary read-through cache and never an authoritative store.
- */
 export function persistLocalSessions(
   arg1: string | null | ConversationSession[],
   arg2?: string | null | ConversationSession[]
@@ -155,7 +125,6 @@ export function persistLocalSessions(
   try {
     const expectedUserId = userId && userId.trim() ? userId.trim() : 'guest';
     const storageKey = getConversationsStorageKey(expectedUserId);
-    // Strict ownership guard: only cache sessions that match this user namespace
     const userOnlySessions = sessions.filter(s => s && s.id && s.userId === expectedUserId);
     const serialized = JSON.stringify(userOnlySessions);
     safeLocalStorage.setItem(storageKey, serialized);
@@ -165,9 +134,6 @@ export function persistLocalSessions(
   }
 }
 
-/**
- * Loads cached conversations for instant initial render before Firebase snapshot resolves.
- */
 export const loadLocalConversationsForUser = (userId: string | null = null): ConversationSession[] => {
   try {
     const expectedUserId = userId && userId.trim() ? userId.trim() : 'guest';
@@ -179,18 +145,17 @@ export const loadLocalConversationsForUser = (userId: string | null = null): Con
       try {
         const parsed = JSON.parse(localRaw);
         if (Array.isArray(parsed)) localSessions = parsed;
-      } catch (e) {}
+      } catch {}
     } else {
       const sessionRaw = safeSessionStorage.getItem(storageKey);
       if (sessionRaw) {
         try {
           const parsed = JSON.parse(sessionRaw);
           if (Array.isArray(parsed)) localSessions = parsed;
-        } catch (e) {}
+        } catch {}
       }
     }
 
-    // Strict ownership verification on local cache read
     return localSessions.filter(s => s && s.id && s.userId === expectedUserId);
   } catch (e) {
     console.warn('[ConversationContext] Failed to read local cache for user', e);
@@ -209,17 +174,28 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   currentUserIdRef.current = currentUserId;
 
   const authGenerationRef = useRef<number>(0);
-  const firestoreUnsubscribeRef = useRef<(() => void) | null>(null);
   const pendingSessionCreationRef = useRef<Map<string, Promise<void>>>(new Map());
 
   const persistNewSession = (session: ConversationSession, errorContext: string) => {
-    const pending = setDoc(doc(db, 'conversations', session.id), sanitizeSession(session))
-      .catch(err => { handleFirestoreError(err, errorContext); })
-      .finally(() => { pendingSessionCreationRef.current.delete(session.id); });
+    const pending = fetchWithAuthorization('/api/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sanitizeSession(session)),
+    })
+      .then((res) => {
+        if (!res.ok) {
+          console.warn(`[ConversationContext] ${errorContext} returned HTTP ${res.status}`);
+        }
+      })
+      .catch((err) => {
+        console.warn(`[ConversationContext] ${errorContext} failed:`, err);
+      })
+      .finally(() => {
+        pendingSessionCreationRef.current.delete(session.id);
+      });
     pendingSessionCreationRef.current.set(session.id, pending);
   };
 
-  // Initialize conversations from local cache for instant paint
   const [conversations, setConversations] = useState<ConversationSession[]>(() => {
     return loadLocalConversationsForUser(currentUserId);
   });
@@ -242,9 +218,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setIsDrawerOpen(true);
   };
 
-  const closeDrawer = () => {
-    setIsDrawerOpen(false);
-  };
+  const closeDrawer = () => setIsDrawerOpen(false);
 
   const toggleDrawer = () => {
     if (isDrawerOpen && drawerTab === 'history') {
@@ -264,44 +238,29 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       safeLocalStorage.removeItem(currentConvKey);
       safeSessionStorage.removeItem(convKey);
       safeSessionStorage.removeItem(currentConvKey);
-    } catch (e) {}
+    } catch {}
     if (targetUid === currentUserIdRef.current) {
       setConversations([]);
       setCurrentConversationId(null);
     }
   };
 
-  // Auth State & Real-Time Firebase Listener Lifecycle
+  // Auth State & Cloudflare D1 Authoritative Sync
   useEffect(() => {
     let isCancelled = false;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       const authGeneration = ++authGenerationRef.current;
-
-      // Clean up any previously attached Firestore realtime listener
-      if (firestoreUnsubscribeRef.current) {
-        firestoreUnsubscribeRef.current();
-        firestoreUnsubscribeRef.current = null;
-      }
-
       const nextUid = user ? user.uid : null;
-      const prevUid = currentUserIdRef.current;
-
-      console.log(`[ConversationContext] Auth state transitioned: [${prevUid || 'guest'}] -> [${nextUid || 'guest'}] (gen=${authGeneration})`);
-
-      // Atomically update user ref and state
       currentUserIdRef.current = nextUid;
       setCurrentUserId(nextUid);
 
       if (nextUid) {
-        // --- AUTHENTICATED FIREBASE USER: REALTIME SINGLE SOURCE OF TRUTH ---
-        // 1. Initial fast local cache paint
+        // 1. Instant local cache paint
         const cachedSessions = loadLocalConversationsForUser(nextUid);
         if (!isCancelled && authGenerationRef.current === authGeneration && currentUserIdRef.current === nextUid) {
           setConversations(cachedSessions);
           if (cachedSessions.length > 0) {
-            // On app start, open the most recently updated conversation.
-            // The saved ID represents the last selected chat, which may be an old chat.
             const latestCached = [...cachedSessions].sort((a, b) => {
               const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
               const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
@@ -311,103 +270,66 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           }
         }
 
-        // 2. Attach authoritative realtime Firestore listener
-        try {
-          // The first Firestore snapshot is the authoritative initial load.
-          // After that, keep the conversation the user is actively viewing.
-          let hasAppliedInitialSnapshot = false;
-
-          const q = query(collection(db, 'conversations'), where('userId', '==', nextUid));
-          
-          const unsubscribeSnapshot = onSnapshot(
-            q,
-            (snapshot) => {
-              // Generation & User Race Guard: ignore snapshot if auth transitioned
-              if (isCancelled || authGenerationRef.current !== authGeneration || currentUserIdRef.current !== nextUid) {
-                return;
-              }
-
-              const remoteSessions: ConversationSession[] = [];
-              snapshot.forEach((docSnap) => {
-                const data = docSnap.data() as ConversationSession;
-                if (data && data.id && data.userId === nextUid) {
-                  remoteSessions.push(data);
-                }
-              });
-
-              // Authoritative ordering by updated_at / created_at descending
-              remoteSessions.sort((a, b) => {
-                const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
-                const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
-                return timeB - timeA;
-              });
-
-              // Backfill useful titles for old sessions that were saved with a generic label.
-              // The first user turn is already authoritative conversation content, so no LLM call is needed.
-              for (const session of remoteSessions) {
-                if (needsConversationTitleMigration(session)) {
-                  const migratedTitle = deriveConversationTitle(session);
-                  session.title = migratedTitle;
-                  void updateDoc(doc(db, 'conversations', session.id), {
-                    title: migratedTitle,
-                    updated_at: session.updated_at || session.created_at || new Date().toISOString(),
-                  }).catch(err => handleFirestoreError(err, 'migrateConversationTitle'));
-                }
-              }
-
-              console.log(`[ConversationContext] Realtime snapshot received for user ${nextUid}: ${remoteSessions.length} sessions`);
-
-              let finalSessions = remoteSessions;
-
-              // If new user with 0 remote sessions, create a single initial default session on Firebase
-              if (finalSessions.length === 0 && !getIsFirestoreQuotaExhausted()) {
-                const defaultSession: ConversationSession = {
-                  id: 'session-' + crypto.randomUUID(),
-                  userId: nextUid,
-                  title: 'เซสชันการวิเคราะห์เริ่มต้น',
-                  created_at: new Date().toISOString(),
-                  updated_at: new Date().toISOString(),
-                  turns: [],
-                  compressedContext: undefined,
-                };
-                finalSessions = [defaultSession];
-                persistNewSession(defaultSession, 'defaultSessionCreation');
-              }
-
-              // RECONCILIATION: Firebase is Single Source of Truth.
-              // Overwrite Local Cache with strictly canonical sessions from Firebase.
-              // Stale local items not present in Firebase are discarded and NEVER restored.
-              persistLocalSessions(nextUid, finalSessions);
-              setConversations(finalSessions);
-
-              // Initial load: always open the newest conversation.
-              // Later realtime updates: preserve the conversation currently being viewed.
-              setCurrentConversationId((prevId) => {
-                if (!hasAppliedInitialSnapshot) {
-                  hasAppliedInitialSnapshot = true;
-                  return finalSessions.length > 0 ? finalSessions[0].id : null;
-                }
-
-                if (prevId && finalSessions.some((s) => s.id === prevId && s.userId === nextUid)) {
-                  return prevId;
-                }
-
-                return finalSessions.length > 0 ? finalSessions[0].id : null;
-              });
-            },
-            (error) => {
-              console.warn('[ConversationContext] Realtime listener error (using local cache):', error);
-              handleFirestoreError(error, 'onSnapshotConversations');
+        // 2. Authoritative load from Cloudflare D1 (/api/conversations)
+        void (async () => {
+          try {
+            const response = await fetchWithAuthorization('/api/conversations');
+            if (!response.ok) return;
+            const body = await response.json();
+            if (isCancelled || authGenerationRef.current !== authGeneration || currentUserIdRef.current !== nextUid) {
+              return;
             }
-          );
 
-          firestoreUnsubscribeRef.current = unsubscribeSnapshot;
-        } catch (err) {
-          console.warn('[ConversationContext] Failed to attach realtime listener:', err);
-        }
+            const remoteSessions: ConversationSession[] = Array.isArray(body?.conversations)
+              ? body.conversations.filter((s: any) => s && s.id && s.userId === nextUid)
+              : [];
+
+            remoteSessions.sort((a, b) => {
+              const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
+              const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
+              return timeB - timeA;
+            });
+
+            for (const session of remoteSessions) {
+              if (needsConversationTitleMigration(session)) {
+                const migratedTitle = deriveConversationTitle(session);
+                session.title = migratedTitle;
+                void fetchWithAuthorization(`/api/conversations/${encodeURIComponent(session.id)}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ title: migratedTitle, updated_at: session.updated_at }),
+                }).catch(() => {});
+              }
+            }
+
+            let finalSessions = remoteSessions;
+            if (finalSessions.length === 0) {
+              const defaultSession: ConversationSession = {
+                id: 'session-' + crypto.randomUUID(),
+                userId: nextUid,
+                title: 'เซสชันการวิเคราะห์เริ่มต้น',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                turns: [],
+                compressedContext: undefined,
+              };
+              finalSessions = [defaultSession];
+              persistNewSession(defaultSession, 'defaultSessionCreation');
+            }
+
+            persistLocalSessions(nextUid, finalSessions);
+            setConversations(finalSessions);
+            setCurrentConversationId((prevId) => {
+              if (prevId && finalSessions.some((s) => s.id === prevId && s.userId === nextUid)) {
+                return prevId;
+              }
+              return finalSessions.length > 0 ? finalSessions[0].id : null;
+            });
+          } catch (err) {
+            console.warn('[ConversationContext] D1 conversations sync error (using local cache):', err);
+          }
+        })();
       } else {
-        // --- GUEST / LOGGED-OUT MODE ---
-        console.log('[ConversationContext] Initializing isolated guest session');
         const guestSessions = loadLocalConversationsForUser(null);
         if (!isCancelled && authGenerationRef.current === authGeneration) {
           if (guestSessions.length > 0) {
@@ -432,15 +354,10 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     return () => {
       isCancelled = true;
-      if (firestoreUnsubscribeRef.current) {
-        firestoreUnsubscribeRef.current();
-        firestoreUnsubscribeRef.current = null;
-      }
       unsubscribeAuth();
     };
   }, []);
 
-  // Save current conversation ID on selection change
   useEffect(() => {
     if (currentConversationId) {
       safeLocalStorage.setItem(getCurrentConversationKey(currentUserId), currentConversationId);
@@ -459,7 +376,6 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       compressedContext: undefined,
     };
 
-    // 1. Optimistic UI & Local Cache update
     setConversations((prev) => {
       const filteredPrev = prev.filter(s => s.userId === userId);
       const updated = [newSession, ...filteredPrev];
@@ -468,8 +384,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     });
     setCurrentConversationId(newSession.id);
 
-    // 2. Authoritative Mutation to Firebase
-    if (userId !== 'guest' && !getIsFirestoreQuotaExhausted()) {
+    if (userId !== 'guest') {
       persistNewSession(newSession, 'createNewConversation');
     }
 
@@ -487,7 +402,6 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const deleteConversation = async (id: string): Promise<void> => {
     const userId = currentUserIdRef.current || 'guest';
 
-    // 1. Optimistic UI update: Remove immediately from state & local cache
     setConversations((prev) => {
       const filtered = prev.filter((c) => c.id !== id && c.userId === userId);
       let nextSessions = filtered;
@@ -502,7 +416,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           updated_at: new Date().toISOString(),
           turns: [],
         };
-        if (userId !== 'guest' && !getIsFirestoreQuotaExhausted()) {
+        if (userId !== 'guest') {
           persistNewSession(freshSession, 'freshSessionCreationOnDeleteAll');
         }
         setCurrentConversationId(freshId);
@@ -515,14 +429,13 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return nextSessions;
     });
 
-    // 2. Authoritative Deletion: Write mutation to Firebase
-    // Realtime listeners on all devices/tabs will receive the 'removed' event and clear local state
-    if (userId !== 'guest' && !getIsFirestoreQuotaExhausted()) {
+    if (userId !== 'guest') {
       try {
-        await deleteDoc(doc(db, 'conversations', id));
-        console.log(`[ConversationContext] Authoritative delete successful for conversation: ${id}`);
+        await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
       } catch (err) {
-        handleFirestoreError(err, 'deleteConversation');
+        console.warn('[ConversationContext] Delete failed:', err);
       }
     }
   };
@@ -533,13 +446,15 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const updated = prev.map((s) => {
         if (s.id === sessionId && s.userId === userId) {
           const updatedItem = { ...s, compressedContext, updated_at: new Date().toISOString() };
-          if (userId !== 'guest' && !getIsFirestoreQuotaExhausted()) {
-            updateDoc(doc(db, 'conversations', sessionId), {
-              compressedContext: sanitizeSession(updatedItem).compressedContext ?? null,
-              updated_at: updatedItem.updated_at,
-            }).catch((err) => {
-              handleFirestoreError(err, 'updateCompressedContext');
-            });
+          if (userId !== 'guest') {
+            void fetchWithAuthorization(`/api/conversations/${encodeURIComponent(sessionId)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                compressedContext: sanitizeSession(updatedItem).compressedContext ?? null,
+                updated_at: updatedItem.updated_at,
+              }),
+            }).catch((err) => console.warn('[ConversationContext] updateCompressedContext failed:', err));
           }
           return updatedItem;
         }
@@ -581,19 +496,30 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const resolvedModel = model || pcaState?.llm_model || fallbackStoredModel || 'deepseek-chat';
     const pairId = `turn-${crypto.randomUUID()}`;
     const userTurn: ConversationTurn = {
-      id: `${pairId}-user`, role: 'user', content: userContent, attachments, timestamp: userIso, model: resolvedModel,
+      id: `${pairId}-user`,
+      role: 'user',
+      content: userContent,
+      attachments,
+      timestamp: userIso,
+      model: resolvedModel,
     };
     const assistantTurn: ConversationTurn = {
-      id: `${pairId}-assistant`, role: 'assistant', content: assistantContent,
+      id: `${pairId}-assistant`,
+      role: 'assistant',
+      content: assistantContent,
       pcaState: pcaState ? { ...pcaState, llm_model: pcaState.llm_model || resolvedModel } : undefined,
-      model: resolvedModel, tokensUsed, isTokenEstimated, timestamp: assistantIso,
-      durationMs: calculatedDuration, userSentTimestamp: userIso,
+      model: resolvedModel,
+      tokensUsed,
+      isTokenEstimated,
+      timestamp: assistantIso,
+      durationMs: calculatedDuration,
+      userSentTimestamp: userIso,
     };
     const displayTitle = userContent.trim()
       ? (() => {
           const normalized = userContent
             .replace(/\s+/g, ' ')
-            .replace(/^[#>*\\-\\s]+/, '')
+            .replace(/^[#>*\-\s]+/, '')
             .trim();
           const maxLength = 60;
           return normalized.length > maxLength
@@ -601,21 +527,44 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             : normalized;
         })()
       : (attachments && attachments.length > 0 ? `วิเคราะห์ไฟล์: ${attachments[0].name}` : 'การวิเคราะห์ PCA');
-    const isFirstTurn = conversations.some(session => session.id === targetId && session.userId === userId && session.turns.length === 0);
 
-    // Atomic append preserves concurrent turns and queues offline. updateDoc cannot recreate a deleted session.
-    if (userId !== 'guest' && !getIsFirestoreQuotaExhausted()) {
-      const reference = doc(db, 'conversations', targetId);
+    const isFirstTurn = conversations.some(
+      session => session.id === targetId && session.userId === userId && session.turns.length === 0
+    );
+
+    if (userId !== 'guest') {
       void (async () => {
         await pendingSessionCreationRef.current.get(targetId);
         const cleanPair = sanitizeSession({ turns: [userTurn, assistantTurn] } as ConversationSession).turns;
-        await updateDoc(reference, {
-          turns: arrayUnion(...cleanPair),
-          updated_at: nowIso,
-          ...(isFirstTurn ? { title: displayTitle } : {}),
-          ...(compressedContext ? { compressedContext: sanitizeSession({ compressedContext } as ConversationSession).compressedContext } : {}),
+        const patchRes = await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(targetId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            appendTurns: cleanPair,
+            updated_at: nowIso,
+            ...(isFirstTurn ? { title: displayTitle } : {}),
+            ...(compressedContext
+              ? { compressedContext: sanitizeSession({ compressedContext } as ConversationSession).compressedContext }
+              : {}),
+          }),
         });
-      })().catch(err => handleFirestoreError(err, 'addTurnToActiveAtomicAppend'));
+        // If session did not exist on D1 yet (e.g., created offline), upsert full session
+        if (patchRes.status === 404) {
+          await fetchWithAuthorization('/api/conversations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: targetId,
+              userId,
+              title: displayTitle,
+              turns: cleanPair,
+              compressedContext,
+              created_at: userIso,
+              updated_at: nowIso,
+            }),
+          });
+        }
+      })().catch((err) => console.warn('[ConversationContext] addTurnToActive persist failed:', err));
     }
 
     setConversations((prev) => {
@@ -651,20 +600,9 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const history = targetSession ? targetSession.turns || [] : [];
       const existingCompressed = targetSession ? targetSession.compressedContext : undefined;
 
-      let token = safeLocalStorage.getItem(APP_CONFIG.TOKEN_KEY);
-      if (auth.currentUser) {
-        try {
-          token = await auth.currentUser.getIdToken();
-        } catch (e) {}
-      }
-      const authHeader = token ? `Bearer ${token}` : '';
-
-      const response = await fetch('/api/compress-context', {
+      const response = await fetchWithAuthorization('/api/compress-context', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authHeader ? { Authorization: authHeader } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           conversationId: targetId,
           history,
@@ -676,13 +614,10 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const data = await response.json();
         if (data.compressedContext && targetId) {
           updateCompressedContext(targetId, data.compressedContext);
-          console.log('[ContextCompression] Successfully compressed session context manually.');
         }
-      } else {
-        console.warn('[ContextCompression] Failed to compress context, status:', response.status);
       }
     } catch (err) {
-      console.error('Failed to manually compress active session:', err);
+      console.error('Failed to compress active session:', err);
     } finally {
       setIsCompressingActive(false);
     }
