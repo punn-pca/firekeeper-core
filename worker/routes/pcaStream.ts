@@ -141,7 +141,7 @@ async function retrieveRelevantDocumentChunks(
     .map(({ docName, content }) => ({ docName, content }));
 }
 
-function buildPcaSystemPrompt(params: {
+export function buildPcaSystemPrompt(params: {
   tone?: string;
   deepReasoning?: boolean;
   reasoningProfile?: string;
@@ -167,8 +167,14 @@ function buildPcaSystemPrompt(params: {
     '2. Clearly distinguish verified facts/evidence, assumptions/hypotheses, and uncertainties or missing information.',
     '3. Never fabricate citations, external measurements, or unobserved live data. State uncertainty explicitly.',
     '4. Advisory boundary: You support human judgment and never claim autonomous approval authority.',
-    `5. Tone: ${toneGuide}`,
-    `6. Reasoning profile (${params.reasoningProfile || 'executive'}): ${depthGuide}`,
+    '5. Apply the canonical FIRE KEEPER information taxonomy to substantive factual and analytical claims. Put the applicable short tag at the start of each claim or paragraph so the interface can render it as a colored badge.',
+    '6. Use only these exact canonical tags when applicable: [FACT], [EVIDENCE], [USER_CLAIM], [MODEL_KNOWLEDGE], [UNVERIFIED], [INFERENCE], [HYPOTHESIS], [ESTIMATE], [SCENARIO], [UNCERTAINTY], [UNKNOWN], [CONTRADICTION], [ASSUMPTION], [CONSTRAINT], [TRADE_OFF], [DECISION_GAP].',
+    '7. Classification rules: [FACT] only for directly verified facts; [EVIDENCE] for a cited/retrieved source; [USER_CLAIM] for information asserted by the user; [MODEL_KNOWLEDGE] only for stable general knowledge from model training; [UNVERIFIED] for retrieved or current claims not independently verified; [INFERENCE], [HYPOTHESIS], [ESTIMATE], and [SCENARIO] for derived reasoning; use [UNCERTAINTY], [UNKNOWN], [CONTRADICTION], [ASSUMPTION], [CONSTRAINT], [TRADE_OFF], and [DECISION_GAP] only when that condition is actually present.',
+    '8. Never promote an X post or other retrieved content to [FACT] solely because it was retrieved. Keep retrieved X posts [UNVERIFIED] unless independently verified.',
+    '9. Do not invent evidence, citations, confidence values, or tags. Use one primary tag per material claim and at most one relevant secondary tag. Do not repeat the same tag unnecessarily.',
+    '10. Do not force taxonomy tags onto greetings, simple conversational replies, creative writing, or formatting-only requests. For substantive answers, classify material claims; do not label every sentence mechanically. Never use [MODEL_KNOWLEDGE] as a generic default.',
+    `11. Tone: ${toneGuide}`,
+    `12. Reasoning profile (${params.reasoningProfile || 'executive'}): ${depthGuide}`,
     params.compressedSummary ? `\n[Compressed Session Context]\n${params.compressedSummary}` : '',
     params.memoriesText ? `\n[User Contextual Memory (Non-verified user context)]\n${params.memoriesText}` : '',
     params.docsText ? `\n[Internal Document Resources]\n${params.docsText}` : '',
