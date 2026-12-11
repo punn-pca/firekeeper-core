@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { PlanId } from '../../src/config/plans';
+import { PLAN_DEFINITIONS, type PlanId } from '../../src/config/plans';
 import { bytesToHex, constantTimeEquals } from '../lib/crypto';
 import { findUserById, isoNow } from '../lib/db';
 import { requireAuth } from '../middleware/auth';
@@ -48,6 +48,27 @@ async function stripeGet(secretKey: string, path: string): Promise<any> {
     throw new Error(data?.error?.message || `Stripe error (${res.status})`);
   }
   return data;
+}
+
+async function isValidMonthlyTestPrice(
+  secretKey: string,
+  priceId: string,
+  planId: Exclude<PlanId, 'free' | 'enterprise'>,
+): Promise<boolean> {
+  const expectedMonthlyThb = PLAN_DEFINITIONS[planId].monthlyPriceThb;
+  if (expectedMonthlyThb === null) return false;
+
+  const price = await stripeGet(secretKey, `/prices/${encodeURIComponent(priceId)}`);
+  return (
+    price.id === priceId &&
+    price.active === true &&
+    price.livemode === false &&
+    price.type === 'recurring' &&
+    price.currency === 'thb' &&
+    price.recurring?.interval === 'month' &&
+    (price.recurring?.interval_count ?? 1) === 1 &&
+    Number(price.unit_amount) === expectedMonthlyThb * 100
+  );
 }
 
 async function verifyStripeWebhookSignature(
@@ -104,6 +125,27 @@ billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c
       { error: 'BILLING_NOT_CONFIGURED', message: 'ระบบชำระเงินยังไม่ได้ตั้งค่าแพ็กเกจนี้' },
       503,
     );
+  }
+
+  if (!['byok', 'professional', 'team', 'business'].includes(planId)) {
+    return c.json({ error: 'INVALID_PLAN' }, 400);
+  }
+
+  try {
+    const validPrice = await isValidMonthlyTestPrice(
+      secretKey,
+      priceId,
+      planId as Exclude<PlanId, 'free' | 'enterprise'>,
+    );
+    if (!validPrice) {
+      return c.json(
+        { error: 'STRIPE_PRICE_CONFIGURATION_MISMATCH', message: 'ราคา Stripe ไม่ตรงกับแพ็กเกจ Test Mode ที่กำหนด' },
+        503,
+      );
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ message: 'stripe price validation failed', error: err instanceof Error ? err.message : String(err) }));
+    return c.json({ error: 'STRIPE_PRICE_VALIDATION_FAILED' }, 503);
   }
 
   const dbUser = await findUserById(c.env.DB, user.userId);
@@ -208,6 +250,10 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
       }
 
       const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+      const actualPriceId = sub.items?.data?.[0]?.price?.id;
+      if (actualPriceId !== prices[planId]) {
+        return c.text('Subscription price does not match checkout plan', 400);
+      }
       if (sub.status === 'active' || sub.status === 'trialing') {
         await c.env.DB.prepare(
           'UPDATE users SET plan_id = ?, stripe_customer_id = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?',
