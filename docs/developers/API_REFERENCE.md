@@ -1,6 +1,7 @@
 # FIRE KEEPER Developer Documentation
 
-Version: 1.1
+Version: 1.1.1
+Decision schema: `decision.schema.json` (mirrors the Zod contract in `src/shared/contracts/decision.ts`)
 Contract status: Public Developer Contract  
 Canonical runtime: PUNN Predictive Cognitive Architecture (PCA)
 
@@ -20,7 +21,7 @@ The model layer is not the authority for validation. Runtime validation and gove
 
 ## 3. Decision Object
 
-The current canonical shared contract is implemented by `src/shared/contracts/decision.ts`.
+The canonical runtime contract is implemented by `src/shared/contracts/decision.ts` using Zod. The JSON Schema is the machine-readable mirror of that contract; the OpenAPI decision payloads reference the same JSON Schema.
 
 Required top-level fields:
 
@@ -73,7 +74,11 @@ Optional object:
 
 ### Confidence
 
-`{ score: number | null, label: LOW | MEDIUM | HIGH, breakdown: Record<string, number> }`
+- `score`: finite number from 0 to 1, or `null` when no defensible numeric basis exists.
+- `label`: `HIGH | MEDIUM | LOW | PLAUSIBLE | SUPPORTED | WEAKLY_SUPPORTED | UNDERDETERMINED | UNKNOWN`.
+- `breakdown`: `Record<string, number | string>`.
+
+These are schema-level types, not proof of empirical calibration. A numeric value must not be described as a calibrated probability without documented provenance and validation.
 
 ### Policy conflict
 

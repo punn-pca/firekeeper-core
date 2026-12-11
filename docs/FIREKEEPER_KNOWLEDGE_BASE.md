@@ -23,35 +23,63 @@ FIREKEEPER ไม่ใช่ระบบที่ตัดสินใจแท
 
 ## 3. PUNN Predictive Cognitive Architecture
 
-PUNN Predictive Cognitive Architecture (**PCA v3.0**) เป็น cognitive/reasoning architecture ของ FIREKEEPER
+PUNN Predictive Cognitive Architecture (PCA) เป็นกรอบสถาปัตยกรรมด้าน cognitive/reasoning ของ FIRE KEEPER โดยแยก **user-facing operating model** ออกจาก internal runtime identifiers
 
-PCA มี **12 stages**:
+### User-facing operating model: 5 responsibilities
 
-1. INTENT_DEFINITION — ระบุเจตนาและสิ่งที่ผู้ใช้ต้องการ
-2. CONTEXT_UNDERSTANDING — ทำความเข้าใจบริบท
-3. PURPOSE_SCOPE — กำหนดวัตถุประสงค์และขอบเขต
-4. DATA_STRUCTURING — จัดโครงสร้างข้อมูล
-5. RELATIONSHIP_MODELING — วิเคราะห์ความสัมพันธ์และ dependencies
-6. HYPOTHESIS_FORMATION — สร้างสมมติฐาน
-7. EVIDENCE_EVALUATION — ประเมินหลักฐานก่อนใช้สร้างข้อสรุป
-8. RISK_CRITIQUE_ANALYSIS — ตรวจสอบความเสี่ยง จุดอ่อน และความขัดแย้ง
-9. STRATEGIC_DECISION — จัดโครงสร้างทางเลือกและ recommendation
-10. RESPONSE_FORMATTING — แปลงผลเป็นคำตอบที่ผู้ใช้เข้าใจได้
-11. META_REFLECTION — ตรวจสอบ reasoning ของระบบอีกครั้ง
-12. HUMAN_APPROVAL_GATE — รักษาอำนาจอนุมัติของมนุษย์
+1. **Intent & Scope** — ระบุคำขอ เป้าหมาย ขอบเขต ข้อจำกัด และผลกระทบของการตัดสินใจ
+2. **Evidence & Context** — รวบรวมข้อมูลตาม request/session พร้อม source, provenance, relevance และ verification state
+3. **Competing Hypotheses** — พิจารณาสมมติฐานทางเลือกเมื่อโจทย์มีคำอธิบายที่แข่งขันกันจริง มิฉะนั้นระบุว่าไม่จำเป็น
+4. **Risk & Options** — แสดงความเสี่ยง ทางเลือก dependencies และ trade-offs โดยไม่สร้าง probability ที่ไม่มีฐาน
+5. **Human Boundary** — เสนอข้อมูลและ recommendation โดยคงอำนาจตัดสินใจและ approval ไว้กับมนุษย์
 
-> AI สามารถเสนอ recommendation ได้ แต่ recommendation ไม่ทำให้เกิด Approved Decision โดยอัตโนมัติ
+ทั้ง 5 responsibilities เป็น operating model สำหรับผู้ใช้ ไม่ได้หมายความว่าทุก request ต้องทำทุกขั้นตอนอย่างเต็มรูปแบบ
+
+### PCA internal runtime identifiers
+
+เอกสารภาษาไทยของ repository อธิบายชุด internal identifiers 12 รายการดังนี้:
+
+| # | Identifier | ความหมาย |
+|---|---|---|
+| 1 | `INTENT_DEFINITION` | ระบุเจตนาและสิ่งที่ผู้ใช้ต้องการ |
+| 2 | `CONTEXT_UNDERSTANDING` | ทำความเข้าใจบริบท |
+| 3 | `PURPOSE_SCOPE` | กำหนดวัตถุประสงค์และขอบเขต |
+| 4 | `DATA_STRUCTURING` | จัดโครงสร้างข้อมูลและบริบท |
+| 5 | `RELATIONSHIP_MODELING` | วิเคราะห์ความสัมพันธ์และ dependencies |
+| 6 | `EVIDENCE_EVALUATION` | ประเมินหลักฐาน |
+| 7 | `HYPOTHESIS_FORMATION` | พิจารณาสมมติฐาน |
+| 8 | `RISK_CRITIQUE_ANALYSIS` | วิเคราะห์ความเสี่ยงและข้อวิจารณ์ |
+| 9 | `STRATEGIC_OPTIONS` | จัดโครงสร้างทางเลือก |
+| 10 | `ANALYSIS_COMMUNICATION` | สื่อสารผลการวิเคราะห์ |
+| 11 | `REVIEW_VERIFICATION` | ทบทวนและตรวจสอบ |
+| 12 | `CONTINUOUS_IMPROVEMENT` | ทบทวนเพื่อการปรับปรุงอย่างต่อเนื่อง |
+
+อาจมี conditional governance stage เพิ่มเติม เช่น `DECISION_GOVERNANCE` ตาม runtime implementation แต่ไม่ให้นับเป็นหนึ่งใน 12 identifiers ข้างต้นโดยอัตโนมัติ
+
+**ข้อจำกัด:** รายชื่อ identifiers อธิบายโครงสร้างภายใน ไม่ใช่หลักฐานว่า request ทุกประเภท execute ครบทุก stage หรือแต่ละ stage ผ่านการตรวจสอบเชิงประจักษ์แล้ว สถานะการทำงานต้องยึด runtime trace และ implementation ปัจจุบัน
 
 ## 4. Epistemic States
 
-- `[FACT]` — ข้อมูลที่มีหลักฐานรองรับ
-- `[INFERENCE]` — ข้อสรุปที่อนุมานจากข้อมูล
-- `[HYPOTHESIS]` — สมมติฐานที่เสนอเพื่อการวิเคราะห์
-- `[UNVERIFIED]` — ข้อมูลที่ยังยืนยันไม่ได้
-- `[DECISION_GAP]` — ข้อมูลหรือหลักฐานที่ยังขาดและอาจมีผลต่อการตัดสินใจ
-- **Risk** — ความเสี่ยงหรือ failure mode เป็น analytical category ไม่ใช่ epistemic tag; ข้อความความเสี่ยงต้องใช้สถานะ เช่น `[INFERENCE]`, `[HYPOTHESIS]`, `[UNCERTAINTY]` หรือ `[SCENARIO]`
+Canonical explanatory taxonomy มี 16 tags:
 
-Tag เป็น representation ไม่ใช่หลักฐานในตัวเอง
+- `[FACT]` — claim ที่มีหลักฐานรองรับและตรวจสอบแล้ว (`VERIFIED`)
+- `[EVIDENCE]` — หลักฐานหรือ source ที่ใช้ประเมิน claim; ไม่ได้แปลว่า verified โดยอัตโนมัติ
+- `[USER_CLAIM]` — สิ่งที่ผู้ใช้ระบุซึ่งยังไม่ได้ตรวจสอบโดยอิสระ
+- `[MODEL_KNOWLEDGE]` — ความรู้พื้นฐานจากโมเดล ไม่ใช่หลักฐานปัจจุบันโดยอัตโนมัติ
+- `[UNVERIFIED]` — claim หรือข้อมูลที่ยังตรวจสอบไม่เพียงพอ
+- `[INFERENCE]` — ข้อสรุปที่อนุมานจาก premises ที่ระบุ
+- `[HYPOTHESIS]` — สมมติฐานที่เสนอเพื่อประเมินหรือทดสอบ
+- `[ESTIMATE]` — การประมาณพร้อมฐานและข้อจำกัด
+- `[SCENARIO]` — ฉากทัศน์แบบมีเงื่อนไข ไม่ใช่ข้อเท็จจริงปัจจุบัน
+- `[UNCERTAINTY]` — ความไม่แน่นอนที่ยังคลี่คลายไม่ได้
+- `[UNKNOWN]` — ข้อมูลที่ยังไม่ทราบหรือยังไม่ยืนยัน
+- `[CONTRADICTION]` — claim หรือหลักฐานที่ขัดแย้งกัน
+- `[ASSUMPTION]` — premise ที่ใช้วิเคราะห์แต่ยังไม่ยืนยัน
+- `[CONSTRAINT]` — เงื่อนไขหรือข้อจำกัด
+- `[TRADE_OFF]` — ข้อแลกเปลี่ยนระหว่างประโยชน์ ต้นทุน หรือ priority
+- `[DECISION_GAP]` — ข้อมูลหรือหลักฐานที่ขาดและอาจเปลี่ยนการตัดสินใจ
+
+**Risk** เป็น analytical category ไม่ใช่ epistemic tag; ข้อความความเสี่ยงควรมีสถานะ epistemic ที่เหมาะสมเมื่อเกี่ยวข้อง Tag เป็น annotation ไม่ใช่หลักฐานในตัวเอง และไม่จำเป็นต้องแสดงครบทุก tag ในทุกคำตอบ
 
 ## 5. Evidence Before Confidence
 
@@ -66,6 +94,8 @@ Model confidence ไม่ใช่ verification
 Evidence จาก user input, system specification หรือ model knowledge ไม่ควรถูกถือเป็น empirical evidence โดยอัตโนมัติ
 
 ## 6. Decision Object
+
+Contract ที่ใช้ตรวจสอบจริงกำหนดโดย `src/shared/contracts/decision.ts` (Zod). JSON Schema ใน `docs/developers/decision.schema.json` และ OpenAPI ใน `docs/developers/openapi.yaml` เป็นเอกสาร machine-readable ที่ต้องสอดคล้องกับ shared contract นี้เสมอ. อย่าถือว่ารายการเชิงแนวคิดใน section นี้เป็น field ที่ runtime รับรอง หากไม่มีใน shared schema.
 
 Structured Decision Object ใช้รวม:
 
