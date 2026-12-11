@@ -18,6 +18,10 @@ export interface WorkerEnv {
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
+  GROQ_API_KEY?: string;
+  OPENROUTER_API_KEY?: string;
+  MISTRAL_API_KEY?: string;
+  PERPLEXITY_API_KEY?: string;
   OLLAMA_BASE_URL?: string;
   ADMIN_EMAILS?: string;
   ADMIN_UID?: string;

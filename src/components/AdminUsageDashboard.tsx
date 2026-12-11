@@ -420,7 +420,7 @@ export const AdminUsageDashboard: React.FC<AdminUsageDashboardProps> = ({
           </div>
           <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono pt-1">
             <CheckCircle2 className="w-3 h-3" />
-            <span>Firestore Rules & Auth Synchronized</span>
+            <span>Cloudflare D1 RBAC & Session Isolation Active</span>
           </div>
         </div>
       </div>
@@ -557,7 +557,7 @@ export const AdminUsageDashboard: React.FC<AdminUsageDashboardProps> = ({
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto text-amber-500 mb-2" />
-                    <span>กำลังโหลดข้อมูลการใช้งานผู้ใช้จาก Firestore...</span>
+                    <span>กำลังโหลดข้อมูลการใช้งานผู้ใช้จาก Cloudflare D1...</span>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (

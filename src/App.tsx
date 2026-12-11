@@ -6,7 +6,7 @@ import { MessageBubble, StreamingMessageBubble } from './components/MessageBubbl
 import { MessageSkeleton } from './components/Skeletons';
 import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey, getDeepSeekApiKeyStorageKey } from './utils/safeStorage';
 import { getSafePathname } from './utils/safeLocation';
-import { auth, onAuthStateChanged } from './lib/firebase';
+import { auth, onAuthStateChanged, signInAsGuest } from './lib/firebase';
 import { trackAnalysisStarted, trackAnalysisCompleted, trackAnalysisFailed, trackPageView } from './lib/analytics';
 import { recordPcaAuditLog } from './services/usageTracker';
 import { verifyAdminStatusAsync, checkIsAdminSync } from './config/adminConfig';
@@ -748,7 +748,7 @@ function MainWorkspace() {
               parsed.pcaState?.response ??
               parsed.pcaState?.answer ??
               parsed.pcaState?.content;
-            if (completeText !== undefined && completeText !== null && typeof completeText === 'string' && completeText.length >= accumulatedText.length) {
+            if (typeof completeText === 'string' && completeText.trim().length > 0) {
               accumulatedText = completeText;
               setStreamingResponseText(accumulatedText);
             }
@@ -985,6 +985,18 @@ function MainWorkspace() {
     }
   };
 
+  const isGuestUser = Boolean(currentUser?.isGuest);
+
+  const handleStartGuestMode = useCallback(async (goToChat = true) => {
+    try {
+      setErrorMessage(null);
+      await signInAsGuest();
+      if (goToChat) navigateToTab('chat');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'ไม่สามารถเริ่มเซสชัน Guest ได้ กรุณาลองใหม่อีกครั้ง');
+    }
+  }, []);
+
   // State for Navigation Drawer
   const [isNavigationDrawerOpen, setIsNavigationDrawerOpen] = useState(false);
 
@@ -1001,12 +1013,17 @@ function MainWorkspace() {
         <MinimalHeader
           onOpenDrawer={() => setIsNavigationDrawerOpen(true)}
           isAuthenticated={!!currentUser}
+          isGuest={isGuestUser}
+          isAdmin={isAdmin}
+          activeTab={activeTab}
+          onNavigateTab={(tab) => navigateToTab(tab as any)}
+          onStartGuest={() => handleStartGuestMode(true)}
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
           onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
           onOpenแชร์={() => setIsแชร์ModalOpen(true)}
           userEmail={currentUser?.email}
-          onNavigateLanding={() => navigateToTab('home')}
+          onNavigateLanding={() => navigateToTab('landing')}
           planLabel={accountPlan ? `${accountPlan.name.replace('FIREKEEPER ', '')}${accountPlan.dailyLimit !== null ? ` · ${accountPlan.dailyUsed}/${accountPlan.dailyLimit}` : ''}` : undefined}
         />
       )}
@@ -1034,14 +1051,24 @@ function MainWorkspace() {
             </div>
             <div className="flex items-center space-x-2 shrink-0 self-end sm:self-auto">
               {(errorMessage.includes('AUTH_REQUIRED') || errorMessage.includes('เข้าสู่ระบบ') || errorMessage.includes('401')) && (
-                <button
-                  type="button"
-                  onClick={() => setIsAuthModalOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer shrink-0"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>เข้าสู่ระบบทันที (Sign In)</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleStartGuestMode(false)}
+                    className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    <span>ทดลอง Guest</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsAuthModalOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer shrink-0"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>เข้าสู่ระบบ</span>
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -1058,10 +1085,14 @@ function MainWorkspace() {
         {activeTab === 'landing' && (
           <LandingPage
             onEnter={() => navigateToTab('home')}
+            onStartGuest={() => handleStartGuestMode(true)}
             onNavigateDocs={() => navigateToTab('docs')}
             onNavigateDevelopers={() => navigateToTab('developers')}
             onNavigatePublication={() => navigateToTab('publication')}
             onNavigateBooks={() => navigateToTab('publication')}
+            onNavigatePca={() => navigateToTab('punn-pca')}
+            onNavigateWhitepaper={() => navigateToTab('whitepaper')}
+            onNavigateAbout={() => navigateToTab('about')}
             onNavigatePlans={() => navigateToTab('plans')}
             isLight={isLight}
           />
@@ -1084,11 +1115,16 @@ function MainWorkspace() {
                 );
               }}
               isAuthenticated={!!currentUser}
+              isGuest={isGuestUser}
+              onStartGuest={() => handleStartGuestMode(true)}
               onOpenAuth={() => setIsAuthModalOpen(true)}
               onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
               onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
               onViewArchitecture={() => navigateToTab('punn-pca')}
               onLearnPCA={() => navigateToTab('punn-pca')}
+              onNavigatePublication={() => navigateToTab('publication')}
+              onNavigateWhitepaper={() => navigateToTab('whitepaper')}
+              onNavigateAbout={() => navigateToTab('about')}
               onSelectActivity={() => navigateToTab('chat')}
               onSelectDecision={(decision) => {
                 if (decision.fullLog) {
@@ -1139,11 +1175,11 @@ function MainWorkspace() {
           />
         ) : activeTab === 'chat' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล สนทนา & วิเคราะห์">
-            <div className={`flex flex-col flex-1 min-h-0 max-w-7xl mx-auto w-full rounded-2xl border overflow-hidden shadow-2xl ${
-              isLight ? 'bg-white border-slate-200' : 'bg-black/40 border-white/10 backdrop-blur-sm'
+            <div className={`flex flex-col flex-1 min-h-0 max-w-7xl mx-auto w-full rounded-3xl border overflow-hidden fk-glass-panel ${
+              isLight ? 'bg-white/95 border-slate-200/90' : 'bg-[#0D1017]/85 border-white/[0.08]'
             }`}>
                 {/* Executive Current Mission Context Directive & PUNN Predictive Cognitive Architecture (PCA) Banner */}
-                <div className={`shrink-0 border-b ${isLight ? 'bg-[#FFF9F1] border-amber-200/80' : 'bg-gradient-to-r from-[#0B0D12] via-[#15110D] to-[#0B0D12] border-amber-500/25'} px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-md`}>
+                <div className={`shrink-0 border-b ${isLight ? 'bg-gradient-to-r from-white via-amber-50/50 to-white border-slate-200/80' : 'bg-gradient-to-r from-[#0F1219] via-[#171310] to-[#0F1219] border-white/[0.08]'} px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-xl`}>
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center w-7 h-7">
                       <span className="relative w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -1208,7 +1244,13 @@ function MainWorkspace() {
               <div className="flex-1 overflow-y-auto p-2.5 sm:p-4 space-y-3 sm:space-y-4">
                 {currentTurns.length === 0 && (
                   <div className="space-y-3 sm:space-y-4 animate-fadeIn">
-                    <HeroWelcomeCard hasTurns={currentTurns.length > 0} />
+                    <HeroWelcomeCard
+                      hasTurns={currentTurns.length > 0}
+                      isAuthenticated={!!currentUser}
+                      isGuest={isGuestUser}
+                      onStartGuest={() => handleStartGuestMode(false)}
+                      onOpenAuth={() => setIsAuthModalOpen(true)}
+                    />
                   </div>
                 )}
 
@@ -1326,6 +1368,8 @@ function MainWorkspace() {
                       onSelectSample={handleSelectSamplePrompt}
                       onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
                       isAuthenticated={!!currentUser}
+                      isGuest={isGuestUser}
+                      onStartGuest={() => handleStartGuestMode(false)}
                       onOpenAuth={() => setIsAuthModalOpen(true)}
                       externalPrompt={draftPrompt}
                     />
@@ -1512,7 +1556,15 @@ function MainWorkspace() {
         {activeTab === 'guide' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผลคู่มือเริ่มต้นใช้งาน">
             <Suspense fallback={<SuspenseFallback text="กำลังโหลดคู่มือเริ่มต้นใช้งาน..." />}>
-              <GettingStartedGuide isAuthenticated={!!currentUser} onOpenAuth={() => setIsAuthModalOpen(true)} onOpenSettings={() => setIsตั้งค่าModalOpen(true)} onStartAnalysis={() => navigateToTab('chat')} onOpenPlans={() => navigateToTab('plans')} />
+              <GettingStartedGuide
+                isAuthenticated={!!currentUser}
+                isGuest={isGuestUser}
+                onOpenAuth={() => setIsAuthModalOpen(true)}
+                onStartGuest={() => handleStartGuestMode(true)}
+                onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
+                onStartAnalysis={() => navigateToTab('chat')}
+                onOpenPlans={() => navigateToTab('plans')}
+              />
             </Suspense>
           </ErrorBoundary>
         )}

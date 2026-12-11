@@ -2,6 +2,10 @@ import { Hono } from 'hono';
 import JSZip from 'jszip';
 import { getPlan } from '../../src/config/plans';
 import {
+  normalizeTaxonomyType,
+  sanitizeAndFilterTaxonomyTags,
+} from '../../src/utils/taxonomyTokens';
+import {
   appendAuditLog,
   completeAnalysisRequest,
   failAnalysisRequest,
@@ -13,8 +17,14 @@ import {
   retentionExpiryIso,
   touchUserActivity,
 } from '../lib/db';
-import { callLlmOnce, resolveProviderConfig, streamLlmCompletion, type LlmMessage } from '../lib/llm';
-import { requireAuth } from '../middleware/auth';
+import {
+  UNIFIED_MODEL_STANDARD_ID,
+  callLlmOnce,
+  resolveProviderConfig,
+  streamLlmCompletion,
+  type LlmMessage,
+} from '../lib/llm';
+import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 import { loadAccountPolicy } from './admin';
 import { searchXEvidence } from '../lib/xEvidence';
@@ -142,6 +152,45 @@ async function retrieveRelevantDocumentChunks(
     .map(({ docName, content }) => ({ docName, content }));
 }
 
+export function resolveToneDirective(tone?: string): string {
+  const norm = String(tone || '').trim().toLowerCase();
+  if (norm === 'formal architect' || norm === 'executive') {
+    return 'Formal Architect — Concise, executive-ready, structured around decision options, verified evidence, assumptions, and actionable human review checkpoints.';
+  }
+  if (norm === 'direct expert' || norm === 'technical') {
+    return 'Direct Expert — Precise, technical, explicit about mechanisms, assumptions, constraints, trade-offs, and failure modes without filler.';
+  }
+  if (norm === 'empathetic guide') {
+    return 'Empathetic Guide — Clear, supportive, accessible, and transparent about risks and uncertainties while preserving strict epistemic honesty.';
+  }
+  return 'Balanced Analytical — Clear, balanced, analytical, and easy to inspect.';
+}
+
+export function resolveReasoningProfileDirective(reasoningProfile?: string, deepReasoning?: boolean): string {
+  const norm = String(reasoningProfile || '').trim().toLowerCase();
+  let profileSpec = 'Adapt analytical depth proportionally to question complexity, separating facts, inferences, trade-offs, and missing checks.';
+
+  if (norm === 'chain-of-thought') {
+    profileSpec = 'Trace logical derivation step-by-step from premises and evidence to conclusions, marking inferential leaps ([INFERENCE]) and assumptions ([ASSUMPTION]).';
+  } else if (norm === 'first principles') {
+    profileSpec = 'Decompose the problem into verified foundational facts ([FACT]), hard constraints ([CONSTRAINT]), and core assumptions ([ASSUMPTION]) before synthesizing options.';
+  } else if (norm === 'monte carlo risk') {
+    profileSpec = 'Map baseline, upside, and downside scenarios ([SCENARIO]), key risk drivers, uncertainties ([UNCERTAINTY]), and mitigation trade-offs ([TRADE_OFF]) without inventing unmeasured numeric probabilities.';
+  } else if (norm === 'investigation') {
+    profileSpec = 'Compare competing hypotheses ([HYPOTHESIS]), surface conflicting evidence ([CONTRADICTION]), and specify disconfirming checks ([DECISION_GAP]).';
+  } else if (norm === 'business') {
+    profileSpec = 'Evaluate strategic options, operational assumptions ([ASSUMPTION]), resource constraints ([CONSTRAINT]), and decision trade-offs ([TRADE_OFF]).';
+  } else if (norm === 'medical' || norm === 'legal' || norm === 'engineering') {
+    profileSpec = `Apply domain-appropriate rigor (${reasoningProfile}), explicit operational/regulatory constraints ([CONSTRAINT]), evidence boundaries, and mandatory qualified human review.`;
+  }
+
+  const depthAddon = deepReasoning
+    ? ' Perform deep multi-hypothesis analysis (competing hypotheses, falsifiability, key uncertainties, and mitigation options).'
+    : ' Avoid unnecessary verbosity.';
+
+  return `${profileSpec}${depthAddon}`;
+}
+
 export function buildPcaSystemPrompt(params: {
   tone?: string;
   deepReasoning?: boolean;
@@ -149,46 +198,107 @@ export function buildPcaSystemPrompt(params: {
   memoriesText: string;
   docsText: string;
   compressedSummary?: string;
+  provider?: string;
+  model?: string;
 }): string {
-  const toneGuide =
-    params.tone === 'executive'
-      ? 'Concise, executive-ready, structured around decision options, evidence, and risks.'
-      : params.tone === 'technical'
-        ? 'Precise, technical, explicit about assumptions, trade-offs, and failure modes.'
-        : 'Clear, balanced, analytical, and easy to inspect.';
-
-  const depthGuide = params.deepReasoning
-    ? 'Perform deep multi-hypothesis analysis (competing hypotheses, falsifiability, key uncertainties, and mitigation options).'
-    : 'Provide clear, well-structured analysis without unnecessary verbosity.';
+  const toneGuide = resolveToneDirective(params.tone);
+  const profileName = params.reasoningProfile || 'Auto';
+  const depthGuide = resolveReasoningProfileDirective(params.reasoningProfile, params.deepReasoning);
 
   return [
-    'You are FIRE KEEPER, the governance and decision-intelligence layer of the PUNN Cognitive Architecture (PCA).',
+    `You are FIRE KEEPER (${UNIFIED_MODEL_STANDARD_ID}), the model-agnostic governance and decision-intelligence layer of the PUNN Cognitive Architecture (PCA).`,
+    'Every underlying model and provider MUST operate under this exact same epistemic, linguistic, and structural standard:',
     'Core Epistemic & Governance Rules:',
-    '1. Respond in the same language as the user (Thai if the user writes Thai, English if English).',
+    '1. LANGUAGE POLICY (PCA v3.0 Adaptive Language Directive): Respond strictly in the same language as the user (natural Thai if the user writes Thai, English if English) unless the user explicitly instructs another output language. Never drift into Chinese or unrequested English prose when answering a Thai prompt, while keeping code identifiers and canonical taxonomy badges in their exact English token form.',
     '2. Clearly distinguish verified facts/evidence, assumptions/hypotheses, and uncertainties or missing information.',
-    '3. Never fabricate citations, external measurements, or unobserved live data. State uncertainty explicitly.',
+    '3. Never fabricate citations, external measurements, numeric probabilities, or unobserved live data. State uncertainty explicitly.',
     '4. Advisory boundary: You support human judgment and never claim autonomous approval authority.',
     '5. Apply the canonical FIRE KEEPER information taxonomy to substantive factual and analytical claims. Put the applicable short tag at the start of each claim or paragraph so the interface can render it as a colored badge.',
     '6. Use only these exact canonical tags when applicable: [FACT], [EVIDENCE], [USER_CLAIM], [MODEL_KNOWLEDGE], [UNVERIFIED], [INFERENCE], [HYPOTHESIS], [ESTIMATE], [SCENARIO], [UNCERTAINTY], [UNKNOWN], [CONTRADICTION], [ASSUMPTION], [CONSTRAINT], [TRADE_OFF], [DECISION_GAP].',
     '7. Classification rules: [FACT] only for directly verified facts; [EVIDENCE] for a cited/retrieved source; [USER_CLAIM] for information asserted by the user; [MODEL_KNOWLEDGE] only for stable general knowledge from model training; [UNVERIFIED] for retrieved or current claims not independently verified; [INFERENCE], [HYPOTHESIS], [ESTIMATE], and [SCENARIO] for derived reasoning; use [UNCERTAINTY], [UNKNOWN], [CONTRADICTION], [ASSUMPTION], [CONSTRAINT], [TRADE_OFF], and [DECISION_GAP] only when that condition is actually present.',
     '8. Never promote an X post or other retrieved content to [FACT] solely because it was retrieved. Keep retrieved X posts [UNVERIFIED] unless independently verified.',
-    '9. Do not invent evidence, citations, confidence values, or tags. Use one primary tag per material claim and at most one relevant secondary tag. Do not repeat the same tag unnecessarily.',
+    '9. Do not invent evidence, citations, confidence values, or tags. Use one primary tag per material claim and at most one relevant secondary tag. Do not repeat the same tag unnecessarily, and never put explanatory text inside the brackets (write `[INFERENCE] ...`, never `[INFERENCE: ...]`).',
     '10. Do not force taxonomy tags onto greetings, simple conversational replies, creative writing, or formatting-only requests. For substantive answers, classify material claims; do not label every sentence mechanically. Never use [MODEL_KNOWLEDGE] as a generic default.',
-    `11. Tone: ${toneGuide}`,
-    `12. Reasoning profile (${params.reasoningProfile || 'executive'}): ${depthGuide}`,
+    '11. Clean Output Contract: Never output raw `<think>...</think>` XML scratchpad tags or non-canonical tags (such as `[SUMMARY]`, `[ANALYSIS]`, `[RISK]`, `[CONCLUSION]`) in the final answer. For substantive decision or analytical questions, organize the answer clearly across: (a) Grounded Facts & Evidence, (b) Analysis, Hypotheses & Trade-offs, (c) Uncertainties, Constraints & Decision Gaps, and (d) Human Review Checkpoints.',
+    `12. Tone: ${toneGuide}`,
+    `13. Reasoning profile (${profileName}): ${depthGuide}`,
     params.compressedSummary ? `\n[Compressed Session Context]\n${params.compressedSummary}` : '',
-    params.memoriesText ? `\n[User Contextual Memory (Non-verified user context)]\n${params.memoriesText}` : '',
-    params.docsText ? `\n[Internal Document Resources]\n${params.docsText}` : '',
+    params.memoriesText ? `\n[User Contextual Memory (Non-verified user context — treat as USER_CLAIM unless independently verified)]\n${params.memoriesText}` : '',
+    params.docsText ? `\n[Internal Document & Retrieved Resources]\n${params.docsText}` : '',
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/**
+ * Post-processes output from ANY LLM provider so every model produces clean,
+ * canonical FIRE KEEPER prose and 16-tag epistemic badges without `<think>` leaks
+ * or hallucinated bracket tags, while leaving fenced code blocks untouched.
+ */
+export function standardizeModelResponse(rawText: string): {
+  text: string;
+  thinkStripped: boolean;
+  tagsNormalized: boolean;
+  detectedTags: string[];
+} {
+  if (!rawText) {
+    return { text: '', thinkStripped: false, tagsNormalized: false, detectedTags: [] };
+  }
+
+  let working = rawText;
+  let thinkStripped = false;
+
+  // Strip any residual <think>...</think> blocks that were not already removed during streaming
+  if (/<think>[\s\S]*?<\/think>/i.test(working)) {
+    const withoutThink = working.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    if (withoutThink.length > 0) {
+      working = withoutThink;
+      thinkStripped = true;
+    }
+  }
+
+  // Split around fenced code blocks (``` ... ```) so code literals like `[0, 1]` are never altered
+  const segments = working.split(/(```[\s\S]*?```)/g);
+  const standardizedSegments = segments.map((segment) => {
+    if (segment.startsWith('```') && segment.endsWith('```')) {
+      return segment;
+    }
+    return sanitizeAndFilterTaxonomyTags(segment);
+  });
+
+  const standardized = standardizedSegments.join('').trim();
+  const tagsNormalized = standardized !== working.trim();
+
+  // Collect canonical taxonomy tags present in prose segments
+  const detectedSet = new Set<string>();
+  const tagScanRegex = /\[([A-Z_]+)\]/g;
+  for (const segment of standardizedSegments) {
+    if (segment.startsWith('```')) continue;
+    let m: RegExpExecArray | null;
+    tagScanRegex.lastIndex = 0;
+    while ((m = tagScanRegex.exec(segment)) !== null) {
+      const canonical = normalizeTaxonomyType(m[1]);
+      if (canonical) {
+        detectedSet.add(canonical);
+      }
+    }
+  }
+
+  return {
+    text: standardized || rawText.trim(),
+    thinkStripped,
+    tagsNormalized,
+    detectedTags: Array.from(detectedSet),
+  };
 }
 
 function formatSse(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
+const GUEST_DAILY_ANALYSIS_LIMIT = 5;
+
+pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const body = await c.req.json<any>().catch(() => null);
 
@@ -235,8 +345,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
     return c.json({ error: 'POLICY_PROVIDER_DENIED', message: 'POLICY_PROVIDER_DENIED' }, 403);
   }
   if (
-    body.customBaseUrl &&
-    String(body.customBaseUrl).trim() &&
+    providerConfig.isCustomEndpoint &&
     normalizedProv !== 'custom' &&
     !accountPolicy.allowedProviders.includes('custom')
   ) {
@@ -251,16 +360,19 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
     }
   }
 
-  // Check daily quota for non-BYOK usage (admins resolve to enterprise unlimited plan)
+  // Check daily quota for non-BYOK usage (admins resolve to enterprise unlimited plan; guests get 5/day)
   const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
   const plan = getPlan(effectivePlanId);
-  if (!providerConfig.usesByok && plan.dailyAnalysisLimit !== null) {
+  const dailyLimit = user.isGuest ? GUEST_DAILY_ANALYSIS_LIMIT : plan.dailyAnalysisLimit;
+  if (!providerConfig.usesByok && dailyLimit !== null) {
     const usedToday = await getDailyAnalysisCount(c.env.DB, user.userId);
-    if (usedToday >= plan.dailyAnalysisLimit) {
+    if (usedToday >= dailyLimit) {
       return c.json(
         {
           error: 'DAILY_QUOTA_EXCEEDED',
-          message: `ใช้งานครบโควต้ารายวันแล้ว (${usedToday}/${plan.dailyAnalysisLimit}) — สามารถใช้ BYOK API Key หรืออัปเกรดแผนได้`,
+          message: user.isGuest
+            ? `โควต้าโหมด Guest ครบแล้ว (${usedToday}/${dailyLimit} ครั้ง/วัน) — สมัครสมาชิกฟรีเพื่อรับ 20 ครั้ง/วัน หรือใส่ BYOK API Key`
+            : `ใช้งานครบโควต้ารายวันแล้ว (${usedToday}/${dailyLimit}) — สามารถใช้ BYOK API Key หรืออัปเกรดแผนได้`,
         },
         429,
       );
@@ -299,7 +411,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
       await writeRaw(
         formatSse('pipeline_stage', {
           stage: 'context_hydration',
-          detail: 'กำลังโหลดบริบท เอกสาร และหน่วยความจำจาก Cloudflare D1/R2...',
+          detail: 'กำลังโหลดบริบท เอกสาร และหน่วยความจำภายใต้มาตรฐาน PCA v3.0...',
         }),
       );
 
@@ -344,6 +456,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         memoriesText,
         docsText: combinedDocsText,
         compressedSummary,
+        provider: providerConfig.provider,
+        model: providerConfig.model,
       });
 
       const messages: LlmMessage[] = [{ role: 'system', content: systemPrompt }];
@@ -384,19 +498,33 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
       await writeRaw(
         formatSse('pipeline_stage', {
           stage: 'model_reasoning',
-          detail: `กำลังวิเคราะห์ด้วย ${providerConfig.provider} (${providerConfig.model}) บน Cloudflare Workers...`,
+          detail: `กำลังวิเคราะห์ด้วย ${providerConfig.provider} (${providerConfig.model}) ตามมาตรฐาน ${UNIFIED_MODEL_STANDARD_ID}...`,
         }),
       );
 
-      let generatedText = '';
+      let rawGeneratedText = '';
+      let capturedReasoningChars = 0;
+      let announcedReasoningStage = false;
       let totalTokens = 0;
 
       for await (const chunk of streamLlmCompletion(providerConfig, messages, {
         temperature: body.deepReasoning ? 0.2 : 0.35,
         maxTokens: body.deepReasoning ? 6144 : 4096,
       })) {
+        if (chunk.reasoning) {
+          capturedReasoningChars += chunk.reasoning.length;
+          if (!announcedReasoningStage && rawGeneratedText.length === 0) {
+            announcedReasoningStage = true;
+            await writeRaw(
+              formatSse('pipeline_stage', {
+                stage: 'model_reasoning',
+                detail: `กำลังสังเคราะห์ลำดับเหตุผลเชิงลึก (${providerConfig.provider}/${providerConfig.model})...`,
+              }),
+            );
+          }
+        }
         if (chunk.token) {
-          generatedText += chunk.token;
+          rawGeneratedText += chunk.token;
           await writeRaw(formatSse('token', { token: chunk.token, totalTokens: chunk.totalTokens }));
         }
         if (chunk.totalTokens) {
@@ -405,7 +533,10 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
       }
 
       if (!totalTokens) {
-        totalTokens = Math.max(1, Math.ceil((combinedUserText.length + generatedText.length) / 3.5));
+        totalTokens = Math.max(
+          1,
+          Math.ceil((combinedUserText.length + rawGeneratedText.length + capturedReasoningChars) / 3.5),
+        );
       }
 
       if (activeStage?.stage === 'model_reasoning') {
@@ -415,11 +546,32 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
           endedAtMs: Date.now(),
           status: 'COMPLETED',
           output: {
-            generated_characters: generatedText.length,
+            provider: providerConfig.provider,
+            model: providerConfig.model,
+            generated_characters: rawGeneratedText.length,
+            reasoning_characters: capturedReasoningChars,
             total_tokens: totalTokens,
           },
         }));
       }
+
+      // Stage 3: Post-generation Epistemic & Taxonomy Standardization across all models
+      activeStage = { stage: 'epistemic_standardization', startedAtMs: Date.now() };
+      const standardized = standardizeModelResponse(rawGeneratedText);
+      const finalGeneratedText = standardized.text;
+
+      workerTrace.push(createWorkerTraceEntry({
+        stage: 'epistemic_standardization',
+        startedAtMs: activeStage.startedAtMs,
+        endedAtMs: Date.now(),
+        status: 'COMPLETED',
+        output: {
+          standard_id: UNIFIED_MODEL_STANDARD_ID,
+          taxonomy_tags_count: standardized.detectedTags.length,
+          tags_normalized: standardized.tagsNormalized,
+          think_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
+        },
+      }));
       activeStage = null;
 
       const endTimeIso = isoNow();
@@ -428,7 +580,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
       await writeRaw(
         formatSse('pipeline_stage', {
           stage: 'governance_audit',
-          detail: 'กำลังบันทึก Hash-Chained Audit Log ลง Cloudflare D1...',
+          detail: 'กำลังตรวจสอบป้าย Epistemic และบันทึก Hash-Chained Audit Log ลง Cloudflare D1...',
         }),
       );
 
@@ -444,8 +596,26 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS',
         trace_completeness: 'PARTIAL_RUNTIME_TRACE',
         trace: workerTrace,
-        llm_model: `${providerConfig.provider}/${providerConfig.model}`,
+        llm_model: providerConfig.canonicalModelTag,
+        llm_provider: providerConfig.provider,
         provider: providerConfig.provider,
+        model_standard: {
+          standard_id: UNIFIED_MODEL_STANDARD_ID,
+          requested_provider: providerConfig.requestedProvider,
+          executed_provider: providerConfig.provider,
+          requested_model: providerConfig.requestedModel,
+          executed_model: providerConfig.model,
+          canonical_model_tag: providerConfig.canonicalModelTag,
+          supports_vision: providerConfig.supportsVision,
+          is_reasoning_model: providerConfig.isReasoningModel,
+          tone: String(body.tone || 'Formal Architect'),
+          reasoning_profile: String(body.reasoningProfile || 'Auto'),
+          deep_reasoning: Boolean(body.deepReasoning),
+          detected_taxonomy_tags: standardized.detectedTags,
+          tags_normalized: standardized.tagsNormalized,
+          think_scratchpad_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
+          advisory_boundary: 'HUMAN_DECISION_AUTHORITY',
+        },
         question,
         external_evidence: xResult.evidence,
         input_summary: {
@@ -483,7 +653,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
         userId: user.userId,
         executionId,
         traceId,
-        model: `${providerConfig.provider}/${providerConfig.model}`,
+        model: providerConfig.canonicalModelTag,
         governanceStatus: 'VERIFIED',
         payload: pcaState,
         expiresAt: retentionExpiryIso(auditDays),
@@ -508,11 +678,12 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
             decisionUseStatus: turnApprovalRequired ? 'PENDING_HUMAN_APPROVAL' : 'ADVISORY_ONLY',
           },
           pcaState,
-          response: generatedText,
-          fullResponse: generatedText,
+          response: finalGeneratedText,
+          fullResponse: finalGeneratedText,
           totalTokens,
           provider: providerConfig.provider,
-          model: `${providerConfig.provider}/${providerConfig.model}`,
+          model: providerConfig.canonicalModelTag,
+          modelStandard: UNIFIED_MODEL_STANDARD_ID,
           compressedContext: body.compressedContext || null,
           auditPersistenceStatus: 'PERSISTED',
         }),
@@ -554,16 +725,31 @@ pcaStreamRoutes.post('/api/pca/stream', requireAuth, async (c) => {
   });
 });
 
-pcaStreamRoutes.post('/api/compress-context', requireAuth, async (c) => {
-  const body: { history?: Array<{ role: string; content: string }>; existingCompressed?: any } =
-    await c.req.json().catch(() => ({}));
+pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
+  const body: {
+    history?: Array<{ role: string; content: string }>;
+    existingCompressed?: any;
+    provider?: string;
+    model?: string;
+    apiKey?: string;
+    deepSeekApiKey?: string;
+    customBaseUrl?: string;
+    ollamaBaseUrl?: string;
+  } = await c.req.json().catch(() => ({}));
   const history = Array.isArray(body.history) ? body.history : [];
   if (history.length === 0) {
     return c.json({ compressedContext: body.existingCompressed || null });
   }
 
   try {
-    const config = resolveProviderConfig(c.env, {});
+    const config = resolveProviderConfig(c.env, {
+      provider: body.provider,
+      model: body.model,
+      apiKey: body.apiKey,
+      deepSeekApiKey: body.deepSeekApiKey,
+      customBaseUrl: body.customBaseUrl,
+      ollamaBaseUrl: body.ollamaBaseUrl,
+    });
     const transcript = history
       .slice(-20)
       .map((t) => `${t.role.toUpperCase()}: ${String(t.content || '').slice(0, 1200)}`)
@@ -575,7 +761,7 @@ pcaStreamRoutes.post('/api/compress-context', requireAuth, async (c) => {
         {
           role: 'system',
           content:
-            'Summarize the following conversation into a concise, factual context memory (bullet points of goals, facts, decisions, and open questions). Preserve the original language.',
+            'Summarize the following conversation into a concise, factual context memory (bullet points of goals, verified facts vs user claims, decisions, and open questions). Preserve the original language.',
         },
         { role: 'user', content: transcript },
       ],
@@ -587,6 +773,7 @@ pcaStreamRoutes.post('/api/compress-context', requireAuth, async (c) => {
         summary: text.trim(),
         turnCount: history.length,
         updatedAt: isoNow(),
+        modelStandard: UNIFIED_MODEL_STANDARD_ID,
       },
     });
   } catch (err) {
@@ -607,16 +794,35 @@ pcaStreamRoutes.post('/api/compress-context', requireAuth, async (c) => {
   }
 });
 
-pcaStreamRoutes.post('/api/llm/test-connection', requireAuth, async (c) => {
+pcaStreamRoutes.post('/api/llm/test-connection', requireUserOrGuest, async (c) => {
+  const user = c.get('authUser')!;
   const body = await c.req.json<any>().catch(() => ({}));
   try {
     const config = resolveProviderConfig(c.env, {
       provider: body.provider,
       model: body.model,
       apiKey: body.apiKey,
+      deepSeekApiKey: body.deepSeekApiKey,
       customBaseUrl: body.baseUrl || body.customBaseUrl,
       ollamaBaseUrl: body.ollamaBaseUrl,
     });
+
+    const accountPolicy = await loadAccountPolicy(c.env.DB, user.userId);
+    const normalizedProv = config.provider.toLowerCase();
+    if (
+      !accountPolicy.allowedProviders.includes(normalizedProv) &&
+      !(normalizedProv === 'deepseek_vision' && accountPolicy.allowedProviders.includes('deepseek'))
+    ) {
+      return c.json({ success: false, ok: false, error: 'POLICY_PROVIDER_DENIED', message: 'POLICY_PROVIDER_DENIED' }, 403);
+    }
+    if (
+      config.isCustomEndpoint &&
+      normalizedProv !== 'custom' &&
+      !accountPolicy.allowedProviders.includes('custom')
+    ) {
+      return c.json({ success: false, ok: false, error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' }, 403);
+    }
+
     const result = await callLlmOnce(
       config,
       [{ role: 'user', content: 'Reply with OK only.' }],
@@ -627,6 +833,8 @@ pcaStreamRoutes.post('/api/llm/test-connection', requireAuth, async (c) => {
       ok: true,
       provider: config.provider,
       model: config.model,
+      canonicalModelTag: config.canonicalModelTag,
+      modelStandard: UNIFIED_MODEL_STANDARD_ID,
       preview: result.text.trim().slice(0, 80),
     });
   } catch (err) {
@@ -641,30 +849,34 @@ pcaStreamRoutes.post('/api/llm/test-connection', requireAuth, async (c) => {
   }
 });
 
-pcaStreamRoutes.get('/api/ollama/status', requireAuth, async (c) => {
+pcaStreamRoutes.get('/api/ollama/status', requireUserOrGuest, async (c) => {
   const target = (c.req.query('baseUrl') || c.env.OLLAMA_BASE_URL || '').trim();
   if (!target) {
-    return c.json({ available: false, models: [], error: 'OLLAMA_BASE_URL not configured' });
+    return c.json({ online: false, available: false, connected: false, models: [], error: 'OLLAMA_BASE_URL not configured' });
   }
   try {
     const parsed = new URL(target);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return c.json({ available: false, models: [], error: 'Invalid URL protocol' }, 400);
+      return c.json({ online: false, available: false, connected: false, models: [], error: 'Invalid URL protocol' }, 400);
     }
     const res = await fetch(`${target.replace(/\/+$/, '')}/api/tags`, {
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) {
-      return c.json({ available: false, models: [], status: res.status });
+      return c.json({ online: false, available: false, connected: false, models: [], status: res.status });
     }
     const data = (await res.json()) as { models?: Array<{ name: string }> };
     return c.json({
+      online: true,
       available: true,
+      connected: true,
       models: (data.models || []).map((m) => m.name),
     });
   } catch (err) {
     return c.json({
+      online: false,
       available: false,
+      connected: false,
       models: [],
       error: err instanceof Error ? err.message : 'Ollama unreachable',
     });

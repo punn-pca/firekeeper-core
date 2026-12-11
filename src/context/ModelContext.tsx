@@ -365,16 +365,22 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // Auto-update selectedModel to match active provider's chosen model
     const config = providerConfigs[trimmed];
     const def = PROVIDER_DEFINITIONS.find((d) => d.id === trimmed);
-    const targetModel = config?.selectedModel || config?.customModelName || def?.defaultModel || 'deepseek-chat';
+    const targetModel = config?.selectedModel || config?.model || config?.customModelName || def?.defaultModel || 'deepseek-chat';
     if (targetModel) {
       setSelectedModel(targetModel);
     }
   };
 
   const updateProviderConfig = (providerId: string, updates: Partial<ProviderUserConfig>) => {
+    const syncedModel = updates.selectedModel ?? updates.model;
+    const normalizedUpdates: Partial<ProviderUserConfig> =
+      syncedModel !== undefined
+        ? { ...updates, model: syncedModel, selectedModel: syncedModel }
+        : updates;
+
     setProviderConfigs((prev) => {
       const existing = prev[providerId] || {};
-      const nextConfig = { ...existing, ...updates };
+      const nextConfig = { ...existing, ...normalizedUpdates };
       const updated = { ...prev, [providerId]: nextConfig };
       try {
         const persistentConfigs = Object.fromEntries(Object.entries(updated).map(([id, config]) => {
@@ -382,8 +388,8 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           return [id, safeConfig];
         }));
         const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
-        if (Object.prototype.hasOwnProperty.call(updates, 'apiKey')) {
-          if (updates.apiKey) secrets[providerId] = updates.apiKey;
+        if (Object.prototype.hasOwnProperty.call(normalizedUpdates, 'apiKey')) {
+          if (normalizedUpdates.apiKey) secrets[providerId] = normalizedUpdates.apiKey;
           else delete secrets[providerId];
         }
         safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(persistentConfigs));
@@ -393,8 +399,8 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
 
     // If updating currently active provider's model
-    if (providerId === activeProvider && updates.selectedModel) {
-      setSelectedModel(updates.selectedModel);
+    if (providerId === activeProvider && syncedModel) {
+      setSelectedModel(syncedModel);
     }
   };
 

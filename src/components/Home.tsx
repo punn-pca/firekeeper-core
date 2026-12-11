@@ -1,7 +1,9 @@
 import React, { useState, useRef } from 'react';
 import {
   Activity,
+  BookOpen,
   ChevronRight,
+  Compass,
   FileText,
   Flame,
   Globe,
@@ -24,6 +26,8 @@ import {
   Sun,
   Moon,
   RefreshCw,
+  Sparkles,
+  LogIn,
 } from 'lucide-react';
 import { AttachedFile as Attachment, ToneMode, การให้เหตุผลProfile } from '../types';
 import { useRecentDecisions, PcaDecision } from '../hooks/useRecentDecisions';
@@ -34,15 +38,20 @@ import { auth } from '../lib/firebase';
 interface HomeProps {
   onExecute: (prompt: string, attachments: Attachment[], tone?: ToneMode, deep?: boolean, profile?: การให้เหตุผลProfile) => void;
   isAuthenticated: boolean;
+  isGuest?: boolean;
   userId?: string;
   onOpenAuth: () => void;
+  onStartGuest?: () => void;
   onOpenSettings?: () => void;
   onOpenตั้งค่า?: () => void;
   onViewArchitecture: () => void;
   onLearnPCA: () => void;
+  onNavigatePublication?: () => void;
+  onNavigateWhitepaper?: () => void;
+  onNavigateAbout?: () => void;
   onSelectActivity: (id: string) => void;
   onSelectDecision?: (decision: PcaDecision) => void;
-  onNavigateDocs: (section: string) => void;
+  onNavigateDocs: (section?: string) => void;
   tone: ToneMode;
   setTone: (tone: ToneMode) => void;
   deepการให้เหตุผล?: boolean;
@@ -159,11 +168,16 @@ export const Home: React.FC<HomeProps> = (props) => {
   const { 
     onExecute,
     isAuthenticated,
+    isGuest = false,
     onOpenAuth,
+    onStartGuest,
     onOpenSettings,
     onOpenตั้งค่า,
     onViewArchitecture,
     onLearnPCA,
+    onNavigatePublication,
+    onNavigateWhitepaper,
+    onNavigateAbout,
     onSelectActivity,
     onNavigateDocs,
     tone,
@@ -312,24 +326,59 @@ export const Home: React.FC<HomeProps> = (props) => {
         {/* Primary workspace — navigation is owned by NavigationDrawer */}
         {/* CENTER CONTENT AREA */}
         <div className="flex min-w-0 flex-col gap-5 sm:gap-8">
-          <section className={`relative isolate overflow-hidden rounded-[26px] border px-5 py-7 sm:px-8 sm:py-9 lg:px-11 lg:py-10 ${isLight ? 'border-amber-200 bg-gradient-to-br from-white via-orange-50/70 to-slate-50' : 'border-amber-500/20 bg-[radial-gradient(ellipse_at_18%_10%,rgba(180,83,9,0.22),transparent_48%),linear-gradient(135deg,#171311_0%,#111214_58%,#17191d_100%)]'}`}>
-            <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.07)_1px,transparent_1px)] [background-size:34px_34px]" />
+          <section className={`relative isolate overflow-hidden rounded-[28px] border px-5 py-7 sm:px-8 sm:py-9 lg:px-11 lg:py-10 fk-glass-panel ${isLight ? 'border-amber-200/80 bg-gradient-to-br from-white via-orange-50/60 to-slate-50' : 'border-white/10 bg-[radial-gradient(ellipse_at_18%_10%,rgba(255,122,0,0.2),transparent_48%),linear-gradient(135deg,#161822_0%,#0F1118_58%,#141720_100%)]'}`}>
+            <div className="pointer-events-none absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.07)_1px,transparent_1px)] [background-size:34px_34px]" />
             <div className="relative grid items-center gap-5 sm:gap-2 md:grid-cols-[minmax(0,1fr)_150px] lg:grid-cols-[minmax(0,1fr)_180px]">
               <div className="min-w-0 text-center md:text-left">
-                <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.12em] ${isLight ? 'border-amber-300/70 bg-white/80 text-amber-700' : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-400'}`}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                  THE DECISION OBSERVATORY · FIRE KEEPER V1
+                <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.12em] ${isLight ? 'border-amber-300/70 bg-white/90 text-amber-800' : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-300'}`}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]" />
+                  PUNN COGNITIVE ARCHITECTURE · CLOUDFLARE EDGE
                 </div>
-                <h1 className={`text-[clamp(2.15rem,5.2vw,4.25rem)] font-semibold leading-[1.12] tracking-[-0.045em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                  มองให้ลึก<br /><span className="text-amber-500">ก่อนตัดสินใจ</span>
+                <h1 className={`text-[clamp(2.15rem,5.2vw,4.15rem)] font-bold leading-[1.12] tracking-[-0.04em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                  มองให้ลึก<br /><span className="bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 bg-clip-text text-transparent">ก่อนตัดสินใจ</span>
                 </h1>
                 <p className={`mx-auto mt-4 max-w-2xl text-sm leading-7 sm:text-base sm:leading-8 md:mx-0 ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                  เชื่อมหลักฐาน สำรวจสมมติฐาน และมองความเสี่ยงให้รอบด้าน ด้วย AI ที่ช่วยคุณคิด
+                  แยกข้อเท็จจริง สำรวจสมมติฐาน และประเมินความเสี่ยงอย่างเป็นระบบ พร้อมบันทึก Audit Hash-Chain บน Cloudflare D1 — โดยมนุษย์คงอำนาจตัดสินใจ
                 </p>
                 <div className={`mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm md:justify-start ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                  <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-sky-500" />หลักฐานและความไม่แน่นอน</span>
+                  <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-500" />แยกข้อเท็จจริงและความไม่แน่นอน</span>
                   <span className="inline-flex items-center gap-2"><UserCheck className="h-4 w-4 text-amber-500" />มนุษย์เป็นผู้ตัดสินใจ</span>
                 </div>
+                {!isAuthenticated && (onStartGuest || onOpenAuth) && (
+                  <div className="mt-6 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+                    {onStartGuest && (
+                      <button
+                        type="button"
+                        onClick={onStartGuest}
+                        className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                          isLight
+                            ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900'
+                            : 'border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-amber-300'
+                        }`}
+                      >
+                        <Sparkles className="h-4 w-4 text-amber-500" />
+                        <span>ทดลองแบบ Guest ทันที · 5 ครั้ง/วัน</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onOpenAuth}
+                      className="fk-btn-flame inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>สมัครสมาชิกฟรี · 20 ครั้ง/วัน</span>
+                    </button>
+                  </div>
+                )}
+                {isAuthenticated && isGuest && (
+                  <div className="mt-5 inline-flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2 text-xs text-amber-300">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    <span>โหมด Guest Trial (5 ครั้ง/วัน · เก็บชั่วคราว 3 วัน)</span>
+                    <button type="button" onClick={onOpenAuth} className="font-bold text-amber-400 hover:underline cursor-pointer">
+                      สมัครฟรีเพื่อบันทึกถาวร →
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="relative mx-auto flex h-[132px] w-[132px] items-center justify-center sm:h-[154px] sm:w-[154px] md:h-[168px] md:w-[168px]">
                 <div className="absolute inset-2 rounded-full bg-amber-500/20 blur-2xl" />
@@ -446,6 +495,177 @@ export const Home: React.FC<HomeProps> = (props) => {
                   </div>
                 </div>
               </div>
+            </div>
+          </section>
+
+          {/* Featured Conceptual Documents Showcase (ชูโรงเอกสารแนวคิด) */}
+          <section
+            aria-label="เอกสารแนวคิดและรากฐานทฤษฎี"
+            className={`rounded-2xl sm:rounded-[26px] border p-5 sm:p-6 lg:p-7 ${
+              isLight
+                ? 'border-amber-200/90 bg-gradient-to-br from-amber-50/70 via-white to-orange-50/40 shadow-xs'
+                : 'border-amber-500/25 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.14),transparent_55%),linear-gradient(145deg,#171821_0%,#11131a_100%)]'
+            }`}
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-amber-500">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  FEATURED CONCEPTUAL LIBRARY · เอกสารแนวคิดหลัก
+                </div>
+                <h2 className={`mt-2.5 text-lg sm:text-xl font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                  เอกสารแนวคิดและรากฐานทฤษฎี FIRE KEEPER
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateDocs()}
+                className={`inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-semibold transition-colors cursor-pointer ${
+                  isLight ? 'text-amber-700 hover:text-amber-900' : 'text-amber-400 hover:text-amber-300'
+                }`}
+              >
+                <span>ดูสารบัญเอกสารทั้งหมด</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* Flagship Treatise Card */}
+            <div
+              onClick={() => (onNavigatePublication ? onNavigatePublication() : onNavigateDocs('publication'))}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  if (onNavigatePublication) onNavigatePublication();
+                  else onNavigateDocs('publication');
+                }
+              }}
+              className={`group mt-4 flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:p-5 transition-all cursor-pointer md:flex-row md:items-center ${
+                isLight
+                  ? 'border-amber-300 bg-white hover:border-amber-400 hover:shadow-md'
+                  : 'border-amber-500/40 bg-gradient-to-r from-amber-500/[0.13] via-orange-500/[0.06] to-white/[0.02] hover:border-amber-400/70'
+              }`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-mono font-extrabold uppercase tracking-wider text-slate-950">
+                    FLAGSHIP TREATISE · 23 บท
+                  </span>
+                  <span className={`text-[11px] font-medium ${isLight ? 'text-amber-800' : 'text-amber-300'}`}>
+                    อ่านออนไลน์ · ดาวน์โหลด PDF / EPUB
+                  </span>
+                </div>
+                <h3 className={`mt-2.5 text-base sm:text-lg font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                  ตำรา Firekeeper Theory: รากฐานธรรมาภิบาลปัญญาประดิษฐ์และการตัดสินใจ
+                </h3>
+                <p className={`mt-1.5 text-xs sm:text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                  เอกสารแนวคิดฉบับสมบูรณ์ 23 บท วางกรอบการแยกข้อเท็จจริงออกจากข้ออนุมาน การเปิดเผยความไม่แน่นอน และการคงอำนาจตัดสินใจไว้ที่มนุษย์
+                </p>
+              </div>
+              <div className="shrink-0">
+                <span className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 shadow-sm transition-transform group-hover:translate-x-0.5">
+                  <BookOpen className="h-4 w-4" />
+                  <span>เปิดอ่านตำรา (23 บท)</span>
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </div>
+            </div>
+
+            {/* 3 Companion Conceptual Cards */}
+            <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-3">
+              <button
+                type="button"
+                onClick={onViewArchitecture || onLearnPCA}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                  isLight
+                    ? 'border-slate-200 bg-white hover:border-amber-400 hover:shadow-sm'
+                    : 'border-white/10 bg-white/[0.03] hover:border-amber-500/50 hover:bg-white/[0.05]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${isLight ? 'bg-amber-500/10 text-amber-600' : 'bg-amber-500/15 text-amber-400'}`}>
+                      <Cpu className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-mono font-bold text-amber-500">
+                      12 STAGES · 16 TAGS
+                    </span>
+                  </div>
+                  <h3 className={`mt-3 text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                    สถาปัตยกรรม PUNN PCA
+                  </h3>
+                  <p className={`mt-1.5 text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    ข้อกำหนด Canonical Specification ครบ 12 ขั้นตอน พร้อมป้ายกำกับสถานะความรู้ (Epistemic Tags) 16 หมวด
+                  </p>
+                </div>
+                <span className="mt-3.5 inline-flex items-center gap-1 text-xs font-bold text-amber-500">
+                  <span>อ่านข้อกำหนด PCA</span>
+                  <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (onNavigateWhitepaper ? onNavigateWhitepaper() : onNavigateDocs('whitepaper'))}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                  isLight
+                    ? 'border-slate-200 bg-white hover:border-amber-400 hover:shadow-sm'
+                    : 'border-white/10 bg-white/[0.03] hover:border-amber-500/50 hover:bg-white/[0.05]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${isLight ? 'bg-amber-500/10 text-amber-600' : 'bg-amber-500/15 text-amber-400'}`}>
+                      <FileText className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-mono font-bold text-amber-500">
+                      WHITEPAPER
+                    </span>
+                  </div>
+                  <h3 className={`mt-3 text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                    FIRE KEEPER Whitepaper
+                  </h3>
+                  <p className={`mt-1.5 text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    สถาปัตยกรรมระบบบน Cloudflare Edge กลไก SHA-256 Tamper-Evident Audit Log และขอบเขตความสามารถจริง
+                  </p>
+                </div>
+                <span className="mt-3.5 inline-flex items-center gap-1 text-xs font-bold text-amber-500">
+                  <span>อ่าน Whitepaper</span>
+                  <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (onNavigateAbout ? onNavigateAbout() : onNavigateDocs('about'))}
+                className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                  isLight
+                    ? 'border-slate-200 bg-white hover:border-amber-400 hover:shadow-sm'
+                    : 'border-white/10 bg-white/[0.03] hover:border-amber-500/50 hover:bg-white/[0.05]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${isLight ? 'bg-amber-500/10 text-amber-600' : 'bg-amber-500/15 text-amber-400'}`}>
+                      <Compass className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-mono font-bold text-amber-500">
+                      PHILOSOPHY
+                    </span>
+                  </div>
+                  <h3 className={`mt-3 text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                    ปรัชญาและอำนาจตัดสินใจมนุษย์
+                  </h3>
+                  <p className={`mt-1.5 text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    เหตุผลที่ระบบไม่ตัดสินใจแทนมนุษย์ ไม่สร้างตัวเลขความมั่นใจเทียม และวางความโปร่งใสเป็นแกนกลาง
+                  </p>
+                </div>
+                <span className="mt-3.5 inline-flex items-center gap-1 text-xs font-bold text-amber-500">
+                  <span>อ่านปรัชญาผู้สร้าง</span>
+                  <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </button>
             </div>
           </section>
 

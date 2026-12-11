@@ -189,9 +189,9 @@ Memory ที่ใช้ประกอบ context ต้องผ่านข�
 
 ---
 
-## Hosted / Offline และ Data Retention
+## Hosted / Edge Runtime และ Data Retention
 
-repository รองรับแนวทางการแยก Hosted/Offline และมีระบบ authentication, session isolation, Firestore และ retention controls
+Production Hosted Runtime ปัจจุบันทำงานบน **Cloudflare Workers (Hono) + Cloudflare D1 (SQLite) + Cloudflare Workers Static Assets** (พร้อมรองรับ **Cloudflare R2** สำหรับออฟโหลดไฟล์แนบและประวัติสนทนาขนาดใหญ่) โดยมีระบบยืนยันตัวตนบน D1 (PBKDF2-SHA256 + HttpOnly Session Cookie), **โหมด Guest (Guest Trial 5 ครั้ง/วัน · อายุเซสชัน 3 วัน)**, การแยกข้อมูลรายบัญชี (`user_id` isolation), Workspaces พร้อมหลัก Separation of Duties (ผู้เสนอกับผู้อนุมัติต้องเป็นคนละบุคคล) และ retention controls (ทั้งนี้ยังคง `server.ts` แบบ Express ไว้สำหรับการพัฒนาในเครื่องและชุดทดสอบ regression)
 
 ตัวแปร retention ที่มีใน environment configuration ได้แก่:
 
@@ -210,21 +210,24 @@ BYOK/provider credentials ต้องถูกจัดการตามขอ
 ```text
 firekeeper-core/
 ├── docs/                  # Architecture, Governance และ Evidence specifications
+├── migrations/            # Cloudflare D1 SQLite schema migrations (0001_init.sql)
 ├── public/                # Static assets
-├── scripts/               # Regression / governance / security tests
+├── scripts/               # Regression / governance / security / Worker tests
 ├── src/
-│   ├── components/        # React UI
-│   ├── context/           # Application/session state
-│   ├── lib/               # Firebase/client integrations
-│   ├── server/
-│   │   ├── middleware/    # Auth, security, rate limiting
-│   │   ├── security/      # Outbound URL / security controls
-│   │   ├── services/      # PCA, evidence, governance และ LLM runtime
-│   │   └── integrations/  # External service integrations
+│   ├── components/        # React UI (Dark/Light modern workspace & Guest Mode)
+│   ├── context/           # Application/session state (D1-synced conversations)
+│   ├── lib/               # Cloudflare D1 Auth client & zero-PII telemetry
+│   ├── server/            # Local Node/Express services & shared PCA modules
 │   └── types.ts           # TypeScript contracts
-├── server.ts              # Express runtime
+├── worker/                # Production Cloudflare Workers backend (Hono + D1 + R2)
+│   ├── index.ts           # Worker entrypoint, CORS & security headers
+│   ├── lib/               # Web Crypto PBKDF2, D1/R2 queries, multi-provider LLM, X evidence, trace
+│   ├── middleware/        # D1 session & Guest Mode auth middleware
+│   └── routes/            # Auth, Account, Conversations, Memory, Documents, PCA Stream, Workspaces, Admin, Billing
+├── server.ts              # Local Node/Express development & regression test runtime
+├── wrangler.jsonc         # Cloudflare Workers, Static Assets & D1/R2 configuration
 ├── package.json           # Runtime/build/test source of truth
-├── vite.config.ts         # Vite configuration
+├── vite.config.ts         # Vite frontend build configuration (dist/client)
 ├── README.md              # English README
 ├── README.th.md           # Thai README
 ├── SECURITY_AUDIT.md
@@ -240,18 +243,29 @@ firekeeper-core/
 
 ### Requirements
 
-- Node.js 18+
+- Node.js 20+
 - npm 9+
-- ตั้งค่า environment ตาม `.env.example`
-- Provider API key ที่ตรงกับ provider ที่ต้องการใช้
-- Firebase configuration ตาม deployment mode
+- Cloudflare Wrangler (`npx wrangler`) สำหรับการรัน/Deploy บน Cloudflare Workers + D1
+- Provider API key อย่างน้อย 1 ค่าย (`DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY` หรือ `ANTHROPIC_API_KEY`) ผ่าน Cloudflare Secrets / `.dev.vars` หรือกรอกผ่าน BYOK ในหน้าเว็บ
 
-### Run
+### Run (Cloudflare Workers Local / Production)
 
 ```bash
 git clone https://github.com/punn-pca/firekeeper-core.git
 cd firekeeper-core
 npm install
+
+# รัน D1 migration ในเครื่องและเปิดโหมดพัฒนา Cloudflare Workers
+npm run cf:db:migrate:local
+npm run cf:dev
+
+# Deploy ขึ้น Cloudflare Workers Production
+npm run cf:deploy
+```
+
+### Run (Node/Express Local Dev & Regression Runtime)
+
+```bash
 npm run dev
 ```
 

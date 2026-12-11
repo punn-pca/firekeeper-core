@@ -8,18 +8,18 @@ import {
   retentionExpiryIso,
   type StoredMemory,
 } from '../lib/db';
-import { requireAuth } from '../middleware/auth';
+import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 
 export const memoryRoutes = new Hono<WorkerAppEnv>();
 
-memoryRoutes.get('/api/memory', requireAuth, async (c) => {
+memoryRoutes.get('/api/memory', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const memories = await listUserMemories(c.env.DB, user.userId);
   return c.json({ memories });
 });
 
-memoryRoutes.post('/api/memory', requireAuth, async (c) => {
+memoryRoutes.post('/api/memory', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const body: {
     content?: string;
@@ -34,7 +34,7 @@ memoryRoutes.post('/api/memory', requireAuth, async (c) => {
   }
 
   const plan = getPlan(user.planId);
-  const retentionDays = Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90;
+  const retentionDays = user.isGuest ? 3 : (Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90);
 
   const newMem: StoredMemory = {
     id: `mem-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
@@ -52,7 +52,7 @@ memoryRoutes.post('/api/memory', requireAuth, async (c) => {
   return c.json({ success: true, memory: newMem, memories });
 });
 
-memoryRoutes.delete('/api/memory/:id', requireAuth, async (c) => {
+memoryRoutes.delete('/api/memory/:id', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const id = c.req.param('id');
   const deleted = await deleteUserMemory(c.env.DB, user.userId, id);
@@ -63,7 +63,7 @@ memoryRoutes.delete('/api/memory/:id', requireAuth, async (c) => {
   return c.json({ success: true, memories });
 });
 
-memoryRoutes.get('/api/memory/analytics', requireAuth, async (c) => {
+memoryRoutes.get('/api/memory/analytics', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const memories = await listUserMemories(c.env.DB, user.userId);
   const byLayer: Record<string, number> = {};

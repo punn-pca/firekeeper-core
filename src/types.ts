@@ -2,7 +2,16 @@ import { DecisionObject } from './shared/contracts/decision';
 
 export type ToneMode = 'Formal Architect' | 'Empathetic Guide' | 'Direct Expert';
 
-export type ReasoningProfile = 'Auto' | 'Investigation' | 'Business' | 'Medical' | 'Legal' | 'Engineering';
+export type ReasoningProfile =
+  | 'Auto'
+  | 'Chain-of-Thought'
+  | 'First Principles'
+  | 'Monte Carlo Risk'
+  | 'Investigation'
+  | 'Business'
+  | 'Medical'
+  | 'Legal'
+  | 'Engineering';
 export type การให้เหตุผลProfile = ReasoningProfile;
 
 export interface TraceEntry {

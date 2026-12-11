@@ -2,16 +2,16 @@
 
 โค้ดเฟส 1 ในโปรเจกต์นี้ถูกย้ายไปรันแบบเต็มตัวบน **Cloudflare Workers (Hono) + D1 (SQLite) + R2** พร้อมระบบ **D1 Auth** (PBKDF2-SHA256 + HttpOnly Cookie / Bearer Token) โดยไม่พึ่งพา Google Cloud Run หรือ Firebase SDK อีกต่อไป
 
-## สิ่งที่สร้างและอัปเดตแล้วในเฟส 1
+## สิ่งที่สร้างและอัปเดตแล้ว (Phase 1 + Phase 2 + Guest Mode)
 - **Wrangler & Schema:** `wrangler.jsonc`, `migrations/0001_init.sql`, `.dev.vars.example`
 - **Cloudflare Worker API (`worker/`):**
-  - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/guest`
-  - `GET /healthz`, `GET /api/health`, `GET /api/config/status`, `GET /api/account/plan`, `GET /api/audit/recent`
-  - `GET/POST/PATCH/DELETE /api/conversations` (+ R2 offload อัตโนมัติสำหรับแชทขนาดใหญ่ >400 KB) และ `/api/conversations/:id/export`
-  - `GET/POST/DELETE /api/memory`, `GET /api/memory/analytics`
-  - `GET/POST/DELETE /api/document-resources` (เก็บไฟล์ดิบใน R2 + chunks ใน D1)
-  - `POST /api/pca/stream` (Multi-provider LLM SSE Streaming + SHA-256 Hash-Chained Audit Log ลง D1), `POST /api/compress-context`, `POST /api/llm/test-connection`
-- **Frontend (`src/`):** ถอด Firebase Auth, Firestore และ Analytics ออกจากฝั่ง Client ทั้งหมด และแก้ `vite.config.ts` เป็น `base: '/'`
+  - **D1 Auth & Guest Mode:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/guest` (เซสชัน Guest แยกอิสระ 3 วัน โควต้าทดลองใช้ 5 ครั้ง/วัน และป้องกันไม่ให้เข้าถึง Admin/Workspace)
+  - **Account & Diagnostics:** `GET /healthz`, `GET /api/health`, `GET /api/config/status`, `GET /api/account/plan`, `GET /api/audit/recent`
+  - **Conversations & Memory:** `GET/POST/PATCH/DELETE /api/conversations` (+ R2 offload อัตโนมัติเมื่อเปิดใช้งาน R2), `/api/conversations/:id/export`, `GET/POST/DELETE /api/memory`, `GET /api/memory/analytics`
+  - **Document Resources:** `GET/POST/DELETE /api/document-resources` (แตกข้อความจาก `.txt`/`.md`/`.json`/`.docx` เก็บ chunks ใน D1 และเก็บไฟล์ดิบใน R2 เมื่อเปิดใช้งาน)
+  - **PCA Stream & Epistemic Governance:** `POST /api/pca/stream` (Multi-provider LLM SSE Streaming, 16 Epistemic Taxonomy Tags, X Evidence `[UNVERIFIED]` boundary, Execution Trace จริง และ SHA-256 Hash-Chained Audit Log ลง D1), `POST /api/compress-context`, `POST /api/llm/test-connection`
+  - **Workspaces, Admin & Billing:** `/api/workspaces/*` (พร้อมบังคับ Separation of Duties ในการอนุมัติ), `/api/admin/*` (Usage, Policy, Governance Dashboard, Public Article Studio), `/api/public/articles*`, `/api/billing/*` (Stripe Web Crypto Verification)
+- **Frontend (`src/`):** ถอด Firebase SDK ออก 100%, ปรับโฉม UI ใหม่ให้ทันสมัยรองรับทั้ง Dark/Light Mode พร้อมปุ่มเริ่มใช้งานโหมด Guest แบบคลิกเดียวทุกหน้าหลัก และอัปเดตข้อความ/เอกสารในเว็บให้ตรงกับความสามารถจริง
 
 ---
 

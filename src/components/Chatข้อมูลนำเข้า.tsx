@@ -1,29 +1,29 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Send,
-  Sparkles,
+  ArrowUp,
   Paperclip,
   X,
-  Upload,
-  Zap,
-  Lock,
   Sliders,
   FileText,
   FileSpreadsheet,
   FileCode,
   Image as ImageIcon,
   File as FileGeneric,
-  AlertCircle,
   Sun,
   Moon,
   Square,
-  Clock,
-  Cpu,
   Globe,
+  Sparkles,
 } from 'lucide-react';
 import { AttachedFile, ToneMode, ReasoningProfile } from '../types';
 import { SamplePrompt } from '../data/pcaDefaults';
-import { formatFileSize, getFileCategory, readFileAsAttachedFile, extractImagesFromClipboardEvent, MAX_ATTACHMENT_SIZE_BYTES } from '../utils/fileUtils';
+import {
+  formatFileSize,
+  getFileCategory,
+  readFileAsAttachedFile,
+  extractImagesFromClipboardEvent,
+  MAX_ATTACHMENT_SIZE_BYTES,
+} from '../utils/fileUtils';
 import { safeLocalStorage, getDraftPromptStorageKey } from '../utils/safeStorage';
 import { auth, onAuthStateChanged } from '../lib/firebase';
 import { useTheme } from '../context/ThemeContext';
@@ -57,7 +57,9 @@ interface ChatInputProps {
   onOpenSettings?: () => void;
   onOpenตั้งค่า?: () => void;
   isAuthenticated?: boolean;
+  isGuest?: boolean;
   onOpenAuth?: () => void;
+  onStartGuest?: () => void;
   externalPrompt?: string;
 }
 
@@ -78,9 +80,10 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     onOpenตั้งค่า,
     isAuthenticated = false,
     onOpenAuth,
+    onStartGuest,
     externalPrompt,
   } = props;
-  
+
   const handleSend = onส่ง || onSend;
   const handleCancel = onยกเลิก || onCancel;
   const handleOpenSettings = onOpenตั้งค่า || onOpenSettings || (() => {});
@@ -98,7 +101,6 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     }
   });
 
-  // Sync draft prompt when auth user changes
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       const uid = u?.uid || null;
@@ -108,27 +110,13 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     });
     return () => unsub();
   }, []);
+
   const [attachments, setAttachments] = useState<AttachedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
-  const typingTimerRef = useRef<number | null>(null);
-
-  const [currentTime, setCurrentTime] = useState<string>(() => {
-    const now = new Date();
-    return now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      setCurrentTime(now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     if (externalPrompt !== undefined && externalPrompt !== '') {
@@ -159,33 +147,13 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
   const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const imageFiles = extractImagesFromClipboardEvent(e);
     if (imageFiles.length > 0) {
-      e.preventDefault(); // Prevent pasting binary artifact text into textarea
-
-      const oversized = imageFiles.filter(f => f.size > MAX_ATTACHMENT_SIZE_BYTES);
+      e.preventDefault();
+      const oversized = imageFiles.filter((f) => f.size > MAX_ATTACHMENT_SIZE_BYTES);
       if (oversized.length > 0) {
         alert(`ไฟล์รูปภาพมีขนาดใหญ่เกินกำหนด (${formatFileSize(MAX_ATTACHMENT_SIZE_BYTES)})`);
         return;
       }
-
       await processFileList(imageFiles);
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      processFileList(e.dataTransfer.files);
     }
   };
 
@@ -196,7 +164,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
       if (onOpenAuth) onOpenAuth();
       return;
     }
-    handleSend(prompt, tone, deepReasoning, attachments, reasoningProfile);
+    handleSend?.(prompt, tone, deepReasoning, attachments, reasoningProfile);
     setPrompt('');
     setAttachments([]);
     safeLocalStorage.removeItem(getDraftPromptStorageKey(auth.currentUser?.uid || null));
@@ -217,108 +185,79 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     }
   };
 
+  const hasContent = Boolean(prompt.trim() || attachments.length > 0);
+
   return (
-    <div className="relative p-2 sm:p-3 rounded-xl bg-transparent">
-      {/* Hidden File Input */}
+    <div className="relative w-full max-w-4xl mx-auto">
       <input
         type="file"
         ref={fileInputRef}
         onChange={(e) => e.target.files && processFileList(e.target.files)}
         multiple
-        accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.js,.ts,.tsx,.py,.png,.jpg,.jpeg,.xlsx,.xls"
+        accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.js,.ts,.tsx,.py,.png,.jpg,.jpeg,.webp,.xlsx,.xls"
         className="hidden"
         id="chat-file-uploader"
       />
 
       <form
         onSubmit={handleSubmit}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onPaste={handlePaste as any}
-        className={`fk-composer flex flex-col rounded-2xl border transition-all ${
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          if (e.dataTransfer.files?.length) processFileList(e.dataTransfer.files);
+        }}
+        className={`fk-composer flex flex-col rounded-2xl sm:rounded-3xl border transition-all duration-200 overflow-hidden ${
           isDragging
-            ? 'border-amber-500 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.3)]'
+            ? 'border-amber-500 bg-amber-500/10 shadow-[0_0_28px_rgba(245,158,11,0.28)]'
             : isLight
-            ? 'border-amber-300/70 bg-white shadow-sm'
-            : 'border-amber-500/25 bg-[#0B0D12]'
+              ? 'border-slate-200/90 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)] focus-within:border-amber-400 focus-within:shadow-[0_10px_34px_rgba(245,158,11,0.12)]'
+              : 'border-white/[0.09] bg-[#12151E] shadow-[0_12px_36px_rgba(0,0,0,0.45)] focus-within:border-amber-500/45 focus-within:shadow-[0_12px_40px_rgba(255,122,0,0.14)]'
         }`}
       >
-        {/* Mobile Toolbar (Top Row) */}
-        <div className={`flex sm:hidden items-center justify-between gap-1.5 px-2.5 py-2 border-b ${
-          isLight ? 'bg-slate-50/50 border-slate-200' : 'bg-white/[0.02] border-white/5'
-        }`}>
-          <div className="flex items-center gap-1">
-             <button
-                type="button"
-                onClick={toggleTheme}
-                className={`p-1.5 rounded-lg ${isLight ? 'text-amber-600' : 'text-amber-400'}`}
-              >
-                {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-1.5 text-slate-400 hover:text-amber-400"
-              >
-                <Paperclip className="w-4 h-4" />
-                {attachments.length > 0 && (
-                  <span className="ml-1 text-[10px] font-bold text-amber-500">{attachments.length}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onToggleWebSearch}
-                className={`p-1.5 rounded-lg flex items-center gap-1 ${webSearch ? 'text-sky-400' : 'text-slate-400'}`}
-              >
-                <Globe className={`w-3.5 h-3.5 ${webSearch ? 'animate-spin-slow' : ''}`} />
-                <span className="text-[10px] font-mono">WEB</span>
-              </button>
-          </div>
-          <button
-            type="button"
-            onClick={handleOpenSettings}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[10px] font-bold uppercase tracking-wider"
-          >
-            <Sliders className="w-3 h-3" />
-            <span>ตั้งค่า</span>
-          </button>
-        </div>
-
-        {/* Attached Files List Pills */}
+        {/* Attached Files Strip */}
         {attachments.length > 0 && (
-          <div className={`p-2 border-b flex flex-wrap gap-1.5 max-h-32 overflow-y-auto ${
-            isLight ? 'border-slate-200 bg-slate-50' : 'border-white/5 bg-[var(--fk-surface-elevated)]'
-          }`}>
+          <div
+            className={`px-3.5 py-2.5 border-b flex flex-wrap gap-2 max-h-32 overflow-y-auto ${
+              isLight ? 'border-slate-200/80 bg-slate-50/80' : 'border-white/[0.06] bg-white/[0.02]'
+            }`}
+          >
             {attachments.map((att) => {
               const category = getFileCategory(att.type, att.name);
               const isImg = category === 'image' && !!att.dataUrl;
               return (
                 <div
                   key={att.id}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs transition-all ${
-                    isLight 
-                      ? 'bg-white border-slate-300 text-slate-800 shadow-xs' 
-                      : 'bg-slate-800 border-slate-700 text-slate-200'
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs transition-all ${
+                    isLight
+                      ? 'bg-white border-slate-200 text-slate-800 shadow-2xs'
+                      : 'bg-[#1A1E2B] border-white/10 text-slate-200'
                   }`}
                 >
                   {isImg ? (
                     <img
                       src={att.dataUrl}
                       alt={att.name}
-                      className="w-6 h-6 rounded object-cover border border-slate-600/40 shrink-0"
+                      className="w-5 h-5 rounded object-cover border border-white/10 shrink-0"
                     />
                   ) : (
                     getFileIcon(category)
                   )}
-                  <span className="font-mono text-[11px] truncate max-w-[140px]" title={att.name}>
+                  <span className="font-mono text-[11px] truncate max-w-[150px]" title={att.name}>
                     {att.name}
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">({formatFileSize(att.size)})</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveAttachment(att.id)}
-                    className="p-0.5 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors ml-0.5 cursor-pointer"
+                    className="p-0.5 rounded-md hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
                     title={`ลบไฟล์ ${att.name}`}
                     aria-label={`Remove ${att.name}`}
                   >
@@ -330,14 +269,14 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
             <button
               type="button"
               onClick={() => setAttachments([])}
-              className="text-[10px] text-rose-400 hover:underline px-1 py-0.5 self-center cursor-pointer font-mono"
+              className="text-[11px] text-rose-400 hover:underline px-1.5 py-0.5 self-center cursor-pointer"
             >
-              ลบทั้งหมด ({attachments.length})
+              ล้างทั้งหมด
             </button>
           </div>
         )}
 
-        {/* Text Input */}
+        {/* Prompt Textarea */}
         <textarea
           ref={textareaRef}
           value={prompt}
@@ -346,159 +285,148 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
             const val = e.target.value;
             setPrompt(val);
             safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), val);
-
-            setIsTyping(true);
-            if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
-            typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 1400);
           }}
           placeholder={
             isDragging
-              ? 'วางไฟล์เพื่อแนบ...'
-              : 'พิมพ์คำถามหรือข้อสั่งการ (หรือแนบไฟล์เอกสารเพื่อวิเคราะห์)...'
+              ? 'วางไฟล์เพื่อแนบเข้าสู่การวิเคราะห์...'
+              : 'พิมพ์คำถาม โจทย์การตัดสินใจ หรือแนบไฟล์เอกสารเพื่อเริ่มวิเคราะห์...'
           }
-          className={`w-full bg-transparent p-3.5 sm:p-4 text-sm resize-none outline-none min-h-[104px] font-sans leading-relaxed ${
-            isLight ? 'text-[var(--fk-text-primary)] placeholder:text-slate-400' : 'text-[var(--fk-text-primary)] placeholder:text-slate-500'
+          rows={3}
+          className={`w-full bg-transparent px-4 pt-3.5 pb-2 sm:px-5 sm:pt-4 text-sm sm:text-[15px] resize-none outline-none min-h-[84px] max-h-56 font-sans leading-relaxed ${
+            isLight
+              ? 'text-slate-900 placeholder:text-slate-400'
+              : 'text-[#F5F7FA] placeholder:text-slate-500'
           }`}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
-              setIsTyping(false);
               handleSubmit();
-            } else {
-              setIsTyping(true);
-              if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
-              typingTimerRef.current = window.setTimeout(() => setIsTyping(false), 1400);
             }
           }}
         />
 
-        {/* Action Controls Bar */}
-        <div className={`flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-2.5 py-2.5 sm:py-2 border-t rounded-b-xl ${
-          isLight ? 'bg-slate-50 border-slate-200' : 'bg-[var(--fk-surface-elevated)] border-white/5'
-        }`}>
-          <div className="hidden sm:flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto">
-            <div className="flex items-center gap-1.5">
-              {/* Theme Toggle Button */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                title={isLight ? "สลับเป็นโหมดมืด (Dark Mode)" : "สลับเป็นโหมดสว่าง (Light Mode)"}
-                className={`p-1.5 rounded-lg transition-all duration-300 ease-out hover:scale-105 active:scale-95 flex items-center justify-center ${
-                  isLight ? 'text-amber-600 hover:bg-amber-100/60' : 'text-amber-400 hover:bg-white/10'
-                }`}
-              >
-                {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-              </button>
-
-              {/* Attachment Button */}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-                title="แนบไฟล์ (PDF, Word, CSV, Code, Text)"
-                className="p-1.5 text-slate-400 hover:text-amber-400 hover:bg-white/5 rounded-lg transition-all duration-300 ease-out hover:scale-105 active:scale-95 flex items-center gap-1"
-              >
-                <Paperclip className="w-4 h-4" />
-                {attachments.length > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-amber-500 text-black text-[10px] font-bold flex items-center justify-center">
-                    {attachments.length}
-                  </span>
-                )}
-              </button>
-
-              {/* Live Web Search Toggle Button (Web Search) */}
-              <button
-                type="button"
-                onClick={onToggleWebSearch}
-                title={webSearch ? "ระบบสืบค้นเว็บสดเปิดใช้งาน (Web Search ON) - คลิกเพื่อปิด" : "เปิดใช้งานการสืบค้นเว็บสด (Web Search OFF) - คลิกเพื่อเปิด"}
-                className={`p-1.5 rounded-lg transition-all duration-300 ease-out hover:scale-105 active:scale-95 flex items-center gap-1.5 text-xs font-mono ${
-                  webSearch
-                    ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30 shadow-[0_0_12px_rgba(14,165,233,0.3)]'
-                    : 'text-slate-400 hover:text-sky-400 hover:bg-white/5'
-                }`}
-              >
-                <Globe className={`w-4 h-4 ${webSearch ? 'text-sky-400 animate-spin-slow' : ''}`} />
-                <span className="hidden md:inline text-[11px] font-semibold">
-                  {webSearch ? 'Web Search' : 'Web Search'}
-                </span>
-                {webSearch && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping" />
-                )}
-              </button>
-
-              {/* Minimal Chat & AI Model Settings Button */}
-              {handleOpenSettings && (
-                <button
-                  type="button"
-                  onClick={handleOpenSettings}
-                  title="ตั้งค่าแชท & โมเดล AI"
-                  aria-label="ตั้งค่าแชท & โมเดล AI"
-                  className={`p-1.5 rounded-lg transition-all duration-200 flex items-center justify-center cursor-pointer ${
-                    isLight
-                      ? 'text-slate-500 hover:text-amber-600 hover:bg-slate-200'
-                      : 'text-slate-400 hover:text-amber-400 hover:bg-white/5'
-                  }`}
-                >
-                  <Sliders className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Center Info: Current Time Badge */}
-          <div 
-            className={`hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-mono border select-none ${
-              isLight 
-                ? 'bg-slate-200/70 border-slate-300/80 text-slate-700' 
-                : 'bg-slate-900/90 border-slate-800 text-slate-300'
-            }`}
-          >
-            <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-              <Clock className="w-3 h-3" />
-              <span>{currentTime}</span>
-            </div>
-          </div>
-
-          {/* Action / Submit Button */}
-          {isLoading ? (
-            <div
-              className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 font-mono rounded-xl text-xs flex items-center justify-center gap-1.5 select-none ${
-                isLight ? 'bg-slate-200 text-slate-500' : 'bg-slate-800 text-slate-400'
+        {/* Unified Action Toolbar */}
+        <div
+          className={`flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-t ${
+            isLight ? 'bg-slate-50/70 border-slate-200/70' : 'bg-black/20 border-white/[0.06]'
+          }`}
+        >
+          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              title="แนบไฟล์ (.txt, .md, .json, .docx, รูปภาพ)"
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                isLight
+                  ? 'text-slate-600 hover:text-amber-700 hover:bg-slate-200/60'
+                  : 'text-slate-400 hover:text-amber-300 hover:bg-white/[0.06]'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>กำลังวิเคราะห์...</span>
-            </div>
-          ) : (() => {
-            const hasContent = Boolean(prompt.trim() || attachments.length > 0);
-            const isBlinking = hasContent && isTyping;
+              <Paperclip className="w-4 h-4" />
+              <span className="hidden md:inline">แนบไฟล์</span>
+              {attachments.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold">
+                  {attachments.length}
+                </span>
+              )}
+            </button>
 
-            return (
-              <div className="relative inline-flex items-center w-full sm:w-auto">
-                {isBlinking && (
-                  <span
-                    className="absolute -inset-1 rounded-xl bg-amber-400/40 blur-sm animate-ping pointer-events-none"
-                    aria-hidden="true"
-                  />
-                )}
-                <button
-                  type="submit"
-                  disabled={!hasContent}
-                  title={!hasContent ? "กรุณากรอกข้อความก่อนส่ง" : "คลิกเพื่อส่งคำสั่ง (Execute)"}
-                  className={`relative z-10 w-full sm:w-auto px-6 py-2.5 sm:py-2 font-bold font-mono rounded-xl text-xs transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer ${
-                    !hasContent
-                      ? (isLight ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-800 text-slate-500 cursor-not-allowed')
-                      : isBlinking
-                      ? 'border-amber-300 bg-amber-400 text-slate-950 shadow-[0_0_28px_rgba(245,158,11,0.9)] animate-[fk-execute-blink_0.75s_ease-in-out_infinite]'
-                      : 'bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.5)] animate-[pulse_2.2s_ease-in-out_infinite] hover:scale-105 active:scale-95'
-                  }`}
-                >
-                  <span>EXECUTE</span>
-                  <Sparkles className={`w-3.5 h-3.5 transition-transform ${isBlinking ? 'animate-[fk-flame-flicker_0.4s_infinite]' : ''}`} />
-                </button>
-              </div>
-            );
-          })()}
+            <button
+              type="button"
+              onClick={onToggleWebSearch}
+              title={webSearch ? 'การสืบค้นบริบทเปิดอยู่ — คลิกเพื่อปิด' : 'คลิกเพื่อเปิดการสืบค้นบริบท'}
+              className={`h-8 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-medium transition-all cursor-pointer shrink-0 ${
+                webSearch
+                  ? isLight
+                    ? 'bg-sky-50 text-sky-700 border-sky-200'
+                    : 'bg-sky-500/12 text-sky-300 border-sky-500/30'
+                  : isLight
+                    ? 'border-transparent text-slate-500 hover:bg-slate-200/60'
+                    : 'border-transparent text-slate-400 hover:bg-white/[0.06]'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">ค้นเว็บ</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${webSearch ? 'bg-sky-400' : 'bg-slate-500'}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenSettings}
+              title="ตั้งค่าโมเดล AI & BYOK API Key"
+              className={`h-8 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                isLight
+                  ? 'border-slate-200 bg-white text-slate-700 hover:border-amber-300'
+                  : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-amber-500/35'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span className="max-w-[96px] sm:max-w-[140px] truncate font-mono text-[11px]">
+                {selectedModel || 'deepseek-chat'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isLight ? 'สลับเป็นโหมดมืด' : 'สลับเป็นโหมดสว่าง'}
+              className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                isLight
+                  ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/60'
+                  : 'text-slate-400 hover:text-amber-300 hover:bg-white/[0.06]'
+              }`}
+            >
+              {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {/* Right Submit / Guest / Cancel Controls */}
+          <div className="flex items-center gap-2 shrink-0">
+            {!isAuthenticated && onStartGuest && !isLoading && (
+              <button
+                type="button"
+                onClick={onStartGuest}
+                title="เริ่มโหมด Guest ทันทีโดยไม่ต้องสมัครสมาชิก"
+                className={`hidden sm:inline-flex h-9 px-3 rounded-xl border text-xs font-semibold items-center gap-1.5 transition-all cursor-pointer ${
+                  isLight
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>Guest</span>
+              </button>
+            )}
+
+            {isLoading ? (
+              <button
+                type="button"
+                onClick={handleCancel}
+                title="หยุดการวิเคราะห์"
+                className="h-9 px-3.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-400 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <Square className="w-3 h-3 fill-current" />
+                <span>หยุด</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!hasContent}
+                title={!hasContent ? 'กรุณาพิมพ์คำถามหรือแนบไฟล์ก่อนส่ง' : 'ส่งวิเคราะห์ (Enter)'}
+                className={`h-9 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                  !hasContent
+                    ? isLight
+                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                      : 'bg-white/[0.06] text-slate-500 cursor-not-allowed'
+                    : 'fk-btn-flame cursor-pointer active:scale-[0.98]'
+                }`}
+              >
+                <span>วิเคราะห์</span>
+                <ArrowUp className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </div>

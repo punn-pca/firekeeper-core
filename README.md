@@ -158,21 +158,27 @@ firekeeper-core/
 │   ├── GOVERNANCE.md            # Human oversight and capability policies
 │   ├── PUBLIC_RELEASE.md        # Release boundary and classification guidelines
 │   └── screenshots/             # Interface and specification screenshots
+├── migrations/                  # Cloudflare D1 SQLite schema migrations (0001_init.sql)
 ├── public/                      # Static assets, branding, and vector logos
 ├── scripts/                     # Automated audit, benchmark, and regression test suites
+│   ├── testCloudflareBackendBridge.ts # Cloudflare Worker Auth, Guest Mode, Conversations & SoD tests
 │   ├── testGovernance.ts        # Policy enforcement tests (BLOCK, REVISE, PASS)
 │   ├── testConfidenceCalibration.ts # Mathematical formula and weighting tests
 │   ├── testAdversarialAudit.ts  # Cryptographic trace and Merkle root tamper tests
 │   └── testConversationMerge.ts # Hydration, offline sync, and race condition tests
 ├── src/
-│   ├── components/              # UI components (Workspace, Audit Viewer, ConfidenceCard)
-│   ├── context/                 # Application and Conversation state management
-│   ├── lib/                     # Firebase client and environment adapters
-│   ├── server/                  # Server-side API and governance engines
-│   │   ├── middleware/          # Security, auth, and rate-limiting middleware
-│   │   └── services/            # PCA engine, AI runtime, verification state machine
+│   ├── components/              # React UI (Dark/Light modern workspace, Guest Mode, Audit Viewer)
+│   ├── context/                 # Application and D1-synced Conversation state management
+│   ├── lib/                     # Cloudflare D1 Auth client & zero-PII telemetry
+│   ├── server/                  # Local Node/Express services & shared PCA governance engines
 │   └── types.ts                 # TypeScript domain definitions
-├── server.ts                    # Express backend server entrypoint
+├── worker/                      # Production Cloudflare Workers backend (Hono + D1 + R2)
+│   ├── index.ts                 # Worker entrypoint, CORS & security headers
+│   ├── lib/                     # Web Crypto PBKDF2, D1/R2 queries, multi-provider LLM, X evidence, trace
+│   ├── middleware/              # D1 session & isolated Guest Mode auth middleware
+│   └── routes/                  # Auth, Account, Conversations, Memory, Documents, PCA Stream, Workspaces, Admin, Billing
+├── server.ts                    # Local Node/Express development & regression test runtime
+├── wrangler.jsonc               # Cloudflare Workers, Static Assets & D1/R2 configuration
 ├── package.json                 # Project dependencies, scripts, and build pipeline
 ├── vite.config.ts               # Vite configuration with Tailwind CSS v4
 ├── SECURITY_AUDIT.md            # Security architecture assessment
@@ -186,17 +192,24 @@ firekeeper-core/
 
 ### Prerequisites
 
-- **Node.js:** v18.0.0 or later (Node.js 20+ recommended)
+- **Node.js:** v20.0.0 or later
 - **npm:** v9.0.0 or later
-- **DeepSeek API Key:** Required for AI execution (`DEEPSEEK_API_KEY`)
-- **Firebase Configuration:** Web configuration in `firebase-applet-config.json`
+- **Cloudflare Wrangler (`npx wrangler`):** For Cloudflare Workers + D1 development and deployment
+- **LLM API Key:** At least one provider key (`DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`) via Cloudflare Secrets / `.dev.vars` or user BYOK in Model Settings
 
-### 1. Installation
+### 1. Installation & Cloudflare Workers Development
 
 ```bash
 git clone https://github.com/punn-pca/firekeeper-core.git
 cd firekeeper-core
 npm install
+
+# Apply local D1 SQLite migrations and start Cloudflare Workers local dev
+npm run cf:db:migrate:local
+npm run cf:dev
+
+# Deploy Worker & Static Assets to Cloudflare Production
+npm run cf:deploy
 ```
 
 ### 2. Environment Configuration

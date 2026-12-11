@@ -241,6 +241,34 @@ export async function createUserWithEmailAndPassword(
   return { user: auth.currentUser! };
 }
 
+export async function signInAsGuest(): Promise<UserCredential> {
+  const response = await fetch(getApiEndpoint('/api/auth/guest'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.token) {
+    throw new CloudflareAuthError(
+      'auth/guest-failed',
+      data?.message || 'ไม่สามารถเริ่มเซสชัน Guest ได้ กรุณาลองใหม่อีกครั้ง',
+    );
+  }
+
+  const guestUser = data.user || {
+    uid: data.userId || `guest-${Date.now()}`,
+    email: null,
+    displayName: 'Guest Analyst',
+    role: 'user' as const,
+    planId: 'free',
+    isGuest: true,
+  };
+
+  auth.setSession({ token: data.token, user: { ...guestUser, isGuest: true } });
+  return { user: auth.currentUser! };
+}
+
 export async function signOut(_authInstance?: CloudflareD1Auth): Promise<void> {
   const token = safeLocalStorage.getItem(APP_CONFIG.TOKEN_KEY);
   try {

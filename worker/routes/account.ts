@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getPlan } from '../../src/config/plans';
 import { getDailyAnalysisCount, listRecentAuditLogs } from '../lib/db';
-import { requireAuth } from '../middleware/auth';
+import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 
 export const accountRoutes = new Hono<WorkerAppEnv>();
@@ -73,14 +73,17 @@ accountRoutes.get('/api/vision/status', (c) => {
   });
 });
 
-accountRoutes.get('/api/account/plan', requireAuth, async (c) => {
+const GUEST_DAILY_ANALYSIS_LIMIT = 5;
+
+accountRoutes.get('/api/account/plan', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
   const plan = getPlan(effectivePlanId);
   const dailyUsed = await getDailyAnalysisCount(c.env.DB, user.userId);
-  const convDays = Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30;
-  const memDays = Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90;
-  const auditDays = Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365;
+  const isGuest = Boolean(user.isGuest);
+  const convDays = isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
+  const memDays = isGuest ? 3 : (Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90);
+  const auditDays = isGuest ? 3 : (Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365);
 
   return c.json({
     retention: {
@@ -89,17 +92,18 @@ accountRoutes.get('/api/account/plan', requireAuth, async (c) => {
       auditLogs: auditDays,
     },
     plan: plan.id,
-    name: plan.name,
-    isAdmin: user.role === 'admin',
+    name: isGuest ? 'FIREKEEPER Guest Trial' : plan.name,
+    isGuest,
+    isAdmin: !isGuest && user.role === 'admin',
     dailyUsed,
-    dailyLimit: plan.dailyAnalysisLimit,
+    dailyLimit: isGuest ? GUEST_DAILY_ANALYSIS_LIMIT : plan.dailyAnalysisLimit,
     features: plan.features,
-    maxMembers: plan.maxMembers,
-    retentionDays: plan.retentionDays,
+    maxMembers: isGuest ? 1 : plan.maxMembers,
+    retentionDays: isGuest ? 3 : plan.retentionDays,
   });
 });
 
-accountRoutes.get('/api/audit/recent', requireAuth, async (c) => {
+accountRoutes.get('/api/audit/recent', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const limitParam = Number(c.req.query('limit') || '5');
   const logs = await listRecentAuditLogs(c.env.DB, user.userId, Number.isFinite(limitParam) ? limitParam : 5);

@@ -69,7 +69,7 @@ Runtime รองรับ execution/trace identifiers, evidence/risk/conflict s
 
 ## Deployment & Security Boundary
 
-ระบบเป็น React/TypeScript + Express runtime และสามารถ deploy แบบ containerized service ได้ การเชื่อม provider, Firebase, logging หรือ enterprise integrations ขึ้นกับ configuration ของ deployment นั้น ๆ ข้อมูล secret ควรถูกจัดการฝั่ง server หรือผ่าน BYOK boundary ที่กำหนดไว้ ไม่ควรตีความเอกสารนี้เป็นการรับรอง security certification
+ระบบ Production ทำงานแบบ Edge-native ด้วย React/TypeScript (Vite Static Assets) + Cloudflare Workers (Hono API & SSE Streaming) + Cloudflare D1 (SQLite สำหรับผู้ใช้ เซสชัน โหมด Guest ประวัติสนทนา ความจำ นโยบาย Workspace/Approval และ SHA-256 Audit Hash-Chain) พร้อมรองรับ Cloudflare R2 สำหรับออฟโหลดไฟล์ขนาดใหญ่ (และยังคง \`server.ts\` แบบ Node/Express ไว้สำหรับการพัฒนาในเครื่องและชุดทดสอบ Regression) ข้อมูล Secret ฝั่งเซิร์ฟเวอร์ถูกเก็บใน Cloudflare Workers Secrets หรือผ่านขอบเขต BYOK ของผู้ใช้ ไม่ควรตีความเอกสารนี้เป็นการรับรอง security certification จากหน่วยงานภายนอก
 
 ## Human Agency
 

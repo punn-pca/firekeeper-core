@@ -175,11 +175,12 @@ authRoutes.post('/api/auth/logout', async (c) => {
 
 authRoutes.get('/api/auth/me', async (c) => {
   const user = await resolveAuthUser(c);
-  if (!user || user.isGuest) {
+  if (!user) {
     return c.json({ authenticated: false, user: null });
   }
   return c.json({
     authenticated: true,
+    isGuest: user.isGuest,
     token: user.token,
     user: {
       uid: user.userId,
@@ -187,7 +188,7 @@ authRoutes.get('/api/auth/me', async (c) => {
       displayName: user.displayName,
       role: user.role,
       planId: user.planId,
-      isGuest: false,
+      isGuest: user.isGuest,
     },
   });
 });
@@ -197,17 +198,33 @@ authRoutes.post('/api/auth/guest', async (c) => {
     const guestId = `guest-${crypto.randomUUID().slice(0, 12)}`;
     const guestToken = generateSessionToken();
     const displayName = `Guest Analyst ${guestId.slice(-4).toUpperCase()}`;
+    const guestEmail = `${guestId}@guest.firekeeper.site`;
 
-    await createSession(c.env.DB, {
+    const { expiresAt } = await createSession(c.env.DB, {
       rawToken: guestToken,
       userId: guestId,
-      email: `${guestId}@guest.firekeeper.site`,
+      email: guestEmail,
       displayName,
       isGuest: true,
       ttlMs: GUEST_TTL_MS,
     });
 
-    return c.json({ success: true, token: guestToken, userId: guestId });
+    setSessionCookie(c, guestToken, Math.floor(GUEST_TTL_MS / 1000));
+
+    return c.json({
+      success: true,
+      token: guestToken,
+      expiresAt,
+      userId: guestId,
+      user: {
+        uid: guestId,
+        email: null,
+        displayName,
+        role: 'user',
+        planId: 'free',
+        isGuest: true,
+      },
+    });
   } catch (err) {
     return c.json({ error: 'GUEST_LOGIN_FAILED', message: err instanceof Error ? err.message : 'Guest login failed' }, 500);
   }

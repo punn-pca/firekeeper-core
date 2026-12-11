@@ -9,7 +9,7 @@ import {
   retentionExpiryIso,
   saveOwnedConversation,
 } from '../lib/db';
-import { requireAuth } from '../middleware/auth';
+import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 
 function safeWaitUntil(c: any, promise: Promise<unknown>): void {
@@ -22,13 +22,13 @@ function safeWaitUntil(c: any, promise: Promise<unknown>): void {
 
 export const conversationRoutes = new Hono<WorkerAppEnv>();
 
-conversationRoutes.get('/api/conversations', requireAuth, async (c) => {
+conversationRoutes.get('/api/conversations', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const conversations = await listUserConversations(c.env.DB, c.env.BUCKET, user.userId);
   return c.json({ success: true, conversations });
 });
 
-conversationRoutes.get('/api/conversations/:id', requireAuth, async (c) => {
+conversationRoutes.get('/api/conversations/:id', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const id = c.req.param('id');
   const found = await getConversationById(c.env.DB, c.env.BUCKET, id);
@@ -50,7 +50,7 @@ conversationRoutes.get('/api/conversations/:id', requireAuth, async (c) => {
   return c.json({ success: true, conversation: found.conversation });
 });
 
-conversationRoutes.post('/api/conversations', requireAuth, async (c) => {
+conversationRoutes.post('/api/conversations', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const session = await c.req.json<any>().catch(() => null);
   if (!session || typeof session.id !== 'string' || !session.id.trim() || session.id.includes('/') || session.id.length > 128) {
@@ -58,7 +58,7 @@ conversationRoutes.post('/api/conversations', requireAuth, async (c) => {
   }
 
   const plan = getPlan(user.planId);
-  const retentionDays = Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30;
+  const retentionDays = user.isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
   const result = await saveOwnedConversation(
     c.env.DB,
     c.env.BUCKET,
@@ -86,7 +86,7 @@ conversationRoutes.post('/api/conversations', requireAuth, async (c) => {
  * Atomic partial update / append turns for an owned conversation.
  * Replaces client-side Firestore updateDoc(arrayUnion(...)).
  */
-conversationRoutes.patch('/api/conversations/:id', requireAuth, async (c) => {
+conversationRoutes.patch('/api/conversations/:id', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const id = c.req.param('id');
   const patch = await c.req.json<{
@@ -121,7 +121,7 @@ conversationRoutes.patch('/api/conversations/:id', requireAuth, async (c) => {
   }
 
   const plan = getPlan(user.planId);
-  const retentionDays = Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30;
+  const retentionDays = user.isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
   const saved = await saveOwnedConversation(
     c.env.DB,
     c.env.BUCKET,
@@ -140,7 +140,7 @@ conversationRoutes.patch('/api/conversations/:id', requireAuth, async (c) => {
   return c.json({ success: true, conversation: saved.conversation });
 });
 
-conversationRoutes.delete('/api/conversations/:id', requireAuth, async (c) => {
+conversationRoutes.delete('/api/conversations/:id', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const id = c.req.param('id');
   const status = await deleteOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, id);
@@ -162,7 +162,7 @@ conversationRoutes.delete('/api/conversations/:id', requireAuth, async (c) => {
   return c.json({ success: true, message: 'Conversation deleted' });
 });
 
-conversationRoutes.get('/api/conversations/:id/export', requireAuth, async (c) => {
+conversationRoutes.get('/api/conversations/:id/export', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const id = c.req.param('id');
   const format = (c.req.query('format') || 'json').toLowerCase();

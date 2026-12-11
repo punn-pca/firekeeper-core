@@ -79,6 +79,22 @@ export async function requireAuth(c: Context<WorkerAppEnv>, next: Next) {
   await next();
 }
 
+/**
+ * Allows both registered members and isolated D1 Guest sessions (3-day TTL, 5 analyses/day quota).
+ * Enterprise/Admin/Billing/Workspace endpoints continue using `requireAuth`.
+ */
+export async function requireUserOrGuest(c: Context<WorkerAppEnv>, next: Next) {
+  const user = await resolveAuthUser(c);
+  if (!user) {
+    return c.json(
+      { error: 'Unauthorized', message: 'AUTHENTICATION_FAILED: Missing or expired session token' },
+      401,
+    );
+  }
+  c.set('authUser', user);
+  await next();
+}
+
 export async function requireAdmin(c: Context<WorkerAppEnv>, next: Next) {
   const user = c.get('authUser');
   if (!user) {

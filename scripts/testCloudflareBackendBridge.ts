@@ -359,4 +359,46 @@ assert.equal(bob.user.role, 'user');
   assert.equal(forged.status, 400);
 }
 
+// 8. Guest Mode: isolated 3-day session, 5/day trial quota, blocked from member-only workspaces/admin
+{
+  const guestRes = await worker.fetch(req('/api/auth/guest', { method: 'POST' }), env);
+  assert.equal(guestRes.status, 200);
+  const guest = await guestRes.json();
+  assert.equal(guest.user.isGuest, true);
+  assert.ok(guest.token);
+
+  const planRes = await worker.fetch(
+    req('/api/account/plan', { headers: { Authorization: `Bearer ${guest.token}` } }),
+    env,
+  );
+  assert.equal(planRes.status, 200);
+  const guestPlan = await planRes.json();
+  assert.equal(guestPlan.isGuest, true);
+  assert.equal(guestPlan.dailyLimit, 5);
+  assert.equal(guestPlan.isAdmin, false);
+
+  // Guest can save isolated trial conversation, cannot read Alice's conversation, and cannot create Workspaces
+  const guestConv = await worker.fetch(
+    req('/api/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${guest.token}` },
+      body: JSON.stringify({ id: 'session-guest-trial-1', title: 'Guest Trial', turns: [] }),
+    }),
+    env,
+  );
+  assert.equal(guestConv.status, 200);
+
+  const guestReadAlice = await worker.fetch(
+    req('/api/conversations/session-alice-1', { headers: { Authorization: `Bearer ${guest.token}` } }),
+    env,
+  );
+  assert.equal(guestReadAlice.status, 403);
+
+  const guestWorkspace = await worker.fetch(
+    req('/api/workspaces', { headers: { Authorization: `Bearer ${guest.token}` } }),
+    env,
+  );
+  assert.equal(guestWorkspace.status, 401);
+}
+
 console.log('Cloudflare Workers Phase 1 + Phase 2 (Auth, Conversations, Policy, Workspaces SoD, Articles, Billing) checks passed.');

@@ -110,11 +110,15 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
   // Current active provider definition
   const currentProviderDef = PROVIDERS.find((p) => p.id === activeProvider) || PROVIDERS[0];
   const currentProviderConfig = providerConfigs[activeProvider] || {
-    provider: activeProvider,
     model: currentProviderDef.defaultModel,
+    selectedModel: currentProviderDef.defaultModel,
     apiKey: '',
     baseUrl: currentProviderDef.defaultBaseUrl || '',
   };
+  const resolvedProviderModel =
+    currentProviderConfig.selectedModel ||
+    currentProviderConfig.model ||
+    currentProviderDef.defaultModel;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -140,7 +144,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           provider: activeProvider,
-          model: currentProviderConfig.model,
+          model: resolvedProviderModel,
           apiKey: currentProviderConfig.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : ''),
           // Gemini uses the native Google SDK for the official endpoint; only send a
           // base URL when the user explicitly points Gemini at a non-Google proxy.
@@ -183,7 +187,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
     const targetDef = PROVIDERS.find((p) => p.id === newProviderId);
     if (targetDef) {
       const existing = providerConfigs[newProviderId];
-      const modelToSet = existing?.model || targetDef.defaultModel;
+      const modelToSet = existing?.selectedModel || existing?.model || targetDef.defaultModel;
       setSelectedModel(modelToSet);
     }
   };
@@ -258,6 +262,21 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
         <div className="p-5 space-y-4 overflow-y-auto">
           {activeTab === 'provider' && (
             <div className="space-y-4 animate-fadeIn">
+              {/* Unified Governance Standard Notice */}
+              <div className={`p-3 rounded-xl border text-xs space-y-1 ${
+                isLight
+                  ? 'bg-amber-50/80 border-amber-200 text-amber-950'
+                  : 'bg-amber-500/[0.08] border-amber-500/25 text-amber-200'
+              }`}>
+                <div className="flex items-center gap-2 font-mono font-bold text-[11px] uppercase tracking-wider text-amber-500">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Unified Model Standard · PCA v3.0</span>
+                </div>
+                <p className={`text-[11px] leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                  ทุกโมเดลและทุกผู้ให้บริการทำงานภายใต้มาตรฐานเดียวกัน: กฎภาษาตามผู้ใช้ (Adaptive Language Policy), ป้ายกำกับสถานะความรู้ 16 หมวด (Epistemic Taxonomy), การคัดแยกแท็กคิดภายใน (<code>&lt;think&gt;</code>), ขอบเขตอำนาจตัดสินใจของมนุษย์ และบันทึก SHA-256 Audit Hash-Chain
+                </p>
+              </div>
+
               {/* 1. Select Provider */}
               <div className="space-y-2">
                 <div className={`text-[11px] font-mono font-bold uppercase tracking-wider flex items-center justify-between ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
@@ -349,10 +368,10 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
 
                   {!isCustomModel && currentProviderDef.models.length > 0 ? (
                     <select
-                      value={currentProviderConfig.model || currentProviderDef.defaultModel}
+                      value={resolvedProviderModel}
                       onChange={(e) => {
                         const newModel = e.target.value;
-                        updateProviderConfig(activeProvider, { model: newModel });
+                        updateProviderConfig(activeProvider, { model: newModel, selectedModel: newModel });
                         setSelectedModel(newModel);
                       }}
                       className={`w-full py-2 px-3 rounded-lg border text-xs font-mono outline-none cursor-pointer ${
@@ -370,10 +389,10 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                   ) : (
                     <input
                       type="text"
-                      value={currentProviderConfig.model || ''}
+                      value={currentProviderConfig.selectedModel || currentProviderConfig.model || ''}
                       onChange={(e) => {
                         const newModel = e.target.value;
-                        updateProviderConfig(activeProvider, { model: newModel });
+                        updateProviderConfig(activeProvider, { model: newModel, selectedModel: newModel });
                         setSelectedModel(newModel);
                       }}
                       placeholder={`e.g. ${currentProviderDef.defaultModel}`}
@@ -569,10 +588,15 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                       isLight ? 'bg-white border-slate-300 text-slate-800' : 'bg-[#060A16] border-white/10 text-slate-200'
                     }`}
                   >
-                    <option value="Auto" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Auto · 12-Stage Pipeline</option>
+                    <option value="Auto" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Auto · Unified PCA Pipeline</option>
                     <option value="Chain-of-Thought" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Chain-of-Thought</option>
                     <option value="First Principles" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">First Principles</option>
-                    <option value="Monte Carlo Risk" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Monte Carlo Risk</option>
+                    <option value="Monte Carlo Risk" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Monte Carlo Risk & Scenarios</option>
+                    <option value="Investigation" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Investigation (Competing Hypotheses)</option>
+                    <option value="Business" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Business & Strategy</option>
+                    <option value="Engineering" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Engineering & Systems</option>
+                    <option value="Legal" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Legal & Policy Review</option>
+                    <option value="Medical" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Medical & Clinical Caution</option>
                   </select>
                 </div>
               </div>
@@ -676,7 +700,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
         }`}>
           <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5 truncate">
             <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-            <span className="truncate">Active: {currentProviderDef.name} ({currentProviderConfig.model || selectedModel})</span>
+            <span className="truncate">Active: {currentProviderDef.name} ({resolvedProviderModel || selectedModel})</span>
           </div>
           <button
             type="button"
