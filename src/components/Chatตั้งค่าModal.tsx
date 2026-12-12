@@ -153,7 +153,33 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
             : currentProviderConfig.baseUrl,
         }),
       });
-      const data = await res.json();
+      const responseText = await res.text();
+      const contentType = res.headers.get('content-type') || 'ไม่ระบุ';
+
+      // The provider test endpoint should return JSON, but gateways and failed
+      // deployments can return an empty body or non-JSON error page.
+      if (!responseText.trim()) {
+        throw new Error(`เซิร์ฟเวอร์ไม่ส่งข้อมูลกลับ (HTTP ${res.status})`);
+      }
+
+      let data: any;
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        console.error('[ChatSettingsModal] Provider test returned invalid JSON', {
+          status: res.status,
+          contentType,
+        });
+        throw new Error(`เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON (HTTP ${res.status}, Content-Type: ${contentType})`);
+      }
+
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        console.error('[ChatSettingsModal] Provider test returned an unexpected response shape', {
+          status: res.status,
+          contentType,
+        });
+        throw new Error(`รูปแบบข้อมูลตอบกลับจากเซิร์ฟเวอร์ไม่ถูกต้อง (HTTP ${res.status})`);
+      }
       const providerDenied = res.status === 403 && data?.error === 'POLICY_PROVIDER_DENIED';
       const customEndpointDenied = res.status === 403 && data?.error === 'POLICY_CUSTOM_ENDPOINT_DENIED';
       const topicRestricted = res.status === 403 && data?.error === 'POLICY_TOPIC_RESTRICTED';
