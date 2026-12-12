@@ -146,7 +146,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
         {/* Modal Body */}
         <div className="p-5 overflow-y-auto space-y-5">
           {/* Social Share Preview Card (Book Cover Presentation) */}
-          <div className="rounded-xl border border-amber-500/30 bg-gradient-to-b from-[#13100B] to-[#0A0C10] p-4 shadow-xl">
+          <div className={`fk-share-preview rounded-xl border border-amber-500/30 ${isLight ? 'bg-slate-50' : 'bg-gradient-to-b from-[#13100B] to-[#0A0C10]'} p-4 shadow-xl`}>
             <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400/90 font-bold mb-3 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
