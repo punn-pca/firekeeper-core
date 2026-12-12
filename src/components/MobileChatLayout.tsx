@@ -27,6 +27,8 @@ interface MobileChatLayoutProps {
   tone: ToneMode;
   deepReasoning: boolean;
   webSearch: boolean;
+  canUseWebSearch?: boolean;
+  quotaMessage?: string | null;
   onToggleWebSearch: () => void;
   reasoningProfile: ReasoningProfile;
   errorMessage: string | null;
@@ -56,6 +58,8 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   tone,
   deepReasoning,
   webSearch,
+  canUseWebSearch = false,
+  quotaMessage,
   onToggleWebSearch,
   reasoningProfile,
   errorMessage,
@@ -124,7 +128,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
         </button>
       </div>
       {/* Error Alert Banner */}
-      {errorMessage && (
+      {errorMessage && !quotaMessage && (
         <div className="bg-rose-950/90 border-b border-rose-500/60 p-3 flex items-center justify-between text-rose-100 text-xs shrink-0 z-20">
           <div className="flex items-center space-x-2 min-w-0 pr-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
@@ -217,6 +221,17 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
         isLight ? 'bg-white border-slate-200' : 'bg-[#060a16] border-white/10'
       }`}>
         <div className="max-w-3xl mx-auto w-full">
+          {quotaMessage && (
+            <div role="alert" className={`mb-2 rounded-xl border p-3 text-xs ${isLight ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-amber-500/40 bg-amber-500/10 text-amber-100'}`}>
+              <div className="font-semibold">โควตาการใช้งานครบแล้ว</div>
+              <p className="mt-1 leading-relaxed">{quotaMessage}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={onOpenAuth} className="rounded-lg bg-amber-500 px-3 py-2 font-bold text-slate-950">สมัครสมาชิกฟรี / เข้าสู่ระบบ</button>
+                <button type="button" onClick={onOpenSettings} className={`rounded-lg border px-3 py-2 font-semibold ${isLight ? 'border-amber-400 text-amber-900' : 'border-amber-400/40 text-amber-200'}`}>ตั้งค่า BYOK</button>
+                <button type="button" onClick={onDismissError} className="px-2 py-2 opacity-70">ปิด</button>
+              </div>
+            </div>
+          )}
           <MobileComposer
             onSendPrompt={onSendPrompt}
             isLoading={isAnalyzing}
@@ -224,6 +239,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
             tone={tone}
             deepReasoning={deepReasoning}
             webSearch={webSearch}
+            canUseWebSearch={canUseWebSearch}
             onToggleWebSearch={onToggleWebSearch}
             reasoningProfile={reasoningProfile}
             onOpenSettings={onOpenSettings}

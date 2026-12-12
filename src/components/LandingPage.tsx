@@ -112,6 +112,7 @@ const planFeatureLabels: Record<PlanFeature, string> = {
   sso: 'Single Sign-On (SSO)',
   siem: 'SIEM integration',
   api_access: 'API access',
+  web_search: 'Live Web Search & Grounding',
 };
 
 const plans = Object.values(PLAN_DEFINITIONS) as (typeof PLAN_DEFINITIONS)[PlanId][];

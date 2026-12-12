@@ -2073,6 +2073,19 @@ button, input, textarea, select {
 .publication-reader-prose h3 {
   margin-top: 2rem;
   margin-bottom: .9rem;
+  font-weight: 750;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.publication-reader-prose h1 { font-size: clamp(1.65rem, 3vw, 2.15rem); }
+.publication-reader-prose h2 { font-size: clamp(1.35rem, 2.4vw, 1.75rem); }
+.publication-reader-prose h3 { font-size: clamp(1.08rem, 1.8vw, 1.3rem); }
+.publication-reader-prose hr {
+  width: 3.5rem;
+  margin: 1.8rem auto;
+  border: 0;
+  border-top: 2px solid var(--accent-primary);
+  opacity: .65;
 }
 .publication-reader-prose ul,
 .publication-reader-prose ol {

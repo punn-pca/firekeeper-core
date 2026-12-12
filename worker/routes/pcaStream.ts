@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import JSZip from 'jszip';
-import { getPlan } from '../../src/config/plans';
+import { getPlan, hasPlanFeature } from '../../src/config/plans';
 import {
   normalizeTaxonomyType,
   sanitizeAndFilterTaxonomyTags,
@@ -319,6 +319,18 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     body.contextConversationId !== body.conversationId
   ) {
     return c.json({ error: 'CONTEXT_CONVERSATION_MISMATCH' }, 400);
+  }
+
+  // Live Web Search is a paid Starter+ entitlement. Enforce it before provider
+  // resolution so denied Guest requests cannot consume provider resources.
+  const entitlementPlanId = user.role === 'admin' ? 'enterprise' : user.planId;
+  if (body.webSearch === true && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'web_search'))) {
+    return c.json({
+      error: 'FEATURE_NOT_AVAILABLE',
+      feature: 'web_search',
+      requiredPlan: 'byok',
+      message: 'Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป',
+    }, 403);
   }
 
   let providerConfig;

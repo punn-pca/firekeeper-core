@@ -64,6 +64,7 @@ interface HomeProps {
   selectedModel: string;
   setSelectedModel: (model: string) => void;
   webSearch: boolean;
+  canUseWebSearch?: boolean;
   onToggleWebSearch: () => void;
   isAnalyzing?: boolean;
   isกำลังวิเคราะห์?: boolean;
@@ -192,6 +193,7 @@ export const Home: React.FC<HomeProps> = (props) => {
     selectedModel,
     setSelectedModel,
     webSearch,
+    canUseWebSearch = false,
     onToggleWebSearch,
     isAnalyzing,
     isกำลังวิเคราะห์,
@@ -446,17 +448,20 @@ export const Home: React.FC<HomeProps> = (props) => {
                     <div className={`h-4 w-px shrink-0 ${isLight ? 'bg-black/10' : 'bg-white/10'}`} />
                     <button
                       type="button"
-                      onClick={onToggleWebSearch}
-                      className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all cursor-pointer shrink-0 ${
-                        webSearch 
+                      onClick={canUseWebSearch ? onToggleWebSearch : undefined}
+                      disabled={!canUseWebSearch}
+                      aria-disabled={!canUseWebSearch}
+                      className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all cursor-pointer shrink-0 ${!canUseWebSearch ? 'opacity-60 cursor-not-allowed' : 
+                        webSearch && canUseWebSearch 
                           ? (isLight ? 'border-black/[0.07] bg-white text-slate-700' : 'border-white/[0.1] bg-white/[0.06] text-slate-200')
                           : (isLight ? 'border-transparent bg-transparent text-slate-500 hover:text-slate-800' : 'border-transparent bg-transparent text-slate-400 hover:text-slate-200')
                       }`}
-                      title={webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด'}
+                      title={canUseWebSearch ? (webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด') : 'ต้องใช้แพ็กเกจ Starter ขึ้นไป'}
                     >
                       <Globe className="h-4 w-4" />
                       <span className="text-xs font-medium">ค้นหาเว็บ</span>
-                      <div className={`h-1.5 w-1.5 rounded-full ${webSearch ? 'bg-emerald-500' : 'bg-slate-500'}`} />
+                      {!canUseWebSearch && <span className="text-[10px] font-bold text-amber-500">Starter+</span>}
+                      <div className={`h-1.5 w-1.5 rounded-full ${webSearch && canUseWebSearch ? 'bg-emerald-500' : 'bg-slate-500'}`} />
                     </button>
                     <div className={`h-4 w-px ${isLight ? 'bg-slate-200' : 'bg-white/10'} shrink-0`} />
                     <button

@@ -52,37 +52,116 @@ type ReaderSection = { id: string; title: string; category: string; content: str
 type PublicArticleSummary = { slug: string; title: string; publishedAt: string; excerpt: string };
 type PublicArticle = PublicArticleSummary & { markdown: string };
 
+const publicationMarkdownComponents = {
+  p: ({ children }: { children?: React.ReactNode }) => {
+    const plainText = React.Children.toArray(children)
+      .map((child) => {
+        if (typeof child === 'string' || typeof child === 'number') return String(child);
+        return '';
+      })
+      .join('')
+      .trim();
+    const isSubheading = plainText.length > 0
+      && plainText.length <= 80
+      && !/[.!?。]$/.test(plainText)
+      && !/^(✦|—|บทถัดไป|\d)/.test(plainText);
+    return isSubheading ? <h3>{children}</h3> : <p>{children}</p>;
+  },
+};
+
 const STATIC_PUBLIC_ARTICLES: Array<PublicArticleSummary & { markdownPath: string }> = [];
 
-function parseMarkdownSections(markdown: string): ReaderSection[] {
+export function parseMarkdownSections(markdown: string): ReaderSection[] {
   const normalized = markdown
     .replace(/\r/g, '')
     .replace(/^\s*<!doctype html>[\s\S]*$/i, '')
     .replace(/^---\s*\n[\s\S]*?\n---\s*(?:\n|$)/, '')
     .trim();
-  const lines = normalized.split('\n');
+
+  // Preserve the existing generic H1/H2 reader behavior for Firekeeper Theory
+  // and Case Studies. Only Sacred Flame needs chapter-aware de-duplication.
+  if (!/Firekeeper and the Sacred Flame|ผู้เฝ้าไฟและเปลวไฟศักดิ์สิทธิ์/i.test(normalized)) {
+    const legacySections: ReaderSection[] = [];
+    let legacyTitle = 'Preface / คำนำ';
+    let legacyCategory = 'Introduction';
+    let legacyBody: string[] = [];
+    const pushLegacy = () => {
+      const content = legacyBody.join('\n').trim();
+      if (content || legacySections.length === 0) {
+        legacySections.push({ id: `section-${legacySections.length + 1}`, title: legacyTitle, category: legacyCategory, content });
+      }
+      legacyBody = [];
+    };
+    for (const line of normalized.split('\n')) {
+      const heading = line.match(/^#{1,2}\s+(.+)$/)?.[1]?.trim();
+      if (!heading) { legacyBody.push(line); continue; }
+      const isBookTitle = legacySections.length === 0 && legacyBody.length === 0
+        && !/^(คำนำ|Preface|บทที่|PART\b|Epilogue|บทส่งท้าย|\d+[.)\s])/i.test(heading);
+      if (isBookTitle) { legacyBody.push(line); continue; }
+      pushLegacy();
+      legacyTitle = heading;
+      legacyCategory = /^บทที่\s*\d+/i.test(heading) ? 'Chapter'
+        : /^\d+[.)\s]/.test(heading) ? 'Section'
+        : /คำนำ|Preface/i.test(heading) ? 'Introduction'
+        : /Epilogue|บทส่งท้าย/i.test(heading) ? 'Conclusion' : 'Part';
+    }
+    pushLegacy();
+    return legacySections;
+  }
+
   const sections: ReaderSection[] = [];
   let title = 'Preface / คำนำ';
   let category = 'Introduction';
+  let chapterNumber: string | null = null;
   let body: string[] = [];
+
   const push = () => {
     const content = body.join('\n').trim();
-    if (content || sections.length === 0) sections.push({ id: `section-${sections.length + 1}`, title, category, content });
+    if (content || sections.length === 0) {
+      sections.push({ id: `section-${sections.length + 1}`, title, category, content });
+    }
     body = [];
   };
-  for (const line of lines) {
+
+  for (const line of normalized.split('\n')) {
     const match = line.match(/^#{1,2}\s+(.+)$/);
-    if (match) {
-      const heading = match[1].trim();
-      const isBookTitle = sections.length === 0 && body.length === 0 && !/^(คำนำ|Preface|บทที่|PART\b|Epilogue|บทส่งท้าย|\d+[.)\s])/i.test(heading);
-      if (isBookTitle) { body.push(line); continue; }
+    if (!match) {
+      body.push(line);
+      continue;
+    }
+
+    const heading = match[1].trim();
+    const chapterMatch = heading.match(/^บทที่\s*(\d+)(?:\s*[—–-]\s*(.*))?$/i);
+    if (chapterMatch) {
+      const nextNumber = chapterMatch[1];
+      // The source contains a descriptive chapter heading followed by a short
+      // duplicate heading at the real chapter body. Keep both in one TOC item.
+      if (chapterNumber === nextNumber) continue;
+
+      push();
+      chapterNumber = nextNumber;
+      title = heading === 'บทที่ 9 — การอธิษฐานในฐานะ Co'
+        ? 'บทที่ 9 — การอธิษฐานในฐานะ Consciousness'
+        : heading;
+      category = 'Chapter';
+      continue;
+    }
+
+    if (/^(คำนำ|Preface|Epilogue|บทส่งท้าย)/i.test(heading)) {
       push();
       title = heading;
-      category = /^บทที่\s*\d+/i.test(heading) ? 'Chapter' : /^\d+[.)\s]/.test(heading) ? 'Section' : /คำนำ|Preface/i.test(heading) ? 'Introduction' : /Epilogue|บทส่งท้าย/i.test(heading) ? 'Conclusion' : 'Part';
-    } else body.push(line);
+      category = /Epilogue|บทส่งท้าย/i.test(heading) ? 'Conclusion' : 'Introduction';
+      chapterNumber = null;
+      continue;
+    }
+
+    // PART headings and other structural headings remain in the chapter body;
+    // they are not independent chapter entries in the table of contents.
+    body.push(line.replace(/^#/, '##'));
   }
+
   push();
-  return sections.filter((section, index) => index === 0 || section.content || section.title);
+  return sections.filter((section) => Boolean(section.content.trim()));
 }
 
 export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps> = ({ onBackToApp, onNavigateHome }) => {
@@ -166,7 +245,7 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
     return <div className={`min-h-screen font-sans ${isLight ? 'bg-slate-50 text-slate-900' : 'bg-slate-950 text-slate-100'}`}>
       <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${isLight ? 'border-slate-200 bg-white/90' : 'border-slate-800 bg-slate-950/90'}`}><div className="max-w-4xl mx-auto px-4 h-16 flex items-center gap-3"><button onClick={closePublicArticle} className="min-h-11 flex items-center gap-2 text-sm"><ArrowLeft className="w-4 h-4"/>บทความทั้งหมด</button><span className="ml-auto text-xs font-mono text-amber-500">FIREKEEPER PUBLICATION</span></div></header>
       <main className="max-w-4xl mx-auto px-4 py-10"><article className={`rounded-2xl border p-6 sm:p-10 ${isLight ? 'border-slate-200 bg-white shadow-sm' : 'border-slate-800 bg-slate-900'}`}>
-        {articleLoading ? <div className="py-24 text-center text-slate-400">กำลังโหลดบทความ…</div> : selectedArticle ? <><div className={`border-b pb-6 mb-7 ${isLight ? 'border-slate-200' : 'border-slate-800'}`}><div className="text-xs font-mono text-amber-500 mb-2">FIREKEEPER · PUBLIC ARTICLE</div><h1 className="text-3xl sm:text-4xl font-black leading-tight">{selectedArticle.title}</h1><p className="mt-3 text-sm text-slate-500">เผยแพร่ {new Date(selectedArticle.publishedAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><article className={`publication-reader-prose markdown-body leading-8 text-base ${isLight ? 'text-slate-800' : 'text-slate-200'}`}><ReactMarkdown remarkPlugins={[remarkGfm]}>{selectedArticle.markdown}</ReactMarkdown></article><p className={`mt-10 rounded-xl border p-4 text-xs leading-6 ${isLight ? 'border-amber-200 bg-amber-50 text-slate-700' : 'border-amber-900 bg-amber-950/20 text-slate-300'}`}>บทความนี้สร้างเป็นร่างด้วย FIREKEEPER และผ่านการตรวจทานก่อนเผยแพร่ เนื้อหาที่เป็นการตีความหรือคำแนะนำไม่ควรถูกอ่านเป็นข้อเท็จจริงโดยอัตโนมัติ</p></> : <div className="py-24 text-center">ไม่พบบทความนี้</div>}
+        {articleLoading ? <div className="py-24 text-center text-slate-400">กำลังโหลดบทความ…</div> : selectedArticle ? <><div className={`border-b pb-6 mb-7 ${isLight ? 'border-slate-200' : 'border-slate-800'}`}><div className="text-xs font-mono text-amber-500 mb-2">FIREKEEPER · PUBLIC ARTICLE</div><h1 className="text-3xl sm:text-4xl font-black leading-tight">{selectedArticle.title}</h1><p className="mt-3 text-sm text-slate-500">เผยแพร่ {new Date(selectedArticle.publishedAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><article className={`publication-reader-prose markdown-body leading-8 text-base ${isLight ? 'text-slate-800' : 'text-slate-200'}`}><ReactMarkdown remarkPlugins={[remarkGfm]} components={publicationMarkdownComponents}>{selectedArticle.markdown}</ReactMarkdown></article><p className={`mt-10 rounded-xl border p-4 text-xs leading-6 ${isLight ? 'border-amber-200 bg-amber-50 text-slate-700' : 'border-amber-900 bg-amber-950/20 text-slate-300'}`}>บทความนี้สร้างเป็นร่างด้วย FIREKEEPER และผ่านการตรวจทานก่อนเผยแพร่ เนื้อหาที่เป็นการตีความหรือคำแนะนำไม่ควรถูกอ่านเป็นข้อเท็จจริงโดยอัตโนมัติ</p></> : <div className="py-24 text-center">ไม่พบบทความนี้</div>}
       </article></main></div>;
   }
 
@@ -238,7 +317,7 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
                   </div>
                 </div>
                 <article className={`publication-reader-prose markdown-body leading-8 text-sm sm:text-base ${isLight ? 'text-slate-800' : 'text-slate-200'}`}>
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{currentSection.content}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={publicationMarkdownComponents}>{currentSection.content}</ReactMarkdown>
                 </article>
               </> : <div className="py-24 text-center">ไม่พบเนื้อหาหนังสือ</div>}
             </div>

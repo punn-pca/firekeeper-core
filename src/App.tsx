@@ -205,6 +205,7 @@ function MainWorkspace() {
   const [isChatFooterVisible, setIsChatFooterVisible] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(() => auth.currentUser);
   const [accountPlan, setAccountPlan] = useState<AccountPlan | null>(null);
+  const canUseWebSearch = Boolean(accountPlan?.features?.includes('web_search'));
   const [isAdmin, setIsAdmin] = useState<boolean>(() => checkIsAdminSync(auth.currentUser));
 
   const refreshAccountPlan = useCallback(async (signal?: AbortSignal) => {
@@ -458,6 +459,10 @@ function MainWorkspace() {
   const [reasoningProfile, setReasoningProfile] = useState<ReasoningProfile>('Auto');
 
   useEffect(() => {
+    if (!canUseWebSearch && webSearch) setWebSearch(false);
+  }, [canUseWebSearch, webSearch]);
+
+  useEffect(() => {
     try {
       safeLocalStorage.setItem('fire_keeper_web_search', String(webSearch));
     } catch {}
@@ -590,7 +595,7 @@ function MainWorkspace() {
         question: promptText,
         tone: submitTone,
         deepReasoning: submitDeepReasoning,
-        webSearch,
+        webSearch: canUseWebSearch && webSearch,
         reasoningProfile: submitReasoningProfile,
         model: selectedModel,
         provider: activeProvider,
@@ -662,7 +667,14 @@ function MainWorkspace() {
         if (response.status === 401) {
           throw new Error('AUTH_REQUIRED: กรุณาเข้าสู่ระบบก่อนส่งคำขอ (401 Unauthorized)');
         }
+        if (response.status === 429) {
+          await refreshAccountPlan();
+          throw new Error(`DAILY_QUOTA_EXCEEDED:${serverErrMsg || 'โควต้ารายวันครบแล้ว'}`);
+        }
         if (response.status === 403) {
+          if (serverErrMsg === 'FEATURE_NOT_AVAILABLE') {
+            throw new Error('Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป');
+          }
           if (serverErrMsg === 'POLICY_PROVIDER_DENIED') {
             const providerLabel = activeProvider === 'gemini' ? 'Gemini' : (activeProvider || 'โมเดลที่เลือก');
             throw new Error(`${providerLabel} ถูกปิดโดย Account Policy — ไปที่ Admin Policy > Allowed Providers เพื่ออนุญาต provider นี้`);
@@ -1000,6 +1012,9 @@ function MainWorkspace() {
   };
 
   const isGuestUser = Boolean(currentUser?.isGuest);
+  const quotaMessage = errorMessage?.startsWith('DAILY_QUOTA_EXCEEDED:')
+    ? errorMessage.slice('DAILY_QUOTA_EXCEEDED:'.length)
+    : null;
 
   const handleStartGuestMode = useCallback(async (goToChat = true) => {
     try {
@@ -1057,7 +1072,7 @@ function MainWorkspace() {
         activeTab === 'chat' && isMobileView ? 'p-0 m-0 flex flex-col' : 'main-container py-4 flex flex-col space-y-4'
       }`}>
         {/* Error Alert with Smart Auth Call-To-Action */}
-        {errorMessage && (
+        {errorMessage && !(activeTab === 'chat' && quotaMessage) && (
           <div className="bg-rose-950/90 border border-rose-500/60 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between text-rose-100 text-xs sm:text-sm shadow-xl gap-2.5 animate-fadeIn">
             <div className="flex items-center space-x-3 min-w-0">
               <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
@@ -1156,7 +1171,8 @@ function MainWorkspace() {
               selectedModel={selectedModel}
               setSelectedModel={setSelectedModel}
               webSearch={webSearch}
-              onToggleWebSearch={() => setWebSearch(!webSearch)}
+              canUseWebSearch={canUseWebSearch}
+              onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
               isกำลังวิเคราะห์={isกำลังวิเคราะห์}
               isLight={isLight}
               userId={currentUser?.uid}
@@ -1181,7 +1197,9 @@ function MainWorkspace() {
             tone={tone}
             deepReasoning={deepReasoning}
             webSearch={webSearch}
-            onToggleWebSearch={() => setWebSearch(!webSearch)}
+            canUseWebSearch={canUseWebSearch}
+            quotaMessage={quotaMessage}
+            onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
             reasoningProfile={reasoningProfile}
             errorMessage={errorMessage}
             onDismissError={() => setErrorMessage(null)}
@@ -1369,6 +1387,17 @@ function MainWorkspace() {
                   <div className={`shrink-0 border-t p-3 sm:p-4 shadow-sm ${
                     isLight ? 'bg-white/95 border-slate-200' : 'bg-[#060A16]/95 border-white/10'
                   } backdrop-blur-md sticky bottom-0 z-10`}>
+                    {quotaMessage && (
+                      <div role="alert" className={`mb-3 rounded-xl border p-3 text-xs ${isLight ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-amber-500/40 bg-amber-500/10 text-amber-100'}`}>
+                        <div className="font-semibold">โควตาการใช้งานครบแล้ว</div>
+                        <p className="mt-1 leading-relaxed">{quotaMessage}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button type="button" onClick={() => setIsAuthModalOpen(true)} className="rounded-lg bg-amber-500 px-3 py-2 font-bold text-slate-950">สมัครสมาชิกฟรี / เข้าสู่ระบบ</button>
+                          <button type="button" onClick={() => setIsตั้งค่าModalOpen(true)} className={`rounded-lg border px-3 py-2 font-semibold ${isLight ? 'border-amber-400 text-amber-900' : 'border-amber-400/40 text-amber-200'}`}>ตั้งค่า BYOK</button>
+                          <button type="button" onClick={() => setErrorMessage(null)} className="px-2 py-2 opacity-70">ปิด</button>
+                        </div>
+                      </div>
+                    )}
                     <Chatข้อมูลนำเข้า
                       onส่ง={handleส่งPrompt}
                       isLoading={isกำลังวิเคราะห์}
@@ -1376,7 +1405,8 @@ function MainWorkspace() {
                       tone={tone}
                       deepReasoning={deepReasoning}
                       webSearch={webSearch}
-                      onToggleWebSearch={() => setWebSearch(!webSearch)}
+                      canUseWebSearch={canUseWebSearch}
+                      onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
                       reasoningProfile={reasoningProfile}
                       selectedModel={selectedModel}
                       onSelectSample={handleSelectSamplePrompt}

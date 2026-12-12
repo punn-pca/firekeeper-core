@@ -20,6 +20,7 @@ interface MobileComposerProps {
   tone: ToneMode;
   deepReasoning: boolean;
   webSearch: boolean;
+  canUseWebSearch?: boolean;
   onToggleWebSearch: () => void;
   reasoningProfile: ReasoningProfile;
   selectedModel?: string;
@@ -36,6 +37,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
   tone,
   deepReasoning,
   webSearch,
+  canUseWebSearch = false,
   onToggleWebSearch,
   reasoningProfile,
   selectedModel: selectedModelProp,
@@ -205,13 +207,16 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
             <div className={`h-4 w-px shrink-0 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
             <button
               type="button"
-              onClick={onToggleWebSearch}
-              className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all shrink-0 ${webSearch ? (isLight ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-sky-500/40 bg-sky-500/10 text-sky-400') : (isLight ? 'border-slate-200 bg-white text-slate-700' : 'border-white/10 bg-white/5 text-slate-400')}`}
-              title={webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด'}
+              onClick={canUseWebSearch ? onToggleWebSearch : undefined}
+              disabled={!canUseWebSearch}
+              aria-disabled={!canUseWebSearch}
+              className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all shrink-0 ${!canUseWebSearch ? 'opacity-60 cursor-not-allowed' : webSearch ? (isLight ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-sky-500/40 bg-sky-500/10 text-sky-400') : (isLight ? 'border-slate-200 bg-white text-slate-700' : 'border-white/10 bg-white/5 text-slate-400')}`}
+              title={canUseWebSearch ? (webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด') : 'ต้องใช้แพ็กเกจ Starter ขึ้นไป'}
             >
               <Globe className="w-4 h-4" />
               <span className="text-xs font-medium font-mono">ค้นหาเว็บ</span>
-              <span className={`h-1.5 w-1.5 rounded-full ${webSearch ? 'bg-sky-400 animate-pulse' : 'bg-slate-600'}`} />
+              {!canUseWebSearch && <span className="text-[9px] font-bold text-amber-500">Starter+</span>}
+              <span className={`h-1.5 w-1.5 rounded-full ${webSearch && canUseWebSearch ? 'bg-sky-400 animate-pulse' : 'bg-slate-600'}`} />
             </button>
             <div className="h-4 w-px bg-white/10 shrink-0" />
             <button
