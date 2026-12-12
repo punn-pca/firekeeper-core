@@ -86,22 +86,22 @@ function parseMarkdownSections(markdown: string): ReaderSection[] {
     let legacyCategory = 'Introduction';
     let legacyBody: string[] = [];
     const pushLegacy = () => {
-      const content = legacyBody.join('\\n').trim();
+      const content = legacyBody.join('\n').trim();
       if (content || legacySections.length === 0) {
         legacySections.push({ id: `section-${legacySections.length + 1}`, title: legacyTitle, category: legacyCategory, content });
       }
       legacyBody = [];
     };
-    for (const line of normalized.split('\\n')) {
-      const heading = line.match(/^#{1,2}\\s+(.+)$/)?.[1]?.trim();
+    for (const line of normalized.split('\n')) {
+      const heading = line.match(/^#{1,2}\s+(.+)$/)?.[1]?.trim();
       if (!heading) { legacyBody.push(line); continue; }
       const isBookTitle = legacySections.length === 0 && legacyBody.length === 0
-        && !/^(คำนำ|Preface|บทที่|PART\\b|Epilogue|บทส่งท้าย|\\d+[.)\\s])/i.test(heading);
+        && !/^(คำนำ|Preface|บทที่|PART\b|Epilogue|บทส่งท้าย|\d+[.)\s])/i.test(heading);
       if (isBookTitle) { legacyBody.push(line); continue; }
       pushLegacy();
       legacyTitle = heading;
-      legacyCategory = /^บทที่\\s*\\d+/i.test(heading) ? 'Chapter'
-        : /^\\d+[.)\\s]/.test(heading) ? 'Section'
+      legacyCategory = /^บทที่\s*\d+/i.test(heading) ? 'Chapter'
+        : /^\d+[.)\s]/.test(heading) ? 'Section'
         : /คำนำ|Preface/i.test(heading) ? 'Introduction'
         : /Epilogue|บทส่งท้าย/i.test(heading) ? 'Conclusion' : 'Part';
     }
