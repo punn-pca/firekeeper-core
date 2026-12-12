@@ -2,6 +2,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const server = fs.readFileSync('server.ts', 'utf8');
+const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
+const app = fs.readFileSync('src/App.tsx', 'utf8');
+
+// Guest guidance must not promise BYOK as an immediate quota workaround:
+// BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
+assert.ok(
+  workerStream.includes('อัปเกรดเป็น Starter เพื่อใช้ BYOK API Key'),
+  'Guest quota message must explain that BYOK requires Starter',
+);
+assert.ok(
+  !/โควต้าโหมด Guest[^\n]*หรือใส่ BYOK API Key/.test(workerStream),
+  'Guest quota message must not suggest entering a BYOK key without the required plan',
+);
+
+// Firebase Anonymous Authentication still has currentUser; plan checkout must
+// explicitly route Guest sessions to authentication instead of Stripe.
+assert.ok(
+  app.includes('if (!currentUser || isGuestUser) return setIsAuthModalOpen(true);'),
+  'Guest checkout must open authentication even when Firebase currentUser exists',
+);
 const ownership = server.indexOf('verifyConversationOwnership(');
 const accountPolicy = server.indexOf('readAccountPolicy(', ownership);
 const attachmentParse = server.indexOf('parseAttachmentSingle(', accountPolicy);
