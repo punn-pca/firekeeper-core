@@ -353,6 +353,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
               <Globe className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">ค้นเว็บ</span>
               {!canUseWebSearch && <span className="text-[10px] font-bold text-amber-500">Starter+</span>}
+              {!canUseWebSearch && <span className="text-[10px] font-bold text-amber-500">Starter+</span>}
               <span className={`w-1.5 h-1.5 rounded-full ${webSearch && canUseWebSearch ? 'bg-sky-400' : 'bg-slate-500'}`} />
             </button>
 
