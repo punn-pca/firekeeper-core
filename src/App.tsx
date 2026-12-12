@@ -200,21 +200,24 @@ function MainWorkspace() {
   const [accountPlan, setAccountPlan] = useState<AccountPlan | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => checkIsAdminSync(auth.currentUser));
 
-  useEffect(() => {
+  const refreshAccountPlan = useCallback(async (signal?: AbortSignal) => {
     if (!currentUser) { setAccountPlan(null); return; }
-    const controller = new AbortController();
-    fetchWithAuthลองใหม่('/api/account/plan', { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => {
-        setAccountPlan(data);
-        // The server is authoritative for admin status. This also fixes the
-        // case where Firebase auth initializes after the first render and the
-        // admin menu would otherwise remain hidden.
-        if (typeof data?.isAdmin === 'boolean') setIsAdmin(data.isAdmin);
-      })
-      .catch(() => setAccountPlan(null));
-    return () => controller.abort();
+    try {
+      const response = await fetchWithAuthลองใหม่('/api/account/plan', { signal });
+      const data = response.ok ? await response.json() : null;
+      setAccountPlan(data);
+      // The server remains authoritative for both entitlements and admin status.
+      if (typeof data?.isAdmin === 'boolean') setIsAdmin(data.isAdmin);
+    } catch {
+      if (!signal?.aborted) setAccountPlan(null);
+    }
   }, [currentUser]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshAccountPlan(controller.signal);
+    return () => controller.abort();
+  }, [refreshAccountPlan]);
   const [draftPrompt, setDraftPrompt] = useState<string>(() => {
     try {
       const uid = auth.currentUser?.uid || null;
@@ -896,6 +899,10 @@ function MainWorkspace() {
           assistantReceivedIso,
           responseModel
         );
+
+        // Refresh the server-authoritative daily quota after a completed analysis.
+        // This keeps Guest Trial and member plan badges in sync without a reload.
+        await refreshAccountPlan();
       }
     } catch (err: any) {
       const isAbort = err?.name === 'AbortError' || abortController.signal.aborted || isAbortedByผู้ใช้;
@@ -1201,7 +1208,7 @@ function MainWorkspace() {
                       <span className="truncate max-w-[200px] sm:max-w-xs">Mission: {currentMission}</span>
                     </div>
 
-                    <div className="relative shrink-0">
+                    <div className="relative z-[60] shrink-0">
                       <button
                         type="button"
                         onClick={() => setIsMissionSelectorOpen(!isMissionSelectorOpen)}
@@ -1212,7 +1219,7 @@ function MainWorkspace() {
                       </button>
 
                       {isMissionSelectorOpen && (
-                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 p-2 space-y-1 animate-fadeIn">
+                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-slate-950 border border-slate-700 rounded-xl shadow-2xl z-[70] p-2 space-y-1 animate-fadeIn">
                           <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 mb-1">
                             Select Executive Objective Preset
                           </div>
@@ -1384,6 +1391,7 @@ function MainWorkspace() {
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล Document Resources">
             <Suspense fallback={<SuspenseFallback text="กำลังโหลดคลังเอกสาร..." />}>
               <DocumentResourcesPage
+                isGuest={isGuestUser}
                 onOpenAuth={() => setIsAuthModalOpen(true)}
                 onGoToChat={() => navigateToTab('chat')}
               />
@@ -1659,7 +1667,7 @@ function MainWorkspace() {
       </main>
 
       {/* Global Scroll Controls for all pages */}
-      <ScrollControls isLight={isLight} />
+      <ScrollControls isLight={isLight} activeTab={activeTab} />
 
       {/* Chat ตั้งค่า Modal */}
       <Suspense fallback={null}>
