@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Shield, Lock, FileText, Activity, ExternalLink } from 'lucide-react';
 import { GovernanceDashboard } from './GovernanceDashboard';
 import { useTheme } from '../context/ThemeContext';
@@ -133,8 +135,8 @@ export const PrivacyTermsPage: React.FC = () => {
               <FileText className="w-5 h-5" />
               <span className="font-mono text-xs uppercase tracking-widest font-bold">Privacy & Data Handling</span>
             </div>
-            <div className={`whitespace-pre-wrap text-sm leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-              {PRIVACY_CONTENT}
+            <div className={`markdown-body ${isLight ? 'light' : 'dark'} max-w-none text-sm leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{PRIVACY_CONTENT}</ReactMarkdown>
             </div>
           </section>
         )}
