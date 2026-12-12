@@ -205,7 +205,7 @@ function MainWorkspace() {
   const [isChatFooterVisible, setIsChatFooterVisible] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(() => auth.currentUser);
   const [accountPlan, setAccountPlan] = useState<AccountPlan | null>(null);
-  const canUseWebSearch = Boolean(accountPlan?.features?.includes('web_search'));
+  const canUseWebSearch = Boolean(!currentUser?.isGuest && accountPlan?.features?.includes('web_search'));
   const [isAdmin, setIsAdmin] = useState<boolean>(() => checkIsAdminSync(auth.currentUser));
 
   const refreshAccountPlan = useCallback(async (signal?: AbortSignal) => {
