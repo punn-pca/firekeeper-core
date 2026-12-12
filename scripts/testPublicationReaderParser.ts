@@ -16,8 +16,8 @@ assert.equal(sacredFlame.length, 16, 'Sacred Flame should have one preface plus 
 assert.equal(chapters[8].title, 'บทที่ 9 — การอธิษฐานในฐานะ Consciousness');
 assert.ok(chapters[1].content.length > 100, 'Chapter 2 teaser and body should be one section');
 assert.ok(chapters[10].content.length > 100, 'Chapter 11 teaser and body should be one section');
-assert.equal(chapters.some((section) => /^#{1,2}\\s+บทที่\\s+\\d+/m.test(section.content)), false, 'Duplicate short chapter headings must be merged');
-assert.equal(/^---\\s*\\n/.test(sacredFlameMarkdown), false, 'Sacred Flame should not begin with raw YAML frontmatter');
+assert.equal(chapters.some((section) => /^#{1,2}\s+บทที่\s+\d+/m.test(section.content)), false, 'Duplicate short chapter headings must be merged');
+assert.equal(/^---\s*\n/.test(sacredFlameMarkdown), false, 'Sacred Flame should not begin with raw YAML frontmatter');
 assert.equal(/^✦$/m.test(sacredFlameMarkdown), false, 'Unsupported separator glyphs should be replaced');
 
 assert.equal(getPlan('free').features.includes('web_search'), false, 'Free plan must not include Live Web Search');
