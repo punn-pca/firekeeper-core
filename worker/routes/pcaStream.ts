@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import JSZip from 'jszip';
-import { getPlan } from '../../src/config/plans';
+import { getPlan, hasPlanFeature } from '../../src/config/plans';
 import {
   normalizeTaxonomyType,
   sanitizeAndFilterTaxonomyTags,
@@ -333,6 +333,17 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     });
   } catch (err) {
     return c.json({ error: 'INVALID_PROVIDER_CONFIG', message: err instanceof Error ? err.message : 'Invalid provider config' }, 400);
+  }
+
+  // Live Web Search is a paid Starter+ entitlement. Enforce it server-side so a
+  // stale or manually modified client toggle cannot bypass the plan boundary.
+  if (body.webSearch === true && (user.isGuest || !hasPlanFeature(user.planId, 'web_search'))) {
+    return c.json({
+      error: 'FEATURE_NOT_AVAILABLE',
+      feature: 'web_search',
+      requiredPlan: 'byok',
+      message: 'Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป',
+    }, 403);
   }
 
   // Load D1 Account Governance Policy & enforce provider / custom URL / restricted topics
