@@ -1233,7 +1233,7 @@ function MainWorkspace() {
                       <span className="truncate max-w-[200px] sm:max-w-xs">Mission: {currentMission}</span>
                     </div>
 
-                    <div className="relative z-[60] shrink-0">
+                    <div className="relative z-[110] shrink-0">
                       <button
                         type="button"
                         onClick={() => setIsMissionSelectorOpen(!isMissionSelectorOpen)}
@@ -1244,7 +1244,7 @@ function MainWorkspace() {
                       </button>
 
                       {isMissionSelectorOpen && (
-                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] max-h-[min(70vh,24rem)] overflow-y-auto overscroll-contain bg-slate-950 border border-slate-700 rounded-xl shadow-2xl z-[90] p-2 space-y-1 animate-fadeIn">
+                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] max-h-[min(70vh,24rem)] overflow-y-auto overscroll-contain bg-[#070A12] border border-slate-700 rounded-xl shadow-2xl z-[120] p-2 space-y-1 animate-fadeIn">
                           <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 mb-1">
                             Select Executive Objective Preset
                           </div>
