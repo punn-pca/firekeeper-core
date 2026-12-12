@@ -1389,7 +1389,7 @@ function MainWorkspace() {
                   } backdrop-blur-md sticky bottom-0 z-10`}>
                     {quotaMessage && (
                       <div role="alert" className={`mb-3 rounded-xl border p-3 text-xs ${isLight ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-amber-500/40 bg-amber-500/10 text-amber-100'}`}>
-                        <div className="font-semibold">โควตา Guest ครบแล้ว</div>
+                        <div className="font-semibold">โควตาการใช้งานครบแล้ว</div>
                         <p className="mt-1 leading-relaxed">{quotaMessage}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           <button type="button" onClick={() => setIsAuthModalOpen(true)} className="rounded-lg bg-amber-500 px-3 py-2 font-bold text-slate-950">สมัครสมาชิกฟรี / เข้าสู่ระบบ</button>
