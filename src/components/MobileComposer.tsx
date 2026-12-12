@@ -37,7 +37,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
   tone,
   deepReasoning,
   webSearch,
-  canUseWebSearch = true,
+  canUseWebSearch = false,
   onToggleWebSearch,
   reasoningProfile,
   selectedModel: selectedModelProp,
