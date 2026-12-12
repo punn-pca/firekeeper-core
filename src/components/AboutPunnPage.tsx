@@ -141,76 +141,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
     <div className={`min-h-screen font-sans transition-colors ${
       isLight ? 'bg-[#F8FAFC] text-slate-900' : 'bg-[#040711] text-slate-100'
     }`}>
-      {/* Top Sticky Header */}
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
-        isLight ? 'bg-white/90 border-slate-200 shadow-xs' : 'bg-[#060A16]/90 border-white/10 shadow-lg'
-      }`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onNavigateHome || onBackToApp}
-              className="flex items-center gap-2.5 group cursor-pointer"
-              title="กลับสู่หน้าหลัก FIRE KEEPER"
-            >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
-                <Flame className="w-4.5 h-4.5 text-slate-950 fill-slate-950" />
-              </div>
-              <div className="text-left">
-                <div className="font-bold text-sm tracking-wider text-[#FF8A00]">
-                  FIRE KEEPER
-                </div>
-                <div className="text-[10px] font-mono text-slate-400">
-                  PUNN Predictive Cognitive Architecture (PCA v3.0)
-                </div>
-              </div>
-            </button>
-            <span className="text-slate-600 hidden sm:inline">/</span>
-            <span className="text-xs font-mono font-semibold text-slate-400 hidden sm:inline">
-              เกี่ยวกับฉัน · About Punn
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              onClick={handleCopyLink}
-              aria-label={copiedLink ? 'คัดลอกลิงก์แล้ว' : 'แชร์หน้านี้'}
-              className={`w-11 h-11 p-0 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 rounded-lg border text-sm font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-                isLight 
-                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700' 
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'
-              }`}
-            >
-              {copiedLink ? <Check className="w-5 h-5 sm:w-4 sm:h-4 text-emerald-500" /> : <Share2 className="w-5 h-5 sm:w-4 sm:h-4" />}
-              <span className="hidden sm:inline">{copiedLink ? 'คัดลอกลิงก์แล้ว' : 'แชร์หน้านี้'}</span>
-            </button>
-
-            {onNavigatePca && (
-              <button
-                onClick={onNavigatePca}
-                aria-label="เปิด PUNN PCA Specification"
-                className={`w-11 h-11 p-0 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5 rounded-lg border text-sm font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-                  isLight 
-                    ? 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900' 
-                    : 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-400'
-                }`}
-              >
-                <Brain className="w-5 h-5 sm:w-4 sm:h-4" />
-                <span className="hidden md:inline">PUNN Predictive Cognitive Architecture (PCA) Spec</span>
-              </button>
-            )}
-
-            <button
-              onClick={onBackToApp || onNavigateHome}
-              aria-label="เข้าสู่ระบบหลัก"
-              className="w-11 h-11 p-0 sm:w-auto sm:h-auto sm:min-h-11 sm:px-3.5 sm:py-2.5 rounded-lg bg-[#FF8A00] hover:bg-[#FFA333] text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5 transition-all shadow-md shadow-amber-500/20 cursor-pointer shrink-0"
-            >
-              <Home className="w-5 h-5 sm:w-4 sm:h-4" />
-              <span className="hidden sm:inline">เข้าสู่ระบบหลัก</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
+      {/* Page identity and navigation are provided by the global MinimalHeader. */}
       {/* Main Container */}
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12">
         

@@ -55,7 +55,7 @@ export const GovernanceDashboard: React.FC = () => {
           </div>
           <div className="p-4 rounded-lg bg-neutral-900 border border-neutral-800">
              <h3 className="text-sm font-bold text-neutral-100 mb-4 flex items-center gap-2"><Terminal className="w-4 h-4"/> Audit Console</h3>
-             <div className="text-xs text-neutral-500 font-mono">Console logs...</div>
+             <div className="text-xs text-neutral-500 font-mono" role="status">ยังไม่มีเหตุการณ์ Audit Console ในมุมมองนี้</div>
           </div>
         </div>
       ) : (

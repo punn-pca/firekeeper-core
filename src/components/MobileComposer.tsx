@@ -184,10 +184,10 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
         />
 
         {/* Bottom Toolbar: Attachment ＋, Web ◉, Model Badge ◈, Send ↑ */}
-        <div className={`flex items-center justify-between px-3 py-2.5 border-t text-xs font-mono gap-2 ${
+        <div className={`flex flex-wrap items-center justify-between px-3 py-2.5 border-t text-xs font-mono gap-2 ${
           isLight ? 'border-slate-100 bg-slate-50/50' : 'border-white/5 bg-white/[0.02]'
         }`}>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar">
             {/* Attachment ＋ */}
             <button
               type="button"
@@ -230,10 +230,10 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
               onClick={onOpenSettings}
               aria-label={`ตั้งค่าโมเดล: ${selectedModel}`}
               title={`ตั้งค่าโมเดล & AI Engine: ${selectedModel}`}
-              className="flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-mono font-medium shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-[0_0_10px_rgba(245,158,11,0.1)]"
+              className="flex min-w-0 max-w-[132px] sm:max-w-none items-center gap-1.5 min-h-[38px] px-2 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-mono font-medium shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-[0_0_10px_rgba(245,158,11,0.1)]"
             >
               <Sliders className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="max-w-[130px] sm:max-w-none truncate">
+              <span className="min-w-0 max-w-[88px] sm:max-w-none truncate">
                 {selectedModel || 'deepseek-chat'}
               </span>
             </button>

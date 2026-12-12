@@ -148,10 +148,13 @@ export const MemoryManager: React.FC<MemoryManagerProps> = (props) => {
               <span>ผลการทดสอบ Memory Governance (Automated Test Suite)</span>
             </h3>
             <button
+              type="button"
               onClick={() => setTestResults(null)}
-              className="text-slate-400 hover:text-white text-xs"
+              aria-label="ปิดผลการทดสอบ"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg text-slate-400 hover:bg-white/10 hover:text-white text-xs"
             >
-              ✕ ปิด
+              <X className="w-4 h-4" />
+              <span>ปิด</span>
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
@@ -176,7 +179,7 @@ export const MemoryManager: React.FC<MemoryManagerProps> = (props) => {
               <Clock className="w-4 h-4 text-amber-400" />
               <span>Memory Governance Audit Trail Logs</span>
             </h3>
-            <button onClick={() => setShowAuditLogs(false)} className="text-slate-400 hover:text-white text-xs">✕ ปิด</button>
+            <button type="button" onClick={() => setShowAuditLogs(false)} aria-label="ปิด Audit Logs" className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg text-slate-400 hover:bg-white/10 hover:text-white text-xs"><X className="w-4 h-4" /><span>ปิด</span></button>
           </div>
           <div className="max-h-60 overflow-y-auto space-y-2 text-xs font-mono">
             {audits.length === 0 ? (
