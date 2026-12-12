@@ -186,10 +186,10 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
         />
 
         {/* Bottom Toolbar: Attachment ＋, Web ◉, Model Badge ◈, Send ↑ */}
-        <div className={`fk-mobile-composer-toolbar flex flex-nowrap items-center justify-between px-3 py-2.5 border-t text-xs font-mono gap-2 min-w-0 ${
+        <div className={`fk-mobile-composer-toolbar grid grid-cols-[minmax(0,1fr)_auto] items-center px-3 py-2.5 border-t text-xs font-mono gap-2 min-w-0 ${
           isLight ? 'border-slate-100 bg-slate-50/50' : 'border-white/5 bg-white/[0.02]'
         }`}>
-          <div className="fk-mobile-composer-tools flex flex-1 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar">
+          <div className="fk-mobile-composer-tools flex w-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar">
             {/* Attachment ＋ */}
             <button
               type="button"
