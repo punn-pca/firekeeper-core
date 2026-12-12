@@ -124,7 +124,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
 
             {planLabel && (
               <span
-                className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
+                className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
                   isGuest
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
                     : isLight
@@ -249,7 +249,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
         {onNavigateTab && (
           <nav
             aria-label="เมนูหลักและเอกสารแนวคิด FIRE KEEPER"
-            className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 border-t ${
+            className={`flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar py-2 border-t ${
               isLight ? 'border-slate-200/75' : 'border-white/[0.06]'
             }`}
           >
