@@ -1588,7 +1588,9 @@ function MainWorkspace() {
 
         {activeTab === 'plans' && <Suspense fallback={<SuspenseFallback text="กำลังโหลดแพ็กเกจ..." />}><PlansPage isAdmin={isAdmin} onBack={() => navigateToTab('chat')} onCheckout={async (planId) => {
           if (planId === 'free') return navigateToTab('chat');
-          if (!currentUser) return setIsAuthModalOpen(true);
+          // Firebase Anonymous users have a currentUser too, but cannot purchase plans.
+          // Require a registered account before starting Stripe Checkout.
+          if (!currentUser || isGuestUser) return setIsAuthModalOpen(true);
           try {
             const response = await fetchWithAuthลองใหม่('/api/billing/create-checkout-session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ planId }) });
             const data = await response.json();
