@@ -210,7 +210,7 @@ function MainWorkspace() {
   const refreshAccountPlan = useCallback(async (signal?: AbortSignal) => {
     if (!currentUser) { setAccountPlan(null); return; }
     try {
-      const response = await fetchWithAuthลองใหม่('/api/account/plan', { signal });
+      const response = await fetchWithAuthลองใหม่('/api/account/plan', { signal, cache: 'no-store' });
       const data = response.ok ? await response.json() : null;
       setAccountPlan(data);
       // The server remains authoritative for both entitlements and admin status.
@@ -1193,7 +1193,7 @@ function MainWorkspace() {
               isLight ? 'bg-white/95 border-slate-200/90' : 'bg-[#0D1017]/85 border-white/[0.08]'
             }`}>
                 {/* Executive Current Mission Context Directive & PUNN Predictive Cognitive Architecture (PCA) Banner */}
-                <div className={`shrink-0 border-b ${isLight ? 'bg-gradient-to-r from-white via-amber-50/50 to-white border-slate-200/80' : 'bg-gradient-to-r from-[#0F1219] via-[#171310] to-[#0F1219] border-white/[0.08]'} px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-xl`}>
+                <div className={`shrink-0 border-b ${isLight ? 'bg-gradient-to-r from-white via-amber-50/50 to-white border-slate-200/80' : 'bg-gradient-to-r from-[#0F1219] via-[#171310] to-[#0F1219] border-white/[0.08]'} px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-[80] isolate backdrop-blur-xl`}>
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center w-7 h-7">
                       <span className="relative w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -1226,7 +1226,7 @@ function MainWorkspace() {
                       </button>
 
                       {isMissionSelectorOpen && (
-                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-slate-950 border border-slate-700 rounded-xl shadow-2xl z-[70] p-2 space-y-1 animate-fadeIn">
+                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] max-h-[min(70vh,24rem)] overflow-y-auto overscroll-contain bg-slate-950 border border-slate-700 rounded-xl shadow-2xl z-[90] p-2 space-y-1 animate-fadeIn">
                           <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 mb-1">
                             Select Executive Objective Preset
                           </div>

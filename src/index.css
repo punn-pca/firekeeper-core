@@ -2404,3 +2404,27 @@ button, input, select, textarea { max-width: 100%; }
 [data-theme="light"] .fk-memory-page [class*="text-amber-"] {
   color: #92400E !important;
 }
+
+
+/* Keep the docked mobile composer controls on one scrollable row so the
+   model/settings and submit actions never overlap on narrow viewports. */
+@media (max-width: 420px) {
+  .fk-mobile-composer-toolbar {
+    gap: .375rem !important;
+    padding-left: .5rem !important;
+    padding-right: .5rem !important;
+  }
+  .fk-mobile-composer-tools {
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .fk-mobile-composer-tools::-webkit-scrollbar {
+    display: none;
+  }
+  .fk-mobile-composer-toolbar > :last-child {
+    flex: 0 0 auto;
+  }
+}
