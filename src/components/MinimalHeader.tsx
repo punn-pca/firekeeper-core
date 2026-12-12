@@ -3,6 +3,8 @@ import {
   BarChart3,
   BookOpen,
   Brain,
+  ChevronLeft,
+  ChevronRight,
   CreditCard,
   Database,
   FileCheck2,
@@ -71,6 +73,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
   const { theme, toggleTheme } = useTheme();
   const isLight = theme === 'light';
   const { openDrawer } = useConversation();
+  const navScrollRef = React.useRef<HTMLElement | null>(null);
 
   const surface = isLight
     ? 'bg-white/92 border-slate-200/90 text-slate-900 shadow-[0_2px_16px_rgba(15,23,42,0.05)]'
@@ -124,7 +127,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
 
             {planLabel && (
               <span
-                className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
+                className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
                   isGuest
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
                     : isLight
@@ -247,9 +250,19 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
 
         {/* Bottom Row: Always-Visible Open Navigation Bar (Zero Hidden Menus; Conceptual Docs Featured!) */}
         {onNavigateTab && (
-          <nav
+          <div className="relative w-full min-w-0 border-t border-transparent">
+            <button
+              type="button"
+              aria-label="เลื่อนเมนูไปทางซ้าย"
+              onClick={() => navScrollRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}
+              className={`absolute left-0 top-1/2 z-10 -translate-y-1/2 h-8 w-7 flex items-center justify-center rounded-r-lg border shadow-sm ${isLight ? 'bg-white/95 border-slate-200 text-slate-700' : 'bg-slate-950/95 border-white/10 text-slate-200'}`}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <nav
+            ref={navScrollRef}
             aria-label="เมนูหลักและเอกสารแนวคิด FIRE KEEPER"
-            className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2 border-t ${
+            className={`flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar py-2 px-8 border-t ${
               isLight ? 'border-slate-200/75' : 'border-white/[0.06]'
             }`}
           >
@@ -300,7 +313,16 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
                 </button>
               );
             })}
-          </nav>
+            </nav>
+            <button
+              type="button"
+              aria-label="เลื่อนเมนูไปทางขวา"
+              onClick={() => navScrollRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}
+              className={`absolute right-0 top-1/2 z-10 -translate-y-1/2 h-8 w-7 flex items-center justify-center rounded-l-lg border shadow-sm ${isLight ? 'bg-white/95 border-slate-200 text-slate-700' : 'bg-slate-950/95 border-white/10 text-slate-200'}`}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         )}
       </div>
     </header>

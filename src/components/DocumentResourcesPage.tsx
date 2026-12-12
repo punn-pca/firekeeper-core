@@ -46,7 +46,7 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToChat?: () => void }> = ({ onOpenAuth, onGoToChat }) => {
+export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToChat?: () => void; isGuest?: boolean }> = ({ onOpenAuth, onGoToChat, isGuest = false }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,7 +58,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
   const [message, setMessage] = useState<string>('');
 
   const load = useCallback(async () => {
-    if (!auth.currentUser) return setResources([]);
+    if (isGuest || !auth.currentUser) { setResources([]); return; }
     setLoading(true);
     try {
       const response = await authFetch('/api/document-resources');
@@ -70,11 +70,12 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isGuest]);
 
   useEffect(() => { void load(); }, [load]);
 
   const uploadFile = async (file: File) => {
+    if (isGuest) { setMessage('คลังหลักฐานเป็นฟีเจอร์สำหรับสมาชิก กรุณาสมัครสมาชิกเพื่อจัดการเอกสาร'); return; }
     if (!auth.currentUser) { onOpenAuth?.(); return; }
     const allowed = ['application/pdf', 'text/plain', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!allowed.includes(file.type) && !/\.(pdf|txt|md|docx)$/i.test(file.name)) {
@@ -129,14 +130,19 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
         </div>
 
         <div className="p-5 sm:p-7 space-y-5">
-          {!auth.currentUser && (
+          {isGuest && (
+            <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-900 dark:text-amber-200">
+              คลังหลักฐานยังไม่เปิดให้ Guest Trial ใช้งาน เอกสารและการจัดการคลังเป็นสิทธิ์ของสมาชิก กรุณาสมัครสมาชิกเพื่อใช้งานฟีเจอร์นี้
+            </div>
+          )}
+          {!auth.currentUser && !isGuest && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 flex items-center justify-between gap-3">
               <span className="text-sm">กรุณาเข้าสู่ระบบเพื่อใช้คลังเอกสารส่วนตัว</span>
               <button onClick={onOpenAuth} className="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">เข้าสู่ระบบ</button>
             </div>
           )}
 
-          <div className={`rounded-xl border p-4 sm:p-5 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.025] border-white/10'}`}>
+          <div hidden={isGuest} className={`rounded-xl border p-4 sm:p-5 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.025] border-white/10'}`}>
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-3 mb-4">
               <label className="text-xs font-semibold">ประเภทเอกสาร
                 <select value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)} className={`mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm ${isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700'}`}>

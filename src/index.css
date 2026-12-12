@@ -2345,3 +2345,62 @@ button, input, select, textarea { max-width: 100%; }
   background: #fffdf9;
   box-shadow: 0 0 0 1px rgba(255, 106, 0, 0.08), 0 10px 28px -20px rgba(120, 70, 20, 0.24);
 }
+
+
+/* Guest Trial / cross-page usability refinements */
+[data-theme="light"] .fk-plans-page .text-amber-300,
+[data-theme="light"] .fk-plans-page .text-amber-400,
+[data-theme="light"] .fk-share-modal .text-amber-300,
+[data-theme="light"] .fk-share-modal .text-amber-400,
+[data-theme="light"] .fk-memory-page .text-amber-300,
+[data-theme="light"] .fk-memory-page .text-amber-400 {
+  color: #92400E !important;
+}
+[data-theme="light"] .fk-plans-page .text-slate-300,
+[data-theme="light"] .fk-plans-page .text-slate-400,
+[data-theme="light"] .fk-share-modal .text-slate-300,
+[data-theme="light"] .fk-share-modal .text-slate-400,
+[data-theme="light"] .fk-memory-page .text-slate-300,
+[data-theme="light"] .fk-memory-page .text-slate-400 {
+  color: #475569 !important;
+}
+[data-theme="light"] .fk-plans-page .text-white,
+[data-theme="light"] .fk-share-modal .text-white,
+[data-theme="light"] .fk-share-modal .text-slate-100,
+[data-theme="light"] .fk-memory-page .text-white {
+  color: #0F172A !important;
+}
+[data-theme="light"] .fk-plans-page article {
+  background: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+}
+[data-theme="light"] .fk-plans-page article button {
+  color: #78350F !important;
+  background: #FFFBEB !important;
+  border-color: #D97706 !important;
+}
+[data-theme="light"] .fk-share-modal [class*="bg-[#090C12]"],
+[data-theme="light"] .fk-share-modal [class*="bg-[#0E131E]"] {
+  background: #FFFFFF !important;
+}
+[data-theme="light"] .fk-memory-page .bg-slate-900,
+[data-theme="light"] .fk-memory-page .bg-slate-950 {
+  background: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+}
+.fk-memory-page [class*="rounded-full"],
+.fk-memory-page [class*="rounded-lg"] {
+  overflow-wrap: normal;
+}
+.font-mono [data-trace-badge],
+.font-mono .fk-trace-badge {
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+[data-theme="light"] .fk-plans-page [class*="text-amber-"],
+[data-theme="light"] .fk-share-modal [class*="text-amber-"],
+[data-theme="light"] .fk-memory-page [class*="text-amber-"] {
+  color: #92400E !important;
+}

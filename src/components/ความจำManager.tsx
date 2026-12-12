@@ -101,7 +101,7 @@ export const MemoryManager: React.FC<MemoryManagerProps> = (props) => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 text-slate-200 pb-12">
+    <div className="fk-memory-page max-w-5xl mx-auto space-y-6 text-slate-200 pb-12">
       {/* Header Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-4">

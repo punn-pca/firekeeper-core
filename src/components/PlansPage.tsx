@@ -2,6 +2,7 @@ import { BusinessAdminPanel } from './BusinessAdminPanel';
 import { BillingPortalButton } from './BillingPortalButton';
 import { TeamWorkspacePanel } from './TeamWorkspacePanel';
 import React from 'react';
+import { useTheme } from '../context/ThemeContext';
 
 const plans = [
   { id: 'free', name: 'Free', price: 'ฟรี', description: 'Explore AI และเริ่มสร้าง Governance ส่วนตัว', features: ['DeepSeek ระบบ', '20 analyses/วัน', 'Fact / Hypothesis / Risk', 'Audit Log 7 วัน'] },
@@ -12,8 +13,11 @@ const plans = [
   { id: 'enterprise', name: 'Enterprise', price: 'Contact Sales', description: 'Governance สำหรับองค์กรที่มีข้อกำกับสูง', features: ['SSO / SAML / OIDC', 'Dedicated Audit Store', 'Custom Governance Rules', 'SLA และ Dedicated Support'] },
 ];
 
-export const PlansPage: React.FC<{ onBack?: () => void; onCheckout?: (planId: string) => void; isAdmin?: boolean }> = ({ onBack, onCheckout, isAdmin = false }) => (
-  <main className="min-h-screen px-4 py-10 sm:px-8 bg-[#07090D] text-white">
+export const PlansPage: React.FC<{ onBack?: () => void; onCheckout?: (planId: string) => void; isAdmin?: boolean }> = ({ onBack, onCheckout, isAdmin = false }) => {
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
+  return (
+  <main className={`fk-plans-page min-h-screen px-4 py-10 sm:px-8 ${isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#07090D] text-white'}`}>
     <div className="max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-8">
         <div><p className="text-xs font-mono text-amber-400 tracking-widest">FIREKEEPER PLANS</p><h1 className="text-3xl sm:text-4xl font-black mt-2">เลือกแพ็กเกจที่เหมาะกับการตัดสินใจของคุณ</h1><p className="text-slate-400 mt-2">ใช้ AI ค่ายไหนก็ได้ แล้วเพิ่ม Governance Layer ให้ตรวจสอบได้</p></div>
@@ -56,4 +60,5 @@ export const PlansPage: React.FC<{ onBack?: () => void; onCheckout?: (planId: st
       <BusinessAdminPanel />
       </div>
   </main>
-);
+  );
+};

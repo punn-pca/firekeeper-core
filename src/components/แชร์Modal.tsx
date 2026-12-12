@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { copyToClipboard } from '../utils/fileUtils';
 import { getSafeOrigin } from '../utils/safeLocation';
+import { useTheme } from '../context/ThemeContext';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ interface ShareModalProps {
 
 export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
   const [copied, setCopied] = useState(false);
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const shareUrl = getSafeOrigin();
   const shareTitle = 'FIRE KEEPER — Model-Agnostic AI Governance & Decision Intelligence Workspace';
   const shareDescription = 'FIRE KEEPER is a working AI governance MVP that helps structure AI-assisted analysis around evidence, uncertainty, risks, options, and human decision authority.';
@@ -110,13 +113,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div className="fk-share-modal fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div 
-        className="relative w-full max-w-2xl bg-[#090C12] border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className={`relative w-full max-w-2xl ${isLight ? 'bg-white text-slate-900' : 'bg-[#090C12] text-slate-100'} border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-[#0E131E]">
+        <div className={`flex items-center justify-between px-5 py-4 border-b ${isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-[#0E131E]'}`}>
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-md">
               <Share2 className="w-4 h-4 text-slate-950" />
@@ -143,7 +146,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
         {/* Modal Body */}
         <div className="p-5 overflow-y-auto space-y-5">
           {/* Social Share Preview Card (Book Cover Presentation) */}
-          <div className="rounded-xl border border-amber-500/30 bg-gradient-to-b from-[#13100B] to-[#0A0C10] p-4 shadow-xl">
+          <div className={`fk-share-preview rounded-xl border border-amber-500/30 ${isLight ? 'bg-slate-50' : 'bg-gradient-to-b from-[#13100B] to-[#0A0C10]'} p-4 shadow-xl`}>
             <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400/90 font-bold mb-3 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
