@@ -374,10 +374,10 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[10.5px] font-bold text-amber-600 dark:text-amber-400">
+                        <span className="font-mono text-[10.5px] font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap shrink-0">
                           {step.event_id}
                         </span>
-                        <span className="text-[9.5px] font-mono font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className="fk-trace-badge text-[9.5px] font-mono font-semibold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
                           {step.status_badge}
                         </span>
                       </div>
@@ -517,7 +517,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                               <h3 className="font-bold text-base">
                                 {currentStep.stage_label_th}
                               </h3>
-                              <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                              <span className="fk-trace-badge font-mono text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0">
                                 {currentStep.status_badge}
                               </span>
                             </div>
