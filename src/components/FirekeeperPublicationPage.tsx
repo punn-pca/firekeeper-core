@@ -57,7 +57,6 @@ const publicationMarkdownComponents = {
     const plainText = React.Children.toArray(children)
       .map((child) => {
         if (typeof child === 'string' || typeof child === 'number') return String(child);
-        if (React.isValidElement(child) && typeof child.props.children === 'string') return child.props.children;
         return '';
       })
       .join('')
