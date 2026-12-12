@@ -50,6 +50,7 @@ interface ChatInputProps {
   tone: ToneMode;
   deepReasoning: boolean;
   webSearch?: boolean;
+  canUseWebSearch?: boolean;
   onToggleWebSearch?: () => void;
   reasoningProfile: ReasoningProfile;
   selectedModel?: string;
@@ -73,6 +74,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     tone,
     deepReasoning,
     webSearch = true,
+    canUseWebSearch = true,
     onToggleWebSearch,
     reasoningProfile,
     selectedModel: selectedModelProp,
@@ -334,8 +336,10 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
 
             <button
               type="button"
-              onClick={onToggleWebSearch}
-              title={webSearch ? 'การสืบค้นบริบทเปิดอยู่ — คลิกเพื่อปิด' : 'คลิกเพื่อเปิดการสืบค้นบริบท'}
+              onClick={canUseWebSearch ? onToggleWebSearch : undefined}
+              disabled={!canUseWebSearch}
+              aria-disabled={!canUseWebSearch}
+              title={canUseWebSearch ? (webSearch ? 'การสืบค้นบริบทเปิดอยู่ — คลิกเพื่อปิด' : 'คลิกเพื่อเปิดการสืบค้นบริบท') : 'ต้องใช้แพ็กเกจ Starter ขึ้นไป'}
               className={`h-8 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-medium transition-all cursor-pointer shrink-0 ${
                 webSearch
                   ? isLight
@@ -348,7 +352,8 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
             >
               <Globe className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">ค้นเว็บ</span>
-              <span className={`w-1.5 h-1.5 rounded-full ${webSearch ? 'bg-sky-400' : 'bg-slate-500'}`} />
+              {!canUseWebSearch && <span className="text-[10px] font-bold text-amber-500">Starter+</span>}
+              <span className={`w-1.5 h-1.5 rounded-full ${webSearch && canUseWebSearch ? 'bg-sky-400' : 'bg-slate-500'}`} />
             </button>
 
             <button
