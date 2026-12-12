@@ -4,6 +4,42 @@ import fs from 'node:fs';
 const server = fs.readFileSync('server.ts', 'utf8');
 const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
+const privacyPage = fs.readFileSync('src/components/Legal.tsx', 'utf8');
+const mobileComposer = fs.readFileSync('src/components/MobileComposer.tsx', 'utf8');
+const guide = fs.readFileSync('src/components/GettingStartedGuide.tsx', 'utf8');
+
+
+// Guest sessions must never be granted Live Web Search by a stale or
+// over-broad account-plan response.
+assert.ok(
+  app.includes("const canUseWebSearch = Boolean(!currentUser?.isGuest && accountPlan?.features?.includes('web_search'));"),
+  'Guest sessions must be excluded from the Live Web Search entitlement',
+);
+
+// Privacy & Data Handling is authored as Markdown and must use a Markdown
+// renderer rather than displaying the source string verbatim.
+assert.ok(
+  privacyPage.includes("import ReactMarkdown from 'react-markdown';") &&
+    privacyPage.includes("import remarkGfm from 'remark-gfm';") &&
+    privacyPage.includes('<ReactMarkdown remarkPlugins={[remarkGfm]}>{PRIVACY_CONTENT}</ReactMarkdown>'),
+  'Privacy & Data content must be rendered as Markdown',
+);
+
+assert.ok(guide.includes('{index + 1}. {step.title}'), 'All guide steps must show a visible ordinal, including Guest step 1');
+
+// The mobile toolbar reserves a dedicated send-action column so the model
+// selector can scroll without painting underneath the submit button.
+assert.ok(
+  mobileComposer.includes('grid grid-cols-[minmax(0,1fr)_auto]') &&
+    mobileComposer.includes('fk-mobile-composer-tools flex w-full min-w-0'),
+  'Mobile composer must separate the scrollable tools from the fixed send action',
+);
+assert.ok(
+  app.includes('relative z-[110] shrink-0') &&
+    app.includes('bg-[#070A12]') &&
+    app.includes('z-[120] p-2 space-y-1'),
+  'Mission dropdown must remain opaque and above chat cards',
+);
 
 // Guest guidance must not promise BYOK as an immediate quota workaround:
 // BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
