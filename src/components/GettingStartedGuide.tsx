@@ -41,7 +41,7 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
           ? isGuest
             ? 'กำลังใช้งานโหมด Guest (อัปเกรดเป็นสมาชิกฟรีได้ทุกเมื่อ)'
             : 'บัญชีสมาชิกพร้อมใช้งานแล้ว'
-          : '1. เลือกวิธีเริ่มใช้งาน: โหมด Guest หรือสมัครสมาชิกฟรี',
+          : 'เลือกวิธีเริ่มใช้งาน: โหมด Guest หรือสมัครสมาชิกฟรี',
         detail: isAuthenticated
           ? isGuest
             ? 'โหมด Guest ทดลองวิเคราะห์ได้ 5 ครั้ง/วัน (เก็บประวัติชั่วคราว 3 วัน) หากต้องการ 20 ครั้ง/วัน และเก็บประวัติถาวรบน Cloudflare D1 สามารถสมัครสมาชิกฟรีได้ทันที'
@@ -138,7 +138,7 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
           const Icon = step.icon;
           return (
             <article
-              key={step.title}
+              key={index + 1}. {step.title}
               className={`rounded-2xl border p-5 transition-all ${
                 done
                   ? 'border-emerald-500/35 bg-emerald-500/[0.06]'
