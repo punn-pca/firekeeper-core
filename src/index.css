@@ -2379,8 +2379,8 @@ button, input, select, textarea { max-width: 100%; }
   background: #FFFBEB !important;
   border-color: #D97706 !important;
 }
-[data-theme="light"] .fk-share-modal .bg-\\[\\#090C12\\],
-[data-theme="light"] .fk-share-modal .bg-\\[\\#0E131E\\] {
+[data-theme="light"] .fk-share-modal [class*="bg-[#090C12]"],
+[data-theme="light"] .fk-share-modal [class*="bg-[#0E131E]"] {
   background: #FFFFFF !important;
 }
 [data-theme="light"] .fk-memory-page .bg-slate-900,
