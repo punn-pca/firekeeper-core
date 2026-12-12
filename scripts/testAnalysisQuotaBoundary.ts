@@ -5,6 +5,7 @@ const server = fs.readFileSync('server.ts', 'utf8');
 const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const privacyPage = fs.readFileSync('src/components/Legal.tsx', 'utf8');
+const mobileComposer = fs.readFileSync('src/components/MobileComposer.tsx', 'utf8');
 
 
 // Guest sessions must never be granted Live Web Search by a stale or
@@ -21,6 +22,20 @@ assert.ok(
     privacyPage.includes("import remarkGfm from 'remark-gfm';") &&
     privacyPage.includes('<ReactMarkdown remarkPlugins={[remarkGfm]}>{PRIVACY_CONTENT}</ReactMarkdown>'),
   'Privacy & Data content must be rendered as Markdown',
+);
+
+// The mobile toolbar reserves a dedicated send-action column so the model
+// selector can scroll without painting underneath the submit button.
+assert.ok(
+  mobileComposer.includes('grid grid-cols-[minmax(0,1fr)_auto]') &&
+    mobileComposer.includes('fk-mobile-composer-tools flex w-full min-w-0'),
+  'Mobile composer must separate the scrollable tools from the fixed send action',
+);
+assert.ok(
+  app.includes('relative z-[110] shrink-0') &&
+    app.includes('bg-[#070A12]') &&
+    app.includes('z-[120] p-2 space-y-1'),
+  'Mission dropdown must remain opaque and above chat cards',
 );
 
 // Guest guidance must not promise BYOK as an immediate quota workaround:
