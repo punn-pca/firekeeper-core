@@ -3766,21 +3766,12 @@ export async function generateHtmlChatReport(
 
     if (targetEl) {
       const clone = targetEl.cloneNode(true) as HTMLElement;
-      // Strip action buttons marked to ignore during export (Export HTML, Copy buttons)
-      clone.querySelectorAll('[data-export-ignore="true"]').forEach((btn) => btn.remove());
-      // Also clean any in-app header buttons in the turns container
-      clone.querySelectorAll('button').forEach((btn) => {
-        const text = btn.textContent || '';
-        if (
-          text.includes('Export HTML') ||
-          text.includes('New Session') ||
-          text.includes('Clear') ||
-          text.includes('ซ่อนแชท') ||
-          text.includes('แสดงแชท')
-        ) {
-          btn.remove();
-        }
-      });
+      // Export the answer content, not the interactive chat controls.
+      // Remove marked controls plus any remaining buttons/form widgets (tag visibility,
+      // copy, export and trace actions) from the cloned snapshot.
+      clone.querySelectorAll(
+        '[data-export-ignore="true"], button, input, select, textarea, [role="toolbar"]'
+      ).forEach((control) => control.remove());
       bodyInnerHtml = clone.outerHTML;
     }
   }
