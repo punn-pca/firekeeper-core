@@ -71,7 +71,7 @@ const publicationMarkdownComponents = {
 
 const STATIC_PUBLIC_ARTICLES: Array<PublicArticleSummary & { markdownPath: string }> = [];
 
-function parseMarkdownSections(markdown: string): ReaderSection[] {
+export function parseMarkdownSections(markdown: string): ReaderSection[] {
   const normalized = markdown
     .replace(/\r/g, '')
     .replace(/^\s*<!doctype html>[\s\S]*$/i, '')
