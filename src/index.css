@@ -2398,3 +2398,9 @@ button, input, select, textarea { max-width: 100%; }
   word-break: keep-all;
   overflow-wrap: normal;
 }
+
+[data-theme="light"] .fk-plans-page [class*="text-amber-"],
+[data-theme="light"] .fk-share-modal [class*="text-amber-"],
+[data-theme="light"] .fk-memory-page [class*="text-amber-"] {
+  color: #92400E !important;
+}
