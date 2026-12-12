@@ -3,9 +3,10 @@ import { ArrowUp, ArrowDown } from 'lucide-react';
 
 interface ScrollControlsProps {
   isLight: boolean;
+  activeTab?: string;
 }
 
-export const ScrollControls: React.FC<ScrollControlsProps> = ({ isLight }) => {
+export const ScrollControls: React.FC<ScrollControlsProps> = ({ isLight, activeTab }) => {
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(true);
 
@@ -52,7 +53,7 @@ export const ScrollControls: React.FC<ScrollControlsProps> = ({ isLight }) => {
     window.scrollTo({ top: scrollHeight, behavior: 'smooth' });
   };
 
-  if (!showScrollTop && !showScrollBottom) {
+  if (activeTab === 'plans' || (!showScrollTop && !showScrollBottom)) {
     return null;
   }
 
