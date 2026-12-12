@@ -58,6 +58,7 @@ function parseMarkdownSections(markdown: string): ReaderSection[] {
   const normalized = markdown
     .replace(/\r/g, '')
     .replace(/^\s*<!doctype html>[\s\S]*$/i, '')
+    .replace(/^---\s*\n[\s\S]*?\n---\s*(?:\n|$)/, '')
     .trim();
   const lines = normalized.split('\n');
   const sections: ReaderSection[] = [];
@@ -186,12 +187,12 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
               <div key={book.id} className={`rounded-2xl border overflow-hidden ${isLight ? 'border-slate-200 bg-white shadow-sm' : 'border-slate-800 bg-slate-900'}`}>
                 <button onClick={() => setSelectedBookId(book.id)} className="w-full text-left">
                   <div className={`relative aspect-[3/2] overflow-hidden ${isLight ? 'bg-amber-50' : 'bg-slate-950'}`}>
-                    <img src={book.cover} alt={`ปก ${book.title}`} className="absolute inset-0 h-full w-full object-cover opacity-75" />
-                    <div className={`absolute inset-0 ${isLight ? 'bg-gradient-to-t from-white via-white/30 to-transparent' : 'bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent'}`} />
-                    <div className="relative h-full p-6 flex flex-col justify-between">
-                      <div className="text-xs font-mono text-amber-500">FIREKEEPER · {String(index + 1).padStart(2,'0')}</div>
-                      <div><div className="text-2xl font-black">{book.title}</div><div className={`text-sm mt-1 ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>{book.subtitle}</div></div>
-                    </div>
+                    <img src={book.cover} alt={`ปก ${book.title}`} className="absolute inset-0 h-full w-full object-cover" />
+                  </div>
+                  <div className="p-5">
+                    <div className="text-[10px] font-mono tracking-widest text-amber-600 dark:text-amber-400">FIREKEEPER · {String(index + 1).padStart(2,'0')}</div>
+                    <div className="mt-2 text-xl font-black">{book.title}</div>
+                    <div className={`mt-1 text-sm ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>{book.subtitle}</div>
                   </div>
                 </button>
                 <div className="p-4 flex gap-2">
