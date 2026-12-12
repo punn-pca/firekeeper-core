@@ -6,6 +6,7 @@ const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const privacyPage = fs.readFileSync('src/components/Legal.tsx', 'utf8');
 const mobileComposer = fs.readFileSync('src/components/MobileComposer.tsx', 'utf8');
+const guide = fs.readFileSync('src/components/GettingStartedGuide.tsx', 'utf8');
 
 
 // Guest sessions must never be granted Live Web Search by a stale or
@@ -23,6 +24,8 @@ assert.ok(
     privacyPage.includes('<ReactMarkdown remarkPlugins={[remarkGfm]}>{PRIVACY_CONTENT}</ReactMarkdown>'),
   'Privacy & Data content must be rendered as Markdown',
 );
+
+assert.ok(guide.includes('{index + 1}. {step.title}'), 'All guide steps must show a visible ordinal, including Guest step 1');
 
 // The mobile toolbar reserves a dedicated send-action column so the model
 // selector can scroll without painting underneath the submit button.
