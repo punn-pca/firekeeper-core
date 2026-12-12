@@ -309,12 +309,12 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-mono font-bold">{provider.name}</span>
                           {(provider.id === 'ollama' || provider.category === 'custom') && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30 whitespace-nowrap shrink-0">
                               {provider.id === 'ollama' ? 'Local' : 'Custom'}
                             </span>
                           )}
                           {provider.id === 'deepseek' && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 whitespace-nowrap shrink-0">
                               Primary
                             </span>
                           )}
