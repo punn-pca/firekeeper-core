@@ -383,7 +383,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         {
           error: 'DAILY_QUOTA_EXCEEDED',
           message: user.isGuest
-            ? `โควต้าโหมด Guest ครบแล้ว (${usedToday}/${dailyLimit} ครั้ง/วัน) — สมัครสมาชิกฟรีเพื่อรับ 20 ครั้ง/วัน หรือใส่ BYOK API Key`
+            ? `โควต้าโหมด Guest ครบแล้ว (${usedToday}/${dailyLimit} ครั้ง/วัน) — สมัครสมาชิกฟรีเพื่อรับ 20 ครั้ง/วัน หรืออัปเกรดเป็น Starter เพื่อใช้ BYOK API Key`
             : `ใช้งานครบโควต้ารายวันแล้ว (${usedToday}/${dailyLimit}) — สามารถใช้ BYOK API Key หรืออัปเกรดแผนได้`,
         },
         429,
