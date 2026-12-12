@@ -148,11 +148,11 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
                 className="flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs bg-white/5 border-white/10"
               >
                 <Paperclip className="w-3 h-3 text-amber-400 shrink-0" />
-                <span className="font-mono text-[11px] truncate max-w-[120px]">{att.name}</span>
+                <span className={`font-mono text-[11px] truncate max-w-[120px] ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>{att.name}</span>
                 <button
                   type="button"
                   onClick={() => handleRemoveAttachment(att.id)}
-                  className="p-0.5 text-slate-400 hover:text-rose-400"
+                  className={`p-0.5 ${isLight ? 'text-slate-500 hover:text-rose-600' : 'text-slate-400 hover:text-rose-400'}`}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -184,10 +184,10 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
         />
 
         {/* Bottom Toolbar: Attachment ＋, Web ◉, Model Badge ◈, Send ↑ */}
-        <div className={`flex flex-wrap items-center justify-between px-3 py-2.5 border-t text-xs font-mono gap-2 ${
+        <div className={`fk-mobile-composer-toolbar flex flex-nowrap items-center justify-between px-3 py-2.5 border-t text-xs font-mono gap-2 min-w-0 ${
           isLight ? 'border-slate-100 bg-slate-50/50' : 'border-white/5 bg-white/[0.02]'
         }`}>
-          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="fk-mobile-composer-tools flex flex-1 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar">
             {/* Attachment ＋ */}
             <button
               type="button"
@@ -202,11 +202,11 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
 
 
 
-            <div className="h-4 w-px bg-white/10 shrink-0" />
+            <div className={`h-4 w-px shrink-0 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
             <button
               type="button"
               onClick={onToggleWebSearch}
-              className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all shrink-0 ${webSearch ? 'border-sky-500/40 bg-sky-500/10 text-sky-400' : 'border-white/10 bg-white/5 text-slate-400'}`}
+              className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all shrink-0 ${webSearch ? (isLight ? 'border-sky-200 bg-sky-50 text-sky-700' : 'border-sky-500/40 bg-sky-500/10 text-sky-400') : (isLight ? 'border-slate-200 bg-white text-slate-700' : 'border-white/10 bg-white/5 text-slate-400')}`}
               title={webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด'}
             >
               <Globe className="w-4 h-4" />
@@ -230,7 +230,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
               onClick={onOpenSettings}
               aria-label={`ตั้งค่าโมเดล: ${selectedModel}`}
               title={`ตั้งค่าโมเดล & AI Engine: ${selectedModel}`}
-              className="flex min-w-0 max-w-[132px] sm:max-w-none items-center gap-1.5 min-h-[38px] px-2 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-mono font-medium shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-[0_0_10px_rgba(245,158,11,0.1)]"
+              className={`flex min-w-0 max-w-[132px] sm:max-w-none items-center gap-1.5 min-h-[38px] px-2 py-1.5 rounded-xl border text-xs font-mono font-medium shrink-0 transition-all cursor-pointer whitespace-nowrap ${isLight ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800' : 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.1)]'}`}
             >
               <Sliders className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="min-w-0 max-w-[88px] sm:max-w-none truncate">
