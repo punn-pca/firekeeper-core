@@ -4,6 +4,24 @@ import fs from 'node:fs';
 const server = fs.readFileSync('server.ts', 'utf8');
 const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
+const privacyPage = fs.readFileSync('src/components/Legal.tsx', 'utf8');
+
+
+// Guest sessions must never be granted Live Web Search by a stale or
+// over-broad account-plan response.
+assert.ok(
+  app.includes("const canUseWebSearch = Boolean(!currentUser?.isGuest && accountPlan?.features?.includes('web_search'));"),
+  'Guest sessions must be excluded from the Live Web Search entitlement',
+);
+
+// Privacy & Data Handling is authored as Markdown and must use a Markdown
+// renderer rather than displaying the source string verbatim.
+assert.ok(
+  privacyPage.includes("import ReactMarkdown from 'react-markdown';") &&
+    privacyPage.includes("import remarkGfm from 'remark-gfm';") &&
+    privacyPage.includes('<ReactMarkdown remarkPlugins={[remarkGfm]}>{PRIVACY_CONTENT}</ReactMarkdown>'),
+  'Privacy & Data content must be rendered as Markdown',
+);
 
 // Guest guidance must not promise BYOK as an immediate quota workaround:
 // BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
