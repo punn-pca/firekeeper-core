@@ -65,7 +65,7 @@ const publicationMarkdownComponents = {
     const isSubheading = plainText.length > 0
       && plainText.length <= 80
       && !/[.!?。]$/.test(plainText)
-      && !/^(✦|—|บทถัดไป|\\d)/.test(plainText);
+      && !/^(✦|—|บทถัดไป|\d)/.test(plainText);
     return isSubheading ? <h3>{children}</h3> : <p>{children}</p>;
   },
 };
@@ -75,8 +75,8 @@ const STATIC_PUBLIC_ARTICLES: Array<PublicArticleSummary & { markdownPath: strin
 function parseMarkdownSections(markdown: string): ReaderSection[] {
   const normalized = markdown
     .replace(/\r/g, '')
-    .replace(/^\\s*<!doctype html>[\\s\\S]*$/i, '')
-    .replace(/^---\\s*\\n[\\s\\S]*?\\n---\\s*(?:\\n|$)/, '')
+    .replace(/^\s*<!doctype html>[\s\S]*$/i, '')
+    .replace(/^---\s*\n[\s\S]*?\n---\s*(?:\n|$)/, '')
     .trim();
   const sections: ReaderSection[] = [];
   let title = 'Preface / คำนำ';
@@ -85,22 +85,22 @@ function parseMarkdownSections(markdown: string): ReaderSection[] {
   let body: string[] = [];
 
   const push = () => {
-    const content = body.join('\\n').trim();
+    const content = body.join('\n').trim();
     if (content || sections.length === 0) {
       sections.push({ id: `section-${sections.length + 1}`, title, category, content });
     }
     body = [];
   };
 
-  for (const line of normalized.split('\\n')) {
-    const match = line.match(/^#{1,2}\\s+(.+)$/);
+  for (const line of normalized.split('\n')) {
+    const match = line.match(/^#{1,2}\s+(.+)$/);
     if (!match) {
       body.push(line);
       continue;
     }
 
     const heading = match[1].trim();
-    const chapterMatch = heading.match(/^บทที่\\s*(\\d+)(?:\\s*[—–-]\\s*(.*))?$/i);
+    const chapterMatch = heading.match(/^บทที่\s*(\d+)(?:\s*[—–-]\s*(.*))?$/i);
     if (chapterMatch) {
       const nextNumber = chapterMatch[1];
       // The source contains a descriptive chapter heading followed by a short
