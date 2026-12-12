@@ -376,6 +376,19 @@ assert.equal(bob.user.role, 'user');
   assert.equal(guestPlan.isGuest, true);
   assert.equal(guestPlan.dailyLimit, 5);
   assert.equal(guestPlan.isAdmin, false);
+  assert.equal(guestPlan.features.includes('web_search'), false);
+
+  const guestWebSearch = await worker.fetch(
+    req('/api/pca/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${guest.token}` },
+      body: JSON.stringify({ question: 'ค้นหาข่าวล่าสุด', webSearch: true }),
+    }),
+    env,
+  );
+  assert.equal(guestWebSearch.status, 403);
+  const guestWebSearchError = await guestWebSearch.json();
+  assert.equal(guestWebSearchError.error, 'FEATURE_NOT_AVAILABLE');
 
   // Guest can save isolated trial conversation, cannot read Alice's conversation, and cannot create Workspaces
   const guestConv = await worker.fetch(
