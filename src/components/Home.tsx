@@ -452,7 +452,7 @@ export const Home: React.FC<HomeProps> = (props) => {
                       disabled={!canUseWebSearch}
                       aria-disabled={!canUseWebSearch}
                       className={`flex items-center gap-1.5 min-h-[38px] rounded-xl border px-2.5 py-1.5 transition-all cursor-pointer shrink-0 ${!canUseWebSearch ? 'opacity-60 cursor-not-allowed' : 
-                        webSearch 
+                        webSearch && canUseWebSearch 
                           ? (isLight ? 'border-black/[0.07] bg-white text-slate-700' : 'border-white/[0.1] bg-white/[0.06] text-slate-200')
                           : (isLight ? 'border-transparent bg-transparent text-slate-500 hover:text-slate-800' : 'border-transparent bg-transparent text-slate-400 hover:text-slate-200')
                       }`}
