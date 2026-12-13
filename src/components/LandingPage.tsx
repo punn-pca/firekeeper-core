@@ -460,6 +460,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      <section className="mx-auto max-w-7xl px-5 pb-16 lg:px-8" aria-labelledby="visual-library-title">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="text-xs font-bold tracking-[.25em] text-orange-500">VISUAL REFERENCE LIBRARY</div>
+            <h2 id="visual-library-title" className="mt-2 text-2xl font-bold sm:text-3xl">มุมมองประกอบการวิเคราะห์</h2>
+          </div>
+          <p className={`max-w-xl text-sm leading-6 ${muted}`}>ภาพแนวคิดจากคลังภาพของ FIRE KEEPER ใช้ประกอบการอธิบาย ไม่ใช่ข้อมูลสดหรือผลการวิเคราะห์ของระบบ</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { src: '/images/strategic_analysis_1789548731039.jpg', alt: 'Strategic analysis concept', title: 'Strategic Analysis', detail: 'มองทางเลือกและผลกระทบเชิงกลยุทธ์' },
+            { src: '/images/market_trends_1789548758379.jpg', alt: 'Market trends concept', title: 'Market Trends', detail: 'พิจารณาบริบทและการเปลี่ยนแปลงของตลาด' },
+            { src: '/images/risk_assessment_1789548771788.jpg', alt: 'Risk assessment concept', title: 'Risk Assessment', detail: 'มองความเสี่ยงและความไม่แน่นอน' },
+            { src: '/images/policy_auditing_1789548745776.jpg', alt: 'Policy auditing concept', title: 'Policy Auditing', detail: 'ทบทวนนโยบายและเงื่อนไขกำกับดูแล' },
+          ].map((item) => (
+            <article key={item.title} className={`overflow-hidden rounded-2xl border ${surface}`}>
+              <img src={item.src} alt={item.alt} loading="lazy" className="aspect-[16/10] w-full object-cover" />
+              <div className="p-4">
+                <h3 className="font-bold">{item.title}</h3>
+                <p className={`mt-1 text-sm leading-6 ${muted}`}>{item.detail}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
         <div className={`fk-example grid gap-8 rounded-3xl border p-6 sm:p-10 lg:grid-cols-[.8fr_1.2fr] ${surface}`}>
           <div>
