@@ -817,9 +817,9 @@ export const Home: React.FC<HomeProps> = (props) => {
                 การตัดสินใจดำเนินงานยังคงอยู่ภายใต้อำนาจของมนุษย์ โดยระบบช่วยจัดโครงสร้างหลักฐาน ความไม่แน่นอน ความเสี่ยง และทางเลือก
              </p>
              <div className="flex items-center justify-between text-[9px] font-mono font-bold text-emerald-500/60">
-                <span>ENCRYPTED</span>
-                <span>AUDITED</span>
-                <span>PRIVATE</span>
+                <span>HASH-LINKED</span>
+                <span>TRACEABLE</span>
+                <span>HUMAN-LED</span>
              </div>
           </div>
         </aside>
