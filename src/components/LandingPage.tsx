@@ -263,7 +263,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center overflow-hidden px-5 py-20 text-center lg:px-8 lg:py-28">
         <img src="/images/firekeeper_cinematic_bg_1789391548119.jpg" alt="" aria-hidden="true" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.12]" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070d18]/30 via-[#070d18]/65 to-[#070d18]" />
+        <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-b from-white/45 via-white/75 to-[#f4f7f8]" : "bg-gradient-to-b from-[#070d18]/30 via-[#070d18]/65 to-[#070d18]"}`} />
         <motion.div style={{ scale: reducedMotion ? 1 : heroScale }} initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
           <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> EXECUTIVE DECISION INTELLIGENCE · AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
           <h1 className="fk-hero-title font-semibold">ก่อนเลือกทาง<br /><span className="fk-hero-accent">เห็นเหตุผลให้ครบ</span></h1>
