@@ -83,7 +83,7 @@ export function buildProvenanceRecords(events: EventGroup[]): ProvenanceObject[]
       // Keep only candidate relationships. A lexical/contextual match is not
       // semantic support, and neutral sources must not be attached to a claim.
       const linked = linking.links
-        .filter((link) => link.relation !== 'NEUTRAL')
+        .filter((link) => link.relation === 'CONTEXTUAL' || link.relation === 'CONTRADICTS')
         .map((link) => ({
           evidenceId: link.evidenceId,
           relation: link.relation
