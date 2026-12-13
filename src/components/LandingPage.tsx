@@ -345,6 +345,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
               <div className="flex flex-col items-stretch sm:items-start lg:items-end justify-center gap-3">
+                <img src="/images/firekeeper_share_cover_1789643949589.jpg" alt="FIREKEEPER conceptual publication cover" loading="lazy" className="w-full max-w-sm aspect-[16/9] rounded-xl border border-orange-500/25 object-cover shadow-xl" />
                 <button
                   type="button"
                   onClick={openTreatise}
@@ -363,6 +364,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <article className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:border-orange-500/50 ${surface}`}>
               <div>
+                <img src="/images/system_architecture_stack_v2_1789396645437.jpg" alt="PUNN PCA system architecture visualization" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl border border-white/10 object-cover" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-500">
                     <Cpu className="h-5 w-5" />
@@ -388,6 +390,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <article className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:border-orange-500/50 ${surface}`}>
               <div>
+                <img src="/images/architecture_isometric_stack_1789391564103.jpg" alt="FIRE KEEPER system architecture illustration" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl border border-white/10 object-cover" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-500">
                     <FileText className="h-5 w-5" />
@@ -413,6 +416,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <article className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:border-orange-500/50 ${surface}`}>
               <div>
+                <img src="/images/pca_decision_visionary.jpg" alt="Human-centered decision intelligence concept" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl border border-white/10 object-cover" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-500">
                     <Compass className="h-5 w-5" />
