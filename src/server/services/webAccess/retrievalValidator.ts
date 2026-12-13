@@ -6,6 +6,7 @@
  */
 
 import { ResolvedArticle, ProvenanceObject, EventGroup } from './types';
+import { linkClaimEvidence } from '../../../utils/claimEvidenceLinker';
 
 export interface ValidationSummary {
   totalProcessed: number;
@@ -69,22 +70,37 @@ export function buildProvenanceRecords(events: EventGroup[]): ProvenanceObject[]
   const provenance: ProvenanceObject[] = [];
 
   for (const ev of events) {
-    const evidenceIds = ev.sources.map((s) => s.evidence_id);
-    const sourceUrls = ev.sources.map((s) => s.url);
-    const publishers = ev.sources.map((s) => s.publisher);
-    const publishedTimestamps = ev.sources.map((s) => s.published_at || s.retrieval_timestamp);
+    const linkableEvidence = ev.sources.map((source) => ({
+      id: source.evidence_id,
+      source: source.publisher || source.sourceDomain,
+      content: source.extracted_content,
+      sourceUrl: source.url
+    }));
 
     for (let i = 0; i < ev.key_facts.length; i++) {
       const fact = ev.key_facts[i];
+      const linking = linkClaimEvidence(fact, linkableEvidence);
+      // Keep only candidate relationships. A lexical/contextual match is not
+      // semantic support, and neutral sources must not be attached to a claim.
+      const linked = linking.links
+        .filter((link) => link.relation !== 'NEUTRAL')
+        .map((link) => ({
+          evidenceId: link.evidenceId,
+          relation: link.relation
+        }));
+      const linkedIds = new Set(linked.map((link) => link.evidenceId));
+      const linkedSources = ev.sources.filter((source) => linkedIds.has(source.evidence_id));
+
       provenance.push({
         claim_id: `claim-${ev.event_id}-${i + 1}`,
         claim_text: fact,
-        evidence_ids: evidenceIds,
-        source_urls: sourceUrls,
-        publishers,
-        published_timestamps: publishedTimestamps,
-        // Cross-source grouping is not claim-level factual verification and
-        // therefore must not be presented as calibrated claim confidence.
+        evidence_ids: linkedSources.map((source) => source.evidence_id),
+        source_urls: linkedSources.map((source) => source.url),
+        publishers: linkedSources.map((source) => source.publisher),
+        published_timestamps: linkedSources.map((source) => source.published_at || source.retrieval_timestamp),
+        evidence_relations: linked,
+        linking_method: 'CONSERVATIVE_DISCOVERY_ONLY',
+        // Candidate linking is not verification and does not produce calibrated confidence.
         confidence: 'UNMEASURED',
         verification_status: 'unverified',
       });
