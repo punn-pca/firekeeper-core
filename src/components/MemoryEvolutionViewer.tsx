@@ -169,7 +169,7 @@ export const MemoryEvolutionViewer: React.FC<MemoryEvolutionViewerProps> = ({
               🧠 การส่งผลจริงของความจำต่อการตัดสินใจ (Dynamic Memory Impact Matrix)
             </h5>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">
-              AUDITED IMPACT
+              IMPACT TRACE
             </span>
           </div>
 
