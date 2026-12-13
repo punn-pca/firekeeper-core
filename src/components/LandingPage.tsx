@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import {
   Activity, ArrowRight, ArrowUpRight, BookOpen, Check, CheckCircle2, Compass, Cpu, FileSearch, FileText,
   Flame, Github, Globe2, Layers3, LockKeyhole, MessageSquareText,
@@ -132,6 +132,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const { theme } = useTheme();
   const isLight = propIsLight !== undefined ? propIsLight : theme === 'light';
   const reducedMotion = useReducedMotion();
+  const [isScrolled, setIsScrolled] = React.useState(false);
+  const { scrollY } = useScroll();
+  const heroScale = useTransform(scrollY, [0, 520], [1, 0.96]);
+
+  React.useEffect(() => {
+    const updateScrollState = () => setIsScrolled(window.scrollY > 24);
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    return () => window.removeEventListener('scroll', updateScrollState);
+  }, []);
   const bg = isLight ? 'bg-[#f4f7f8] text-slate-950' : 'bg-[#070d18] text-[#f4f1e8]';
   const surface = isLight ? 'bg-white border-slate-200' : 'bg-[#0c1524] border-white/10';
   const muted = isLight ? 'text-slate-600' : 'text-white/60';
@@ -143,8 +153,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <main className={`fk-observatory min-h-screen ${bg}`} data-theme={isLight ? 'light' : 'dark'}>
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-xl ${isLight ? 'border-slate-200/90 bg-[#f4f7f8]/92' : 'border-white/10 bg-[#070d18]/90'}`}>
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+      <header data-scrolled={isScrolled} className={`sticky top-0 z-40 border-b backdrop-blur-xl ${isLight ? 'border-slate-200/90 bg-[#f4f7f8]/92' : 'border-white/10 bg-[#070d18]/90'}`}>
+        <div className="fk-header-main mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
           <button type="button" onClick={onEnter} className="flex shrink-0 items-center gap-3 text-left cursor-pointer">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-500 text-black shadow-[0_0_20px_rgba(249,115,22,0.35)]"><Flame className="h-5 w-5 fill-current" /></span>
             <span>
@@ -252,11 +262,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center px-5 py-20 text-center lg:px-8 lg:py-28">
-        <motion.div initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
-          <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> AI GOVERNANCE · CLOUDFLARE EDGE · HUMAN DECISION AUTHORITY</div>
+        <motion.div style={{ scale: reducedMotion ? 1 : heroScale }} initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
+          <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> EXECUTIVE DECISION INTELLIGENCE · AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
           <h1 className="fk-hero-title font-semibold">ก่อนเลือกทาง<br /><span className="fk-hero-accent">เห็นเหตุผลให้ครบ</span></h1>
           <p className={`mt-7 max-w-3xl text-lg leading-8 ${muted}`}>
-            เปลี่ยนคำตอบจาก AI ให้เป็นการวิเคราะห์ที่ทบทวนได้ แยกข้อเท็จจริง สมมติฐาน ความเสี่ยง และสิ่งที่ยังไม่รู้ พร้อมบันทึก Audit Hash-Chain บน Cloudflare D1 — โดยให้มนุษย์เป็นผู้ตัดสินใจ
+            จัดบริบท หลักฐาน สมมติฐาน ทางเลือก และความเสี่ยงให้อยู่ในภาพเดียว เพื่อให้ผู้บริหารมองเห็นทั้งสิ่งที่รู้ สิ่งที่ยังไม่แน่ใจ และข้อมูลที่ต้องตรวจเพิ่ม ก่อนตัดสินใจโดยมนุษย์
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <button type="button" onClick={onEnter} className="fk-primary inline-flex min-h-12 items-center justify-center gap-2.5 rounded-2xl px-6 py-3.5 font-bold cursor-pointer">เริ่มใช้งานฟรี · 20 ครั้ง/วัน <ArrowRight className="h-4 w-4" /></button>
@@ -467,11 +477,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
+      <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <div className="grid gap-6 md:grid-cols-[.8fr_1.2fr] md:items-end">
+          <div>
+            <div className="text-xs font-bold tracking-[.28em] text-orange-500">EVIDENCE QUALITY · COUNTERFACTUAL · SIGNPOSTS</div>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">ไม่ใช่แค่มีหลักฐาน แต่ต้องรู้ว่าหลักฐานบอกอะไรได้</h2>
+          </div>
+          <p className={`max-w-2xl leading-7 ${muted}`}>
+            ตัวอย่างรายงาน Executive Decision Intelligence ในเอกสารประกอบ แสดงให้เห็นว่าการวิเคราะห์ที่ดีต้องตรวจทั้งความเป็นอิสระของแหล่งข้อมูล น้ำหนักของหลักฐาน สมมติฐานที่อาจผิด และสัญญาณที่จะทำให้ต้องทบทวนข้อสรุป
+          </p>
+        </div>
+        <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['ตรวจความเป็นอิสระของแหล่ง', 'เนื้อหาที่ถูกเผยแพร่ซ้ำไม่ใช่การยืนยันจากหลายแหล่งอย่างอิสระ ต้องแยกจำนวนแหล่งออกจากจำนวนบทความ'],
+            ['ประเมินน้ำหนักของหลักฐาน', 'ดูว่าหลักฐานแต่ละชิ้นสนับสนุนหรือแยกแยะสมมติฐานได้จริงเพียงใด ไม่ใช่นับจำนวนข้อความสนับสนุนอย่างเดียว'],
+            ['ทดสอบกรณีที่ข้อสรุปอาจผิด', 'ตั้งคำถามว่าอะไรจะเกิดขึ้นหากสมมติฐานสำคัญไม่เป็นจริง และความเสี่ยงใดจะเปลี่ยนตาม'],
+            ['กำหนดสัญญาณที่ต้องติดตาม', 'ระบุข้อมูลหรือเหตุการณ์ที่จะทำให้ต้องปรับข้อสรุป พร้อมเปิดเผยช่องว่างข้อมูลที่ยังขัดขวางการตัดสินใจ'],
+          ].map(([title, text]) => (
+            <article key={title} className={`rounded-2xl border p-5 ${surface}`}>
+              <h3 className="font-bold text-orange-500">{title}</h3>
+              <p className={`mt-3 text-sm leading-6 ${muted}`}>{text}</p>
+            </article>
+          ))}
+        </div>
+        <p className={`mt-5 text-xs leading-6 ${muted}`}>
+          กรอบการทบทวนนี้อธิบายวิธีอ่านและตรวจสอบผลวิเคราะห์ ไม่ใช่การรับรองว่าทุกแหล่งข้อมูลได้รับการยืนยันอิสระ หรือทุกขั้นตอนทำงานอัตโนมัติในทุก deployment
+        </p>
+      </section>
+
       <section id="capabilities" className={`mt-12 border-y py-20 ${isLight ? 'border-slate-200 bg-white/40' : 'border-white/10 bg-white/[.015]'}`}>
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="max-w-3xl"><div className="text-xs font-bold tracking-[.28em] text-orange-500">CAPABILITIES IN THE PRODUCT</div><h2 className="mt-3 text-3xl font-bold sm:text-4xl">เครื่องมือที่ช่วยให้ AI มีบริบทและตรวจสอบได้</h2><p className={`mt-4 leading-7 ${muted}`}>ความสามารถบางส่วนขึ้นอยู่กับแพ็กเกจ provider และการตั้งค่าของ deployment</p></div>
           <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {capabilities.map(({ icon: Icon, title, text, detail }) => <article key={title} className={`fk-feature rounded-2xl border p-6 ${surface}`}><span className="flex h-12 w-12 items-center justify-center rounded-xl border border-orange-500/20 bg-orange-500/[.07] text-orange-500"><Icon className="h-6 w-6" /></span><h3 className="mt-5 text-lg font-bold">{title}</h3><p className={`mt-2 text-sm leading-6 ${muted}`}>{text}</p><p className="mt-4 border-t border-slate-500/15 pt-3 text-[11px] font-medium leading-5 text-orange-500">{detail}</p></article>)}
+            {capabilities.map(({ icon: Icon, title, text, detail }) => <motion.article key={title} initial={reducedMotion ? false : { opacity: 0, y: 14, filter: "blur(5px)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }} viewport={{ once: true, amount: .12 }} transition={{ duration: .42 }} className={`fk-feature rounded-2xl border p-6 ${surface}`}><span className="flex h-12 w-12 items-center justify-center rounded-xl border border-orange-500/20 bg-orange-500/[.07] text-orange-500"><Icon className="h-6 w-6" /></span><h3 className="mt-5 text-lg font-bold">{title}</h3><p className={`mt-2 text-sm leading-6 ${muted}`}>{text}</p><p className="mt-4 border-t border-slate-500/15 pt-3 text-[11px] font-medium leading-5 text-orange-500">{detail}</p></motion.article>)}
           </div>
         </div>
       </section>
