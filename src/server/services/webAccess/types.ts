@@ -85,6 +85,8 @@ export interface ProvenanceObject {
   published_timestamps: string[];
   confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNMEASURED';
   verification_status: 'verified' | 'unverified' | 'contradicted';
+  evidence_relations?: Array<{ evidenceId: string; relation: 'CONTEXTUAL' | 'CONTRADICTS' }>;
+  linking_method?: 'CONSERVATIVE_DISCOVERY_ONLY';
 }
 
 export type TraceStage =
