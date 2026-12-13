@@ -113,9 +113,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
   ];
 
   return (
-    <div className="fk-share-modal fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div className="fk-share-modal fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn" style={{ paddingTop: 'max(env(safe-area-inset-top), 0.5rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 0.5rem)' }}>
       <div 
-        className={`relative w-full max-w-2xl ${isLight ? 'bg-white text-slate-900' : 'bg-[#090C12] text-slate-100'} border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]`}
+        className={`relative w-full max-w-2xl min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[92dvh] ${isLight ? 'bg-white text-slate-900' : 'bg-[#090C12] text-slate-100'} border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col `}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -144,7 +144,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="flex-1 min-h-0 p-4 sm:p-5 overflow-y-auto overscroll-contain touch-pan-y space-y-5">
           {/* Social Share Preview Card (Book Cover Presentation) */}
           <div className={`fk-share-preview rounded-xl border border-amber-500/30 ${isLight ? 'bg-slate-50' : 'bg-gradient-to-b from-[#13100B] to-[#0A0C10]'} p-4 shadow-xl`}>
             <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400/90 font-bold mb-3 flex items-center justify-between">
