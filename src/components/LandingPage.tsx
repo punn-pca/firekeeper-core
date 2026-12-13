@@ -261,7 +261,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </header>
 
-      <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center px-5 py-20 text-center lg:px-8 lg:py-28">
+      <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center overflow-hidden px-5 py-20 text-center lg:px-8 lg:py-28">
+        <img src="/images/firekeeper_cinematic_bg_1789391548119.jpg" alt="" aria-hidden="true" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.12]" />
+        <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-b from-white/45 via-white/75 to-[#f4f7f8]" : "bg-gradient-to-b from-[#070d18]/30 via-[#070d18]/65 to-[#070d18]"}`} />
         <motion.div style={{ scale: reducedMotion ? 1 : heroScale }} initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
           <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> EXECUTIVE DECISION INTELLIGENCE · AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
           <h1 className="fk-hero-title font-semibold">ก่อนเลือกทาง<br /><span className="fk-hero-accent">เห็นเหตุผลให้ครบ</span></h1>
@@ -345,6 +347,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
               <div className="flex flex-col items-stretch sm:items-start lg:items-end justify-center gap-3">
+                <img src="/images/firekeeper_share_cover_1789643949589.jpg" alt="FIREKEEPER conceptual publication cover" loading="lazy" className="w-full max-w-sm aspect-[16/9] rounded-xl border border-orange-500/25 object-cover shadow-xl" />
                 <button
                   type="button"
                   onClick={openTreatise}
@@ -363,6 +366,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <article className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:border-orange-500/50 ${surface}`}>
               <div>
+                <img src="/images/system_architecture_stack_v2_1789396645437.jpg" alt="PUNN PCA system architecture visualization" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl border border-white/10 object-cover" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-500">
                     <Cpu className="h-5 w-5" />
@@ -388,6 +392,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <article className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:border-orange-500/50 ${surface}`}>
               <div>
+                <img src="/images/architecture_isometric_stack_1789391564103.jpg" alt="FIRE KEEPER system architecture illustration" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl border border-white/10 object-cover" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-500">
                     <FileText className="h-5 w-5" />
@@ -413,6 +418,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <article className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:border-orange-500/50 ${surface}`}>
               <div>
+                <img src="/images/pca_decision_visionary.jpg" alt="Human-centered decision intelligence concept" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-xl border border-white/10 object-cover" />
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-500">
                     <Compass className="h-5 w-5" />
@@ -452,6 +458,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <h3 className="mt-8 text-xl font-semibold">{title}</h3>
               <p className={`mt-3 text-sm leading-7 ${muted}`}>{text}</p>
             </motion.article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 pb-16 lg:px-8" aria-labelledby="visual-library-title">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="text-xs font-bold tracking-[.25em] text-orange-500">VISUAL REFERENCE LIBRARY</div>
+            <h2 id="visual-library-title" className="mt-2 text-2xl font-bold sm:text-3xl">มุมมองประกอบการวิเคราะห์</h2>
+          </div>
+          <p className={`max-w-xl text-sm leading-6 ${muted}`}>ภาพแนวคิดจากคลังภาพของ FIRE KEEPER ใช้ประกอบการอธิบาย ไม่ใช่ข้อมูลสดหรือผลการวิเคราะห์ของระบบ</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { src: '/images/strategic_analysis_1789548731039.jpg', alt: 'Strategic analysis concept', title: 'Strategic Analysis', detail: 'มองทางเลือกและผลกระทบเชิงกลยุทธ์' },
+            { src: '/images/market_trends_1789548758379.jpg', alt: 'Market trends concept', title: 'Market Trends', detail: 'พิจารณาบริบทและการเปลี่ยนแปลงของตลาด' },
+            { src: '/images/risk_assessment_1789548771788.jpg', alt: 'Risk assessment concept', title: 'Risk Assessment', detail: 'มองความเสี่ยงและความไม่แน่นอน' },
+            { src: '/images/policy_auditing_1789548745776.jpg', alt: 'Policy auditing concept', title: 'Policy Auditing', detail: 'ทบทวนนโยบายและเงื่อนไขกำกับดูแล' },
+          ].map((item) => (
+            <article key={item.title} className={`overflow-hidden rounded-2xl border ${surface}`}>
+              <img src={item.src} alt={item.alt} loading="lazy" className="aspect-[16/10] w-full object-cover" />
+              <div className="p-4">
+                <h3 className="font-bold">{item.title}</h3>
+                <p className={`mt-1 text-sm leading-6 ${muted}`}>{item.detail}</p>
+              </div>
+            </article>
           ))}
         </div>
       </section>
