@@ -144,9 +144,9 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const isVerified = integrity.overall_integrity === 'VERIFIED';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center overflow-y-auto bg-black/80 backdrop-blur-md animate-fadeIn p-0 md:p-6">
+    <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)", paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)" }}>
       <div
-        className={`relative w-full max-w-6xl min-h-[100dvh] md:min-h-0 md:h-[92vh] flex flex-col md:rounded-2xl shadow-2xl border md:overflow-hidden ${
+        className={`relative w-full max-w-6xl h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] min-h-0 md:h-[92dvh] flex flex-col rounded-2xl md:rounded-2xl shadow-2xl border overflow-hidden ${
           isLight
             ? 'bg-[#F8FAFC] border-[#DCE2EA] text-[#172033]'
             : 'bg-[#0B1017] border-slate-800 text-slate-100'

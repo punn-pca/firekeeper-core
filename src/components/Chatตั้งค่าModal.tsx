@@ -195,9 +195,18 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+      style={{
+        paddingTop: 'max(env(safe-area-inset-top), 0.5rem)',
+        paddingBottom: 'max(env(safe-area-inset-bottom), 0.5rem)',
+      }}
+    >
       <div
-        className={`w-full max-w-md sm:max-w-xl rounded-2xl shadow-2xl border flex flex-col max-h-[92vh] overflow-hidden ${
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chat-settings-modal-title"
+        className={`my-auto w-full max-w-md sm:max-w-xl min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[92dvh] rounded-2xl shadow-2xl border flex flex-col overflow-hidden ${
           isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-[#0B1220] border-slate-800 text-slate-100'
         }`}
       >
@@ -208,7 +217,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
               <Settings2 className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold font-mono tracking-tight flex items-center gap-2">
+              <h2 id="chat-settings-modal-title" className="text-sm sm:text-base font-bold font-mono tracking-tight flex items-center gap-2">
                 <span>System Configuration</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 font-medium">
                   PCA v3.0
@@ -259,7 +268,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain touch-pan-y">
           {activeTab === 'provider' && (
             <div className="space-y-4 animate-fadeIn">
               {/* Unified Governance Standard Notice */}

@@ -136,9 +136,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const showAuthForm = !currentUser || isGuestUser;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain p-2 sm:p-4 bg-black/75 backdrop-blur-md animate-fadeIn" style={{ paddingTop: 'max(env(safe-area-inset-top), 0.5rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 0.5rem)' }}>
       <div
-        className={`relative w-full max-w-md rounded-3xl border overflow-hidden fk-glass-panel transition-colors ${
+        className={`relative w-full max-w-md min-h-0 max-h-[calc(100dvh-1rem)] rounded-3xl border overflow-hidden flex flex-col fk-glass-panel transition-colors ${
           isLight
             ? 'bg-white border-slate-200 text-slate-900'
             : 'bg-[#10131A]/95 border-white/10 text-[#F5F7FA]'
@@ -182,7 +182,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="flex-1 min-h-0 p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain touch-pan-y">
           {error && (
             <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
