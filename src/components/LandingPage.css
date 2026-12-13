@@ -1,7 +1,7 @@
 .fk-observatory{--obs-cyan:#67e8f9;--obs-muted:#94a3b8;--obs-line:rgba(148,163,184,.18);--obs-panel:#0c1524;--obs-text:#f4f1e8;overflow-x:clip}
 .fk-observatory[data-theme=light]{--obs-cyan:#087e91;--obs-muted:#526478;--obs-line:rgba(15,23,42,.18);--obs-panel:#fff;--obs-text:#0f172a}
 .fk-observatory :is(button,a):focus-visible{outline:2px solid var(--obs-cyan);outline-offset:5px}
-.fk-observatory header{position:relative;z-index:2}
+.fk-observatory header{position:sticky;top:0;z-index:40}
 .fk-hero:before{content:'';position:absolute;inset:0 -10% 0 20%;pointer-events:none;background:radial-gradient(ellipse at 70% 40%,rgba(34,211,238,.1),transparent 60%)}
 .fk-eyebrow{color:var(--obs-cyan)}
 .fk-status-dot{height:6px;width:6px;border-radius:50%;background:var(--obs-cyan);box-shadow:0 0 15px var(--obs-cyan)}
