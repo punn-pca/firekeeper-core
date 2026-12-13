@@ -385,9 +385,9 @@ export function resolveContextualSearch(
   // default scope instead of being blocked for missing optional search dimensions.
   // The original user query remains unchanged; assumptions are disclosed separately.
   const isNewsQuery = /(?:ข่าว|news|headlines|ข่าวสาร)/i.test(rawQuery);
-  const isAiNewsQuery = /(?:\\bAI\\b|เอไอ|ปัญญาประดิษฐ์|artificial intelligence)/i.test(rawQuery);
-  const hasExplicitRegion = /(?:ไทย|ประเทศไทย|ทั่วโลก|โลก|สหรัฐ|อเมริกา|ยุโรป|จีน|ญี่ปุ่น|เอเชีย|ใน\\s*[ก-๙]{2,}|in\\s+(?:the\\s+)?(?:US|USA|UK|Europe|China|Japan|Thailand))/i.test(rawQuery);
-  const hasExplicitWindow = /(?:[0-9]+\\s*(?:วัน|สัปดาห์|เดือน|ชั่วโมง)|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|\\b(?:today|yesterday|this week|this month|last \\d+ days)\\b)/i.test(rawQuery);
+  const isAiNewsQuery = /(?:\bAI\b|เอไอ|ปัญญาประดิษฐ์|artificial intelligence)/i.test(rawQuery);
+  const hasExplicitRegion = /(?:ไทย|ประเทศไทย|ทั่วโลก|โลก|สหรัฐ|อเมริกา|ยุโรป|จีน|ญี่ปุ่น|เอเชีย|ใน\s*[ก-๙]{2,}|in\s+(?:the\s+)?(?:US|USA|UK|Europe|China|Japan|Thailand))/i.test(rawQuery);
+  const hasExplicitWindow = /(?:[0-9]+\s*(?:วัน|สัปดาห์|เดือน|ชั่วโมง)|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|\b(?:today|yesterday|this week|this month|last \d+ days)\b)/i.test(rawQuery);
 
   if (searchRequired && isNewsQuery && !ambiguity) {
     const assumptions: string[] = [];
