@@ -2274,7 +2274,13 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Canonical Firekeeper system knowledge is retrieved only when the user is asking
     // about Firekeeper itself. It is separate from publication knowledge because it
     // describes the system's canonical explanatory model, not user memory or web evidence.
-    const firekeeperSystemRoute = retrieveFirekeeperSystemKnowledge(question || '', 4);
+    // A named publication is a distinct knowledge domain from the FIRE KEEPER
+    // product. Do not inject product-system knowledge into a book question unless
+    // the user explicitly asks to compare or connect the two.
+    const asksPublicationSystemComparison = publicationIntent && /เปรียบเทียบ|ต่างกัน|ความสัมพันธ์|เกี่ยวข้อง|เชื่อมโยง|compare|comparison|relationship|relate(?:d)? to|difference between/i.test(question || '');
+    const firekeeperSystemRoute = publicationIntent && !asksPublicationSystemComparison
+      ? { intent: false, sections: [] }
+      : retrieveFirekeeperSystemKnowledge(question || '', 4);
     const firekeeperSystemKnowledge = firekeeperSystemRoute.sections;
     const firekeeperSystemIntent = firekeeperSystemRoute.intent;
     // Current-news and time-sensitive requests must use live web evidence even if the
@@ -2283,13 +2289,13 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     const autoWebSearch = /ข่าว|ล่าสุด|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|current|latest|news|twitter|ทวิต(?:เตอร์)?|โซเชียล|กระแส|(?:^|\s)x(?:\s|$)/i.test(question || '');
     const allowWebRetrieval = Boolean(webSearch || autoWebSearch || activationPlan.evidenceGrounding === 'REQUIRED') && (!publicationIntent || publicationNeedsWeb || activationPlan.evidenceGrounding === 'REQUIRED');
     sendSSE('knowledge_route', {
-      scope: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : publicationIntent ? 'PUBLICATION' : 'GENERAL',
+      scope: publicationIntent ? 'PUBLICATION' : firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : 'GENERAL',
       systemKnowledgeCount: firekeeperSystemKnowledge.length,
       publicationCount: publicationKnowledge.length,
       inventoryCount: publicationInventory.length,
       publicationRetrievalStatus: !publicationIntent ? 'NOT_APPLICABLE' : publicationKnowledge.length > 0 ? 'RETRIEVED' : publicationInventory.length > 0 ? 'INVENTORY_ONLY' : 'EMPTY',
       webSupplement: publicationNeedsWeb && Boolean(webSearch),
-      reason: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM_KNOWLEDGE' : publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : 'GENERAL_QUERY'
+      reason: publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM_KNOWLEDGE' : 'GENERAL_QUERY'
     });
     if (firekeeperSystemKnowledge.length > 0) {
       sendSSE('firekeeper_system_knowledge', {
@@ -3304,7 +3310,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     });
 
     const publicationGroundingInstruction = publicationIntent && publicationKnowledge.length > 0
-      ? `\n\nPUBLICATION RAG GROUNDING REQUIREMENT:\nThe user explicitly asked about a Firekeeper publication and this turn contains retrieved passages from that publication. You MUST answer from those passages. Do not claim that the theory, definition, publication, or source does not exist; do not say you lack information about it. Describe what the author/text proposes, not as universally established scientific fact. Cite supporting excerpts with their exact [FK-PUB-n] markers. If the passages are insufficient for a sub-question, state only that narrow limitation while still explaining what they do establish.`
+      ? `\n\nPUBLICATION RAG GROUNDING REQUIREMENT:\nThe user explicitly asked about a Firekeeper publication and this turn contains retrieved passages from that publication. You MUST answer from those passages, not from generic model knowledge or an inferred product narrative. Treat the publication as the primary source for what its author actually wrote. Preserve the distinction between the publication's philosophical/metaphorical use of "Firekeeper" and the FIRE KEEPER AI product / PUNN PCA architecture: do NOT recast the book's theory as an AI governance layer, cognitive architecture, standardization mechanism, or implemented system capability unless the retrieved passages explicitly establish that connection. Do not claim that the theory, definition, publication, or source does not exist; do not say you lack information about it. Describe what the author/text proposes, not as universally established scientific fact. Cite supporting excerpts with their exact [FK-PUB-n] markers. If the passages are insufficient for a sub-question, state only that narrow limitation while still explaining what they do establish. If system knowledge is also present in this turn, keep the two sources and referents separate rather than blending them.`
       : '';
     const systemPrompt = `${buildRuntimeGrounding()}\n\n${governedPackage.external_ai_prompt}${publicationGroundingInstruction}`;
     let generatedText = '';
