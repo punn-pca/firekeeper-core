@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildProvenanceRecords } from '../src/server/services/webAccess/retrievalValidator';
-import { createStableWebEvidenceId } from '../src/server/services/pcaEngine';
+import { createStableWebEvidenceId } from '../src/server/services/webAccess/evidenceIdentity';
 import type { EventGroup } from '../src/server/services/webAccess/types';
 
 const event: EventGroup = {
