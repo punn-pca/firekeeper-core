@@ -50,19 +50,26 @@ async function stripeGet(secretKey: string, path: string): Promise<any> {
   return data;
 }
 
-async function isValidMonthlyTestPrice(
+function getStripeKeyLiveMode(secretKey: string): boolean | null {
+  if (secretKey.startsWith('sk_live_') || secretKey.startsWith('rk_live_')) return true;
+  if (secretKey.startsWith('sk_test_') || secretKey.startsWith('rk_test_')) return false;
+  return null;
+}
+
+async function isValidMonthlyPrice(
   secretKey: string,
   priceId: string,
   planId: Exclude<PlanId, 'free' | 'enterprise'>,
 ): Promise<boolean> {
   const expectedMonthlyThb = PLAN_DEFINITIONS[planId].monthlyPriceThb;
-  if (expectedMonthlyThb === null) return false;
+  const expectedLiveMode = getStripeKeyLiveMode(secretKey);
+  if (expectedMonthlyThb === null || expectedLiveMode === null) return false;
 
   const price = await stripeGet(secretKey, `/prices/${encodeURIComponent(priceId)}`);
   return (
     price.id === priceId &&
     price.active === true &&
-    price.livemode === false &&
+    price.livemode === expectedLiveMode &&
     price.type === 'recurring' &&
     price.currency === 'thb' &&
     price.recurring?.interval === 'month' &&
@@ -132,14 +139,14 @@ billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c
   }
 
   try {
-    const validPrice = await isValidMonthlyTestPrice(
+    const validPrice = await isValidMonthlyPrice(
       secretKey,
       priceId,
       planId as Exclude<PlanId, 'free' | 'enterprise'>,
     );
     if (!validPrice) {
       return c.json(
-        { error: 'STRIPE_PRICE_CONFIGURATION_MISMATCH', message: 'ราคา Stripe ไม่ตรงกับแพ็กเกจ Test Mode ที่กำหนด' },
+        { error: 'STRIPE_PRICE_CONFIGURATION_MISMATCH', message: 'ราคา Stripe หรือโหมดบัญชีไม่ตรงกับแพ็กเกจที่กำหนด' },
         503,
       );
     }
