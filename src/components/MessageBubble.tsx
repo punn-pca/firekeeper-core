@@ -130,7 +130,7 @@ const createMarkdownComponents = (isLight: boolean) => ({
         </a>
       );
     }
-    const safeHref = typeof href === 'string' && /^https?:\\/\\//i.test(href) ? href : undefined;
+    const safeHref = typeof href === 'string' && /^https?:\/\//i.test(href) ? href : undefined;
     return safeHref ? (
       <a
         {...props}
