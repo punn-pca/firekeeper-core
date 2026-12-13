@@ -439,7 +439,7 @@ export async function retrieveExternalEvidenceAsync(
       const deep = await (options?.deepRetrieval ? options.deepRetrieval() : deepWebRetrieve(query, { maxSearchResults: 10, maxArticlesToFetch: 8 }));
       const eligible = deep.articles.filter(article => article.summary_eligible && article.body?.trim());
       if (eligible.length > 0) {
-        const evidenceList: EvidenceItem[] = eligible.map((article, index) => ({
+        const evidenceList: EvidenceItem[] = eligible.map((article) => ({
           id: createStableWebEvidenceId(article.canonical_url || article.original_url, article.title, article.publisher),
           source: article.publisher || article.source_domain,
           content: `[${article.title}] ${article.body.slice(0, 10000)}`,
