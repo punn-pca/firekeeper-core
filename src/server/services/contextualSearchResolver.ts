@@ -381,6 +381,34 @@ export function resolveContextualSearch(
     }
   }
 
+  // Progressive clarification: broad but actionable news requests get a conservative
+  // default scope instead of being blocked for missing optional search dimensions.
+  // The original user query remains unchanged; assumptions are disclosed separately.
+  const isNewsQuery = /(?:ข่าว|news|headlines|ข่าวสาร)/i.test(rawQuery);
+  const isAiNewsQuery = /(?:\\bAI\\b|เอไอ|ปัญญาประดิษฐ์|artificial intelligence)/i.test(rawQuery);
+  const hasExplicitRegion = /(?:ไทย|ประเทศไทย|ทั่วโลก|โลก|สหรัฐ|อเมริกา|ยุโรป|จีน|ญี่ปุ่น|เอเชีย|ใน\\s*[ก-๙]{2,}|in\\s+(?:the\\s+)?(?:US|USA|UK|Europe|China|Japan|Thailand))/i.test(rawQuery);
+  const hasExplicitWindow = /(?:[0-9]+\\s*(?:วัน|สัปดาห์|เดือน|ชั่วโมง)|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|\\b(?:today|yesterday|this week|this month|last \\d+ days)\\b)/i.test(rawQuery);
+
+  if (searchRequired && isNewsQuery && !ambiguity) {
+    const assumptions: string[] = [];
+    if (!hasExplicitRegion) assumptions.push('ขอบเขตภูมิภาค: ข่าวโลกและประเทศไทย');
+    if (!hasExplicitWindow && /(?:ล่าสุด|ปัจจุบัน|วันนี้|ตอนนี้|latest|recent|current)/i.test(rawQuery)) {
+      assumptions.push('ช่วงเวลาเริ่มต้น: 30 วันล่าสุด');
+    }
+    if (isAiNewsQuery && !/(?:โมเดล|ผลิตภัณฑ์|นโยบาย|กฎหมาย|model|product|policy|law|regulation)/i.test(rawQuery)) {
+      assumptions.push('มิติเนื้อหา: โมเดล/ผลิตภัณฑ์ AI และนโยบาย/กฎหมาย AI');
+    }
+    if (assumptions.length > 0) {
+      const queryFacets = [
+        !hasExplicitRegion ? 'ข่าวโลก ประเทศไทย' : '',
+        !hasExplicitWindow && /(?:ล่าสุด|ปัจจุบัน|วันนี้|ตอนนี้|latest|recent|current)/i.test(rawQuery) ? '30 วันล่าสุด' : '',
+        isAiNewsQuery ? 'โมเดล ผลิตภัณฑ์ นโยบาย กฎหมาย AI' : ''
+      ].filter(Boolean).join(' ');
+      searchQuery = `${searchQuery} ${queryFacets}`.trim();
+      contextUsed.push(`ใช้สมมติฐานเริ่มต้นที่แก้ไขได้: ${assumptions.join('; ')}. คงคำถามเดิมไว้และไม่ถือว่าสมมติฐานเป็นข้อเท็จจริง`);
+    }
+  }
+
   // Normalize spaces
   searchQuery = searchQuery.replace(/\s+/g, ' ').trim();
 
@@ -443,7 +471,11 @@ RULES:
 3. If the latest user message depends on previous context, rewrite it into a self-contained search query.
 4. Never send an ambiguous contextual phrase directly to the search engine when the intended entity can be resolved from conversation context.
 5. Preserve the user’s original intent. Do not introduce facts that are not supported by the conversation.
-6. If multiple entities could reasonably match the reference, mark the query as ambiguous rather than guessing.
+6. If multiple entities could reasonably match a contextual reference, keep it ambiguous; never silently choose among competing entities.
+6a. Do NOT treat a broad standalone request as an unresolved contextual reference merely because optional dimensions (region, date range, subtopic, source type) are absent.
+6b. For actionable, low-risk requests, choose conservative defaults, state them in context_used, and continue. Preserve the original user query and make every assumption easy to override.
+6c. For broad latest-news requests, default to world + Thailand and a 30-day window when unspecified; for AI news, cover models/products and policy/law. Do not claim these defaults came from the user.
+6d. Ask the user only when competing interpretations materially change the answer or the cost of a wrong assumption is high.
 7. For time-sensitive questions, explicitly preserve the temporal intent:
     * ปัจจุบัน
     * ล่าสุด
