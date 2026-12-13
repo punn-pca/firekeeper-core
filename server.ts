@@ -2274,7 +2274,13 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     // Canonical Firekeeper system knowledge is retrieved only when the user is asking
     // about Firekeeper itself. It is separate from publication knowledge because it
     // describes the system's canonical explanatory model, not user memory or web evidence.
-    const firekeeperSystemRoute = retrieveFirekeeperSystemKnowledge(question || '', 4);
+    // A named publication is a distinct knowledge domain from the FIRE KEEPER
+    // product. Do not inject product-system knowledge into a book question unless
+    // the user explicitly asks to compare or connect the two.
+    const asksPublicationSystemComparison = publicationIntent && /เปรียบเทียบ|ต่างกัน|ความสัมพันธ์|เกี่ยวข้อง|เชื่อมโยง|compare|comparison|relationship|relate(?:d)? to|difference between/i.test(question || '');
+    const firekeeperSystemRoute = publicationIntent && !asksPublicationSystemComparison
+      ? { intent: false, sections: [] }
+      : retrieveFirekeeperSystemKnowledge(question || '', 4);
     const firekeeperSystemKnowledge = firekeeperSystemRoute.sections;
     const firekeeperSystemIntent = firekeeperSystemRoute.intent;
     // Current-news and time-sensitive requests must use live web evidence even if the
@@ -2283,13 +2289,13 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     const autoWebSearch = /ข่าว|ล่าสุด|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|current|latest|news|twitter|ทวิต(?:เตอร์)?|โซเชียล|กระแส|(?:^|\s)x(?:\s|$)/i.test(question || '');
     const allowWebRetrieval = Boolean(webSearch || autoWebSearch || activationPlan.evidenceGrounding === 'REQUIRED') && (!publicationIntent || publicationNeedsWeb || activationPlan.evidenceGrounding === 'REQUIRED');
     sendSSE('knowledge_route', {
-      scope: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : publicationIntent ? 'PUBLICATION' : 'GENERAL',
+      scope: publicationIntent ? 'PUBLICATION' : firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM' : 'GENERAL',
       systemKnowledgeCount: firekeeperSystemKnowledge.length,
       publicationCount: publicationKnowledge.length,
       inventoryCount: publicationInventory.length,
       publicationRetrievalStatus: !publicationIntent ? 'NOT_APPLICABLE' : publicationKnowledge.length > 0 ? 'RETRIEVED' : publicationInventory.length > 0 ? 'INVENTORY_ONLY' : 'EMPTY',
       webSupplement: publicationNeedsWeb && Boolean(webSearch),
-      reason: firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM_KNOWLEDGE' : publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : 'GENERAL_QUERY'
+      reason: publicationIntent ? (publicationNeedsWeb ? 'PUBLICATION_EVIDENCE_GAP_OR_LIVE_REQUEST' : 'PUBLICATION_EVIDENCE_FOUND') : firekeeperSystemIntent ? 'FIREKEEPER_SYSTEM_KNOWLEDGE' : 'GENERAL_QUERY'
     });
     if (firekeeperSystemKnowledge.length > 0) {
       sendSSE('firekeeper_system_knowledge', {
