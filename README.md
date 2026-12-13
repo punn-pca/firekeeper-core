@@ -12,7 +12,7 @@
 
 FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture. It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
 
-The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
+The repository contains the React workspace, a Cloudflare Workers (Hono) production API entry point, D1 persistence, optional R2 integration, governance modules, audit/trace logic, and regression tests. `server.ts` and Express remain available for local development and regression testing; their presence does not describe the hosted production runtime. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
 
 ---
 
@@ -100,9 +100,9 @@ Confidence is calculated only when the runtime has measured evidence and a state
 
 FIRE KEEPER includes tamper-evident, audit-grade verification mechanisms:
 
-- **Execution Trace Hash Chaining:** Every step in the decision pipeline is hashed sequentially (`eventHash = SHA256(prevHash + stepData)`).
-- **Merkle Tree Root Calculation:** Computes a cryptographic Merkle root across all decision steps for verifiable batch anchoring.
-- **Tamper-evident trace:** SHA-256 chaining and Merkle-root logic help detect inconsistent traces. This is not a claim of storage-enforced WORM immutability.
+- **Execution Trace Hash Chaining:** The implementation includes sequential SHA-256 hash-linking for recorded execution events.
+- **Merkle / canonical trace hashes:** Hash structures are used by selected trace and integrity paths.
+- **Tamper-evident trace:** These mechanisms can help detect changes relative to recorded hashes. They do not prove the truth of the underlying content, provide WORM storage, or constitute an independent audit.
 - **Sensitive Data Redaction:** Automated audit sanitizer strips API keys, session tokens, passwords, and PII prior to ledger persistence and export.
 
 ---
@@ -111,7 +111,7 @@ FIRE KEEPER includes tamper-evident, audit-grade verification mechanisms:
 
 ## Repository Status
 
-**Status date: 30 September 2026.** Current controls include claim-to-evidence checks, self-audit, conditional recommendation, consistency checks, Decision Records, action-impact structure, sequential evidence plans, hypothesis separation, recommendation change tracking, and optional metadata-only Azure Monitor export.
+**Repository status:** See the current `main` branch, release scope, CI results, and change history for the latest implementation status. Feature names, test files, or architecture descriptions are not by themselves proof of production deployment or independent verification.
 
 - **Public repository:** FIRE KEEPER Core is publicly available and actively developed.
 - **Public API boundary:** The implemented HTTP subset is documented in [`docs/developers/openapi.yaml`](docs/developers/openapi.yaml) and the [developer API reference](docs/developers/API_REFERENCE.md). Other routes remain outside this published subset.
@@ -126,24 +126,22 @@ FIRE KEEPER includes tamper-evident, audit-grade verification mechanisms:
 
 FIRE KEEPER supports unified access to global AI providers and local LLMs:
 
-- **Google Gemini (Gen 3.x):** Powered by the native `@google/genai` SDK, supporting `gemini-3.8-flash` (default), `gemini-3.7-flash` (Hybrid Reasoning), `gemini-3.1-pro-preview` (deep reasoning), `gemini-3.1-flash-lite`, and `gemini-flash-latest`.
-- **DeepSeek:** Native integration with `deepseek-chat`, `deepseek-reasoner` (R1), and `deepseek-v4-flash-vision-exp` (multimodal).
-- **Ollama (Local LLM):** Run offline local models like `qwen3:4b`, `llama3.3`, or `deepseek-r1` with zero data leakage.
-- **Anthropic Claude:** `claude-3-7-sonnet-20250219` and `claude-3-5-haiku`.
-- **OpenAI:** `gpt-4o` and `o3-mini`.
-- **OpenRouter, Groq, Mistral, Perplexity & Custom Proxies:** Flexible custom Base URL support.
+- **Provider families represented in the application:** DeepSeek, Google Gemini, OpenAI, Anthropic, Ollama, Groq, OpenRouter, Mistral, Perplexity, and configurable compatible endpoints.
+- **Model identifiers are configuration, not a guarantee of current provider availability.** Providers can retire, alias, or replace model IDs independently of this repository. Confirm the exact ID against the provider's current API model list and a successful connection test before describing it as available or verified.
+- **Local models:** Ollama availability depends on the user's local installation and configured model; local execution should not be described as zero data leakage without reviewing the complete data path.
 
 ---
 
 ## Data Persistence and BYOK Security
 
-FIRE KEEPER has two distinct operating modes:
-- **Offline Mode:** Conversations, memory, and settings remain on the user's device. No hosted Firestore persistence is used.
-- **Hosted Mode:** Authenticated conversations, memory records, and audit logs are stored by the backend. Records receive configurable retention deadlines; see [Data Retention](docs/DATA_RETENTION.md).
-- **BYOK API keys:** User-provided keys are stored in browser `localStorage`, are submitted only for the selected provider request, and are not written to Firestore or server disk. The backend removes request references and releases mutable key bindings after completion; JavaScript string memory cannot be cryptographically zeroized.
-- **Full User Control:** Users can clear, replace, or rotate browser-stored keys in Chat Settings.
+FIRE KEEPER has local-development and hosted operating paths:
+- **Hosted production path:** The repository's Worker entry point is `worker/index.ts`, configured through `wrangler.jsonc`. The Worker uses Cloudflare D1 for hosted application records; Cloudflare R2 is optional and is only active when its bucket binding is provisioned.
+- **Local development / regression path:** `server.ts` provides the Node/Express runtime used by local development and test scripts. It is not the description of the Cloudflare-hosted API entry point.
+- **Legacy dependencies:** Firebase-related packages and historical modules may remain in the dependency tree or repository. Their presence must not be interpreted as proof that production requests use Firestore. Conversely, do not claim every Firebase dependency has been removed until the dependency and import inventory is clean.
+- **Retention:** Hosted records are subject to configured retention controls; see [Data Retention](docs/DATA_RETENTION.md).
+- **BYOK:** The exact storage and transmission behavior depends on the active client and provider path. Review the current settings implementation and network boundary before making stronger claims about key persistence or zeroization.
 
-Do not describe Hosted Mode as “Zero-Persistence.”
+Do not describe Hosted Mode as “Zero-Persistence,” WORM storage, or end-to-end encrypted unless those properties are independently established.
 
 ---
 
@@ -232,7 +230,7 @@ Key environment variables:
 
 ### 3. Development Server
 
-Starts the Vite frontend and Express server concurrently in full development mode:
+Starts the local Vite frontend and Node/Express development runtime:
 
 ```bash
 npm run dev
