@@ -121,7 +121,16 @@ const createMarkdownComponents = (isLight: boolean) => ({
     <em {...props}>{renderTaxonomyBadges(children, isLight)}</em>
   ),
   a: ({ children, node, href, ...props }: any) => {
-    const safeHref = typeof href === 'string' && /^https?:\/\//i.test(href) ? href : undefined;
+    // rehype-autolink-headings creates same-page fragment links (href="#...").
+    // Keep those links transparent so their parent heading retains its amber palette.
+    if (typeof href === 'string' && href.startsWith('#')) {
+      return (
+        <a {...props} href={href} className="!text-inherit no-underline hover:underline">
+          {renderTaxonomyBadges(children, isLight)}
+        </a>
+      );
+    }
+    const safeHref = typeof href === 'string' && /^https?:\\/\\//i.test(href) ? href : undefined;
     return safeHref ? (
       <a
         {...props}
