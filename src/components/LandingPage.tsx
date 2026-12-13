@@ -253,10 +253,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center px-5 py-20 text-center lg:px-8 lg:py-28">
         <motion.div initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
-          <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> AI GOVERNANCE · CLOUDFLARE EDGE · HUMAN DECISION AUTHORITY</div>
+          <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> EXECUTIVE DECISION INTELLIGENCE · AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
           <h1 className="fk-hero-title font-semibold">ก่อนเลือกทาง<br /><span className="fk-hero-accent">เห็นเหตุผลให้ครบ</span></h1>
           <p className={`mt-7 max-w-3xl text-lg leading-8 ${muted}`}>
-            เปลี่ยนคำตอบจาก AI ให้เป็นการวิเคราะห์ที่ทบทวนได้ แยกข้อเท็จจริง สมมติฐาน ความเสี่ยง และสิ่งที่ยังไม่รู้ พร้อมบันทึก Audit Hash-Chain บน Cloudflare D1 — โดยให้มนุษย์เป็นผู้ตัดสินใจ
+            จัดบริบท หลักฐาน สมมติฐาน ทางเลือก และความเสี่ยงให้อยู่ในภาพเดียว เพื่อให้ผู้บริหารมองเห็นทั้งสิ่งที่รู้ สิ่งที่ยังไม่แน่ใจ และข้อมูลที่ต้องตรวจเพิ่ม ก่อนตัดสินใจโดยมนุษย์
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <button type="button" onClick={onEnter} className="fk-primary inline-flex min-h-12 items-center justify-center gap-2.5 rounded-2xl px-6 py-3.5 font-bold cursor-pointer">เริ่มใช้งานฟรี · 20 ครั้ง/วัน <ArrowRight className="h-4 w-4" /></button>
@@ -465,6 +465,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <div className="grid gap-6 md:grid-cols-[.8fr_1.2fr] md:items-end">
+          <div>
+            <div className="text-xs font-bold tracking-[.28em] text-orange-500">EVIDENCE QUALITY · COUNTERFACTUAL · SIGNPOSTS</div>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">ไม่ใช่แค่มีหลักฐาน แต่ต้องรู้ว่าหลักฐานบอกอะไรได้</h2>
+          </div>
+          <p className={`max-w-2xl leading-7 ${muted}`}>
+            ตัวอย่างรายงาน Executive Decision Intelligence ในเอกสารประกอบ แสดงให้เห็นว่าการวิเคราะห์ที่ดีต้องตรวจทั้งความเป็นอิสระของแหล่งข้อมูล น้ำหนักของหลักฐาน สมมติฐานที่อาจผิด และสัญญาณที่จะทำให้ต้องทบทวนข้อสรุป
+          </p>
+        </div>
+        <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['ตรวจความเป็นอิสระของแหล่ง', 'เนื้อหาที่ถูกเผยแพร่ซ้ำไม่ใช่การยืนยันจากหลายแหล่งอย่างอิสระ ต้องแยกจำนวนแหล่งออกจากจำนวนบทความ'],
+            ['ประเมินน้ำหนักของหลักฐาน', 'ดูว่าหลักฐานแต่ละชิ้นสนับสนุนหรือแยกแยะสมมติฐานได้จริงเพียงใด ไม่ใช่นับจำนวนข้อความสนับสนุนอย่างเดียว'],
+            ['ทดสอบกรณีที่ข้อสรุปอาจผิด', 'ตั้งคำถามว่าอะไรจะเกิดขึ้นหากสมมติฐานสำคัญไม่เป็นจริง และความเสี่ยงใดจะเปลี่ยนตาม'],
+            ['กำหนดสัญญาณที่ต้องติดตาม', 'ระบุข้อมูลหรือเหตุการณ์ที่จะทำให้ต้องปรับข้อสรุป พร้อมเปิดเผยช่องว่างข้อมูลที่ยังขัดขวางการตัดสินใจ'],
+          ].map(([title, text]) => (
+            <article key={title} className={`rounded-2xl border p-5 ${surface}`}>
+              <h3 className="font-bold text-orange-500">{title}</h3>
+              <p className={`mt-3 text-sm leading-6 ${muted}`}>{text}</p>
+            </article>
+          ))}
+        </div>
+        <p className={`mt-5 text-xs leading-6 ${muted}`}>
+          กรอบการทบทวนนี้อธิบายวิธีอ่านและตรวจสอบผลวิเคราะห์ ไม่ใช่การรับรองว่าทุกแหล่งข้อมูลได้รับการยืนยันอิสระ หรือทุกขั้นตอนทำงานอัตโนมัติในทุก deployment
+        </p>
       </section>
 
       <section id="capabilities" className={`mt-12 border-y py-20 ${isLight ? 'border-slate-200 bg-white/40' : 'border-white/10 bg-white/[.015]'}`}>
