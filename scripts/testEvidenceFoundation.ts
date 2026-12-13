@@ -9,7 +9,7 @@ const event: EventGroup = {
   cross_checked: false,
   key_facts: [
     'Company revenue was 100 million USD in 2026',
-    'The company opened a new office in Bangkok'
+    'The board approved a merger with Northwind Robotics'
   ],
   sources: [
     {
