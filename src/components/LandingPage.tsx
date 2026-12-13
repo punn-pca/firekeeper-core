@@ -262,7 +262,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       <section className="fk-hero relative mx-auto flex max-w-7xl flex-col items-center justify-center overflow-hidden px-5 py-20 text-center lg:px-8 lg:py-28">
-        <img src="/images/firekeeper_cinematic_bg_1789391548119.jpg" alt="" aria-hidden="true" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.12]" />
+        <img src="/images/firekeeper_cinematic_bg_1789391548119.jpg" alt="" aria-hidden="true" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.12]" />
         <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-b from-white/45 via-white/75 to-[#f4f7f8]" : "bg-gradient-to-b from-[#070d18]/30 via-[#070d18]/65 to-[#070d18]"}`} />
         <motion.div style={{ scale: reducedMotion ? 1 : heroScale }} initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
           <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> EXECUTIVE DECISION INTELLIGENCE · AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
@@ -347,7 +347,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
               <div className="flex flex-col items-stretch sm:items-start lg:items-end justify-center gap-3">
-                <img src="/images/firekeeper_share_cover_1789643949589.jpg" alt="FIREKEEPER conceptual publication cover" loading="lazy" className="w-full max-w-sm aspect-[16/9] rounded-xl border border-orange-500/25 object-cover shadow-xl" />
+                <img src="/images/firekeeper_share_cover_1789643949589.jpg" alt="FIREKEEPER conceptual publication cover" loading="lazy" decoding="async" fetchPriority="low" width={640} height={360} className="w-full max-w-sm aspect-[16/9] rounded-xl border border-orange-500/25 object-cover shadow-xl" />
                 <button
                   type="button"
                   onClick={openTreatise}
