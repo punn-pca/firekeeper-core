@@ -134,8 +134,26 @@ export interface DeepWebRetrievalOptions {
   forceFresh?: boolean;
 }
 
+export type RetrievalState =
+  | 'NOT_REQUESTED'
+  | 'PENDING'
+  | 'SUCCEEDED'
+  | 'PARTIAL'
+  | 'NO_RESULTS'
+  | 'FAILED'
+  | 'UNAVAILABLE';
+
+export type VerificationState =
+  | 'NOT_PERFORMED'
+  | 'INSUFFICIENT_EVIDENCE'
+  | 'VERIFIED'
+  | 'CONTRADICTED';
+
 export interface DeepWebRetrievalResult {
+  /** @deprecated Compatibility alias for hasSummaryEligibleEvidence; not retrieval status. */
   success: boolean;
+  retrievalState: RetrievalState;
+  verificationState: VerificationState;
   query: string;
   targetDate?: string;
   articles: ResolvedArticle[];
