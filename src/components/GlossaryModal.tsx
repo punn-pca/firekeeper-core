@@ -65,9 +65,9 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain p-2 sm:p-4 bg-black/70 backdrop-blur-md animate-fadeIn" style={{ paddingTop: 'max(env(safe-area-inset-top), 0.5rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 0.5rem)' }}>
       <div
-        className={`w-full max-w-7xl max-h-[90vh] rounded-3xl border shadow-2xl flex flex-col overflow-hidden ${
+        className={`w-full max-w-7xl min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] rounded-3xl border shadow-2xl flex flex-col overflow-hidden ${
           isLight ? 'bg-white border-slate-200 text-slate-950' : 'bg-[#0B1220] border-white/15 text-white'
         }`}
       >
@@ -138,7 +138,7 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* Card List Body (Responsive: Mobile 1 col, Tablet 2 cols, Desktop 3 cols) */}
-        <div className="p-6 sm:p-8 overflow-y-auto flex-1 bg-[#090E17]">
+        <div className="p-4 sm:p-8 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0 bg-[#090E17] pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {filteredTerms.length === 0 ? (
             <div className="p-16 text-center text-slate-300 font-medium text-base">
               ไม่พบคำศัพท์ที่ตรงกับการค้นหา กรุณาลองใหม่อีกครั้ง
