@@ -2296,8 +2296,10 @@ button, input, select, textarea { max-width: 100%; }
   color: #E2E8F0 !important;
 }
 [data-theme="dark"] .fk-answer-surface .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  /* Keep heading colors from the shared ReactMarkdown component map.
+     A blanket white !important override made completed answers lose their
+     amber/sky heading hierarchy while the streaming renderer looked correct. */
   background-color: transparent !important;
-  color: #F8FAFC !important;
 }
 @supports (-webkit-touch-callout: none) {
   [data-theme="dark"] .fk-answer-surface {
