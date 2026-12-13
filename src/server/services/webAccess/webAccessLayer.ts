@@ -67,7 +67,13 @@ export async function deepWebRetrieve(
 
   if (!searchResult.success || searchResult.results.length === 0) {
     addTrace('SEARCH', 'No search results found from public web search providers.', 'WARNING');
-    return buildInsufficientEvidenceResult(userQuery, targetDateISO, trace, 'ไม่พบแหล่งข้อมูลตั้งต้นจากผลการค้นหาเว็บ');
+    return buildInsufficientEvidenceResult(
+      userQuery,
+      targetDateISO,
+      trace,
+      'ไม่พบแหล่งข้อมูลตั้งต้นจากผลการค้นหาเว็บ',
+      searchResult.success ? 'NO_RESULTS' : 'UNAVAILABLE'
+    );
   }
 
   addTrace(
@@ -176,6 +182,13 @@ export async function deepWebRetrieve(
 
   return {
     success: validation.hasSufficientEvidence,
+    retrievalState: validation.hasSufficientEvidence
+      ? 'SUCCEEDED'
+      : resolvedArticles.length > 0
+        ? 'PARTIAL'
+        : 'FAILED',
+    // Article extraction/eligibility is not independent claim verification.
+    verificationState: 'NOT_PERFORMED',
     query: userQuery,
     targetDate: targetDateISO,
     articles: resolvedArticles,
@@ -195,11 +208,14 @@ function buildInsufficientEvidenceResult(
   query: string,
   targetDateISO: string | undefined,
   trace: RetrievalTraceStep[],
-  reason: string
+  reason: string,
+  retrievalState: 'NO_RESULTS' | 'UNAVAILABLE' | 'FAILED' = 'FAILED'
 ): DeepWebRetrievalResult {
   const retrievedAt = new Date().toISOString();
   return {
     success: false,
+    retrievalState,
+    verificationState: 'INSUFFICIENT_EVIDENCE',
     query,
     targetDate: targetDateISO,
     articles: [],
