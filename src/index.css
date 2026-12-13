@@ -2443,3 +2443,28 @@ button, input, select, textarea { max-width: 100%; }
     flex: 0 0 auto;
   }
 }
+
+
+/* Completed chat Markdown headings: rehype-autolink-headings wraps heading
+   text in an anchor. GitHub Markdown's global anchor color can override the
+   amber/orange heading color after the streaming view is replaced by the
+   persisted answer. Keep the heading and its generated anchor in one palette. */
+[data-fire-keeper-turn="true"] .fk-answer-surface .markdown-body :is(h1, h2) {
+  color: #D97706 !important;
+  -webkit-text-fill-color: #D97706 !important;
+}
+[data-theme="dark"] [data-fire-keeper-turn="true"] .fk-answer-surface .markdown-body :is(h1, h2) {
+  color: #FBBF24 !important;
+  -webkit-text-fill-color: #FBBF24 !important;
+}
+[data-fire-keeper-turn="true"] .fk-answer-surface .markdown-body :is(h1, h2) > a,
+[data-fire-keeper-turn="true"] .fk-answer-surface .markdown-body :is(h1, h2) a {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-decoration: none;
+}
+[data-fire-keeper-turn="true"] .fk-answer-surface .markdown-body :is(h1, h2) a:hover {
+  color: inherit !important;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
