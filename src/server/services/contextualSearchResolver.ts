@@ -388,6 +388,7 @@ export function resolveContextualSearch(
   const isAiNewsQuery = /(?:\bAI\b|เอไอ|ปัญญาประดิษฐ์|artificial intelligence)/i.test(rawQuery);
   const hasExplicitRegion = /(?:ไทย|ประเทศไทย|ทั่วโลก|โลก|สหรัฐ|อเมริกา|ยุโรป|จีน|ญี่ปุ่น|เอเชีย|ใน\s*[ก-๙]{2,}|in\s+(?:the\s+)?(?:US|USA|UK|Europe|China|Japan|Thailand))/i.test(rawQuery);
   const hasExplicitWindow = /(?:[0-9]+\s*(?:วัน|สัปดาห์|เดือน|ชั่วโมง)|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้|\b(?:today|yesterday|this week|this month|last \d+ days)\b)/i.test(rawQuery);
+  const hasExplicitSourceType = /(?:สำนักข่าว|ประกาศทางการ|แถลงการณ์|official|Reuters|BBC|AP News)/i.test(rawQuery);
 
   if (searchRequired && isNewsQuery && !ambiguity) {
     const assumptions: string[] = [];
@@ -398,11 +399,13 @@ export function resolveContextualSearch(
     if (isAiNewsQuery && !/(?:โมเดล|ผลิตภัณฑ์|นโยบาย|กฎหมาย|model|product|policy|law|regulation)/i.test(rawQuery)) {
       assumptions.push('มิติเนื้อหา: โมเดล/ผลิตภัณฑ์ AI และนโยบาย/กฎหมาย AI');
     }
+    if (!hasExplicitSourceType) assumptions.push('ประเภทแหล่งข้อมูล: สำนักข่าวหลักและประกาศ/แถลงการณ์ทางการ');
     if (assumptions.length > 0) {
       const queryFacets = [
         !hasExplicitRegion ? 'ข่าวโลก ประเทศไทย' : '',
         !hasExplicitWindow && /(?:ล่าสุด|ปัจจุบัน|วันนี้|ตอนนี้|latest|recent|current)/i.test(rawQuery) ? '30 วันล่าสุด' : '',
-        isAiNewsQuery ? 'โมเดล ผลิตภัณฑ์ นโยบาย กฎหมาย AI' : ''
+        isAiNewsQuery ? 'โมเดล ผลิตภัณฑ์ นโยบาย กฎหมาย AI' : '',
+        !hasExplicitSourceType ? 'สำนักข่าวหลัก ประกาศทางการ' : ''
       ].filter(Boolean).join(' ');
       searchQuery = `${searchQuery} ${queryFacets}`.trim();
       contextUsed.push(`ใช้สมมติฐานเริ่มต้นที่แก้ไขได้: ${assumptions.join('; ')}. คงคำถามเดิมไว้และไม่ถือว่าสมมติฐานเป็นข้อเท็จจริง`);
