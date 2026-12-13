@@ -131,6 +131,7 @@ assert.strictEqual(broadAiNews.ambiguity, false, 'Broad standalone news is under
 assert(broadAiNews.search_query.includes('ข่าวโลก ประเทศไทย'), 'Default region must cover world and Thailand');
 assert(broadAiNews.search_query.includes('30 วันล่าสุด'), 'Latest news defaults to a 30-day window');
 assert(broadAiNews.search_query.includes('โมเดล ผลิตภัณฑ์ นโยบาย กฎหมาย AI'), 'AI news default must cover product and policy dimensions');
+assert(broadAiNews.search_query.includes('สำนักข่าวหลัก ประกาศทางการ'), 'News default must prioritize mainstream reporting and official announcements');
 assert(broadAiNews.context_used.some(item => item.includes('สมมติฐานเริ่มต้นที่แก้ไขได้')), 'Defaults must be disclosed as assumptions');
 assert.strictEqual(broadAiNews.user_query, 'ข่าว AI ล่าสุด', 'Original user wording must remain unchanged');
 
