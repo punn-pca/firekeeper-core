@@ -18,18 +18,28 @@ This document defines what v1.0 is intended to claim. It does not certify that e
 
 These five stages are the user-facing operating model. Legacy internal stage identifiers may remain during migration, but must not be presented as proof that five or twelve substantive reasoning operations ran. Trace status must be derived from actual runtime records.
 
-## Active epistemic tags
+## Canonical epistemic taxonomy
 
-Only these six labels are part of the v1.0 user-facing vocabulary:
+The canonical explanatory vocabulary contains 16 epistemic tags. This is a shared vocabulary, not a requirement to emit every tag in every response. Runtime behavior and task relevance determine which annotations appear.
 
-- `[FACT]`: explicitly supported by evidence with verification status `VERIFIED`.
-- `[USER_CLAIM]`: supplied or asserted by the user; not independently verified.
-- `[UNKNOWN]`: not established from available evidence.
-- `[INFERENCE]`: conclusion derived from stated premises.
-- Risk is an analytical category, not an epistemic tag. Risk statements must carry an appropriate epistemic status such as `[INFERENCE]`, `[HYPOTHESIS]`, `[UNCERTAINTY]`, or `[SCENARIO]`.
-- `[TRADE_OFF]`: material comparison of benefits, costs, or competing priorities.
+- `[FACT]`: a claim supported by evidence whose verification status is `VERIFIED`.
+- `[EVIDENCE]`: an evidence item or source used to assess a claim; this label alone does not mean the evidence is verified.
+- `[USER_CLAIM]`: information asserted or supplied by the user and not independently verified.
+- `[MODEL_KNOWLEDGE]`: model-held background knowledge, not automatically current or independently verified evidence.
+- `[UNVERIFIED]`: a claim or item not sufficiently verified from the available evidence.
+- `[INFERENCE]`: a conclusion derived from stated premises.
+- `[HYPOTHESIS]`: a candidate explanation or proposition requiring evaluation.
+- `[ESTIMATE]`: an approximate quantity or outcome with its basis and limitations stated.
+- `[SCENARIO]`: a conditional possible situation, not a statement of current fact.
+- `[UNCERTAINTY]`: an unresolved uncertainty that may affect the analysis.
+- `[UNKNOWN]`: information not established from the available context.
+- `[CONTRADICTION]`: materially conflicting claims or evidence requiring examination.
+- `[ASSUMPTION]`: a premise used for analysis that has not been established as fact.
+- `[CONSTRAINT]`: a condition or limit that applies to the analysis or decision.
+- `[TRADE_OFF]`: a material exchange between competing benefits, costs, or priorities.
+- `[DECISION_GAP]`: missing information or evidence that could change a decision.
 
-Tags are annotations, not headings and not a substitute for evidence. Legacy tags remain parseable for old records but should not be emitted routinely in v1.0.
+`RISK` is an analytical category, not an epistemic tag. Risk statements should carry an appropriate epistemic status where applicable. Tags are annotations, not headings and not evidence by themselves. Legacy spellings may remain parseable for compatibility, but the runtime should emit only task-relevant labels.
 
 ## Explicitly deferred capabilities
 
@@ -40,7 +50,7 @@ Tags are annotations, not headings and not a substitute for evidence. Legacy tag
 | Admiralty A–F scoring | Replace in active UI with High / Medium / Low evidence-quality descriptors; never equate source reliability with claim truth | Inter-rater agreement and documented scoring protocol |
 | Long-term memory as reasoning evidence | Off by default for decision evidence; memory may be contextual only when explicitly retrieved and isolated | Real user demand, consent/retention controls, isolation tests, and provenance |
 | Full relationship DAG | Use a simple dependency list for v1.0 | Demonstrated need and tests for graph correctness |
-| Twelve-stage marketing claim | Do not use as a v1.0 product differentiator | Every named stage has independently observable runtime behavior and tests |
+| PCA internal stage identifiers | Treat as internal architecture/runtime identifiers, not a claim that every request executes every stage | Runtime trace demonstrates the stage actually ran and records its outcome |
 
 ## Evidence and isolation invariants
 
