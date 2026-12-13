@@ -121,4 +121,31 @@ const standaloneNamedQuery = resolveContextualSearch('ราคาหุ้น A
 assert(standaloneNamedQuery.search_query.includes('Apple'), 'Explicit subject must be preserved');
 assert(!standaloneNamedQuery.search_query.includes('Microsoft'), 'Explicit subject must not inherit unrelated history');
 
+
+
+// Progressive clarification: broad standalone news requests use transparent,
+// conservative defaults instead of being blocked as unresolved ambiguity.
+const broadAiNews = resolveContextualSearch('ข่าว AI ล่าสุด', []);
+assert.strictEqual(broadAiNews.search_required, true);
+assert.strictEqual(broadAiNews.ambiguity, false, 'Broad standalone news is underspecified, not contextually ambiguous');
+assert(broadAiNews.search_query.includes('ข่าวโลก ประเทศไทย'), 'Default region must cover world and Thailand');
+assert(broadAiNews.search_query.includes('30 วันล่าสุด'), 'Latest news defaults to a 30-day window');
+assert(broadAiNews.search_query.includes('โมเดล ผลิตภัณฑ์ นโยบาย กฎหมาย AI'), 'AI news default must cover product and policy dimensions');
+assert(broadAiNews.search_query.includes('สำนักข่าวหลัก ประกาศทางการ'), 'News default must prioritize mainstream reporting and official announcements');
+assert(broadAiNews.context_used.some(item => item.includes('สมมติฐานเริ่มต้นที่แก้ไขได้')), 'Defaults must be disclosed as assumptions');
+assert.strictEqual(broadAiNews.user_query, 'ข่าว AI ล่าสุด', 'Original user wording must remain unchanged');
+
+// Explicit user scope overrides defaults; do not append conflicting geography/window.
+const scopedAiNews = resolveContextualSearch('ข่าว AI ล่าสุดในญี่ปุ่น 7 วัน', []);
+assert(scopedAiNews.search_query.includes('ญี่ปุ่น'));
+assert(scopedAiNews.search_query.includes('7 วัน'));
+assert(!scopedAiNews.search_query.includes('ข่าวโลก ประเทศไทย'));
+assert(!scopedAiNews.search_query.includes('30 วันล่าสุด'));
+
+// Ordinary named news queries are not silently expanded into AI news.
+const generalNews = resolveContextualSearch('ข่าวเศรษฐกิจล่าสุด', []);
+assert(generalNews.search_query.includes('ข่าวโลก ประเทศไทย'));
+assert(generalNews.search_query.includes('30 วันล่าสุด'));
+assert(!generalNews.search_query.includes('โมเดล ผลิตภัณฑ์ นโยบาย กฎหมาย AI'));
+
 console.log('All Contextual Search Resolver Tests Passed Successfully!');
