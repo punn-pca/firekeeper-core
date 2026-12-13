@@ -266,7 +266,7 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
               <div key={book.id} className={`rounded-2xl border overflow-hidden ${isLight ? 'border-slate-200 bg-white shadow-sm' : 'border-slate-800 bg-slate-900'}`}>
                 <button onClick={() => setSelectedBookId(book.id)} className="w-full text-left">
                   <div className={`relative aspect-[3/2] overflow-hidden ${isLight ? 'bg-amber-50' : 'bg-slate-950'}`}>
-                    <img src={book.cover} alt={`ปก ${book.title}`} className="absolute inset-0 h-full w-full object-cover" />
+                    <img src={book.cover} alt={`ปก ${book.title}`} loading="lazy" decoding="async" fetchPriority="low" width={600} height={400} className="absolute inset-0 h-full w-full object-cover" />
                   </div>
                   <div className="p-5">
                     <div className="text-[10px] font-mono tracking-widest text-amber-600 dark:text-amber-400">FIREKEEPER · {String(index + 1).padStart(2,'0')}</div>
