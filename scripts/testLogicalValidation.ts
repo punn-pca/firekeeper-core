@@ -211,3 +211,31 @@ assert.equal(trace.steps[11].completed_at, trace.completed_at, 'Final stage must
 assert.equal(trace.total_duration_ms, 10000, 'Canonical timestamps must determine elapsed duration.');
 
 console.log('Logical validity and soundness tests passed.');
+
+
+// Scenario decision traces must preserve user constraints and option-specific risks.
+const scenarioTrace = buildRealDecisionExecutionTrace({
+  userInput: 'ต้องเลือก AI สรุปสัญญาภายใน 2 สัปดาห์ มีข้อกำหนดห้ามเปิดเผยข้อมูลแก่บุคคลที่สาม ผู้ขายอ้างว่าแม่นยำกว่า และฝ่ายกฎหมายยังไม่ตรวจ หากไม่ใช้ AI อาจจ้างคนชั่วคราว',
+  assistantOutput: 'ควรพักการส่งสัญญาที่มีข้อจำกัดจนกว่าฝ่ายกฎหมายจะตรวจสอบ',
+  pcaState: {
+    constraints: [],
+    evidence_explorer: [],
+    hypotheses_v2: [],
+    reflection: ['Publication review: REVIEW_REQUIRED'],
+  } as any
+});
+const scenarioStep3 = scenarioTrace.steps[2];
+const scenarioStep11 = scenarioTrace.steps[10];
+assert(scenarioStep3.output_payload.constraints.includes('TIME_LIMIT=2_WEEKS'));
+assert(scenarioStep3.output_payload.constraints.includes('CONFIDENTIALITY_RESTRICTION=REVIEW_REQUIRED'));
+assert(scenarioStep3.output_payload.constraints.includes('LEGAL_REVIEW=PENDING'));
+assert.notEqual(scenarioStep11.status_badge, 'NOT_ATTEMPTED', 'Stage 11 review must not be skipped merely because optional argument extraction was not attempted.');
+assert.equal(scenarioStep11.output_payload.review_status, 'INCONCLUSIVE', 'Review must remain inconclusive when no evidence is verified.');
+assert.equal(scenarioStep11.output_payload.integrity_score, null, 'No synthetic integrity score may be emitted.');
+assert(scenarioStep11.data.items.find((item: any) => item.label === 'Process Integrity').value.includes('assessed separately'));
+assert(scenarioTrace.decision_lineage.risks.some((risk: any) => risk.risk_id === 'R-003'));
+assert(scenarioTrace.decision_lineage.risks.some((risk: any) => risk.risk_id === 'R-004'));
+assert(scenarioTrace.decision_lineage.risks.some((risk: any) => risk.risk_id === 'R-005'));
+assert(scenarioTrace.decision_lineage.risks.some((risk: any) => risk.risk_id === 'R-006'));
+assert.equal(scenarioTrace.summary_metrics.claims_extracted_count, scenarioTrace.claim_evidence_matrix.length);
+assert.equal(scenarioTrace.summary_metrics.claims_verification_status, 'NOT_PERFORMED');
