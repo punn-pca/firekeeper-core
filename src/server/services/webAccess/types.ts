@@ -134,8 +134,17 @@ export interface DeepWebRetrievalOptions {
   forceFresh?: boolean;
 }
 
+export type RetrievalState = 'NOT_REQUESTED' | 'PENDING' | 'SUCCEEDED' | 'PARTIAL' | 'NO_RESULTS' | 'FAILED' | 'UNAVAILABLE';
+export type ContentEligibilityState = 'NOT_EVALUATED' | 'ELIGIBLE' | 'INSUFFICIENT';
+/** Retrieval only collects material. Claim verification is a separate downstream operation. */
+export type RetrievalVerificationState = 'NOT_PERFORMED';
+
 export interface DeepWebRetrievalResult {
+  /** @deprecated Compatibility alias for hasSummaryEligibleEvidence, not retrieval success. */
   success: boolean;
+  retrievalState: RetrievalState;
+  contentEligibilityState: ContentEligibilityState;
+  verificationState: RetrievalVerificationState;
   query: string;
   targetDate?: string;
   articles: ResolvedArticle[];
