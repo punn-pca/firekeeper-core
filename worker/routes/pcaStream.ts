@@ -536,8 +536,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           }
         }
         if (chunk.token) {
+          // Buffer provider output. Do not publish unstandardized model text.
           rawGeneratedText += chunk.token;
-          await writeRaw(formatSse('token', { token: chunk.token, totalTokens: chunk.totalTokens }));
         }
         if (chunk.totalTokens) {
           totalTokens = chunk.totalTokens;
@@ -681,6 +681,15 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       ]);
 
       await writeRaw(formatSse('state', pcaState));
+
+      // Publish only the standardized response, after governance checks and
+      // durable audit persistence. This preserves the token event contract
+      // without exposing raw provider output before the publication gate.
+      const publicationChunks = Array.from(finalGeneratedText.matchAll(/[\s\S]{1,256}/gu), (match) => match[0]);
+      for (const token of publicationChunks) {
+        await writeRaw(formatSse('token', { token, totalTokens }));
+      }
+
       await writeRaw(
         formatSse('complete', {
           accountPolicy: {
