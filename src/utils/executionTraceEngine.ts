@@ -168,6 +168,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   if (/สมมติฐาน|hypoth(?:esis|eses)/i.test(userInput)) addConstraint('HYPOTHESIS_ANALYSIS_REQUIRED=true');
   if (/ความไม่แน่นอน|uncertaint/i.test(userInput)) addConstraint('UNCERTAINTY_REQUIRED=true');
   if (/ข้อโต้แย้ง|counterargument|counter-argument/i.test(userInput)) addConstraint('COUNTERARGUMENT_REQUIRED=true');
+  if (/(?:2\\s*สัปดาห์|สองสัปดาห์|14\\s*วัน|two weeks|14 days)/i.test(userInput)) addConstraint('TIME_LIMIT=2_WEEKS');
+  if (/(?:ความลับ|รักษาความลับ|ห้าม.{0,20}เปิดเผย|confidential|confidentiality)/i.test(userInput)) addConstraint('CONFIDENTIALITY_RESTRICTION=REVIEW_REQUIRED');
+  if (/(?:ฝ่ายกฎหมาย|แผนกกฎหมาย|legal).{0,35}(?:ยังไม่.{0,10}(?:ตรวจ|ทบทวน|อนุมัติ)|ยังไม่ได้.{0,10}(?:ตรวจ|ทบทวน)|not yet reviewed|pending review)/i.test(userInput)) addConstraint('LEGAL_REVIEW=PENDING');
 
   const hypothesisRequestedByUser = /สมมติฐาน|hypoth(?:esis|eses)/i.test(userInput);
 
@@ -300,6 +303,52 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       linked_evidence_refs: [],
     },
   ];
+
+  if (/(?:ความลับ|รักษาความลับ|ห้าม.{0,20}เปิดเผย|confidential|confidentiality)/i.test(userInput) &&
+      /(?:ผู้ขาย|vendor|บุคคลที่สาม|third.party|เซิร์ฟเวอร์|server|อัปโหลด|upload)/i.test(userInput)) {
+    risksNodes.push({
+      risk_id: 'R-003',
+      description: 'ความเสี่ยงการเปิดเผยข้อมูลสัญญาหรือข้อมูลลับแก่ผู้ให้บริการ/บุคคลที่สาม',
+      probability: 'UNKNOWN',
+      impact: 'High',
+      mitigation: 'ตรวจสอบ data flow, บทบาทผู้ประมวลผลและผู้รับช่วง, ที่ตั้ง/ระยะเวลาเก็บข้อมูล, ข้อยกเว้นในสัญญา และขอการอนุมัติเป็นลายลักษณ์อักษรก่อนส่งข้อมูล',
+      residual_risk: 'UNKNOWN',
+      linked_evidence_refs: [],
+    });
+  }
+  if (/(?:แม่นยำกว่า|ความแม่นยำ|accuracy|more accurate|ดีกว่า)/i.test(userInput)) {
+    risksNodes.push({
+      risk_id: 'R-004',
+      description: 'ความเสี่ยงจากการยอมรับคำกล่าวอ้างด้านความแม่นยำโดยไม่มีผลทดสอบเปรียบเทียบ',
+      probability: 'UNKNOWN',
+      impact: 'High',
+      mitigation: 'ทดสอบกับชุดสัญญาตัวแทนและ ground truth ที่ผู้เชี่ยวชาญตรวจแล้ว โดยแยก false positive, false negative และความครบถ้วนของประเด็นสำคัญ',
+      residual_risk: 'UNKNOWN',
+      linked_evidence_refs: [],
+    });
+  }
+  if (/(?:พนักงานชั่วคราว|จ้างคนชั่วคราว|ผู้รับเหมา|contractor|temporary staff)/i.test(userInput)) {
+    risksNodes.push({
+      risk_id: 'R-005',
+      description: 'ความเสี่ยงด้านสิทธิ์เข้าถึงและการรักษาความลับจากบุคลากรชั่วคราว/ผู้รับเหมา',
+      probability: 'UNKNOWN',
+      impact: 'High',
+      mitigation: 'กำหนด least-privilege access, NDA, การจำกัดชุดเอกสาร, logging, ระยะเวลาสิทธิ์ และการเพิกถอนสิทธิ์หลังจบงาน',
+      residual_risk: 'UNKNOWN',
+      linked_evidence_refs: [],
+    });
+  }
+  if (/(?:ฝ่ายกฎหมาย|แผนกกฎหมาย|legal).{0,35}(?:ยังไม่|ยังไม่ได้|not yet|pending)/i.test(userInput)) {
+    risksNodes.push({
+      risk_id: 'R-006',
+      description: 'ความเสี่ยงจากการตัดสินใจภายใต้ข้อกำหนดสัญญาที่ยังไม่ได้รับการทบทวนโดยฝ่ายกฎหมาย',
+      probability: 'UNKNOWN',
+      impact: 'High',
+      mitigation: 'พักการส่งข้อมูลที่มีข้อจำกัดจนกว่าฝ่ายกฎหมายจะตรวจข้อความสัญญา ข้อยกเว้น และฐานอำนาจการเปิดเผย',
+      residual_risk: 'UNKNOWN',
+      linked_evidence_refs: [],
+    });
+  }
 
   const decisionLineage: DecisionLineageTree = {
     decision_id: executionId,
@@ -734,12 +783,14 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       stage_key: 'REVIEW_VERIFICATION',
       stage_label_th: '11. การทบทวนและตรวจสอบความสอดคล้อง (Review & Verification)',
       stage_label_en: 'Review & Verification',
-      status_badge: !(pcaState as any)?.logical_argument_extraction
-        ? 'NOT_ATTEMPTED'
-        : (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
-          ? 'FAILED'
-          : (!hasVerifiedEvidence || logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')
-            ? 'INCONCLUSIVE'
+      status_badge: (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
+        ? 'FAILED'
+        : (!hasVerifiedEvidence ||
+            ((pcaState as any)?.logical_argument_extraction?.status === 'EXTRACTED' &&
+              (logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')))
+          ? 'INCONCLUSIVE'
+          : (pcaState as any)?.logical_argument_extraction?.status === 'NOT_ATTEMPTED'
+            ? 'REVIEW_COMPLETED_WITHOUT_ARGUMENT_EXTRACTION'
             : 'REVIEW_COMPLETED',
       input_ref: 'event_010_output',
       output_ref: 'event_012_agency',
@@ -774,13 +825,15 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         return {
           reflection_verdict: semanticIssues.length === 0 ? 'PASSED' : 'INCONCLUSIVE',
           // Do not turn issue counts into a synthetic integrity percentage.
-          integrity_score: semanticIssues.length === 0 ? 1 : null,
-          review_status: !(pcaState as any)?.logical_argument_extraction
-            ? 'NOT_ATTEMPTED'
-            : (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
-              ? 'FAILED'
-              : (!hasVerifiedEvidence || logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')
-                ? 'INCONCLUSIVE'
+          integrity_score: null,
+          review_status: (pcaState as any)?.logical_argument_extraction?.status === 'INVALID_OUTPUT'
+            ? 'FAILED'
+            : (!hasVerifiedEvidence ||
+                ((pcaState as any)?.logical_argument_extraction?.status === 'EXTRACTED' &&
+                  (logicalValidation.validity === 'NOT_ASSESSED' || logicalValidation.soundness === 'NOT_ASSESSED')))
+              ? 'INCONCLUSIVE'
+              : (pcaState as any)?.logical_argument_extraction?.status === 'NOT_ATTEMPTED'
+                ? 'REVIEW_COMPLETED_WITHOUT_ARGUMENT_EXTRACTION'
                 : 'REVIEW_COMPLETED',
           self_correction_applied: false,
           semantic_issues: semanticIssues,
@@ -796,7 +849,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         return {
           title: 'Review & Verification',
           items: [
-            { label: 'Process Integrity', value: hypothesisRequirementStatus === 'FAILED' ? 'DEGRADED — unmet requirement' : 'No unmet hypothesis requirement detected', highlight: hypothesisRequirementStatus !== 'FAILED' },
+            { label: 'Process Integrity', value: hypothesisRequirementStatus === 'FAILED' ? 'Execution requirement unmet' : 'Execution recorded; reasoning and evidence assessed separately', highlight: false },
             { label: 'Argument Extraction', value: extraction?.status || 'NOT_ATTEMPTED' },
             { label: 'Premises / Inferences', value: `${extraction?.premises?.length || 0} / ${extraction?.inference_steps?.length || 0}` },
             { label: 'Logical Validity', value: logicalValidation.validity },
@@ -1127,7 +1180,11 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       unique_sources_count: uniqueSources,
       evidence_objects_count: actualEvidenceLineage.length,
       source_references_count: actualEvidenceLineage.length > 0 ? (sourceRefsCount || uniqueSources) : 0,
-      claims_evaluated_count: claimMatrixResult.matrix.length,
+      claims_evaluated_count: claimMatrixResult.matrix.filter((claim: any) => claim.status !== 'UNTESTED').length,
+      claims_extracted_count: claimMatrixResult.matrix.length,
+      claims_verification_status: claimMatrixResult.matrix.some((claim: any) => claim.status !== 'UNTESTED')
+        ? 'PARTIALLY_ASSESSED_NOT_VERIFIED'
+        : 'NOT_PERFORMED',
       verified_claims_count: claimMatrixResult.verified_count,
       unverified_claims_count: claimMatrixResult.unverified_count,
       requested_hypotheses: requestedMinHypotheses,
