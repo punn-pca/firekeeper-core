@@ -435,7 +435,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                   }`}
                 >
                   <Table2 className="w-3.5 h-3.5 text-cyan-500" />
-                  <span>Claim-Evidence Matrix ({trace.claim_evidence_matrix?.length || trace.summary_metrics.claims_evaluated_count || 0})</span>
+                  <span>Claim-Evidence Matrix ({trace.summary_metrics.claims_extracted_count ?? trace.claim_evidence_matrix?.length ?? 0} extracted · {trace.summary_metrics.claims_evaluated_count ?? 0} assessed)</span>
                 </button>
 
                 <button
@@ -836,10 +836,13 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       </div>
                       <div className="flex items-center gap-2 text-xs font-mono">
                         <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold">
-                          Verified: {trace.claim_evidence_matrix?.filter(m => m.verified_by_evidence).length || trace.summary_metrics.verified_claims_count || 0}
+                          Verified: {trace.claim_evidence_matrix?.filter(m => m.verified_by_evidence).length ?? trace.summary_metrics.verified_claims_count ?? 0}
                         </span>
                         <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold">
-                          Unverified/Guarded: {trace.claim_evidence_matrix?.filter(m => !m.verified_by_evidence).length || trace.summary_metrics.unverified_claims_count || 0}
+                          Assessed, not verified: {trace.claim_evidence_matrix?.filter(m => m.status !== 'UNTESTED' && !m.verified_by_evidence).length ?? trace.summary_metrics.unverified_claims_count ?? 0}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/30 font-bold">
+                          Not assessed: {trace.claim_evidence_matrix?.filter(m => m.status === 'UNTESTED').length ?? 0}
                         </span>
                       </div>
                     </div>

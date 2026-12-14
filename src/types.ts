@@ -656,7 +656,12 @@ export interface DecisionExecutionTrace {
     risks_evaluated: number;
     policy_checks_passed: number;
     tokens_used: number;
+    /** Number of claims with an actual assessment; extraction alone does not count. */
     claims_evaluated_count?: number;
+    /** Number of claim candidates extracted into the matrix, whether assessed or not. */
+    claims_extracted_count?: number;
+    /** Explicit status of the claim verification pass. */
+    claims_verification_status?: 'NOT_PERFORMED' | 'PARTIALLY_ASSESSED_NOT_VERIFIED' | 'ASSESSED';
     verified_claims_count?: number;
     unverified_claims_count?: number;
     requested_hypotheses?: number;
