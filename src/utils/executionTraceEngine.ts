@@ -168,7 +168,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   if (/สมมติฐาน|hypoth(?:esis|eses)/i.test(userInput)) addConstraint('HYPOTHESIS_ANALYSIS_REQUIRED=true');
   if (/ความไม่แน่นอน|uncertaint/i.test(userInput)) addConstraint('UNCERTAINTY_REQUIRED=true');
   if (/ข้อโต้แย้ง|counterargument|counter-argument/i.test(userInput)) addConstraint('COUNTERARGUMENT_REQUIRED=true');
-  if (/(?:2\\s*สัปดาห์|สองสัปดาห์|14\\s*วัน|two weeks|14 days)/i.test(userInput)) addConstraint('TIME_LIMIT=2_WEEKS');
+  if (/(?:2\s*สัปดาห์|สองสัปดาห์|14\s*วัน|two weeks|14 days)/i.test(userInput)) addConstraint('TIME_LIMIT=2_WEEKS');
   if (/(?:ความลับ|รักษาความลับ|ห้าม.{0,20}เปิดเผย|confidential|confidentiality)/i.test(userInput)) addConstraint('CONFIDENTIALITY_RESTRICTION=REVIEW_REQUIRED');
   if (/(?:ฝ่ายกฎหมาย|แผนกกฎหมาย|legal).{0,35}(?:ยังไม่.{0,10}(?:ตรวจ|ทบทวน|อนุมัติ)|ยังไม่ได้.{0,10}(?:ตรวจ|ทบทวน)|not yet reviewed|pending review)/i.test(userInput)) addConstraint('LEGAL_REVIEW=PENDING');
 
