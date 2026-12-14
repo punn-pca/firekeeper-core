@@ -66,8 +66,12 @@ export async function deepWebRetrieve(
   });
 
   if (!searchResult.success || searchResult.results.length === 0) {
-    addTrace('SEARCH', 'No search results found from public web search providers.', 'WARNING');
-    return buildInsufficientEvidenceResult(userQuery, targetDateISO, trace, 'ไม่พบแหล่งข้อมูลตั้งต้นจากผลการค้นหาเว็บ');
+    const retrievalState = searchResult.success ? 'NO_RESULTS' : 'UNAVAILABLE';
+    const reason = searchResult.success
+      ? 'ไม่พบผลการค้นหาจากผู้ให้บริการเว็บ'
+      : 'ผู้ให้บริการค้นหาเว็บไม่พร้อมใช้งานหรือค้นหาไม่สำเร็จ';
+    addTrace('SEARCH', reason, 'WARNING', undefined, { retrievalState });
+    return buildInsufficientEvidenceResult(userQuery, targetDateISO, trace, reason, retrievalState);
   }
 
   addTrace(
@@ -89,6 +93,12 @@ export async function deepWebRetrieve(
       seenUrls.add(normalized);
       candidateUrls.push({ url: raw, title: item.title });
     }
+  }
+
+  if (candidateUrls.length === 0) {
+    const reason = 'พบผลการค้นหาแต่ไม่พบ URL ที่ถูกต้องสำหรับเปิดอ่าน';
+    addTrace('URL_FOUND', reason, 'WARNING');
+    return buildInsufficientEvidenceResult(userQuery, targetDateISO, trace, reason, 'FAILED');
   }
 
   // Event-date questions (release dates, schedules, effective dates) must not
@@ -174,8 +184,19 @@ export async function deepWebRetrieve(
     retrievedAt
   );
 
+  const failedFetchCount = trace.filter((step) => step.stage === 'HTTP_FETCH' && step.status === 'FAILED').length;
+  const retrievalState = resolvedArticles.length === 0
+    ? 'FAILED'
+    : failedFetchCount > 0
+      ? 'PARTIAL'
+      : 'SUCCEEDED';
+  const contentEligibilityState = validation.hasSufficientEvidence ? 'ELIGIBLE' : 'INSUFFICIENT';
+
   return {
     success: validation.hasSufficientEvidence,
+    retrievalState,
+    contentEligibilityState,
+    verificationState: 'NOT_PERFORMED',
     query: userQuery,
     targetDate: targetDateISO,
     articles: resolvedArticles,
@@ -195,11 +216,15 @@ function buildInsufficientEvidenceResult(
   query: string,
   targetDateISO: string | undefined,
   trace: RetrievalTraceStep[],
-  reason: string
+  reason: string,
+  retrievalState: 'NO_RESULTS' | 'UNAVAILABLE' | 'FAILED'
 ): DeepWebRetrievalResult {
   const retrievedAt = new Date().toISOString();
   return {
     success: false,
+    retrievalState,
+    contentEligibilityState: 'NOT_EVALUATED',
+    verificationState: 'NOT_PERFORMED',
     query,
     targetDate: targetDateISO,
     articles: [],
