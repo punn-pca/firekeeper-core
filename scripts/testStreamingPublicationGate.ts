@@ -18,7 +18,6 @@ assert.ok(statePublish > auditPersist, 'state must publish after persisted audit
 assert.ok(tokenPublish > statePublish, 'token events must publish only after audit persistence');
 assert.ok(completePublish > tokenPublish, 'complete event must follow standardized token publication');
 
-const loopEnd = source.indexOf('\n      }', rawBuffer);
 const rawLoop = source.slice(generationLoop, standardize);
 assert.ok(!rawLoop.includes("formatSse('token'"), 'raw provider loop must never emit token events');
 
