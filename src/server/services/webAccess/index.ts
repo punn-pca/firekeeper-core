@@ -14,3 +14,5 @@ export * from './articleResolver';
 export * from './eventDeduplicator';
 export * from './retrievalValidator';
 export * from './webAccessLayer';
+
+export * from './retrievalStateContract';
