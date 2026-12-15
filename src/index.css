@@ -2468,3 +2468,31 @@ button, input, select, textarea { max-width: 100%; }
   text-decoration: underline;
   text-underline-offset: .2em;
 }
+
+/* ==========================================================================
+   FIRE KEEPER — Markdown heading color contract
+   Keep heading hierarchy visible after both streaming and completed rendering.
+   This intentionally lives at the end of the stylesheet and uses !important
+   because GitHub Markdown and utility classes otherwise override heading colors.
+   ========================================================================== */
+[data-theme="dark"] .markdown-body :is(h1, h2, h3, h4, h5, h6),
+[data-theme="dark"] .markdown-body :is(h1, h2, h3, h4, h5, h6) a,
+[data-theme="dark"] .markdown-body :is(h1, h2, h3, h4, h5, h6) a:visited {
+  color: #FBBF24 !important;
+  -webkit-text-fill-color: #FBBF24 !important;
+}
+
+[data-theme="light"] .markdown-body :is(h1, h2, h3, h4, h5, h6),
+[data-theme="light"] .markdown-body :is(h1, h2, h3, h4, h5, h6) a,
+[data-theme="light"] .markdown-body :is(h1, h2, h3, h4, h5, h6) a:visited {
+  color: #B45309 !important;
+  -webkit-text-fill-color: #B45309 !important;
+}
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  background-color: transparent !important;
+}
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6) a {
+  text-decoration-color: currentColor !important;
+}
