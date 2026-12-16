@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { sha256Hex } from '../lib/crypto';
 import { isoNow } from '../lib/db';
-import { executePcaAnalysis, PcaExecutionError, resolveWorkspaceExecutionPrincipal } from '../services/pcaExecutionService';
+import { executePcaAnalysis, PcaExecutionError, resolveWorkspaceExecutionPrincipal, type PcaExecutionPrincipal } from '../services/pcaExecutionService';
 import type { WorkerAppEnv } from '../types';
 
 export const geminiEnterpriseA2aRoutes = new Hono<WorkerAppEnv>();
@@ -48,7 +48,7 @@ async function authenticateGoogleOAuth(c: any): Promise<{ sub: string } | null> 
   }
 }
 
-function a2aError(code: string, message: string, status: 400 | 401 | 413 | 501 | 503) {
+function a2aError(code: string, message: string, status: 400 | 401 | 403 | 409 | 413 | 429 | 501 | 503) {
   return Response.json({ error: { code, message } }, { status });
 }
 
@@ -116,7 +116,7 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
 
   // The configured Google subject is bound to this one server-configured Workspace.
   // Resolve its owner from D1; never accept a FIRE KEEPER user ID or role from A2A input.
-  let principal;
+  let principal: PcaExecutionPrincipal;
   try {
     principal = await resolveWorkspaceExecutionPrincipal(c.env, workspace.owner_id);
   } catch {
