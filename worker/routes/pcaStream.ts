@@ -6,22 +6,18 @@ import {
   sanitizeAndFilterTaxonomyTags,
 } from '../../src/utils/taxonomyTokens';
 import {
-  appendAuditLog,
-  completeAnalysisRequest,
   failAnalysisRequest,
-  incrementDailyUsage,
   isoNow,
   listUserMemories,
-  retentionExpiryIso,
-  touchUserActivity,
 } from '../lib/db';
 import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement } from '../services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
+import { executePcaModel } from '../services/pcaModelExecutionService';
+import { persistPcaAuditAndUsage } from '../services/pcaAuditService';
 import {
   UNIFIED_MODEL_STANDARD_ID,
   callLlmOnce,
   resolveProviderConfig,
-  streamLlmCompletion,
   type LlmMessage,
 } from '../lib/llm';
 import { requireUserOrGuest } from '../middleware/auth';
@@ -493,42 +489,14 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         }),
       );
 
-      let rawGeneratedText = '';
-      let capturedReasoningChars = 0;
-      let announcedReasoningStage = false;
-      let totalTokens = 0;
-
-      for await (const chunk of streamLlmCompletion(providerConfig, messages, {
-        temperature: body.deepReasoning ? 0.2 : 0.35,
-        maxTokens: body.deepReasoning ? 6144 : 4096,
-      })) {
-        if (chunk.reasoning) {
-          capturedReasoningChars += chunk.reasoning.length;
-          if (!announcedReasoningStage && rawGeneratedText.length === 0) {
-            announcedReasoningStage = true;
-            await writeRaw(
-              formatSse('pipeline_stage', {
-                stage: 'model_reasoning',
-                detail: `กำลังสังเคราะห์ลำดับเหตุผลเชิงลึก (${providerConfig.provider}/${providerConfig.model})...`,
-              }),
-            );
-          }
-        }
-        if (chunk.token) {
-          // Buffer provider output. Do not publish unstandardized model text.
-          rawGeneratedText += chunk.token;
-        }
-        if (chunk.totalTokens) {
-          totalTokens = chunk.totalTokens;
-        }
-      }
-
-      if (!totalTokens) {
-        totalTokens = Math.max(
-          1,
-          Math.ceil((combinedUserText.length + rawGeneratedText.length + capturedReasoningChars) / 3.5),
-        );
-      }
+      const modelExecution = await executePcaModel({
+        providerConfig,
+        messages,
+        deepReasoning: Boolean(body.deepReasoning),
+      });
+      const rawGeneratedText = modelExecution.rawText;
+      const capturedReasoningChars = modelExecution.reasoningCharacters;
+      const totalTokens = modelExecution.totalTokens;
 
       if (activeStage?.stage === 'model_reasoning') {
         workerTrace.push(createWorkerTraceEntry({
@@ -640,24 +608,20 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       };
 
       const auditDays = Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365;
-      const auditRecord = await appendAuditLog(c.env.DB, {
+      const auditRecord = await persistPcaAuditAndUsage({
+        db: c.env.DB,
         userId: user.userId,
         executionId,
         traceId,
         model: providerConfig.canonicalModelTag,
-        governanceStatus: 'VERIFIED',
         payload: pcaState,
-        expiresAt: retentionExpiryIso(auditDays),
+        auditRetentionDays: auditDays,
+        analysisRequestId,
+        hasPdf: attachmentCtx.hasPdf,
       });
 
       pcaState.integrity_hash = auditRecord.integrityHash;
       pcaState.prev_hash = auditRecord.prevHash;
-
-      await Promise.all([
-        incrementDailyUsage(c.env.DB, user.userId, attachmentCtx.hasPdf),
-        completeAnalysisRequest(c.env.DB, analysisRequestId, user.userId),
-        touchUserActivity(c.env.DB, user.userId),
-      ]);
 
       await writeRaw(formatSse('state', pcaState));
 
