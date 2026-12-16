@@ -7,6 +7,7 @@ const allowedPolicy = { allowedProviders: ['groq', 'deepseek'], restrictedTopics
 
 assert.equal(evaluatePcaFeatureEntitlement({ user: guest, webSearch: true }).allowed, false);
 assert.equal(evaluatePcaFeatureEntitlement({ user: guest, webSearch: false }).allowed, true);
+assert.equal(evaluatePcaFeatureEntitlement({ user: guest, webSearch: false, usesByok: true }).allowed, false);
 assert.equal(evaluatePcaAccountPolicy({
   policy: allowedPolicy,
   provider: { provider: 'groq', isCustomEndpoint: false },
@@ -34,7 +35,7 @@ const quotaDb: any = {
 const guestQuota = await checkPcaDailyQuota(quotaDb, guest, false);
 assert.equal(guestQuota.allowed, false);
 if (guestQuota.allowed === false) assert.equal(guestQuota.error, 'DAILY_QUOTA_EXCEEDED');
-assert.equal((await checkPcaDailyQuota(quotaDb, guest, true)).allowed, true);
+assert.equal((await checkPcaDailyQuota(quotaDb, guest, true)).allowed, false);
 
 let reservationState: { status: string } | null = null;
 const reservationDb: any = {
