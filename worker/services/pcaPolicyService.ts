@@ -47,9 +47,20 @@ export type PcaPolicyDecision =
 export function evaluatePcaFeatureEntitlement(input: {
   user: { role: string; planId: string; isGuest: boolean };
   webSearch: boolean;
+  usesByok?: boolean;
 }): PcaPolicyDecision {
-  const { user, webSearch } = input;
+  const { user, webSearch, usesByok = false } = input;
   const entitlementPlanId = user.role === 'admin' ? 'enterprise' : user.planId;
+  if (usesByok && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'byok'))) {
+    return {
+      allowed: false,
+      status: 403,
+      error: 'FEATURE_NOT_AVAILABLE',
+      feature: 'byok',
+      requiredPlan: 'byok',
+      message: 'การใช้ BYOK API Key ต้องใช้แพ็กเกจ Starter ขึ้นไป — Guest ต้องสมัครสมาชิกก่อน',
+    };
+  }
   if (webSearch && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'web_search'))) {
     return {
       allowed: false,
