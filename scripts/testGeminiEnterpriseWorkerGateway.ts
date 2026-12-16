@@ -7,6 +7,7 @@ import type { WorkerAppEnv } from '../worker/types';
 function fakeDb() {
   const rows = new Map<string, any>();
   const workspaces = new Map([['ws-test', { owner_id: 'owner-1' }]]);
+  const users = new Map([['owner-1', { id: 'owner-1', email: 'owner@example.test', display_name: 'Workspace Owner', role: 'user', plan_id: 'free' }]]);
   const db: any = {
     prepare(sql: string) {
       let values: unknown[] = [];
@@ -14,6 +15,7 @@ function fakeDb() {
         bind(...args: unknown[]) { values = args; return this; },
         async first() {
           if (sql.includes('FROM workspaces')) return workspaces.get(String(values[0])) || null;
+          if (sql.includes('FROM users')) return users.get(String(values[0])) || null;
           if (sql.includes('FROM gemini_enterprise_analyses')) return rows.get(String(values[0])) || null;
           return null;
         },
@@ -97,6 +99,28 @@ async function main() {
   assert.equal(response.status, 200);
   assert.equal((await response.json() as any).executionAuthorized, false);
 
+
+
+  // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
+  const missingOwnerDb = fakeDb();
+  await missingOwnerDb.prepare('UPDATE workspaces SET owner_id = ?').bind('missing-user').run();
+  const originalPrepare = missingOwnerDb.prepare.bind(missingOwnerDb);
+  missingOwnerDb.prepare = (sql: string) => {
+    const statement = originalPrepare(sql);
+    if (sql.includes('FROM workspaces')) {
+      return {
+        ...statement,
+        async first() { return { owner_id: 'missing-user' }; }
+      };
+    }
+    return statement;
+  };
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-missing-owner', content: [{ text: 'Must fail closed.' }] } })
+  }, { ...a2aEnv, DB: missingOwnerDb });
+  assert.equal(response.status, 503);
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => Response.json({
