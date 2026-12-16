@@ -147,7 +147,6 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
           governanceEvaluated: false,
           executionAuthorized: false,
           duplicate,
-          authenticatedPrincipal: principal.sub,
         },
       },
     });
