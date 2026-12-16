@@ -101,27 +101,6 @@ async function main() {
 
 
 
-  // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
-  const missingOwnerDb = fakeDb();
-  await missingOwnerDb.prepare('UPDATE workspaces SET owner_id = ?').bind('missing-user').run();
-  const originalPrepare = missingOwnerDb.prepare.bind(missingOwnerDb);
-  missingOwnerDb.prepare = (sql: string) => {
-    const statement = originalPrepare(sql);
-    if (sql.includes('FROM workspaces')) {
-      return {
-        ...statement,
-        async first() { return { owner_id: 'missing-user' }; }
-      };
-    }
-    return statement;
-  };
-  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-missing-owner', content: [{ text: 'Must fail closed.' }] } })
-  }, { ...a2aEnv, DB: missingOwnerDb });
-  assert.equal(response.status, 503);
-
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => Response.json({
     aud: 'gemini-oauth-client.apps.googleusercontent.com',
@@ -149,6 +128,29 @@ async function main() {
     headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-1', content: [{ text: 'Review this decision.' }] } })
   }, a2aEnv);
+
+  // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
+  const missingOwnerDb = fakeDb();
+  await missingOwnerDb.prepare('UPDATE workspaces SET owner_id = ?').bind('missing-user').run();
+  const originalPrepare = missingOwnerDb.prepare.bind(missingOwnerDb);
+  missingOwnerDb.prepare = (sql: string) => {
+    const statement = originalPrepare(sql);
+    if (sql.includes('FROM workspaces')) {
+      return {
+        ...statement,
+        async first() { return { owner_id: 'missing-user' }; }
+      };
+    }
+    return statement;
+  };
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-missing-owner', content: [{ text: 'Must fail closed.' }] } })
+  }, { ...a2aEnv, DB: missingOwnerDb });
+  assert.equal(response.status, 503);
+
+
   assert.equal(response.status, 200);
   const a2aReply: any = await response.json();
   assert.equal(a2aReply.message.role, 'ROLE_AGENT');
