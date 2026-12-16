@@ -318,7 +318,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     user: { role: user.role, planId: user.planId, isGuest: user.isGuest },
     webSearch: body.webSearch === true,
   });
-  if (!featureDecision.allowed) {
+  if (featureDecision.allowed === false) {
     return c.json({
       error: featureDecision.error,
       ...(featureDecision.feature ? { feature: featureDecision.feature } : {}),
@@ -348,7 +348,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     provider: providerConfig,
     question,
   });
-  if (!policyDecision.allowed) {
+  if (policyDecision.allowed === false) {
     return c.json({
       error: policyDecision.error,
       ...(policyDecision.feature ? { feature: policyDecision.feature } : {}),
@@ -776,7 +776,7 @@ pcaStreamRoutes.post('/api/llm/test-connection', requireUserOrGuest, async (c) =
       ollamaBaseUrl: body.ollamaBaseUrl,
     });
 
-    const accountPolicy = await loadAccountPolicy(c.env.DB, user.userId);
+    const accountPolicy = await loadPcaAccountPolicy(c.env.DB, user.userId);
     const normalizedProv = config.provider.toLowerCase();
     if (
       !accountPolicy.allowedProviders.includes(normalizedProv) &&
