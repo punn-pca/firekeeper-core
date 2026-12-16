@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import JSZip from 'jszip';
-import { getPlan, hasPlanFeature } from '../../src/config/plans';
+import { getPlan } from '../../src/config/plans';
 import {
   normalizeTaxonomyType,
   sanitizeAndFilterTaxonomyTags,
@@ -9,14 +9,14 @@ import {
   appendAuditLog,
   completeAnalysisRequest,
   failAnalysisRequest,
-  getDailyAnalysisCount,
   incrementDailyUsage,
   isoNow,
   listUserMemories,
-  reserveAnalysisRequest,
   retentionExpiryIso,
   touchUserActivity,
 } from '../lib/db';
+import { evaluatePcaAccountPolicy } from '../services/pcaPolicyService';
+import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
 import {
   UNIFIED_MODEL_STANDARD_ID,
   callLlmOnce,
@@ -321,18 +321,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: 'CONTEXT_CONVERSATION_MISMATCH' }, 400);
   }
 
-  // Live Web Search is a paid Starter+ entitlement. Enforce it before provider
-  // resolution so denied Guest requests cannot consume provider resources.
-  const entitlementPlanId = user.role === 'admin' ? 'enterprise' : user.planId;
-  if (body.webSearch === true && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'web_search'))) {
-    return c.json({
-      error: 'FEATURE_NOT_AVAILABLE',
-      feature: 'web_search',
-      requiredPlan: 'byok',
-      message: 'Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป',
-    }, 403);
-  }
-
+  // Shared policy service is used by HTTP and non-HTTP adapters.
   let providerConfig;
   try {
     providerConfig = resolveProviderConfig(c.env, {
@@ -347,48 +336,26 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: 'INVALID_PROVIDER_CONFIG', message: err instanceof Error ? err.message : 'Invalid provider config' }, 400);
   }
 
-  // Load D1 Account Governance Policy & enforce provider / custom URL / restricted topics
   const accountPolicy = await loadAccountPolicy(c.env.DB, user.userId);
-  const normalizedProv = providerConfig.provider.toLowerCase();
-  if (
-    !accountPolicy.allowedProviders.includes(normalizedProv) &&
-    !(normalizedProv === 'deepseek_vision' && accountPolicy.allowedProviders.includes('deepseek'))
-  ) {
-    return c.json({ error: 'POLICY_PROVIDER_DENIED', message: 'POLICY_PROVIDER_DENIED' }, 403);
-  }
-  if (
-    providerConfig.isCustomEndpoint &&
-    normalizedProv !== 'custom' &&
-    !accountPolicy.allowedProviders.includes('custom')
-  ) {
-    return c.json({ error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' }, 403);
-  }
-  if (accountPolicy.restrictedTopics.length > 0) {
-    const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
-    const hay = norm(question);
-    const hit = accountPolicy.restrictedTopics.find((t) => hay.includes(norm(t)));
-    if (hit) {
-      return c.json({ error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' }, 403);
-    }
+  const policyDecision = evaluatePcaAccountPolicy({
+    policy: accountPolicy,
+    provider: providerConfig,
+    question,
+    user: { role: user.role, planId: user.planId, isGuest: user.isGuest },
+    webSearch: body.webSearch === true,
+  });
+  if (!policyDecision.allowed) {
+    return c.json({
+      error: policyDecision.error,
+      ...(policyDecision.feature ? { feature: policyDecision.feature } : {}),
+      ...(policyDecision.requiredPlan ? { requiredPlan: policyDecision.requiredPlan } : {}),
+      message: policyDecision.message,
+    }, policyDecision.status);
   }
 
-  // Check daily quota for non-BYOK usage (admins resolve to enterprise unlimited plan; guests get 5/day)
-  const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
-  const plan = getPlan(effectivePlanId);
-  const dailyLimit = user.isGuest ? GUEST_DAILY_ANALYSIS_LIMIT : plan.dailyAnalysisLimit;
-  if (!providerConfig.usesByok && dailyLimit !== null) {
-    const usedToday = await getDailyAnalysisCount(c.env.DB, user.userId);
-    if (usedToday >= dailyLimit) {
-      return c.json(
-        {
-          error: 'DAILY_QUOTA_EXCEEDED',
-          message: user.isGuest
-            ? `โควต้าโหมด Guest ครบแล้ว (${usedToday}/${dailyLimit} ครั้ง/วัน) — สมัครสมาชิกฟรีเพื่อรับ 20 ครั้ง/วัน หรืออัปเกรดเป็น Starter เพื่อใช้ BYOK API Key`
-            : `ใช้งานครบโควต้ารายวันแล้ว (${usedToday}/${dailyLimit}) — สามารถใช้ BYOK API Key หรืออัปเกรดแผนได้`,
-        },
-        429,
-      );
-    }
+  const quotaDecision = await checkPcaDailyQuota(c.env.DB, user as PcaQuotaUser, providerConfig.usesByok);
+  if (!quotaDecision.allowed) {
+    return c.json({ error: quotaDecision.error, message: quotaDecision.message }, quotaDecision.status);
   }
 
   const analysisRequestId =
@@ -396,7 +363,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       ? body.analysisRequestId.trim().slice(0, 128)
       : `req-${crypto.randomUUID()}`;
 
-  const reservation = await reserveAnalysisRequest(c.env.DB, analysisRequestId, user.userId);
+  const reservation = await reservePcaAnalysisRequest(c.env.DB, analysisRequestId, user.userId);
   if (reservation === 'DUPLICATE') {
     return c.json({ error: 'DUPLICATE_ANALYSIS_REQUEST', message: 'คำขอนี้กำลังประมวลผลหรือเสร็จสิ้นแล้ว' }, 409);
   }
