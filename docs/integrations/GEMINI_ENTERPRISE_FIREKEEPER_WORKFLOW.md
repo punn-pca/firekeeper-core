@@ -155,7 +155,28 @@ Before A2A registration, implement and test:
 
 Do not weaken authentication to make registration appear to work. Official references: https://docs.cloud.google.com/gemini/enterprise/docs/register-and-manage-an-a2a-agent and https://docs.cloud.google.com/gemini/enterprise/docs/invoke-agent-a2a.
 
-### Non-production configuration (not performed)
+#
+### A2A v0.3 Worker implementation (non-production branch)
+
+The branch now exposes the initial Gemini Enterprise-compatible HTTP+JSON surface:
+
+- `GET /api/integrations/gemini-enterprise/a2a/v1/card`: A2A 0.3.0 Agent Card.
+- `POST /api/integrations/gemini-enterprise/a2a/v1/message:send`: accepts the documented `message.role = ROLE_USER`, `content[].text`, and unique `messageId` shape.
+- The A2A endpoint validates Google OAuth access tokens by calling Google's token introspection endpoint server-to-server. It checks the configured OAuth client audience, optional authorized party, expiry, subject, and every configured required scope.
+- The authenticated Google subject is retained as request metadata; workspace selection remains server-side through `GEMINI_ENTERPRISE_WORKSPACE_ID`.
+- A2A requests are persisted as `RECEIVED_PENDING_GOVERNANCE`. The response explicitly states that PCA governance has not run, no claims were verified, and no approval or execution is authorized.
+- A replay with the same message ID and content is idempotent; reusing the same ID with a different payload is rejected.
+
+Required non-secret Worker variables:
+- `GEMINI_ENTERPRISE_OAUTH_CLIENT_ID`: OAuth client ID configured in Gemini Enterprise.
+- `GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES`: space-separated minimum scopes granted to the end-user token; the endpoint fails closed if this is empty.
+- `GEMINI_ENTERPRISE_A2A_BASE_URL`: optional externally reachable base URL advertised in the Agent Card.
+
+Existing `GEMINI_ENTERPRISE_WORKSPACE_ID` remains server-selected. Do not set a shared static service token as a substitute for Gemini Enterprise OAuth. No OAuth client secret, user token, production secret, D1 remote migration, or Cloudflare deployment was configured by this code change.
+
+Current limitations are explicit: the A2A streaming and asynchronous task methods are not implemented; the request is stored for governance and is not yet routed into the PCA execution pipeline. Therefore this is an A2A-compatible intake milestone, not a completed Gemini-to-PCA governance workflow. Do not register it for production use until the PCA execution adapter, lifecycle semantics, and end-to-end authorization mapping are completed and reviewed.
+
+## Non-production configuration (not performed)
 
 - Create a dedicated non-production workspace and set `GEMINI_ENTERPRISE_WORKSPACE_ID`.
 - Set `GEMINI_ENTERPRISE_SERVICE_TOKEN` as a Cloudflare Worker secret only after the intermediary and access policy are chosen.
