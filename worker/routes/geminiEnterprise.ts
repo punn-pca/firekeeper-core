@@ -100,7 +100,7 @@ geminiEnterpriseRoutes.post('/api/integrations/gemini-enterprise/analyses', asyn
   const traceId = `GEMINI-${id.slice(0, 16).toUpperCase()}`;
 
   try {
-    await c.env.DB.prepare(
+    const inserted = await c.env.DB.prepare(
       `INSERT OR IGNORE INTO gemini_enterprise_analyses
        (id, workspace_id, owner_id, workflow_id, event_id, payload_hash, payload_json, status, governance_evaluated, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'RECEIVED_PENDING_GOVERNANCE', 0, ?, ?)`,
@@ -112,15 +112,16 @@ geminiEnterpriseRoutes.post('/api/integrations/gemini-enterprise/analyses', asyn
 
     if (!existing) return c.json({ error: 'GEMINI_ENTERPRISE_STORAGE_WRITE_FAILED' }, 503);
     if (existing.payload_hash !== payloadHash) return c.json({ error: 'GEMINI_ENTERPRISE_EVENT_CONFLICT' }, 409);
+    const duplicate = (inserted.meta?.changes ?? 0) === 0;
 
     return c.json({
       analysisId: id,
       traceId,
       status: existing.status,
-      duplicate: existing.created_at !== now,
+      duplicate,
       governanceEvaluated: existing.governance_evaluated === 1,
       executionAuthorized: false,
-    }, existing.created_at === now ? 202 : 200);
+    }, duplicate ? 200 : 202);
   } catch {
     return c.json({ error: 'GEMINI_ENTERPRISE_STORAGE_WRITE_FAILED' }, 503);
   }
