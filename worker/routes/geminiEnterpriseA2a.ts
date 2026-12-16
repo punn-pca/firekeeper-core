@@ -81,8 +81,8 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
 });
 
 geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/message:send', async (c) => {
-  const principal = await authenticateGoogleOAuth(c);
-  if (!principal) return a2aError('UNAUTHENTICATED', 'A valid configured Google OAuth access token is required.', 401);
+  const googlePrincipal = await authenticateGoogleOAuth(c);
+  if (!googlePrincipal) return a2aError('UNAUTHENTICATED', 'A valid configured Google OAuth access token is required.', 401);
 
   const workspaceId = String(c.env.GEMINI_ENTERPRISE_WORKSPACE_ID || '').trim();
   if (!workspaceId) return a2aError('SERVICE_UNAVAILABLE', 'Governance workspace is not configured.', 503);
@@ -116,9 +116,9 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
 
   // The configured Google subject is bound to this one server-configured Workspace.
   // Resolve its owner from D1; never accept a FIRE KEEPER user ID or role from A2A input.
-  let principal: PcaExecutionPrincipal;
+  let executionPrincipal: PcaExecutionPrincipal;
   try {
-    principal = await resolveWorkspaceExecutionPrincipal(c.env, workspace.owner_id);
+    executionPrincipal = await resolveWorkspaceExecutionPrincipal(c.env, workspace.owner_id);
   } catch {
     return a2aError('SERVICE_UNAVAILABLE', 'Configured governance workspace owner is not a valid FIRE KEEPER account.', 503);
   }
@@ -193,7 +193,7 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
     try {
       const result = await executePcaAnalysis({
         env: c.env,
-        principal,
+        principal: executionPrincipal,
         question,
         analysisRequestId,
         source: 'gemini-enterprise-a2a',
