@@ -26,7 +26,7 @@ export async function executePcaModel(input: {
   })) {
     if (chunk.reasoning) {
       reasoningCharacters += chunk.reasoning.length;
-      if (!reasoningAnnounced) {
+      if (!reasoningAnnounced && rawText.length === 0) {
         reasoningAnnounced = true;
         await input.onReasoning?.();
       }
