@@ -17,6 +17,10 @@ const EXPLICITLY_ILLUSTRATIVE = /(ตัวอย่าง(?:สมมติ|ป
 const SOURCE_MARKER = /(https?:\/\/|\[[Ee][Vv][Ii][Dd][Ee][Nn][Cc][Ee]\]|\[\d+\]|\(แหล่งที่มา:|อ้างอิง:|source:|doi:|ISO\/IEC\s*\d|NIST\s+[A-Z])/i;
 const INDUSTRY_STANDARD = /(มาตรฐานอุตสาหกรรม|industry\s+standard|industry\s+benchmark|เป็นมาตรฐานทั่วไป|standard\s+practice|best\s+practice)/i;
 const MEASUREMENT_METHOD = /(A\s*\/\s*B\s*test|A-B\s*test|สุ่มตรวจ|สุ่มตัวอย่าง|sample(?:d|\s+size)?|sampling|วัดผล|วิธีวัด|เกณฑ์การให้คะแนน|evaluation\s+criteria)/i;
+const INFERENTIAL_LANGUAGE = /(อาจ|เป็นไปได้|คาดว่า|น่าจะ|มีแนวโน้ม|สมมติฐาน|hypothesis|assume|likely|probably)/i;
+const EPISTEMIC_LABEL = /(\[INFERENCE\]|\[HYPOTHESIS\]|\[ASSUMPTION\]|สมมติฐาน\s*\/\s*ข้อเสนอ|ข้ออนุมาน|สมมติฐาน)/i;
+const FUTURE_PROMISE = /(เราจะ(?:ปรับปรุง|แก้ไข|พัฒนา|รับประกัน)|จะ(?:ปรับปรุง|แก้ไข|พัฒนาให้|ดำเนินการให้)ในอนาคต|รับประกันว่าจะ|we(?:'ll| will)\s+(?:improve|fix|deliver|guarantee)|will be fixed|guaranteed to improve)/i;
+
 
 function cleanLines(text: string): string[] {
   return String(text || '')
