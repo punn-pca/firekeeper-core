@@ -291,3 +291,31 @@ expect(
   !completeMeasurement.report.responseIntegrity.findings.some((item) => item.code === 'INCOMPLETE_MEASUREMENT_METHOD'),
   'A measurement method with sample size, period, sampling, reviewers, and rubric must pass',
 );
+
+
+const unlabeledInference = enforcePreOutputQuality(
+  'ลูกค้าอาจไม่พอใจเพราะขั้นตอนซับซ้อน',
+  { query: 'วิเคราะห์สาเหตุ', evidence: [] },
+);
+expect(
+  unlabeledInference.report.responseIntegrity.findings.some((item) => item.code === 'UNLABELED_INFERENCE'),
+  'Inferential language without an epistemic label must be flagged',
+);
+
+const labeledInference = enforcePreOutputQuality(
+  '## สมมติฐาน/ข้อเสนอ\n[HYPOTHESIS] ลูกค้าอาจไม่พอใจเพราะขั้นตอนซับซ้อน',
+  { query: 'วิเคราะห์สาเหตุ', evidence: [] },
+);
+expect(
+  !labeledInference.report.responseIntegrity.findings.some((item) => item.code === 'UNLABELED_INFERENCE'),
+  'Explicitly labeled hypotheses must not be flagged as unlabeled inference',
+);
+
+const futurePromise = enforcePreOutputQuality(
+  'เราจะปรับปรุงระบบให้ดีขึ้นในอนาคต',
+  { query: 'ระบบควรทำอย่างไร', evidence: [] },
+);
+expect(
+  futurePromise.report.responseIntegrity.findings.some((item) => item.code === 'UNVERIFIABLE_FUTURE_COMMITMENT'),
+  'Unverifiable future improvement promises must be flagged',
+);
