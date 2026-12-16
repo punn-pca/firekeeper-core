@@ -1,11 +1,13 @@
 import { getPlan } from '../../src/config/plans';
+import type { WorkerAppEnv } from '../types';
+type PcaDb = WorkerAppEnv['Bindings']['DB'];
 import { getDailyAnalysisCount, reserveAnalysisRequest } from '../lib/db';
 
 export const GUEST_DAILY_ANALYSIS_LIMIT = 5;
 
 export type PcaQuotaUser = { userId: string; role: string; planId: string; isGuest: boolean };
 
-export async function checkPcaDailyQuota(db: D1Database, user: PcaQuotaUser, usesByok: boolean) {
+export async function checkPcaDailyQuota(db: PcaDb, user: PcaQuotaUser, usesByok: boolean) {
   const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
   const plan = getPlan(effectivePlanId);
   const dailyLimit = user.isGuest ? GUEST_DAILY_ANALYSIS_LIMIT : plan.dailyAnalysisLimit;
@@ -25,6 +27,6 @@ export async function checkPcaDailyQuota(db: D1Database, user: PcaQuotaUser, use
   return { allowed: true as const, plan, dailyLimit };
 }
 
-export async function reservePcaAnalysisRequest(db: D1Database, requestId: string, userId: string) {
+export async function reservePcaAnalysisRequest(db: PcaDb, requestId: string, userId: string) {
   return reserveAnalysisRequest(db, requestId, userId);
 }
