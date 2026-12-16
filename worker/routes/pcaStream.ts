@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import JSZip from 'jszip';
-import { getPlan } from '../../src/config/plans';
 import {
   normalizeTaxonomyType,
   sanitizeAndFilterTaxonomyTags,
