@@ -1,5 +1,5 @@
 export type ResponseIntegrityFinding = {
-  code: 'UNSUPPORTED_NUMERIC_TARGET' | 'UNSOURCED_INDUSTRY_STANDARD' | 'INCOMPLETE_MEASUREMENT_METHOD';
+  code: 'UNSUPPORTED_NUMERIC_TARGET' | 'UNSOURCED_INDUSTRY_STANDARD' | 'INCOMPLETE_MEASUREMENT_METHOD' | 'UNLABELED_INFERENCE' | 'UNVERIFIABLE_FUTURE_COMMITMENT';
   severity: 'WARNING';
   message: string;
   excerpt: string;
@@ -54,6 +54,25 @@ export function auditResponseIntegrity(markdown: string): ResponseIntegrityAudit
         excerpt: line.slice(0, 240),
       });
     }
+  }
+
+  if (lines.some((line) => INFERENTIAL_LANGUAGE.test(line)) && !lines.some((line) => EPISTEMIC_LABEL.test(line))) {
+    findings.push({
+      code: 'UNLABELED_INFERENCE',
+      severity: 'WARNING',
+      message: 'พบถ้อยคำเชิงอนุมานหรือสมมติฐาน แต่ยังไม่มีป้ายกำกับแยกจากข้อเท็จจริง/ข้อมูลตามโจทย์',
+      excerpt: lines.find((line) => INFERENTIAL_LANGUAGE.test(line))?.slice(0, 240) || '',
+    });
+  }
+
+  const futurePromiseLine = lines.find((line) => FUTURE_PROMISE.test(line));
+  if (futurePromiseLine) {
+    findings.push({
+      code: 'UNVERIFIABLE_FUTURE_COMMITMENT',
+      severity: 'WARNING',
+      message: 'พบคำมั่นว่าจะดำเนินการหรือปรับปรุงในอนาคต; ให้แทนด้วยการตรวจสอบหรือการดำเนินการที่ทำได้จริงในคำตอบปัจจุบัน',
+      excerpt: futurePromiseLine.slice(0, 240),
+    });
   }
 
   const methodLines = lines.filter((line) => MEASUREMENT_METHOD.test(line));
