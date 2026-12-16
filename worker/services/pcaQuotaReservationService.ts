@@ -11,7 +11,7 @@ export async function checkPcaDailyQuota(db: PcaDb, user: PcaQuotaUser, usesByok
   const effectivePlanId = user.role === 'admin' ? 'enterprise' : user.planId;
   const plan = getPlan(effectivePlanId);
   const dailyLimit = user.isGuest ? GUEST_DAILY_ANALYSIS_LIMIT : plan.dailyAnalysisLimit;
-  if (!usesByok && dailyLimit !== null) {
+  if ((user.isGuest || !usesByok) && dailyLimit !== null) {
     const usedToday = await getDailyAnalysisCount(db, user.userId);
     if (usedToday >= dailyLimit) {
       return {
