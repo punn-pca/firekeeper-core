@@ -199,7 +199,7 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
         source: 'gemini-enterprise-a2a',
       });
       const storedPayload = JSON.stringify({ ...payload, result });
-      await c.env.DB.prepare(
+      const completionUpdate = await c.env.DB.prepare(
         `UPDATE gemini_enterprise_analyses
          SET payload_json = ?, status = 'GOVERNANCE_COMPLETED', governance_evaluated = 1, updated_at = ?
          WHERE id = ? AND workspace_id = ? AND status = 'RECEIVED_PENDING_GOVERNANCE'`,
