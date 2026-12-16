@@ -110,6 +110,7 @@ async function main() {
     DB: env.DB,
     GEMINI_ENTERPRISE_WORKSPACE_ID: 'ws-test',
     GEMINI_ENTERPRISE_OAUTH_CLIENT_ID: 'gemini-oauth-client.apps.googleusercontent.com',
+    GEMINI_ENTERPRISE_OAUTH_SUBJECT: 'google-user-123',
     GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES: 'openid https://www.googleapis.com/auth/userinfo.email'
   };
 
@@ -151,6 +152,23 @@ async function main() {
     body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-2', content: [{ text: 'Must reject' }] } })
   }, a2aEnv);
   assert.equal(response.status, 401);
+
+  const wrongSubjectEnv = { ...a2aEnv, GEMINI_ENTERPRISE_OAUTH_SUBJECT: 'different-google-user' };
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer wrong-subject-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-wrong-subject', content: [{ text: 'Must reject cross-user workspace access.' }] } })
+  }, wrongSubjectEnv);
+  assert.equal(response.status, 401);
+
+  const missingSubjectEnv = { ...a2aEnv, GEMINI_ENTERPRISE_OAUTH_SUBJECT: '' };
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer missing-subject-config', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-no-subject-config', content: [{ text: 'Must fail closed.' }] } })
+  }, missingSubjectEnv);
+  assert.equal(response.status, 401);
+
   globalThis.fetch = originalFetch;
 
   console.log('Gemini Enterprise Worker gateway tests passed');
