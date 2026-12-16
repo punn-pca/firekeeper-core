@@ -44,7 +44,7 @@ assert.ok(
 // Guest guidance must not promise BYOK as an immediate quota workaround:
 // BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
 assert.ok(
-  workerStream.includes('อัปเกรดเป็น Starter เพื่อใช้ BYOK API Key'),
+  quotaService.includes('อัปเกรดเป็น Starter เพื่อใช้ BYOK API Key'),
   'Guest quota message must explain that BYOK requires Starter',
 );
 assert.ok(
