@@ -1,12 +1,10 @@
 # Gemini Enterprise → PUNN PCA Execution Design
 
-Status: DESIGN ONLY — no execution path is enabled by this document.
+Status: IMPLEMENTED ON FEATURE BRANCH — A2A now invokes the shared Worker PCA execution service; production remains unchanged.
 
 ## Current verified boundary
 
-The A2A v0.3 endpoint accepts a synchronous user message, validates the configured Google OAuth audience, expiry, scopes, and one allowlisted Google subject, then stores an idempotent intake record as `RECEIVED_PENDING_GOVERNANCE`.
-
-It does not execute PUNN PCA. The response must continue to state that governance has not run, no claim has been verified, and no approval or execution is authorized.
+The A2A v0.3 endpoint accepts a synchronous user message, validates the configured Google OAuth audience, expiry, scopes, and one allowlisted Google subject, resolves the configured Workspace owner from D1, and invokes the shared PCA execution service. It persists the standardized result and audit metadata before returning a completed response. Duplicate message IDs return the stored result without executing again.
 
 ## Why direct route reuse is unsafe
 
@@ -66,15 +64,15 @@ No caller may pass trusted policy, quota, audit status, model identity, confiden
 
 Return a structured result containing the standardized response, execution/trace identifiers, provider/model metadata, trace, audit persistence state, and human-authority status. Do not return raw model reasoning or provider scratchpad content.
 
-The HTTP/SSE route should become a transport adapter over this service while preserving its current event contract. The A2A route should become a second transport adapter over the same service and return a synchronous A2A response only after the service has completed and persisted its audit record.
+The HTTP/SSE route should become a transport adapter over this service while preserving its current event contract. The A2A route is a second transport adapter over the shared execution service and returns a synchronous A2A response only after the service has completed and persisted its audit record.
 
 ## Human authority and lifecycle
 
 - A2A remains advisory only.
 - Account policy requiring approval must be represented as pending human approval; the integration must never mark it approved.
 - The service must not execute external actions, write business systems, or approve a decision.
-- Until the shared service and human-approval contract are implemented and tested, A2A records remain `RECEIVED_PENDING_GOVERNANCE`.
-- A2A streaming and asynchronous task lifecycle remain explicitly unsupported (HTTP 501) until implemented end-to-end.
+- A2A execution remains advisory only. If account policy requires approval, the response carries `PENDING_HUMAN_APPROVAL`; the service never approves it.
+- A2A streaming and asynchronous task lifecycle remain explicitly unsupported (HTTP 501).
 
 ## Implementation sequence and current state
 
@@ -83,8 +81,8 @@ The HTTP/SSE route should become a transport adapter over this service while pre
 3. Model invocation service: extracted to buffer provider output, preserve reasoning-stage notification, and return token/reasoning metrics without publishing raw output.
 4. Audit/usage service: extracted to persist the existing audit record, then update usage, request completion, and user activity.
 5. The SSE route now delegates to these shared services, but context hydration, prompt assembly, trace composition, and SSE transport remain in the route.
-6. A2A is not yet wired to the shared execution services. It remains pending-only until trusted-principal execution, quota/policy enforcement, trace/audit response, and end-to-end tests are complete.
-7. Test cross-user isolation, workspace ownership, plan/quota enforcement, policy denial, idempotency, audit-chain persistence, failure recovery, and human-approval boundaries before enabling A2A execution.
+6. A2A is wired to the shared execution service. The service resolves the Workspace owner from D1, applies provider/topic policy, plan entitlements, quota and request reservation, retrieves user memory/document/X context, uses the canonical PCA prompt and taxonomy standardizer, invokes the shared model service, writes the hash-chained audit record and usage state, and returns a partial Worker trace plus explicit human-authority status.
+7. End-to-end gateway tests now mock Google OAuth and the provider stream, then assert a completed PCA result, audit persistence, advisory-only authority, and idempotent replay. Broader cross-user federation and production Gemini Enterprise testing remain outstanding.
 
 ## Non-goals and deployment boundary
 
