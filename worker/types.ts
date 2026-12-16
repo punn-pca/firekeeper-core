@@ -37,6 +37,9 @@ export interface WorkerEnv {
   N8N_SERVICE_TOKEN?: string;
   GEMINI_ENTERPRISE_SERVICE_TOKEN?: string;
   GEMINI_ENTERPRISE_WORKSPACE_ID?: string;
+  GEMINI_ENTERPRISE_A2A_BASE_URL?: string;
+  GEMINI_ENTERPRISE_OAUTH_CLIENT_ID?: string;
+  GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES?: string;
 }
 
 export interface AuthUser {
