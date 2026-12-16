@@ -12,16 +12,15 @@ This configuration is intentionally isolated from the production Worker.
 
 ## Required setup before deployment
 
-1. Create a dedicated Cloudflare D1 database named `firekeeper-core-staging-db`.
-2. Replace `REPLACE_WITH_STAGING_D1_DATABASE_ID` in `wrangler.staging.jsonc` with that database's ID.
-3. Review both migration files (`migrations/0001_init.sql` and `migrations/0002_gemini_enterprise_analyses.sql`). They create the initial application schema and the A2A analysis table; apply them to the new Staging database only:
+1. In the intended Cloudflare account, verify that the supplied D1 ID `afb101fe-abe7-4392-9aac-69a4e0724be0` belongs to the dedicated database named `firekeeper-core-staging-db`. The ID is recorded in `wrangler.staging.jsonc`, but its Cloudflare ownership and database name have not yet been independently verified. If it does not match, create a dedicated Staging D1 database and update the config with its actual ID. Never use the Production D1 ID.
+2. Review both migration files (`migrations/0001_init.sql` and `migrations/0002_gemini_enterprise_analyses.sql`). They create the initial application schema and the A2A analysis table. After confirming the database identity, apply them to the Staging database only:
    `npx wrangler d1 migrations apply firekeeper-core-staging-db --remote --config wrangler.staging.jsonc`
-4. Configure the Staging Worker variable `ADMIN_EMAILS` with the email address reserved for the Staging test administrator. Do not reuse a Production admin identity unless explicitly intended.
-5. Deploy only with:
+3. Configure the Staging Worker variable `ADMIN_EMAILS` with the email address reserved for the Staging test administrator. Do not reuse a Production admin identity unless explicitly intended.
+4. Deploy only with:
    `npm run build:client && npx wrangler deploy --config wrangler.staging.jsonc`
-6. Register the dedicated Staging test account through `POST /api/auth/register` on the Staging origin. Because `ADMIN_EMAILS` is server-configured, this account receives the admin role for Staging; workspace routes treat that role as Enterprise entitlement.
-7. Sign in as that Staging account and create a workspace through `POST /api/workspaces`. Use the returned workspace ID for `GEMINI_ENTERPRISE_WORKSPACE_ID`. The A2A gateway resolves the workspace owner from D1 and requires that owner to be a valid registered account.
-8. Configure Staging-only Worker secrets:
+5. Register the dedicated Staging test account through `POST /api/auth/register` on the Staging origin. Because `ADMIN_EMAILS` is server-configured, this account receives the admin role for Staging; workspace routes treat that role as Enterprise entitlement.
+6. Sign in as that Staging account and create a workspace through `POST /api/workspaces`. Use the returned workspace ID for `GEMINI_ENTERPRISE_WORKSPACE_ID`. The A2A gateway resolves the workspace owner from D1 and requires that owner to be a valid registered account.
+7. Configure Staging-only Worker secrets:
    - `DEEPSEEK_API_KEY` (or another provider key supported by the configured provider)
    - `GEMINI_ENTERPRISE_OAUTH_CLIENT_ID`
    - `GEMINI_ENTERPRISE_OAUTH_SUBJECT`
@@ -42,4 +41,4 @@ Do not use Production config, admin allowlists, secrets, user records, or worksp
 
 ## Stop conditions
 
-Do not deploy until the D1 ID is replaced and migrations have been reviewed and applied to the dedicated Staging database. Do not test A2A until the Staging admin account, workspace owner, OAuth settings, and provider secret are configured and verified. Do not register the Agent Card in Gemini Enterprise until the deployed Staging endpoint and OAuth audience/subject have been tested.
+Do not apply migrations or deploy until the D1 ID is confirmed to identify the dedicated Staging database and the migrations have been reviewed. Do not test A2A until the Staging admin account, workspace owner, OAuth settings, and provider secret are configured and verified. Do not register the Agent Card in Gemini Enterprise until the deployed Staging endpoint and OAuth audience/subject have been tested.
