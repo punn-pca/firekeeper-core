@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { sha256Hex } from '../lib/crypto';
-import { isoNow } from '../lib/db';
+import { findUserById, isoNow } from '../lib/db';
 import type { WorkerAppEnv } from '../types';
 
 export const geminiEnterpriseA2aRoutes = new Hono<WorkerAppEnv>();
@@ -111,7 +111,14 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
   const eventId = message.messageId.trim();
   const workspace = await c.env.DB.prepare('SELECT owner_id FROM workspaces WHERE id = ? LIMIT 1')
     .bind(workspaceId).first<{ owner_id: string }>();
-  if (!workspace) return a2aError('SERVICE_UNAVAILABLE', 'Configured governance workspace was not found.', 503);
+  if (!workspace?.owner_id) return a2aError('SERVICE_UNAVAILABLE', 'Configured governance workspace was not found or has no owner.', 503);
+
+  // The configured Google subject is bound to this one server-configured Workspace.
+  // Resolve its owner from D1; never accept a FIRE KEEPER user ID or role from A2A input.
+  const workspaceOwner = await findUserById(c.env.DB, workspace.owner_id);
+  if (!workspaceOwner || !workspaceOwner.id || !workspaceOwner.email) {
+    return a2aError('SERVICE_UNAVAILABLE', 'Configured governance workspace owner is not a valid FIRE KEEPER account.', 503);
+  }
 
   const payload = {
     schemaVersion: 'firekeeper.gemini-enterprise.analysis.v1',
