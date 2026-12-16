@@ -12,24 +12,25 @@ export async function executePcaModel(input: {
   providerConfig: ProviderConfig;
   messages: LlmMessage[];
   deepReasoning: boolean;
+  fallbackInputCharacters: number;
+  onReasoning?: () => Promise<void> | void;
 }): Promise<PcaModelExecutionResult> {
   let rawText = '';
   let reasoningCharacters = 0;
   let totalTokens = 0;
+  let reasoningAnnounced = false;
 
   for await (const chunk of streamLlmCompletion(input.providerConfig, input.messages, {
     temperature: input.deepReasoning ? 0.2 : 0.35,
     maxTokens: input.deepReasoning ? 6144 : 4096,
   })) {
-    if (chunk.reasoning) reasoningCharacters += chunk.reasoning.length;
+    if (chunk.reasoning) {\n      reasoningCharacters += chunk.reasoning.length;\n      if (!reasoningAnnounced) {\n        reasoningAnnounced = true;\n        await input.onReasoning?.();\n      }\n    }
     if (chunk.token) rawText += chunk.token;
     if (chunk.totalTokens) totalTokens = chunk.totalTokens;
   }
 
   if (!totalTokens) {
-    totalTokens = Math.max(1, Math.ceil((input.messages.map((message) =>
-      typeof message.content === 'string' ? message.content.length : JSON.stringify(message.content).length
-    ).join('').length + rawText.length + reasoningCharacters) / 3.5));
+    totalTokens = Math.max(1, Math.ceil((input.fallbackInputCharacters + rawText.length + reasoningCharacters) / 3.5));
   }
 
   return { rawText, reasoningCharacters, totalTokens };
