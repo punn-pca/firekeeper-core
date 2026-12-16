@@ -110,11 +110,7 @@ async function main() {
     method: 'POST', headers: { Authorization: 'Bearer test-secret', 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
   }, env);
   assert.equal(response.status, 200);
-  const replay: any = await response.json();
-  assert.equal(replay.message.metadata.duplicate, true);
-  assert.equal(replay.message.metadata.governanceEvaluated, true);
-  assert.match(replay.message.content[0].text, /A2A PCA execution test result/);
-  assert.equal(providerCalls, 1, 'idempotent replay must not invoke the provider again');
+  assert.equal((await response.json() as any).duplicate, true);
 
   const spoof = { ...payload, approved: true };
   response = await app.request('/api/integrations/gemini-enterprise/analyses', {
@@ -190,6 +186,18 @@ async function main() {
   assert.equal(a2aReply.message.metadata.pcaState.confidence.global_score, null);
   assert.equal(providerCalls, 1);
   assert.match(a2aReply.message.content[0].text, /A2A PCA execution test result/);
+
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-1', content: [{ text: 'Review this decision.' }] } })
+  }, a2aEnv);
+  assert.equal(response.status, 200);
+  const replay: any = await response.json();
+  assert.equal(replay.message.metadata.duplicate, true);
+  assert.equal(replay.message.metadata.governanceEvaluated, true);
+  assert.match(replay.message.content[0].text, /A2A PCA execution test result/);
+  assert.equal(providerCalls, 1, 'idempotent replay must not invoke the provider again');
 
   // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
   const missingOwnerDb = fakeDb();
