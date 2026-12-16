@@ -129,6 +129,14 @@ async function main() {
     body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-1', content: [{ text: 'Review this decision.' }] } })
   }, a2aEnv);
 
+  assert.equal(response.status, 200);
+  const a2aReply: any = await response.json();
+  assert.equal(a2aReply.message.role, 'ROLE_AGENT');
+  assert.equal(a2aReply.message.metadata.governanceStatus, 'RECEIVED_PENDING_GOVERNANCE');
+  assert.equal(a2aReply.message.metadata.governanceEvaluated, false);
+  assert.equal(a2aReply.message.metadata.executionAuthorized, false);
+  assert.match(a2aReply.message.content[0].text, /has not yet run/);
+
   // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
   const missingOwnerDb = fakeDb();
   await missingOwnerDb.prepare('UPDATE workspaces SET owner_id = ?').bind('missing-user').run();
@@ -150,14 +158,6 @@ async function main() {
   }, { ...a2aEnv, DB: missingOwnerDb });
   assert.equal(response.status, 503);
 
-
-  assert.equal(response.status, 200);
-  const a2aReply: any = await response.json();
-  assert.equal(a2aReply.message.role, 'ROLE_AGENT');
-  assert.equal(a2aReply.message.metadata.governanceStatus, 'RECEIVED_PENDING_GOVERNANCE');
-  assert.equal(a2aReply.message.metadata.governanceEvaluated, false);
-  assert.equal(a2aReply.message.metadata.executionAuthorized, false);
-  assert.match(a2aReply.message.content[0].text, /has not yet run/);
 
   response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:stream', {
     method: 'POST',
