@@ -114,6 +114,7 @@ async function main() {
   assert.equal(replay.message.metadata.duplicate, true);
   assert.equal(replay.message.metadata.governanceEvaluated, true);
   assert.match(replay.message.content[0].text, /A2A PCA execution test result/);
+  assert.equal(providerCalls, 1, 'idempotent replay must not invoke the provider again');
 
   const spoof = { ...payload, approved: true };
   response = await app.request('/api/integrations/gemini-enterprise/analyses', {
@@ -136,6 +137,7 @@ async function main() {
 
 
   const originalFetch = globalThis.fetch;
+  let providerCalls = 0;
   let tokenInfo: any = {
     aud: 'gemini-oauth-client.apps.googleusercontent.com',
     azp: 'gemini-oauth-client.apps.googleusercontent.com',
@@ -146,6 +148,7 @@ async function main() {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith('https://oauth2.googleapis.com/tokeninfo')) return Response.json(tokenInfo);
+    providerCalls += 1;
     const body = [
       'data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] A2A PCA execution test result.' } }] }),
       '',
@@ -183,6 +186,9 @@ async function main() {
   assert.equal(a2aReply.message.metadata.governanceEvaluated, true);
   assert.equal(a2aReply.message.metadata.executionAuthorized, false);
   assert.equal(a2aReply.message.metadata.auditPersistenceStatus, 'PERSISTED');
+  assert.equal(a2aReply.message.metadata.decisionAuthority, 'NO_AUTONOMOUS_APPROVAL_GRANTED');
+  assert.equal(a2aReply.message.metadata.pcaState.confidence.global_score, null);
+  assert.equal(providerCalls, 1);
   assert.match(a2aReply.message.content[0].text, /A2A PCA execution test result/);
 
   // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
