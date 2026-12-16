@@ -95,6 +95,62 @@ async function main() {
   assert.equal(response.status, 200);
   assert.equal((await response.json() as any).executionAuthorized, false);
 
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({
+    aud: 'gemini-oauth-client.apps.googleusercontent.com',
+    azp: 'gemini-oauth-client.apps.googleusercontent.com',
+    sub: 'google-user-123',
+    exp: String(Math.floor(Date.now() / 1000) + 3600),
+    scope: 'openid https://www.googleapis.com/auth/userinfo.email'
+  })) as typeof fetch;
+  const a2aEnv: any = {
+    DB: env.DB,
+    GEMINI_ENTERPRISE_WORKSPACE_ID: 'ws-test',
+    GEMINI_ENTERPRISE_OAUTH_CLIENT_ID: 'gemini-oauth-client.apps.googleusercontent.com',
+    GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES: 'openid https://www.googleapis.com/auth/userinfo.email'
+  };
+
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/card', {}, a2aEnv);
+  assert.equal(response.status, 200);
+  const card: any = await response.json();
+  assert.equal(card.protocolVersion, '0.3.0');
+  assert.equal(card.preferredTransport, 'HTTP+JSON');
+
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-1', content: [{ text: 'Review this decision.' }] } })
+  }, a2aEnv);
+  assert.equal(response.status, 200);
+  const a2aReply: any = await response.json();
+  assert.equal(a2aReply.message.role, 'ROLE_AGENT');
+  assert.equal(a2aReply.message.metadata.governanceStatus, 'RECEIVED_PENDING_GOVERNANCE');
+  assert.equal(a2aReply.message.metadata.governanceEvaluated, false);
+  assert.equal(a2aReply.message.metadata.executionAuthorized, false);
+  assert.match(a2aReply.message.content[0].text, /has not yet run/);
+
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'user', messageId: 'invalid-role', content: [{ text: 'Invalid' }] } })
+  }, a2aEnv);
+  assert.equal(response.status, 400);
+
+  globalThis.fetch = (async () => Response.json({
+    aud: 'unexpected-client.apps.googleusercontent.com',
+    sub: 'google-user-123',
+    exp: String(Math.floor(Date.now() / 1000) + 3600),
+    scope: 'openid https://www.googleapis.com/auth/userinfo.email'
+  })) as typeof fetch;
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer wrong-audience-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-message-2', content: [{ text: 'Must reject' }] } })
+  }, a2aEnv);
+  assert.equal(response.status, 401);
+  globalThis.fetch = originalFetch;
+
   console.log('Gemini Enterprise Worker gateway tests passed');
 }
 
