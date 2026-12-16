@@ -110,7 +110,10 @@ async function main() {
     method: 'POST', headers: { Authorization: 'Bearer test-secret', 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
   }, env);
   assert.equal(response.status, 200);
-  assert.equal((await response.json() as any).duplicate, true);
+  const replay: any = await response.json();
+  assert.equal(replay.message.metadata.duplicate, true);
+  assert.equal(replay.message.metadata.governanceEvaluated, true);
+  assert.match(replay.message.content[0].text, /A2A PCA execution test result/);
 
   const spoof = { ...payload, approved: true };
   response = await app.request('/api/integrations/gemini-enterprise/analyses', {
