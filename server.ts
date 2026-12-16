@@ -3677,6 +3677,7 @@ ${llmErr?.message || 'ไม่สามารถติดต่อ API Endpoint
         }, {}),
         decision_record_created: Boolean(p0Quality.report.decisionRecord),
         recommendation_consistency: p0Quality.report.recommendationConsistency,
+        response_integrity: p0Quality.report.responseIntegrity,
         action_impact_count: p0Quality.report.extensions?.actionImpact.length || 0,
         evidence_plan_count: p0Quality.report.extensions?.sequentialEvidencePlan.length || 0,
         competing_hypotheses_status: p0Quality.report.extensions?.competingHypotheses.status || 'NOT_APPLICABLE',

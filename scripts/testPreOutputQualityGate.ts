@@ -227,3 +227,95 @@ const opposingActions = enforcePreOutputQuality('ไม่ควรลงทุ�
 });
 expect(opposingActions.report.recommendationConsistency.status === 'WARNING', 'Opposing action recommendations must trigger a consistency warning');
 expect(opposingActions.report.violations.some((item) => item.includes('opposing action recommendations')), 'Opposing recommendation warning must be audit-visible');
+
+
+const unsupportedTargets = enforcePreOutputQuality(
+  'เป้าหมาย Accuracy >95%, Resolution Rate >70% และ Response Time <10 วินาที',
+  { query: 'จัดทำ KPI', evidence: [] },
+);
+expect(
+  unsupportedTargets.report.responseIntegrity.findings.some((item) => item.code === 'UNSUPPORTED_NUMERIC_TARGET'),
+  'Unsupported numeric KPI targets must be flagged',
+);
+
+const baselineOnly = enforcePreOutputQuality(
+  'เวลา 8 นาทีเป็น baseline ของเวลารอ ไม่ใช่เกณฑ์คุณภาพของ AI',
+  { query: 'อธิบาย baseline', evidence: [] },
+);
+expect(
+  !baselineOnly.report.responseIntegrity.findings.some((item) => item.code === 'UNSUPPORTED_NUMERIC_TARGET'),
+  'A descriptive baseline must not be misclassified as a target',
+);
+
+const illustrativeTargets = enforcePreOutputQuality(
+  'ตัวอย่างสมมติ: เป้าหมาย Accuracy >95% ใช้เพื่อสาธิตเท่านั้น',
+  { query: 'ยกตัวอย่าง KPI', evidence: [] },
+);
+expect(
+  !illustrativeTargets.report.responseIntegrity.findings.some((item) => item.code === 'UNSUPPORTED_NUMERIC_TARGET'),
+  'Explicitly illustrative numbers must not be flagged as factual targets',
+);
+
+const unsourcedStandard = enforcePreOutputQuality(
+  'นี่เป็นมาตรฐานอุตสาหกรรมที่ทุกองค์กรควรใช้',
+  { query: 'วิเคราะห์แนวทาง', evidence: [] },
+);
+expect(
+  unsourcedStandard.report.responseIntegrity.findings.some((item) => item.code === 'UNSOURCED_INDUSTRY_STANDARD'),
+  'Industry-standard claims without a verifiable source must be flagged',
+);
+
+const sourcedStandard = enforcePreOutputQuality(
+  'แนวทางนี้อ้างอิงมาตรฐานอุตสาหกรรม [EVIDENCE] ISO/IEC 42001',
+  { query: 'อธิบายมาตรฐาน', evidence: [] },
+);
+expect(
+  !sourcedStandard.report.responseIntegrity.findings.some((item) => item.code === 'UNSOURCED_INDUSTRY_STANDARD'),
+  'An explicitly sourced standard claim must not be flagged as unsourced',
+);
+
+const incompleteMeasurement = enforcePreOutputQuality(
+  'ควรทำ A/B test และสุ่มตรวจผลเพื่อประเมินคุณภาพ',
+  { query: 'วางแผนวัดผล', evidence: [] },
+);
+expect(
+  incompleteMeasurement.report.responseIntegrity.findings.some((item) => item.code === 'INCOMPLETE_MEASUREMENT_METHOD'),
+  'Measurement proposals without an auditable method must be flagged',
+);
+
+const completeMeasurement = enforcePreOutputQuality(
+  'ใช้ A/B test โดยสุ่มแบบ stratified จำนวนตัวอย่าง 200 ราย ในช่วงเวลา 4 สัปดาห์ ผู้ประเมิน 2 คนใช้ rubric และเกณฑ์การให้คะแนนเดียวกัน',
+  { query: 'วางแผนวัดผล', evidence: [] },
+);
+expect(
+  !completeMeasurement.report.responseIntegrity.findings.some((item) => item.code === 'INCOMPLETE_MEASUREMENT_METHOD'),
+  'A measurement method with sample size, period, sampling, reviewers, and rubric must pass',
+);
+
+
+const unlabeledInference = enforcePreOutputQuality(
+  'ลูกค้าอาจไม่พอใจเพราะขั้นตอนซับซ้อน',
+  { query: 'วิเคราะห์สาเหตุ', evidence: [] },
+);
+expect(
+  unlabeledInference.report.responseIntegrity.findings.some((item) => item.code === 'UNLABELED_INFERENCE'),
+  'Inferential language without an epistemic label must be flagged',
+);
+
+const labeledInference = enforcePreOutputQuality(
+  '## สมมติฐาน/ข้อเสนอ\n[HYPOTHESIS] ลูกค้าอาจไม่พอใจเพราะขั้นตอนซับซ้อน',
+  { query: 'วิเคราะห์สาเหตุ', evidence: [] },
+);
+expect(
+  !labeledInference.report.responseIntegrity.findings.some((item) => item.code === 'UNLABELED_INFERENCE'),
+  'Explicitly labeled hypotheses must not be flagged as unlabeled inference',
+);
+
+const futurePromise = enforcePreOutputQuality(
+  'เราจะปรับปรุงระบบให้ดีขึ้นในอนาคต',
+  { query: 'ระบบควรทำอย่างไร', evidence: [] },
+);
+expect(
+  futurePromise.report.responseIntegrity.findings.some((item) => item.code === 'UNVERIFIABLE_FUTURE_COMMITMENT'),
+  'Unverifiable future improvement promises must be flagged',
+);

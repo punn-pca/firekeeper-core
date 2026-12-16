@@ -1,6 +1,7 @@
 import { type GovernedVerificationStatus } from './claimVerificationGovernance';
 import { assessClaimEvidence } from './evidenceGovernanceCore';
 import { buildDecisionQualityExtensions, type DecisionQualityExtensions } from './decisionQualityExtensions';
+import { auditResponseIntegrity, type ResponseIntegrityAudit } from './responseIntegrityAudit';
 
 export type ClaimKind = 'OBSERVED_FACT' | 'SOURCE_CLAIM' | 'INTERPRETATION' | 'HYPOTHESIS' | 'RECOMMENDATION' | 'DECISION';
 
@@ -19,6 +20,7 @@ export interface PreOutputQualityReport {
     conflictingEvidenceIds: string[];
   }>;
   recommendationConsistency: { status: 'PASS' | 'WARNING'; warnings: string[] };
+  responseIntegrity: ResponseIntegrityAudit;
   extensions?: DecisionQualityExtensions;
   decisionRecord?: {
     currentRecommendation: string;
@@ -273,6 +275,7 @@ export function enforcePreOutputQuality(
         violations: ['Output is empty or contains invalid characters'],
         claimLedger: [],
         recommendationConsistency: { status: 'WARNING', warnings: ['No response is available for consistency review.'] },
+        responseIntegrity: { status: 'WARNING', findings: [] },
       },
     };
   }
@@ -395,6 +398,11 @@ export function enforcePreOutputQuality(
     text = `${stripModelDecisionRecord(text)}\n\n### Decision Record\n${record}`.trim();
   }
 
+  const responseIntegrity = auditResponseIntegrity(text);
+  for (const finding of responseIntegrity.findings) {
+    violations.push(`${finding.code}: ${finding.message}`);
+  }
+
   const taxonomyValidation = validatePcaTaxonomy(text);
   if (!taxonomyValidation.valid) {
     violations.push(`Non-canonical epistemic tags remain: ${taxonomyValidation.invalidTags.join(', ')}`);
@@ -408,6 +416,7 @@ export function enforcePreOutputQuality(
       violations,
       claimLedger: ledger,
       recommendationConsistency: { status: consistency.length ? 'WARNING' : 'PASS', warnings: consistency },
+      responseIntegrity,
       extensions,
       decisionRecord,
     },
