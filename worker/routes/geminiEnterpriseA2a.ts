@@ -24,12 +24,9 @@ async function authenticateGoogleOAuth(c: any): Promise<{ sub: string } | null> 
   if (!clientId || requiredScopes.length === 0 || !token || token.length > 8192) return null;
 
   try {
-    const body = new URLSearchParams({ access_token: token });
-    const response = await fetch('https://oauth2.googleapis.com/tokeninfo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-    });
+    const tokenInfoUrl = new URL('https://oauth2.googleapis.com/tokeninfo');
+    tokenInfoUrl.searchParams.set('access_token', token);
+    const response = await fetch(tokenInfoUrl.toString(), { method: 'GET' });
     if (!response.ok) return null;
     const info = await response.json() as GoogleTokenInfo;
     const expiresAt = Number(info.exp || 0);
