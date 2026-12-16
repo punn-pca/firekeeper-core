@@ -151,7 +151,7 @@ async function main() {
       'data: [DONE]',
       '',
       ''
-    ].join('\\n');
+    ].join('\n');
     return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
   }) as typeof fetch;
   const a2aEnv: any = {
