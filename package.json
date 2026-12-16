@@ -8,7 +8,7 @@
     "build": "node scripts/optimize-images-webp.mjs && vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "build:client": "node scripts/optimize-images-webp.mjs && vite build",
     "cf:dev": "node scripts/optimize-images-webp.mjs && vite build && wrangler dev",
-    "cf:deploy": "node scripts/optimize-images-webp.mjs && vite build && wrangler deploy",
+    "cf:deploy": "node scripts/guardCloudflareDeploy.mjs wrangler.jsonc && node scripts/optimize-images-webp.mjs && vite build && wrangler deploy --config wrangler.jsonc",
     "cf:types": "wrangler types --include-runtime=false --include-env=false worker-configuration.d.ts",
     "cf:db:migrate:local": "wrangler d1 migrations apply firekeeper-core-db --local",
     "cf:db:migrate:remote": "wrangler d1 migrations apply firekeeper-core-db --remote",
@@ -31,7 +31,10 @@
     "test:executive-analysis": "node --import tsx scripts/testExecutiveAnalysis.ts",
     "test:cloudflare-bridge": "node --import tsx scripts/testCloudflareBackendBridge.ts && node --import tsx scripts/testXWorkerEvidence.ts && node --import tsx scripts/testCloudflareTaxonomyPrompt.ts && node --import tsx scripts/testCloudflareTraceContract.ts && node --import tsx scripts/testUnifiedModelStandard.ts",
     "test:streaming": "node --import tsx scripts/testStreamingPublicationGate.ts",
-    "test:gemini-enterprise": "node --import tsx scripts/testGeminiEnterpriseWorkerGateway.ts"
+    "test:gemini-enterprise": "node --import tsx scripts/testGeminiEnterpriseWorkerGateway.ts",
+    "cf:deploy:staging": "node scripts/guardCloudflareDeploy.mjs wrangler.staging.jsonc && node scripts/optimize-images-webp.mjs && vite build && wrangler deploy --config wrangler.staging.jsonc",
+    "cf:db:migrate:staging:remote": "node scripts/guardCloudflareDeploy.mjs wrangler.staging.jsonc && wrangler d1 migrations apply firekeeper-core-staging-db --remote --config wrangler.staging.jsonc",
+    "validate:staging-config": "node scripts/validateStagingConfig.mjs"
   },
   "dependencies": {
     "@google-cloud/firestore": "^7.11.0",
