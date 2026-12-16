@@ -48,7 +48,7 @@ assert.ok(
   'Guest quota message must explain that BYOK requires Starter',
 );
 assert.ok(
-  !/โควต้าโหมด Guest[^\n]*หรือใส่ BYOK API Key/.test(workerStream),
+  !/โควต้าโหมด Guest[^\n]*หรือใส่ BYOK API Key/.test(quotaService),
   'Guest quota message must not suggest entering a BYOK key without the required plan',
 );
 
