@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { sha256Hex } from '../lib/crypto';
-import { findUserById, isoNow } from '../lib/db';
+import { isoNow } from '../lib/db';
+import { executePcaAnalysis, PcaExecutionError, resolveWorkspaceExecutionPrincipal } from '../services/pcaExecutionService';
 import type { WorkerAppEnv } from '../types';
 
 export const geminiEnterpriseA2aRoutes = new Hono<WorkerAppEnv>();
@@ -115,8 +116,10 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
 
   // The configured Google subject is bound to this one server-configured Workspace.
   // Resolve its owner from D1; never accept a FIRE KEEPER user ID or role from A2A input.
-  const workspaceOwner = await findUserById(c.env.DB, workspace.owner_id);
-  if (!workspaceOwner || !workspaceOwner.id || !workspaceOwner.email) {
+  let principal;
+  try {
+    principal = await resolveWorkspaceExecutionPrincipal(c.env, workspace.owner_id);
+  } catch {
     return a2aError('SERVICE_UNAVAILABLE', 'Configured governance workspace owner is not a valid FIRE KEEPER account.', 503);
   }
 
@@ -140,8 +143,8 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
        VALUES (?, ?, ?, ?, ?, ?, ?, 'RECEIVED_PENDING_GOVERNANCE', 0, ?, ?)`,
     ).bind(id, workspaceId, workspace.owner_id, workflowId, eventId, payloadHash, serialized, now, now).run();
     const existing = await c.env.DB.prepare(
-      'SELECT id, payload_hash, status FROM gemini_enterprise_analyses WHERE id = ? AND workspace_id = ? LIMIT 1',
-    ).bind(id, workspaceId).first<{ id: string; payload_hash: string; status: string }>();
+      'SELECT id, payload_hash, payload_json, status FROM gemini_enterprise_analyses WHERE id = ? AND workspace_id = ? LIMIT 1',
+    ).bind(id, workspaceId).first<{ id: string; payload_hash: string; payload_json: string; status: string }>();
     if (!existing) return a2aError('SERVICE_UNAVAILABLE', 'Could not persist the governance request.', 503);
     if (existing.payload_hash !== payloadHash) return a2aError('INVALID_ARGUMENT', 'A messageId was replayed with a different payload.', 400);
 
@@ -149,25 +152,93 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
       ? message.contextId.trim()
       : `fk-${id.slice(0, 24)}`;
     const duplicate = (inserted.meta?.changes ?? 0) === 0;
-    const reply = duplicate
-      ? 'This A2A message was already received. Its status remains pending governance evaluation.'
-      : 'FIRE KEEPER received the request and stored it as RECEIVED_PENDING_GOVERNANCE. PCA governance evaluation has not yet run. No claim has been verified, and no approval or execution is authorized.';
-    return c.json({
-      message: {
-        contextId,
-        messageId: crypto.randomUUID(),
-        role: 'ROLE_AGENT',
-        content: [{ text: reply }],
-        metadata: {
-          analysisId: id,
-          traceId: `GEMINI-${id.slice(0, 16).toUpperCase()}`,
-          governanceStatus: existing.status,
-          governanceEvaluated: false,
-          executionAuthorized: false,
-          duplicate,
+
+    if (duplicate) {
+      let stored: any = {};
+      try { stored = JSON.parse(existing.payload_json || '{}'); } catch { stored = {}; }
+      const priorResult = stored?.result;
+      const reply = priorResult?.response
+        ? priorResult.response
+        : existing.status === 'FAILED'
+          ? 'This A2A request previously failed during PCA execution. Submit a new messageId to create a new governed request.'
+          : 'This A2A message was already received and is being processed or awaiting retry review.';
+      return c.json({
+        message: {
+          contextId,
+          messageId: crypto.randomUUID(),
+          role: 'ROLE_AGENT',
+          content: [{ text: reply }],
+          metadata: {
+            analysisId: id,
+            traceId: priorResult?.traceId || `GEMINI-${id.slice(0, 16).toUpperCase()}`,
+            governanceStatus: existing.status,
+            governanceEvaluated: existing.status === 'GOVERNANCE_COMPLETED',
+            executionAuthorized: false,
+            duplicate: true,
+            ...(priorResult ? {
+              executionId: priorResult.executionId,
+              provider: priorResult.provider,
+              model: priorResult.model,
+              auditPersistenceStatus: priorResult.auditPersistenceStatus,
+              humanApprovalStatus: priorResult.humanAgency?.approvalStatus,
+              decisionAuthority: priorResult.humanAgency?.decisionAuthority,
+              pcaState: priorResult.pcaState,
+            } : {}),
+          },
         },
-      },
-    });
+      });
+    }
+
+    const analysisRequestId = `gemini-${id.slice(0, 48)}`;
+    try {
+      const result = await executePcaAnalysis({
+        env: c.env,
+        principal,
+        question,
+        analysisRequestId,
+        source: 'gemini-enterprise-a2a',
+      });
+      const storedPayload = JSON.stringify({ ...payload, result });
+      await c.env.DB.prepare(
+        `UPDATE gemini_enterprise_analyses
+         SET payload_json = ?, status = 'GOVERNANCE_COMPLETED', governance_evaluated = 1, updated_at = ?
+         WHERE id = ? AND workspace_id = ? AND status = 'RECEIVED_PENDING_GOVERNANCE'`,
+      ).bind(storedPayload, isoNow(), id, workspaceId).run();
+
+      return c.json({
+        message: {
+          contextId,
+          messageId: crypto.randomUUID(),
+          role: 'ROLE_AGENT',
+          content: [{ text: result.response }],
+          metadata: {
+            analysisId: id,
+            executionId: result.executionId,
+            traceId: result.traceId,
+            governanceStatus: 'GOVERNANCE_COMPLETED',
+            governanceEvaluated: true,
+            executionAuthorized: false,
+            provider: result.provider,
+            model: result.model,
+            modelStandard: result.modelStandard,
+            auditPersistenceStatus: result.auditPersistenceStatus,
+            humanApprovalStatus: result.humanAgency.approvalStatus,
+            decisionAuthority: result.humanAgency.decisionAuthority,
+            pcaState: result.pcaState,
+          },
+        },
+      });
+    } catch (error) {
+      await c.env.DB.prepare(
+        `UPDATE gemini_enterprise_analyses
+         SET status = 'FAILED', updated_at = ?
+         WHERE id = ? AND workspace_id = ? AND status = 'RECEIVED_PENDING_GOVERNANCE'`,
+      ).bind(isoNow(), id, workspaceId).run().catch(() => {});
+      if (error instanceof PcaExecutionError) {
+        return a2aError(error.code, error.message, error.status);
+      }
+      return a2aError('GOVERNANCE_EXECUTION_FAILED', 'PCA execution failed. No approval or external action was performed.', 503);
+    }
   } catch {
     return a2aError('SERVICE_UNAVAILABLE', 'Governance request storage is unavailable.', 503);
   }
