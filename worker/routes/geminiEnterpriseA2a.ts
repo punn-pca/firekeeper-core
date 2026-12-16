@@ -58,7 +58,7 @@ geminiEnterpriseA2aRoutes.get('/api/integrations/gemini-enterprise/a2a/v1/card',
   return c.json({
     protocolVersion: '0.3.0',
     name: 'FIRE KEEPER Governance Agent',
-    description: 'Advisory-only evidence classification, contradiction, risk, and decision-gap intake for PUNN PCA. Human decision authority is preserved.',
+    description: 'Runs advisory-only PUNN PCA analysis with evidence context, taxonomy standardization, and an auditable partial runtime trace. Human decision authority is preserved.',
     url: baseUrl.replace(/\/$/, ''),
     version: '0.1.0',
     capabilities: {},
@@ -68,7 +68,7 @@ geminiEnterpriseA2aRoutes.get('/api/integrations/gemini-enterprise/a2a/v1/card',
     skills: [{
       id: 'governance-intake',
       name: 'Governance Intake',
-      description: 'Accepts a decision-analysis request and records it as pending governance review. Does not approve or execute decisions.',
+      description: 'Executes a synchronous advisory PUNN PCA analysis and returns its standardized result after audit persistence. Never approves decisions or performs external actions.',
       tags: ['governance', 'evidence', 'decision-support'],
       examples: ['Review the evidence gaps and risks in this decision.'],
     }],
@@ -204,6 +204,9 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
          SET payload_json = ?, status = 'GOVERNANCE_COMPLETED', governance_evaluated = 1, updated_at = ?
          WHERE id = ? AND workspace_id = ? AND status = 'RECEIVED_PENDING_GOVERNANCE'`,
       ).bind(storedPayload, isoNow(), id, workspaceId).run();
+      if ((completionUpdate.meta?.changes ?? 0) !== 1) {
+        return a2aError('SERVICE_UNAVAILABLE', 'PCA completed, but the result could not be committed to the A2A analysis record.', 503);
+      }
 
       return c.json({
         message: {
