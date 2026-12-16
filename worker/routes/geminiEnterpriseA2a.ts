@@ -15,13 +15,14 @@ type GoogleTokenInfo = {
 
 async function authenticateGoogleOAuth(c: any): Promise<{ sub: string } | null> {
   const clientId = String(c.env.GEMINI_ENTERPRISE_OAUTH_CLIENT_ID || '').trim();
+  const allowedSubject = String(c.env.GEMINI_ENTERPRISE_OAUTH_SUBJECT || '').trim();
   const requiredScopes = String(c.env.GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES || '')
     .split(/\s+/).filter(Boolean);
   const authorization = c.req.header('authorization') || '';
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
 
   // Fail closed until the OAuth client and least-privilege scopes are configured.
-  if (!clientId || requiredScopes.length === 0 || !token || token.length > 8192) return null;
+  if (!clientId || !allowedSubject || requiredScopes.length === 0 || !token || token.length > 8192) return null;
 
   try {
     const tokenInfoUrl = new URL('https://oauth2.googleapis.com/tokeninfo');
@@ -33,6 +34,7 @@ async function authenticateGoogleOAuth(c: any): Promise<{ sub: string } | null> 
     const grantedScopes = new Set(String(info.scope || '').split(/\s+/).filter(Boolean));
     if (
       !info.sub ||
+      info.sub !== allowedSubject ||
       info.aud !== clientId ||
       (info.azp !== undefined && info.azp !== clientId) ||
       !Number.isFinite(expiresAt) ||
