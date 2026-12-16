@@ -19,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "firekeeper-core-staging-db",
-      "database_id": "REPLACE_WITH_STAGING_D1_DATABASE_ID",
+      "database_id": "afb101fe-abe7-4392-9aac-69a4e0724be0",
       "migrations_dir": "migrations"
     }
   ],
