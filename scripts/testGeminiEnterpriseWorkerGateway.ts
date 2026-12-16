@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import { geminiEnterpriseRoutes } from '../worker/routes/geminiEnterprise';
+import { geminiEnterpriseA2aRoutes } from '../worker/routes/geminiEnterpriseA2a';
 import type { WorkerAppEnv } from '../worker/types';
 
 function fakeDb() {
@@ -39,6 +40,7 @@ function fakeDb() {
 async function main() {
   const app = new Hono<WorkerAppEnv>();
   app.route('/', geminiEnterpriseRoutes);
+  app.route('/', geminiEnterpriseA2aRoutes);
   const env: any = { DB: fakeDb(), GEMINI_ENTERPRISE_SERVICE_TOKEN: 'test-secret', GEMINI_ENTERPRISE_WORKSPACE_ID: 'ws-test' };
   const payload = {
     schemaVersion: 'firekeeper.gemini-enterprise.analysis.v1',
