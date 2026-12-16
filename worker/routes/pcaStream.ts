@@ -10,7 +10,7 @@ import {
   isoNow,
   listUserMemories,
 } from '../lib/db';
-import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement } from '../services/pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccountPolicy } from '../services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
 import { executePcaModel } from '../services/pcaModelExecutionService';
 import { persistPcaAuditAndUsage } from '../services/pcaAuditService';
@@ -22,7 +22,6 @@ import {
 } from '../lib/llm';
 import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
-import { loadAccountPolicy } from './admin';
 import { searchXEvidence } from '../lib/xEvidence';
 import { createWorkerTraceEntry, type WorkerTraceEntry } from '../lib/trace';
 
@@ -344,7 +343,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: 'INVALID_PROVIDER_CONFIG', message: err instanceof Error ? err.message : 'Invalid provider config' }, 400);
   }
 
-  const accountPolicy = await loadAccountPolicy(c.env.DB, user.userId);
+  const accountPolicy = await loadPcaAccountPolicy(c.env.DB, user.userId);
   const policyDecision = evaluatePcaAccountPolicy({
     policy: accountPolicy,
     provider: providerConfig,
