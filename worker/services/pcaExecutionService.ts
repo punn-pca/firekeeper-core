@@ -211,7 +211,7 @@ export async function executePcaAnalysis(input: {
       },
       external_evidence: xResult.evidence,
       input_summary: { topic_preview: normalizedQuestion.slice(0, 120), memories_used: Math.min(memories.length, 12), document_chunks_used: docs.length, x_evidence_count: xResult.evidence.length, x_evidence_enabled: xResult.enabled, x_evidence_error: xResult.error || null },
-      confidence: { calibrated_level: docs.length > 0 ? 'สูง' : 'ปานกลาง', global_score: docs.length > 0 ? 0.82 : 0.72 },
+      confidence: { calibrated_level: 'N/A', global_score: null, calibration_status: 'NOT_CALIBRATED' },
       executiveMetrics: { tokenUsage: { totalTokens: model.totalTokens }, executionTimeMs },
       human_agency_audit: {
         approval_required: approvalRequired,
