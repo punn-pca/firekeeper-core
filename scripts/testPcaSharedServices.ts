@@ -33,7 +33,7 @@ const quotaDb: any = {
 };
 const guestQuota = await checkPcaDailyQuota(quotaDb, guest, false);
 assert.equal(guestQuota.allowed, false);
-if (!guestQuota.allowed) assert.equal(guestQuota.error, 'DAILY_QUOTA_EXCEEDED');
+if (guestQuota.allowed === false) assert.equal(guestQuota.error, 'DAILY_QUOTA_EXCEEDED');
 assert.equal((await checkPcaDailyQuota(quotaDb, guest, true)).allowed, true);
 
 let reservationState: { status: string } | null = null;
