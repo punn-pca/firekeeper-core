@@ -24,7 +24,13 @@ export async function executePcaModel(input: {
     temperature: input.deepReasoning ? 0.2 : 0.35,
     maxTokens: input.deepReasoning ? 6144 : 4096,
   })) {
-    if (chunk.reasoning) {\n      reasoningCharacters += chunk.reasoning.length;\n      if (!reasoningAnnounced) {\n        reasoningAnnounced = true;\n        await input.onReasoning?.();\n      }\n    }
+    if (chunk.reasoning) {
+      reasoningCharacters += chunk.reasoning.length;
+      if (!reasoningAnnounced) {
+        reasoningAnnounced = true;
+        await input.onReasoning?.();
+      }
+    }
     if (chunk.token) rawText += chunk.token;
     if (chunk.totalTokens) totalTokens = chunk.totalTokens;
   }
