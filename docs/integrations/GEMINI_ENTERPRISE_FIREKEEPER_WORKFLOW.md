@@ -163,7 +163,7 @@ The branch now exposes the initial Gemini Enterprise-compatible HTTP+JSON surfac
 - `GET /api/integrations/gemini-enterprise/a2a/v1/card`: A2A 0.3.0 Agent Card.
 - `POST /api/integrations/gemini-enterprise/a2a/v1/message:send`: accepts the documented `message.role = ROLE_USER`, `content[].text`, and unique `messageId` shape.
 - The A2A endpoint validates Google OAuth access tokens by calling Google's token introspection endpoint server-to-server. It checks the configured OAuth client audience, optional authorized party, expiry, subject, and every configured required scope.
-- The authenticated Google subject is retained as request metadata; workspace selection remains server-side through `GEMINI_ENTERPRISE_WORKSPACE_ID`.
+- The Google subject is validated but is not echoed in the A2A response; workspace selection remains server-side through `GEMINI_ENTERPRISE_WORKSPACE_ID`.
 - A2A requests are persisted as `RECEIVED_PENDING_GOVERNANCE`. The response explicitly states that PCA governance has not run, no claims were verified, and no approval or execution is authorized.
 - A replay with the same message ID and content is idempotent; reusing the same ID with a different payload is rejected.
 
