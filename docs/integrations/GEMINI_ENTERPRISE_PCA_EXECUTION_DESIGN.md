@@ -10,7 +10,7 @@ It does not execute PUNN PCA. The response must continue to state that governanc
 
 ## Why direct route reuse is unsafe
 
-The existing `POST /api/pca/stream` handler is not a callable domain service. It is an authenticated HTTP/SSE boundary that currently combines:
+The existing `POST /api/pca/stream` handler is an authenticated HTTP/SSE boundary. The first extraction increment now provides shared services for account-policy loading/evaluation, feature entitlement, daily quota checks, request reservation, model invocation, and audit/usage persistence. The handler still owns context hydration, prompt assembly, trace composition, and SSE transport. Direct internal route reuse remains unsafe.
 
 - session resolution and user context;
 - provider configuration and account-policy checks;
@@ -76,15 +76,15 @@ The HTTP/SSE route should become a transport adapter over this service while pre
 - Until the shared service and human-approval contract are implemented and tested, A2A records remain `RECEIVED_PENDING_GOVERNANCE`.
 - A2A streaming and asynchronous task lifecycle remain explicitly unsupported (HTTP 501) until implemented end-to-end.
 
-## Implementation sequence
+## Implementation sequence and current state
 
-1. Add identity-binding data model and tests; retain fail-closed behavior.
-2. Extract pure/shared input validation, policy, quota, and request-reservation operations with regression tests.
-3. Extract the non-transport PCA execution core and structured result.
-4. Adapt the existing SSE route to the service; prove no behavior regression.
-5. Add A2A adapter using the same service and the server-resolved principal.
-6. Test cross-user isolation, workspace ownership, plan/quota enforcement, policy denial, idempotency, audit-chain persistence, failure recovery, and human-approval boundaries.
-7. Only after all tests pass, review A2A streaming/task support separately.
+1. Identity binding: implemented as a fail-closed single Google-subject → configured Workspace → D1 owner resolution; multi-user federation remains out of scope.
+2. Shared policy, feature entitlement, quota, and request-reservation services: extracted and wired into the existing Web/SSE route. Guest and BYOK boundaries are retained; regression tests are added.
+3. Model invocation service: extracted to buffer provider output, preserve reasoning-stage notification, and return token/reasoning metrics without publishing raw output.
+4. Audit/usage service: extracted to persist the existing audit record, then update usage, request completion, and user activity.
+5. The SSE route now delegates to these shared services, but context hydration, prompt assembly, trace composition, and SSE transport remain in the route.
+6. A2A is not yet wired to the shared execution services. It remains pending-only until trusted-principal execution, quota/policy enforcement, trace/audit response, and end-to-end tests are complete.
+7. Test cross-user isolation, workspace ownership, plan/quota enforcement, policy denial, idempotency, audit-chain persistence, failure recovery, and human-approval boundaries before enabling A2A execution.
 
 ## Non-goals and deployment boundary
 
