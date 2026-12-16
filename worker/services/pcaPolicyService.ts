@@ -4,6 +4,33 @@ export interface PcaAccountPolicy {
   allowedProviders: string[];
   restrictedTopics: string[];
   approvalRequired: boolean;
+  updatedAt?: string | null;
+}
+
+export const DEFAULT_PCA_ACCOUNT_POLICY: PcaAccountPolicy = {
+  allowedProviders: ['deepseek', 'deepseek_vision', 'openai', 'anthropic', 'gemini', 'groq', 'mistral', 'perplexity', 'openrouter', 'ollama'],
+  restrictedTopics: [],
+  approvalRequired: false,
+  updatedAt: null,
+};
+
+export async function loadPcaAccountPolicy(db: D1Database, userId: string): Promise<PcaAccountPolicy> {
+  const row = await db
+    .prepare('SELECT policy_json, updated_at FROM account_policies WHERE user_id = ? LIMIT 1')
+    .bind(userId)
+    .first<{ policy_json: string; updated_at: string }>();
+  if (!row) return { ...DEFAULT_PCA_ACCOUNT_POLICY };
+  try {
+    const parsed = JSON.parse(row.policy_json);
+    return {
+      allowedProviders: Array.isArray(parsed.allowedProviders) ? parsed.allowedProviders : DEFAULT_PCA_ACCOUNT_POLICY.allowedProviders,
+      approvalRequired: Boolean(parsed.approvalRequired),
+      restrictedTopics: Array.isArray(parsed.restrictedTopics) ? parsed.restrictedTopics : [],
+      updatedAt: row.updated_at,
+    };
+  } catch {
+    return { ...DEFAULT_PCA_ACCOUNT_POLICY };
+  }
 }
 
 export interface PcaProviderPolicyInput {
