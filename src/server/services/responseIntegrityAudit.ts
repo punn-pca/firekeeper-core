@@ -41,8 +41,8 @@ export function auditResponseIntegrity(markdown: string): ResponseIntegrityAudit
   const lines = cleanLines(markdown);
 
   for (const line of lines) {
-    if (EXPLICITLY_ILLUSTRATIVE.test(line)) continue;
-    if (NUMERIC_TARGET_CONTEXT.test(line) && TARGET_LANGUAGE.test(line) && NUMERIC_VALUE.test(line) && !SOURCE_MARKER.test(line)) {
+    const illustrative = EXPLICITLY_ILLUSTRATIVE.test(line);
+    if (!illustrative && NUMERIC_TARGET_CONTEXT.test(line) && TARGET_LANGUAGE.test(line) && NUMERIC_VALUE.test(line) && !SOURCE_MARKER.test(line)) {
       findings.push({
         code: 'UNSUPPORTED_NUMERIC_TARGET',
         severity: 'WARNING',
