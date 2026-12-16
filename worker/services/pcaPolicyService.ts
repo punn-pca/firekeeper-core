@@ -1,4 +1,6 @@
 import { hasPlanFeature } from '../../src/config/plans';
+import type { WorkerAppEnv } from '../types';
+type PcaDb = WorkerAppEnv['Bindings']['DB'];
 
 export interface PcaAccountPolicy {
   allowedProviders: string[];
@@ -14,7 +16,7 @@ export const DEFAULT_PCA_ACCOUNT_POLICY: PcaAccountPolicy = {
   updatedAt: null,
 };
 
-export async function loadPcaAccountPolicy(db: D1Database, userId: string): Promise<PcaAccountPolicy> {
+export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<PcaAccountPolicy> {
   const row = await db
     .prepare('SELECT policy_json, updated_at FROM account_policies WHERE user_id = ? LIMIT 1')
     .bind(userId)
