@@ -127,11 +127,33 @@ The experimental branch now contains a Cloudflare Worker ingress adapter and a D
 - The migration `0002_gemini_enterprise_analyses.sql` is local to this branch and has not been applied to any remote database.
 - The integration currently records `RECEIVED_PENDING_GOVERNANCE`; it does not yet invoke the PCA analysis engine or claim that governance evaluation has completed.
 
-### Direct Gemini Enterprise connectivity caveat
+### Confirmed Google product surface: Agent Designer / Flow Builder
 
-The current Bearer-token ingress is suitable only for a trusted intermediary that can securely send the configured token. It must not be assumed to work as a directly registered Gemini Enterprise A2A agent endpoint: Google's A2A registration guidance says Gemini Enterprise does not supply arbitrary static API keys or custom headers to registered A2A agents and documents OAuth 2.0 authorization instead.
+The owner supplied a Google Cloud URL ending in `/r/agent-flow-create`, identifying the Agent Designer / Flow Builder experience. Treat this as the selected Gemini Enterprise interface for this experiment, not as a request to call the standalone Gemini model API.
 
-For direct A2A connectivity, implement and test the documented OAuth 2.0 flow before enabling the agent registration. Alternatively, use a trusted integration orchestrator that supports a server-side secret and can call this ingress. Do not weaken authentication to make a direct connection appear to work.
+Target topology:
+
+1. Create a Gemini Enterprise Root Agent in Agent Designer / Flow Builder.
+2. Configure its instructions and model for task intake, delegation, and response synthesis.
+3. Register FIRE KEEPER as a remote A2A agent and import it as a subagent from Agent Registry (or the available A2A import flow).
+4. Route governance validation to FIRE KEEPER; keep Gemini responsible for research/analysis and synthesis.
+5. Return FIRE KEEPER's advisory result to the Root Agent and then to the human decision maker.
+
+The current Worker implementation is only a REST ingestion inbox. It is not yet an A2A server: it does not expose an A2A Agent Card or the A2A v0.3 HTTP+JSON message/task endpoints. Do not register the current REST endpoint as an A2A agent.
+
+## Authentication and A2A requirements
+
+Google's Gemini Enterprise A2A registration documentation states that registered agents cannot rely on arbitrary static API keys or custom headers supplied by Gemini Enterprise. Use the supported OAuth 2.0 authorization configuration for an agent endpoint that requires an end-user token, or the appropriate Google service identity mechanism when hosting on a supported default Cloud Run URL. For a Cloudflare custom domain, do not assume Gemini Enterprise will send Cloud Run's `X-Serverless-Authorization` header.
+
+Before A2A registration, implement and test:
+
+- A valid Agent Card using A2A protocol version 0.3.
+- The HTTP+JSON A2A endpoints required by the supported Gemini Enterprise proxy flow.
+- OAuth token validation (issuer, audience, expiry, and required scopes) at the edge or a trusted API gateway.
+- Mapping the authenticated principal to an explicitly authorized FIRE KEEPER workspace; never trust a workspace ID supplied by the caller.
+- A2A task lifecycle and error semantics, while preserving advisory-only governance and human approval boundaries.
+
+Do not weaken authentication to make registration appear to work. Official references: https://docs.cloud.google.com/gemini/enterprise/docs/register-and-manage-an-a2a-agent and https://docs.cloud.google.com/gemini/enterprise/docs/invoke-agent-a2a.
 
 ### Non-production configuration (not performed)
 
@@ -147,3 +169,8 @@ For direct A2A connectivity, implement and test the documented OAuth 2.0 flow be
 3. Connect accepted payloads to the existing PCA governance execution path and persist its trace/result.
 4. Add tenant/workspace isolation, replay, payload-size, rate-limit, and auth tests for the final identity model.
 5. Run CI and a non-production end-to-end test with the user's Gemini Enterprise app.
+
+
+## Owner selection (2026-12-16)
+
+Selected interface: Gemini Enterprise Agent Designer / Flow Builder, based on the supplied `vertexaisearch.cloud.google/.../agent-flow-create` URL. The next implementation milestone is to turn the FIRE KEEPER Worker integration into a standards-compliant A2A agent with supported OAuth authentication, then import it into the Gemini Enterprise flow as a remote subagent. This is not yet implemented or deployed.
