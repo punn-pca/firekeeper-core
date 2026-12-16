@@ -8,6 +8,7 @@ function fakeDb() {
   const rows = new Map<string, any>();
   const workspaces = new Map([['ws-test', { owner_id: 'owner-1' }]]);
   const users = new Map([['owner-1', { id: 'owner-1', email: 'owner@example.test', display_name: 'Workspace Owner', role: 'user', plan_id: 'free' }]]);
+  const requests = new Map<string, any>();
   const db: any = {
     prepare(sql: string) {
       let values: unknown[] = [];
@@ -17,10 +18,15 @@ function fakeDb() {
           if (sql.includes('FROM workspaces')) return workspaces.get(String(values[0])) || null;
           if (sql.includes('FROM users')) return users.get(String(values[0])) || null;
           if (sql.includes('FROM gemini_enterprise_analyses')) return rows.get(String(values[0])) || null;
+          if (sql.includes('FROM account_policies')) return null;
+          if (sql.includes('FROM daily_usage')) return { analysis_count: 0 };
+          if (sql.includes('FROM analysis_requests')) return requests.get(String(values[0])) || null;
+          if (sql.includes('FROM pca_audit_logs')) return null;
           return null;
         },
+        async all() { return { results: [] }; },
         async run() {
-          if (sql.includes('INSERT OR IGNORE')) {
+          if (sql.includes('INSERT OR IGNORE INTO gemini_enterprise_analyses')) {
             const [id, workspace_id, owner_id, workflow_id, event_id, payload_hash, payload_json, created_at, updated_at] = values;
             if (!rows.has(String(id))) {
               rows.set(String(id), {
@@ -31,7 +37,32 @@ function fakeDb() {
             }
             return { meta: { changes: 0 } };
           }
-          return { meta: { changes: 0 } };
+          if (sql.includes('UPDATE gemini_enterprise_analyses')) {
+            const [payloadOrNow, maybeNow, id] = values;
+            const row = rows.get(String(id));
+            if (row) {
+              if (sql.includes('SET payload_json')) {
+                row.payload_json = payloadOrNow;
+                row.status = 'GOVERNANCE_COMPLETED';
+                row.governance_evaluated = 1;
+                row.updated_at = maybeNow;
+              } else {
+                row.status = 'FAILED';
+                row.updated_at = payloadOrNow;
+              }
+            }
+            return { meta: { changes: row ? 1 : 0 } };
+          }
+          if (sql.includes('INSERT INTO analysis_requests')) {
+            requests.set(String(values[0]), { id: values[0], user_id: values[1], status: 'PENDING' });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('UPDATE analysis_requests')) {
+            const row = requests.get(String(values[1]));
+            if (row) row.status = sql.includes("status = 'COMPLETED'") ? 'COMPLETED' : 'FAILED';
+            return { meta: { changes: row ? 1 : 0 } };
+          }
+          return { meta: { changes: 1 } };
         }
       };
     }
@@ -102,19 +133,32 @@ async function main() {
 
 
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async () => Response.json({
+  let tokenInfo: any = {
     aud: 'gemini-oauth-client.apps.googleusercontent.com',
     azp: 'gemini-oauth-client.apps.googleusercontent.com',
     sub: 'google-user-123',
     exp: String(Math.floor(Date.now() / 1000) + 3600),
     scope: 'openid https://www.googleapis.com/auth/userinfo.email'
-  })) as typeof fetch;
+  };
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith('https://oauth2.googleapis.com/tokeninfo')) return Response.json(tokenInfo);
+    const body = [
+      'data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] A2A PCA execution test result.' } }] }),
+      '',
+      'data: [DONE]',
+      '',
+      ''
+    ].join('\\n');
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  }) as typeof fetch;
   const a2aEnv: any = {
     DB: env.DB,
     GEMINI_ENTERPRISE_WORKSPACE_ID: 'ws-test',
     GEMINI_ENTERPRISE_OAUTH_CLIENT_ID: 'gemini-oauth-client.apps.googleusercontent.com',
     GEMINI_ENTERPRISE_OAUTH_SUBJECT: 'google-user-123',
-    GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES: 'openid https://www.googleapis.com/auth/userinfo.email'
+    GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES: 'openid https://www.googleapis.com/auth/userinfo.email',
+    DEEPSEEK_API_KEY: 'server-test-provider-key'
   };
 
   response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/card', {}, a2aEnv);
@@ -132,10 +176,11 @@ async function main() {
   assert.equal(response.status, 200);
   const a2aReply: any = await response.json();
   assert.equal(a2aReply.message.role, 'ROLE_AGENT');
-  assert.equal(a2aReply.message.metadata.governanceStatus, 'RECEIVED_PENDING_GOVERNANCE');
-  assert.equal(a2aReply.message.metadata.governanceEvaluated, false);
+  assert.equal(a2aReply.message.metadata.governanceStatus, 'GOVERNANCE_COMPLETED');
+  assert.equal(a2aReply.message.metadata.governanceEvaluated, true);
   assert.equal(a2aReply.message.metadata.executionAuthorized, false);
-  assert.match(a2aReply.message.content[0].text, /has not yet run/);
+  assert.equal(a2aReply.message.metadata.auditPersistenceStatus, 'PERSISTED');
+  assert.match(a2aReply.message.content[0].text, /A2A PCA execution test result/);
 
   // A configured Workspace must resolve to a real FIRE KEEPER owner in D1.
   const missingOwnerDb = fakeDb();
@@ -181,12 +226,7 @@ async function main() {
   }, a2aEnv);
   assert.equal(response.status, 400);
 
-  globalThis.fetch = (async () => Response.json({
-    aud: 'unexpected-client.apps.googleusercontent.com',
-    sub: 'google-user-123',
-    exp: String(Math.floor(Date.now() / 1000) + 3600),
-    scope: 'openid https://www.googleapis.com/auth/userinfo.email'
-  })) as typeof fetch;
+  tokenInfo = { aud: 'unexpected-client.apps.googleusercontent.com', sub: 'google-user-123', exp: String(Math.floor(Date.now() / 1000) + 3600), scope: 'openid https://www.googleapis.com/auth/userinfo.email' };
   response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
     method: 'POST',
     headers: { Authorization: 'Bearer wrong-audience-token', 'Content-Type': 'application/json' },
