@@ -493,6 +493,13 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         providerConfig,
         messages,
         deepReasoning: Boolean(body.deepReasoning),
+        fallbackInputCharacters: combinedUserText.length,
+        onReasoning: async () => {
+          await writeRaw(formatSse('pipeline_stage', {
+            stage: 'model_reasoning',
+            detail: `กำลังสังเคราะห์ลำดับเหตุผลเชิงลึก (${providerConfig.provider}/${providerConfig.model})...`,
+          }));
+        },
       });
       const rawGeneratedText = modelExecution.rawText;
       const capturedReasoningChars = modelExecution.reasoningCharacters;
