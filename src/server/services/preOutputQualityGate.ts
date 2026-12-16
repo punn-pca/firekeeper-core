@@ -275,6 +275,7 @@ export function enforcePreOutputQuality(
         violations: ['Output is empty or contains invalid characters'],
         claimLedger: [],
         recommendationConsistency: { status: 'WARNING', warnings: ['No response is available for consistency review.'] },
+        responseIntegrity: { status: 'WARNING', findings: [] },
       },
     };
   }
