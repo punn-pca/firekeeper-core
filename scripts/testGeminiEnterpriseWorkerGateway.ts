@@ -133,6 +133,21 @@ async function main() {
   assert.equal(a2aReply.message.metadata.executionAuthorized, false);
   assert.match(a2aReply.message.content[0].text, /has not yet run/);
 
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:stream', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { role: 'ROLE_USER', messageId: 'a2a-stream-not-supported', content: [{ text: 'Stream this.' }] } })
+  }, a2aEnv);
+  assert.equal(response.status, 501);
+
+  response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ configuration: { blocking: false }, taskId: 'async-task-1', message: { role: 'ROLE_USER', messageId: 'a2a-async-not-supported', content: [{ text: 'Start async task.' }] } })
+  }, a2aEnv);
+  assert.equal(response.status, 501);
+
+
   response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
     method: 'POST',
     headers: { Authorization: 'Bearer google-access-token', 'Content-Type': 'application/json' },
