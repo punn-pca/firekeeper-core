@@ -169,6 +169,7 @@ The branch now exposes the initial Gemini Enterprise-compatible HTTP+JSON surfac
 
 Required non-secret Worker variables:
 - `GEMINI_ENTERPRISE_OAUTH_CLIENT_ID`: OAuth client ID configured in Gemini Enterprise.
+- `GEMINI_ENTERPRISE_OAUTH_SUBJECT`: the one explicitly authorized Google subject for the configured workspace. The A2A route fails closed if it is absent or does not match the introspected token subject; this is a single-principal boundary, not multi-user workspace authorization.
 - `GEMINI_ENTERPRISE_OAUTH_REQUIRED_SCOPES`: space-separated minimum scopes granted to the end-user token; the endpoint fails closed if this is empty.
 - `GEMINI_ENTERPRISE_A2A_BASE_URL`: optional externally reachable base URL advertised in the Agent Card.
 
