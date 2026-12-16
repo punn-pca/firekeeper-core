@@ -296,8 +296,6 @@ function formatSse(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-const GUEST_DAILY_ANALYSIS_LIMIT = 5;
-
 pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const body = await c.req.json<any>().catch(() => null);
@@ -323,6 +321,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 
   // Enforce paid feature entitlement before provider resolution, matching the existing Guest boundary.
   const featureDecision = evaluatePcaFeatureEntitlement({
+    user: { role: user.role, planId: user.planId, isGuest: user.isGuest },
+    webSearch: body.webSearch === true,
   });
   if (!featureDecision.allowed) {
     return c.json({
@@ -353,8 +353,6 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     policy: accountPolicy,
     provider: providerConfig,
     question,
-    user: { role: user.role, planId: user.planId, isGuest: user.isGuest },
-    webSearch: body.webSearch === true,
   });
   if (!policyDecision.allowed) {
     return c.json({
@@ -370,7 +368,9 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: quotaDecision.error, message: quotaDecision.message }, quotaDecision.status);
   }
 
-  const plan = quotaDecision.plan;\n\n  const analysisRequestId =
+  const plan = quotaDecision.plan;
+
+  const analysisRequestId =
     typeof body.analysisRequestId === 'string' && body.analysisRequestId.trim()
       ? body.analysisRequestId.trim().slice(0, 128)
       : `req-${crypto.randomUUID()}`;
