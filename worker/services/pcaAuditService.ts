@@ -1,3 +1,6 @@
+import type { WorkerAppEnv } from '../types';
+type PcaDb = WorkerAppEnv['Bindings']['DB'];
+
 import {
   appendAuditLog,
   completeAnalysisRequest,
@@ -7,7 +10,7 @@ import {
 } from '../lib/db';
 
 export async function persistPcaAuditAndUsage(input: {
-  db: D1Database;
+  db: PcaDb;
   userId: string;
   executionId: string;
   traceId: string;
