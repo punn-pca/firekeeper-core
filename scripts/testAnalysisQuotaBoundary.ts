@@ -3,6 +3,7 @@ import fs from 'node:fs';
 
 const server = fs.readFileSync('server.ts', 'utf8');
 const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
+const quotaService = fs.readFileSync('worker/services/pcaQuotaReservationService.ts', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const privacyPage = fs.readFileSync('src/components/Legal.tsx', 'utf8');
 const mobileComposer = fs.readFileSync('src/components/MobileComposer.tsx', 'utf8');
