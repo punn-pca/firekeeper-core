@@ -15,7 +15,7 @@ import {
   retentionExpiryIso,
   touchUserActivity,
 } from '../lib/db';
-import { evaluatePcaAccountPolicy } from '../services/pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement } from '../services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
 import {
   UNIFIED_MODEL_STANDARD_ID,
@@ -321,6 +321,18 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: 'CONTEXT_CONVERSATION_MISMATCH' }, 400);
   }
 
+  // Enforce paid feature entitlement before provider resolution, matching the existing Guest boundary.
+  const featureDecision = evaluatePcaFeatureEntitlement({
+  });
+  if (!featureDecision.allowed) {
+    return c.json({
+      error: featureDecision.error,
+      ...(featureDecision.feature ? { feature: featureDecision.feature } : {}),
+      ...(featureDecision.requiredPlan ? { requiredPlan: featureDecision.requiredPlan } : {}),
+      message: featureDecision.message,
+    }, featureDecision.status);
+  }
+
   // Shared policy service is used by HTTP and non-HTTP adapters.
   let providerConfig;
   try {
@@ -358,7 +370,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: quotaDecision.error, message: quotaDecision.message }, quotaDecision.status);
   }
 
-  const analysisRequestId =
+  const plan = quotaDecision.plan;\n\n  const analysisRequestId =
     typeof body.analysisRequestId === 'string' && body.analysisRequestId.trim()
       ? body.analysisRequestId.trim().slice(0, 128)
       : `req-${crypto.randomUUID()}`;
