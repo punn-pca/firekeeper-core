@@ -1,0 +1,41 @@
+import type { WorkerAppEnv } from '../types';
+type PcaDb = WorkerAppEnv['Bindings']['DB'];
+
+import {
+  appendAuditLog,
+  completeAnalysisRequest,
+  incrementDailyUsage,
+  retentionExpiryIso,
+  touchUserActivity,
+} from '../lib/db';
+
+export async function persistPcaAuditAndUsage(input: {
+  db: PcaDb;
+  userId: string;
+  executionId: string;
+  traceId: string;
+  model: string;
+  payload: Record<string, unknown>;
+  auditRetentionDays: number;
+  analysisRequestId: string;
+  hasPdf: boolean;
+  governanceStatus?: string;
+}) {
+  const auditRecord = await appendAuditLog(input.db, {
+    userId: input.userId,
+    executionId: input.executionId,
+    traceId: input.traceId,
+    model: input.model,
+    governanceStatus: input.governanceStatus || 'VERIFIED',
+    payload: input.payload,
+    expiresAt: retentionExpiryIso(input.auditRetentionDays),
+  });
+
+  await Promise.all([
+    incrementDailyUsage(input.db, input.userId, input.hasPdf),
+    completeAnalysisRequest(input.db, input.analysisRequestId, input.userId),
+    touchUserActivity(input.db, input.userId),
+  ]);
+
+  return { integrityHash: auditRecord.integrityHash, prevHash: auditRecord.prevHash };
+}

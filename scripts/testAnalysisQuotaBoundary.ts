@@ -3,6 +3,7 @@ import fs from 'node:fs';
 
 const server = fs.readFileSync('server.ts', 'utf8');
 const workerStream = fs.readFileSync('worker/routes/pcaStream.ts', 'utf8');
+const quotaService = fs.readFileSync('worker/services/pcaQuotaReservationService.ts', 'utf8');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const privacyPage = fs.readFileSync('src/components/Legal.tsx', 'utf8');
 const mobileComposer = fs.readFileSync('src/components/MobileComposer.tsx', 'utf8');
@@ -44,11 +45,11 @@ assert.ok(
 // Guest guidance must not promise BYOK as an immediate quota workaround:
 // BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
 assert.ok(
-  workerStream.includes('อัปเกรดเป็น Starter เพื่อใช้ BYOK API Key'),
+  quotaService.includes('อัปเกรดเป็น Starter เพื่อใช้ BYOK API Key'),
   'Guest quota message must explain that BYOK requires Starter',
 );
 assert.ok(
-  !/โควต้าโหมด Guest[^\n]*หรือใส่ BYOK API Key/.test(workerStream),
+  !/โควต้าโหมด Guest[^\n]*หรือใส่ BYOK API Key/.test(quotaService),
   'Guest quota message must not suggest entering a BYOK key without the required plan',
 );
 

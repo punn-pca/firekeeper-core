@@ -1,0 +1,105 @@
+import { hasPlanFeature } from '../../src/config/plans';
+import type { WorkerAppEnv } from '../types';
+type PcaDb = WorkerAppEnv['Bindings']['DB'];
+
+export interface PcaAccountPolicy {
+  allowedProviders: string[];
+  restrictedTopics: string[];
+  approvalRequired: boolean;
+  updatedAt?: string | null;
+}
+
+export const DEFAULT_PCA_ACCOUNT_POLICY: PcaAccountPolicy = {
+  allowedProviders: ['deepseek', 'deepseek_vision', 'openai', 'anthropic', 'gemini', 'groq', 'mistral', 'perplexity', 'openrouter', 'ollama'],
+  restrictedTopics: [],
+  approvalRequired: false,
+  updatedAt: null,
+};
+
+export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<PcaAccountPolicy> {
+  const row = await db
+    .prepare('SELECT policy_json, updated_at FROM account_policies WHERE user_id = ? LIMIT 1')
+    .bind(userId)
+    .first<{ policy_json: string; updated_at: string }>();
+  if (!row) return { ...DEFAULT_PCA_ACCOUNT_POLICY };
+  try {
+    const parsed = JSON.parse(row.policy_json);
+    return {
+      allowedProviders: Array.isArray(parsed.allowedProviders) ? parsed.allowedProviders : DEFAULT_PCA_ACCOUNT_POLICY.allowedProviders,
+      approvalRequired: Boolean(parsed.approvalRequired),
+      restrictedTopics: Array.isArray(parsed.restrictedTopics) ? parsed.restrictedTopics : [],
+      updatedAt: row.updated_at,
+    };
+  } catch {
+    return { ...DEFAULT_PCA_ACCOUNT_POLICY };
+  }
+}
+
+export interface PcaProviderPolicyInput {
+  provider: string;
+  isCustomEndpoint: boolean;
+}
+
+export type PcaPolicyDecision =
+  | { allowed: true }
+  | { allowed: false; status: 403; error: 'POLICY_PROVIDER_DENIED' | 'POLICY_CUSTOM_ENDPOINT_DENIED' | 'POLICY_TOPIC_RESTRICTED' | 'FEATURE_NOT_AVAILABLE'; feature?: string; requiredPlan?: string; message: string };
+
+export function evaluatePcaFeatureEntitlement(input: {
+  user: { role: string; planId: string; isGuest: boolean };
+  webSearch: boolean;
+  usesByok?: boolean;
+}): PcaPolicyDecision {
+  const { user, webSearch, usesByok = false } = input;
+  const entitlementPlanId = user.role === 'admin' ? 'enterprise' : user.planId;
+  if (usesByok && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'byok'))) {
+    return {
+      allowed: false,
+      status: 403,
+      error: 'FEATURE_NOT_AVAILABLE',
+      feature: 'byok',
+      requiredPlan: 'byok',
+      message: 'การใช้ BYOK API Key ต้องใช้แพ็กเกจ Starter ขึ้นไป — Guest ต้องสมัครสมาชิกก่อน',
+    };
+  }
+  if (webSearch && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'web_search'))) {
+    return {
+      allowed: false,
+      status: 403,
+      error: 'FEATURE_NOT_AVAILABLE',
+      feature: 'web_search',
+      requiredPlan: 'byok',
+      message: 'Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป',
+    };
+  }
+  return { allowed: true };
+}
+
+export function evaluatePcaAccountPolicy(input: {
+  policy: PcaAccountPolicy;
+  provider: PcaProviderPolicyInput;
+  question: string;
+}): PcaPolicyDecision {
+  const { policy, provider, question } = input;
+  const normalizedProvider = provider.provider.toLowerCase();
+  if (
+    !policy.allowedProviders.includes(normalizedProvider) &&
+    !(normalizedProvider === 'deepseek_vision' && policy.allowedProviders.includes('deepseek'))
+  ) {
+    return { allowed: false, status: 403, error: 'POLICY_PROVIDER_DENIED', message: 'POLICY_PROVIDER_DENIED' };
+  }
+  if (
+    provider.isCustomEndpoint &&
+    normalizedProvider !== 'custom' &&
+    !policy.allowedProviders.includes('custom')
+  ) {
+    return { allowed: false, status: 403, error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' };
+  }
+  if (policy.restrictedTopics.length > 0) {
+    const norm = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
+    const haystack = norm(question);
+    if (policy.restrictedTopics.some((topic) => haystack.includes(norm(topic)))) {
+      return { allowed: false, status: 403, error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' };
+    }
+  }
+  return { allowed: true };
+}

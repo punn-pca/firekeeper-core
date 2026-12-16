@@ -6,6 +6,7 @@ import { appendAuditLog, isoNow, retentionExpiryIso, utcDateKey } from '../lib/d
 import { callLlmOnce, resolveProviderConfig } from '../lib/llm';
 import { isConfiguredAdmin, requireAdmin, requireAuth } from '../middleware/auth';
 import type { AuthUser, WorkerAppEnv } from '../types';
+import { loadPcaAccountPolicy } from '../services/pcaPolicyService';
 
 export const POLICY_PROVIDERS = [
   'deepseek',
@@ -71,25 +72,7 @@ export async function loadAccountPolicy(
   db: WorkerAppEnv['Bindings']['DB'],
   userId: string,
 ): Promise<AccountPolicy> {
-  const row = await db
-    .prepare('SELECT policy_json, updated_at FROM account_policies WHERE user_id = ? LIMIT 1')
-    .bind(userId)
-    .first<{ policy_json: string; updated_at: string }>();
-
-  if (!row) return { ...DEFAULT_ACCOUNT_POLICY };
-  try {
-    const parsed = JSON.parse(row.policy_json);
-    return {
-      allowedProviders: Array.isArray(parsed.allowedProviders)
-        ? parsed.allowedProviders
-        : DEFAULT_ACCOUNT_POLICY.allowedProviders,
-      approvalRequired: Boolean(parsed.approvalRequired),
-      restrictedTopics: Array.isArray(parsed.restrictedTopics) ? parsed.restrictedTopics : [],
-      updatedAt: row.updated_at,
-    };
-  } catch {
-    return { ...DEFAULT_ACCOUNT_POLICY };
-  }
+  return loadPcaAccountPolicy(db, userId);
 }
 
 function effectivePlanId(user: AuthUser): PlanId {
