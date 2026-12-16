@@ -81,7 +81,7 @@ export async function executePcaAnalysis(input: {
     provider: providerConfig,
     question: normalizedQuestion,
   });
-  if (!policyDecision.allowed) {
+  if (policyDecision.allowed === false) {
     throw new PcaExecutionError(policyDecision.message, 403, policyDecision.error);
   }
 
@@ -90,7 +90,7 @@ export async function executePcaAnalysis(input: {
     webSearch: false,
     usesByok: providerConfig.usesByok,
   });
-  if (!entitlement.allowed) {
+  if (entitlement.allowed === false) {
     throw new PcaExecutionError(entitlement.message, 403, entitlement.error);
   }
 
