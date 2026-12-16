@@ -47,7 +47,7 @@ async function authenticateGoogleOAuth(c: any): Promise<{ sub: string } | null> 
   }
 }
 
-function a2aError(code: string, message: string, status: 400 | 401 | 413 | 503) {
+function a2aError(code: string, message: string, status: 400 | 401 | 413 | 501 | 503) {
   return Response.json({ error: { code, message } }, { status });
 }
 
@@ -74,6 +74,11 @@ geminiEnterpriseA2aRoutes.get('/api/integrations/gemini-enterprise/a2a/v1/card',
   });
 });
 
+
+geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/message:stream', async () => {
+  return a2aError('UNIMPLEMENTED', 'A2A streaming is not available yet. Use message:send for synchronous intake.', 501);
+});
+
 geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/message:send', async (c) => {
   const principal = await authenticateGoogleOAuth(c);
   if (!principal) return a2aError('UNAUTHENTICATED', 'A valid configured Google OAuth access token is required.', 401);
@@ -85,6 +90,10 @@ geminiEnterpriseA2aRoutes.post('/api/integrations/gemini-enterprise/a2a/v1/messa
   if (raw.length > 32_000) return a2aError('PAYLOAD_TOO_LARGE', 'A2A message exceeds the 32 KB limit.', 413);
   let body: any;
   try { body = JSON.parse(raw); } catch { return a2aError('INVALID_ARGUMENT', 'Request body must be valid JSON.', 400); }
+
+  if (body?.configuration?.blocking === false || typeof body?.taskId === 'string') {
+    return a2aError('UNIMPLEMENTED', 'Asynchronous A2A task lifecycle is not available yet. Send a synchronous message without taskId.', 501);
+  }
 
   const message = body?.message;
   if (
