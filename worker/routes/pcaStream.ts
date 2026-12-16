@@ -9,6 +9,7 @@ import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccount
 import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
 import { executePcaModel } from '../services/pcaModelExecutionService';
 import { buildPcaSystemPrompt, standardizeModelResponse } from '../services/pcaPromptService';
+export { buildPcaSystemPrompt, standardizeModelResponse };
 import { retrieveRelevantDocumentChunks } from '../services/pcaContextService';
 import { persistPcaAuditAndUsage } from '../services/pcaAuditService';
 import {
