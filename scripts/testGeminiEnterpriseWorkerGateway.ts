@@ -18,13 +18,17 @@ function fakeDb() {
         },
         async run() {
           if (sql.includes('INSERT OR IGNORE')) {
-            const [id, workspace_id, owner_id, workflow_id, event_id, payload_hash, payload_json, _status, _gov, created_at, updated_at] = values;
-            if (!rows.has(String(id))) rows.set(String(id), {
-              id, workspace_id, owner_id, workflow_id, event_id, payload_hash, payload_json,
-              status: 'RECEIVED_PENDING_GOVERNANCE', governance_evaluated: 0, created_at, updated_at
-            });
+            const [id, workspace_id, owner_id, workflow_id, event_id, payload_hash, payload_json, created_at, updated_at] = values;
+            if (!rows.has(String(id))) {
+              rows.set(String(id), {
+                id, workspace_id, owner_id, workflow_id, event_id, payload_hash, payload_json,
+                status: 'RECEIVED_PENDING_GOVERNANCE', governance_evaluated: 0, created_at, updated_at
+              });
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
           }
-          return { meta: { changes: 1 } };
+          return { meta: { changes: 0 } };
         }
       };
     }
