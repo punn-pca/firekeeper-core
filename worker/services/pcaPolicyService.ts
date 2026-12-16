@@ -15,7 +15,7 @@ export type PcaPolicyDecision =
   | { allowed: true }
   | { allowed: false; status: 403; error: 'POLICY_PROVIDER_DENIED' | 'POLICY_CUSTOM_ENDPOINT_DENIED' | 'POLICY_TOPIC_RESTRICTED' | 'FEATURE_NOT_AVAILABLE'; feature?: string; requiredPlan?: string; message: string };
 
-export function evaluatePcaAccountPolicy(input: {
+export function evaluatePcaFeatureEntitlement(input: { user: { role: string; planId: string; isGuest: boolean }; webSearch: boolean }): PcaPolicyDecision {\n  const { user, webSearch } = input;\n  const entitlementPlanId = user.role === 'admin' ? 'enterprise' : user.planId;\n  if (webSearch && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'web_search'))) {\n    return { allowed: false, status: 403, error: 'FEATURE_NOT_AVAILABLE', feature: 'web_search', requiredPlan: 'byok', message: 'Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป' };\n  }\n  return { allowed: true };\n}\n\nexport function evaluatePcaAccountPolicy(input: {
   policy: PcaAccountPolicy;
   provider: PcaProviderPolicyInput;
   question: string;
