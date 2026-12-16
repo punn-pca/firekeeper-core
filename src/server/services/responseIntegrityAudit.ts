@@ -11,7 +11,7 @@ export interface ResponseIntegrityAudit {
 }
 
 const NUMERIC_TARGET_CONTEXT = /(accuracy|ความถูกต้อง|resolution\s*rate|อัตรา(?:การ)?แก้(?:ไข|ปัญหา)|response\s*time|เวลาตอบสนอง|เวลา(?:รอ|แก้ปัญหา)|KPI|ตัวชี้วัด|เป้าหมาย|เกณฑ์|threshold|target|benchmark)/i;
-const TARGET_LANGUAGE = /(เป้าหมาย|เกณฑ์|ต้อง|ควร|อย่างน้อย|ไม่เกิน|มากกว่า|น้อยกว่า|สูงกว่า|ต่ำกว่า|target|threshold|must|should|at least|no more than|greater than|less than|above|below|[<>≤≥]=?)/i;
+const TARGET_LANGUAGE = /(เป้าหมาย|ต้อง|ควร|อย่างน้อย|ไม่เกิน|มากกว่า|น้อยกว่า|สูงกว่า|ต่ำกว่า|target|threshold|must|should|at least|no more than|greater than|less than|above|below|[<>≤≥]=?)/i;
 const NUMERIC_VALUE = /\d+(?:[.,]\d+)?\s*(?:%|เปอร์เซ็นต์|วินาที|นาที|ชั่วโมง|วัน|ครั้ง|คะแนน|เท่า)?/i;
 const EXPLICITLY_ILLUSTRATIVE = /(ตัวอย่าง(?:สมมติ|ประกอบ)?|สมมติ(?:ว่า)?|ตัวเลขสมมติ|เพื่อ(?:ยกตัวอย่าง|สาธิต)|illustrative|hypothetical|example only|fictional)/i;
 const SOURCE_MARKER = /(https?:\/\/|\[[Ee][Vv][Ii][Dd][Ee][Nn][Cc][Ee]\]|\[\d+\]|\(แหล่งที่มา:|อ้างอิง:|source:|doi:|ISO\/IEC\s*\d|NIST\s+[A-Z])/i;
