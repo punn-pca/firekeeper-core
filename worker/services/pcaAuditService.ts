@@ -19,13 +19,14 @@ export async function persistPcaAuditAndUsage(input: {
   auditRetentionDays: number;
   analysisRequestId: string;
   hasPdf: boolean;
+  governanceStatus?: string;
 }) {
   const auditRecord = await appendAuditLog(input.db, {
     userId: input.userId,
     executionId: input.executionId,
     traceId: input.traceId,
     model: input.model,
-    governanceStatus: 'VERIFIED',
+    governanceStatus: input.governanceStatus || 'VERIFIED',
     payload: input.payload,
     expiresAt: retentionExpiryIso(input.auditRetentionDays),
   });
