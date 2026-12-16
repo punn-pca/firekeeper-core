@@ -15,6 +15,7 @@ import { createCorsOriginPolicy } from './src/server/security/corsPolicy';
 import { secureOutboundFetch } from './src/server/security/outboundUrlPolicy';
 import { estimatePromptTelemetry, resolveConversationContext } from './src/server/services/conversationPromptBoundary';
 import { registerN8nGovernanceGateway } from './src/server/integrations/n8nGateway';
+import { registerGeminiEnterpriseGateway } from './src/server/integrations/geminiEnterpriseGateway';
 
 /**
  * Deterministic standard SHA-256 implementation using Node.js crypto.
@@ -499,6 +500,11 @@ registerN8nGovernanceGateway(app, {
   adminDb,
   firestoreAvailable: () => isServerFirestoreAdminAvailable,
   requireAuth,
+});
+
+registerGeminiEnterpriseGateway(app, {
+  adminDb,
+  firestoreAvailable: () => isServerFirestoreAdminAvailable,
 });
 
 /**
