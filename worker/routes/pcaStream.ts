@@ -357,6 +357,20 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     }, policyDecision.status);
   }
 
+  const byokDecision = evaluatePcaFeatureEntitlement({
+    user: { role: user.role, planId: user.planId, isGuest: user.isGuest },
+    webSearch: false,
+    usesByok: providerConfig.usesByok,
+  });
+  if (byokDecision.allowed === false) {
+    return c.json({
+      error: byokDecision.error,
+      ...(byokDecision.feature ? { feature: byokDecision.feature } : {}),
+      ...(byokDecision.requiredPlan ? { requiredPlan: byokDecision.requiredPlan } : {}),
+      message: byokDecision.message,
+    }, byokDecision.status);
+  }
+
   const quotaDecision = await checkPcaDailyQuota(c.env.DB, user as PcaQuotaUser, providerConfig.usesByok);
   if (!quotaDecision.allowed) {
     return c.json({ error: quotaDecision.error, message: quotaDecision.message }, quotaDecision.status);
