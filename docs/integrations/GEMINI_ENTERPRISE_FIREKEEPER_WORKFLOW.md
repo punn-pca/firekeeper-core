@@ -115,3 +115,35 @@ Secrets must remain server-side. Never put Google credentials, OAuth client secr
 - FIRE KEEPER returns a traceable governance assessment with explicit evidence gaps and unresolved contradictions.
 - No automated approval or external execution is possible.
 - Existing API, governance, and Cloudflare bridge tests remain green.
+
+## Current branch implementation status
+
+The experimental branch now contains a Cloudflare Worker ingress adapter and a D1 inbox migration. It is intentionally an ingestion boundary, not yet an end-to-end autonomous workflow:
+
+- Worker routes: `/api/integrations/gemini-enterprise/health`, `POST /analyses`, and `GET /analyses/:analysisId`.
+- D1 stores the source payload, workspace/owner binding, idempotency key, payload hash, and pending governance status.
+- The configured workspace is server-selected through `GEMINI_ENTERPRISE_WORKSPACE_ID`; the request cannot choose another workspace.
+- The service credential is a Worker secret named `GEMINI_ENTERPRISE_SERVICE_TOKEN`.
+- The migration `0002_gemini_enterprise_analyses.sql` is local to this branch and has not been applied to any remote database.
+- The integration currently records `RECEIVED_PENDING_GOVERNANCE`; it does not yet invoke the PCA analysis engine or claim that governance evaluation has completed.
+
+### Direct Gemini Enterprise connectivity caveat
+
+The current Bearer-token ingress is suitable only for a trusted intermediary that can securely send the configured token. It must not be assumed to work as a directly registered Gemini Enterprise A2A agent endpoint: Google's A2A registration guidance says Gemini Enterprise does not supply arbitrary static API keys or custom headers to registered A2A agents and documents OAuth 2.0 authorization instead.
+
+For direct A2A connectivity, implement and test the documented OAuth 2.0 flow before enabling the agent registration. Alternatively, use a trusted integration orchestrator that supports a server-side secret and can call this ingress. Do not weaken authentication to make a direct connection appear to work.
+
+### Non-production configuration (not performed)
+
+- Create a dedicated non-production workspace and set `GEMINI_ENTERPRISE_WORKSPACE_ID`.
+- Set `GEMINI_ENTERPRISE_SERVICE_TOKEN` as a Cloudflare Worker secret only after the intermediary and access policy are chosen.
+- Apply the D1 migration only to a non-production database.
+- Do not set production secrets, run remote migrations, or deploy until explicitly authorized.
+
+### Remaining implementation work
+
+1. Select the actual Gemini Enterprise connection surface and identity model (StreamAssist API, registered A2A agent, or a trusted intermediary).
+2. Implement the matching OAuth / workload identity flow; no service-account JSON key or browser-exposed secret.
+3. Connect accepted payloads to the existing PCA governance execution path and persist its trace/result.
+4. Add tenant/workspace isolation, replay, payload-size, rate-limit, and auth tests for the final identity model.
+5. Run CI and a non-production end-to-end test with the user's Gemini Enterprise app.
