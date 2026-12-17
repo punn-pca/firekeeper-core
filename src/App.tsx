@@ -477,18 +477,16 @@ function MainWorkspace() {
 
   // Scroll to top of answers when a new turn is added (analysis completed)
   useEffect(() => {
-    if (currentTurns.length > prevTurnsLengthRef.current) {
-      // Find the last assistant turn and scroll to it
+    // Mobile chat owns its scroll container; never scroll the document from this effect.
+    if (!isMobileView && currentTurns.length > prevTurnsLengthRef.current) {
       const lastTurn = currentTurns[currentTurns.length - 1];
       if (lastTurn && lastTurn.role === 'assistant') {
         const lastTurnElement = document.getElementById(`turn-${currentTurns.length - 1}`);
-        if (lastTurnElement) {
-          lastTurnElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        lastTurnElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
     prevTurnsLengthRef.current = currentTurns.length;
-  }, [currentTurns.length]);
+  }, [currentTurns.length, isMobileView]);
 
   const isScrolledNearBottomRef = useRef(true);
 
@@ -502,6 +500,7 @@ function MainWorkspace() {
 
   // Track if user is near bottom to avoid interrupting manual scroll up
   useEffect(() => {
+    if (isMobileView) return;
     const handleScroll = () => {
       const threshold = 160;
       const position = window.innerHeight + window.scrollY;
@@ -510,15 +509,16 @@ function MainWorkspace() {
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [isMobileView]);
 
   // Smooth scroll for new user turn, instant 'auto' scroll during rapid token streaming
   useEffect(() => {
-    if (activeTab === 'chat' && isScrolledNearBottomRef.current) {
+    // MobileChatLayout tracks and scrolls its own element; avoid scrolling ancestor pages.
+    if (!isMobileView && activeTab === 'chat' && isScrolledNearBottomRef.current) {
       const behavior = isกำลังวิเคราะห์ ? 'auto' : 'smooth';
       messagesEndRef.current?.scrollIntoView({ behavior });
     }
-  }, [currentTurns, streamingResponseText, isกำลังวิเคราะห์, activeTab]);
+  }, [currentTurns, streamingResponseText, isกำลังวิเคราะห์, activeTab, isMobileView]);
 
   // Handle Prompt Submission with SSE Streaming Real-Time Tokens
   const handleส่งPrompt = async (
