@@ -69,7 +69,6 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const { openDrawer, activeConversation, createNewConversation } = useConversation();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesScrollRef = useRef<HTMLElement>(null);
   const shouldFollowOutputRef = useRef(true);
   const previousTurnCountRef = useRef(currentTurns.length);
@@ -238,7 +237,6 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
             )}
           </div>
         )}
-        <div ref={messagesEndRef} />
       </main>
 
       {/* Docked Mobile Composer */}
