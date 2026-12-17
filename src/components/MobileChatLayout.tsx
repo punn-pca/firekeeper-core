@@ -78,7 +78,8 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   useEffect(() => {
     const addedTurn = currentTurns.length > previousTurnCountRef.current;
     const latestTurn = currentTurns[currentTurns.length - 1];
-    if (addedTurn && latestTurn?.role === 'user') {
+    const submittedNewTurn = addedTurn && latestTurn?.role === 'user';
+    if (submittedNewTurn) {
       shouldFollowOutputRef.current = true;
     }
     previousTurnCountRef.current = currentTurns.length;
@@ -87,7 +88,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
     if (!container || !shouldFollowOutputRef.current) return;
     container.scrollTo({
       top: container.scrollHeight,
-      behavior: isAnalyzing ? 'auto' : 'smooth',
+      behavior: isAnalyzing || submittedNewTurn ? 'auto' : 'smooth',
     });
   }, [currentTurns.length, streamingResponseText, isAnalyzing]);
 
