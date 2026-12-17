@@ -70,11 +70,27 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   const isLight = theme === 'light';
   const { openDrawer, activeConversation, createNewConversation } = useConversation();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesScrollRef = useRef<HTMLElement>(null);
+  const shouldFollowOutputRef = useRef(true);
+  const previousTurnCountRef = useRef(currentTurns.length);
 
-  // Auto scroll to bottom when new streaming token or turn is added
+  // Keep the mobile scroll inside the chat panel. Do not pull the page back down
+  // when the user has intentionally scrolled up to read earlier messages.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentTurns.length, streamingResponseText]);
+    const addedTurn = currentTurns.length > previousTurnCountRef.current;
+    const latestTurn = currentTurns[currentTurns.length - 1];
+    if (addedTurn && latestTurn?.role === 'user') {
+      shouldFollowOutputRef.current = true;
+    }
+    previousTurnCountRef.current = currentTurns.length;
+
+    const container = messagesScrollRef.current;
+    if (!container || !shouldFollowOutputRef.current) return;
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: isAnalyzing ? 'auto' : 'smooth',
+    });
+  }, [currentTurns.length, streamingResponseText, isAnalyzing]);
 
   return (
     <div
@@ -152,7 +168,16 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
       )}
 
       {/* Document-style Chat Container */}
-      <main className="firekeeper-chat-scroll flex-1 overflow-y-auto px-3 py-4 space-y-4 min-h-0 w-full max-w-3xl mx-auto">
+      <main
+        ref={messagesScrollRef}
+        onScroll={(event) => {
+          const container = event.currentTarget;
+          shouldFollowOutputRef.current =
+            container.scrollHeight - container.scrollTop - container.clientHeight <= 160;
+        }}
+        className="firekeeper-chat-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-4 space-y-4 w-full max-w-3xl mx-auto"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
         {currentTurns.length === 0 && !isAnalyzing ? (
           /* Empty State: Centered Firekeeper Branding & Quick Prompt Cards */
           <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 space-y-6 animate-fadeIn">
