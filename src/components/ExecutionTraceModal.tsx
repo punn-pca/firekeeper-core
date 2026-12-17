@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -155,7 +155,6 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
       style={{
         paddingTop: "max(env(safe-area-inset-top), 0.5rem)",
         paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)",
-        touchAction: 'pan-y',
       }}
     >
       <div
