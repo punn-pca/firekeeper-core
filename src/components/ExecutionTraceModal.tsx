@@ -151,7 +151,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-stretch md:items-center justify-center overflow-hidden overscroll-none bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6"
+      className="fixed inset-0 z-[200] flex items-stretch md:items-center justify-center overflow-hidden overscroll-none bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6"
       style={{
         paddingTop: "max(env(safe-area-inset-top), 0.5rem)",
         paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)",
