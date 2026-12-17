@@ -95,6 +95,12 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'visual' | 'json'>('visual');
+  const detailScrollRef = useRef<HTMLDivElement>(null);
+
+  // Step and tab changes reset only the detail pane, never the document viewport.
+  useEffect(() => {
+    detailScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [selectedStepIndex, activeTab, viewMode]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -144,9 +150,16 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const isVerified = integrity.overall_integrity === 'VERIFIED';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)", paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)" }}>
+    <div
+      className="fixed inset-0 z-50 flex items-stretch md:items-center justify-center overflow-hidden overscroll-none bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6"
+      style={{
+        paddingTop: "max(env(safe-area-inset-top), 0.5rem)",
+        paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)",
+        touchAction: 'pan-y',
+      }}
+    >
       <div
-        className={`relative w-full max-w-6xl h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] min-h-0 md:h-[92dvh] flex flex-col rounded-2xl md:rounded-2xl shadow-2xl border overflow-hidden ${
+        className={`relative isolate w-full max-w-6xl h-full max-h-full min-h-0 md:h-[92dvh] flex flex-col rounded-2xl md:rounded-2xl shadow-2xl border overflow-hidden ${
           isLight
             ? 'bg-[#F8FAFC] border-[#DCE2EA] text-[#172033]'
             : 'bg-[#0B1017] border-slate-800 text-slate-100'
@@ -154,7 +167,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
       >
         {/* MODAL HEADER */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b shrink-0 ${
+          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b shrink-0 ${
             isLight ? 'bg-white border-[#E2E8F0]' : 'bg-[#0F1622] border-slate-800/90'
           }`}
         >
@@ -306,7 +319,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
 
         {/* ── MAIN CONTENT AREA ────────────────────────────────────────────── */}
         {viewMode === 'json' ? (
-          <div className="flex-1 overflow-auto p-5 font-mono text-xs">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 font-mono text-xs" style={{ WebkitOverflowScrolling: 'touch' }}>
             <div className="flex items-center justify-between mb-2">
               <span className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                 Canonical JSON Representation (Audit Ready):
@@ -330,10 +343,10 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             </pre>
           </div>
         ) : (
-          <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
+          <div className="flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
             {/* LEFT SIDEBAR: 10-STAGE REAL TIMELINE */}
             <div
-              className={`w-full md:w-80 lg:w-96 border-b md:border-b-0 md:border-r overflow-y-auto p-3 space-y-1.5 shrink-0 ${
+              className={`w-full max-h-40 md:max-h-none md:h-full md:w-80 lg:w-96 border-b md:border-b-0 md:border-r overflow-y-auto overscroll-contain p-3 space-y-1.5 shrink-0 ${
                 isLight ? 'bg-white border-[#E2E8F0]' : 'bg-[#0E131C] border-slate-800/80'
               }`}
             >
@@ -395,7 +408,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             </div>
 
             {/* RIGHT MAIN PANEL: INTERACTIVE SUB-TABS & DEEP INSPECTORS */}
-            <div className="flex-1 overflow-y-auto flex flex-col">
+            <div className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
               {/* SUB-TABS NAV BAR */}
               <div
                 className={`flex items-center gap-2 px-5 pt-3 pb-2 border-b shrink-0 overflow-x-auto ${
@@ -488,7 +501,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               </div>
 
               {/* TAB CONTENT CONTAINER */}
-              <div className="flex-1 p-4 md:p-6 overflow-y-auto space-y-6 pb-[calc(16px+env(safe-area-inset-bottom))]">
+              <div ref={detailScrollRef} className="flex-1 min-h-0 p-4 md:p-6 overflow-y-auto overscroll-contain space-y-6 pb-[calc(16px+env(safe-area-inset-bottom))]" style={{ WebkitOverflowScrolling: 'touch' }}>
                 
                 {/* ── SUB-TAB 1: STEP DETAIL & INPUT/OUTPUT FLOW ───────────── */}
                 {activeTab === 'step_detail' && (
@@ -703,7 +716,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                             <span>{copiedField === 'final_response' ? 'คัดลอกแล้ว' : 'คัดลอกคำตอบ'}</span>
                           </button>
                         </div>
-                        <pre className={`whitespace-pre-wrap break-words text-xs leading-relaxed p-3 rounded-lg border max-h-[55vh] overflow-y-auto ${isLight ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-950 border-slate-800 text-slate-200'}`}>
+                        <pre className={`whitespace-pre-wrap break-words text-xs leading-relaxed p-3 rounded-lg border overflow-x-auto ${isLight ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-950 border-slate-800 text-slate-200'}`}>
                           {trace.response_text}
                         </pre>
                       </div>
@@ -1279,7 +1292,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
 
         {/* MODAL FOOTER */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t shrink-0 text-xs ${
+          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t shrink-0 text-xs ${
             isLight ? 'bg-white border-[#E2E8F0]' : 'bg-[#0F1622] border-slate-800'
           }`}
         >
