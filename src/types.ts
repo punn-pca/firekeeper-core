@@ -1,3 +1,4 @@
+import type { ClaimEvidenceItem } from './utils/claimEvidenceMatrix';
 import { DecisionObject } from './shared/contracts/decision';
 
 export type ToneMode = 'Formal Architect' | 'Empathetic Guide' | 'Direct Expert';
@@ -1010,6 +1011,7 @@ export interface PCAState {
   deep_web_retrieval?: any;
   human_agency_audit?: HumanAgencyAuditResult;
   evidence_explorer?: EvidenceItem[];
+  claim_evidence_matrix?: ClaimEvidenceItem[];
   knowledge_graph?: KnowledgeGraphData;
   executive_dashboard?: ExecutiveMetrics;
   executiveMetrics?: ExecutiveMetrics;
