@@ -415,7 +415,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                 </div>
 
                 {/* API Key Input (if required/supported) */}
-                {currentProviderDef.requiresApiKey !== false && (
+                {(currentProviderDef.requiresApiKey || (activeProvider === 'deepseek' && canUseByok)) && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-[11px] font-mono font-semibold text-slate-300 flex items-center gap-1.5">
