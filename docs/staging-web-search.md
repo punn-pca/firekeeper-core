@@ -10,7 +10,9 @@ and length bounded), not attached files, retrieved documents, memory, or chat
 history. Do not enable web search for confidential questions. The Worker calls
 Tavily only when the account has web-search access and the toggle is on.
 The request uses Basic depth (one credit), no automatic depth increase, no
-extraction, and no retry. It never fetches result URLs itself.
+extraction, and no retry. It never fetches result URLs itself. Thai queries boost Thai-language results.
+Explicit requests for original evidence from recognized Thai agencies prefer
+those official domains without excluding other sources or making a second API call.
 
 When Tavily is configured, Wikipedia is the fallback if Tavily returns
 no usable evidence or fails. Google News RSS is not called in that mode.

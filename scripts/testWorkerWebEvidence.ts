@@ -59,7 +59,7 @@ async function main() {
       assert.ok(opts?.signal);
       assert.equal(new Headers(opts?.headers).get('Authorization'), 'Bearer mock-key');
       assert.deepEqual(JSON.parse(String(opts?.body)), { query: 'นโยบายพลังงาน', topic: 'general',
-        search_depth: 'basic', max_results: 4, auto_parameters: false, include_answer: false, include_raw_content: false });
+        search_depth: 'basic', max_results: 4, auto_parameters: false, include_answer: false, include_raw_content: false, language: 'th' });
       return Response.json({ results: [
         { url: 'https://www.eppo.go.th/report', title: 'ข้อมูลพลังงาน', content: 'หลักฐานจากเว็บไซต์' },
         { url: 'javascript:alert(1)', title: 'Invalid', content: 'Bad' },
@@ -85,6 +85,17 @@ async function main() {
       assert.deepEqual(result.sources, { tavily: wanted, wikipedia: 'RETRIEVED', google_news: 'NOT_USED' });
       assert.match(formatPublicWebEvidence(result), /Wikipedia fallback/);
     }
+    const official = 'https://www.bot.or.th/th/news';
+    const secondary = 'https://some-news.co.th/story';
+    const lookalike = 'https://bot.or.th.some-news.co.th/story';
+    const preferred = await searchPublicWeb('ขออ้างอิงหน้าประกาศของ ธปท.', async (input, opts) => {
+      assert.equal(String(input), 'https://api.tavily.com/search');
+      assert.deepEqual(JSON.parse(String(opts?.body)).include_domains, ['bot.or.th']);
+      assert.equal(JSON.parse(String(opts?.body)).include_domains_mode, 'prefer');
+      assert.equal(JSON.parse(String(opts?.body)).language, 'th');
+      return Response.json({ results: [secondary, lookalike, official].map(url => ({url, title: 'Title', content: 'Excerpt'})) });
+    }, 'mock-key');
+    assert.deepEqual(preferred.evidence.map(x => x.sourceUrl), [official, secondary, lookalike]);
     const failed = await searchPublicWeb('NASA', async () => new Response('Unavailable', { status: 503 }), 'mock-key');
     assert.equal(failed.status, 'UNAVAILABLE');
     assert.deepEqual(failed.evidence, []);

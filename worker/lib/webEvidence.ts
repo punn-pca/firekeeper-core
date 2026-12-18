@@ -104,12 +104,32 @@ async function googleNews(query: string, lang: 'th' | 'en', fetcher: typeof fetc
   });
 }
 
-async function tavily(query: string, key: string, fetcher: typeof fetch): Promise<WebEvidence[]> {
+// Bias only recognized sources explicitly requested by the user, not all Thai searches.
+const originalSources: ReadonlyArray<[RegExp, string]> = [
+  [/ธนาคารแห่งประเทศไทย|ธปท|bank of thailand/i, 'bot.or.th'],
+  [/กรมอุตุนิยมวิทยา|thai meteorological department/i, 'tmd.go.th'],
+  [/ราชกิจจานุเบกษา|royal thai government gazette/i, 'ratchakitcha.soc.go.th'],
+];
+
+function requestedSourceDomains(query: string): string[] {
+  if (!/อ้างอิง|ต้นทาง|ต้นฉบับ|ทางการ|เว็บไซต์ของ|หน้าประกาศ|จากประกาศ|official|primary source/i.test(query)) return [];
+  return originalSources.filter(([name]) => name.test(query)).map(([, domain]) => domain);
+}
+
+function onSourceDomain(url: string, domains: string[]): boolean {
+  const host = new URL(url).hostname.replace(/\.$/, '');
+  return domains.some(domain => host === domain || host.endsWith('.' + domain));
+}
+
+async function tavily(query: string, lang: 'th' | 'en', key: string, fetcher: typeof fetch): Promise<WebEvidence[]> {
+  const domains = requestedSourceDomains(query);
   const raw = await readUpstream(new URL('https://api.tavily.com/search'), fetcher, 4500, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, topic: 'general', search_depth: 'basic', max_results: SOURCE_LIMIT,
-      auto_parameters: false, include_answer: false, include_raw_content: false }),
+      auto_parameters: false, include_answer: false, include_raw_content: false,
+      ...(lang === 'th' ? { language: 'th' } : {}),
+      ...(domains.length ? { include_domains: domains, include_domains_mode: 'prefer' } : {}) }),
   });
   let payload;
   try { payload = JSON.parse(raw); } catch { throw new SearchSourceError('INVALID_FORMAT'); }
@@ -122,7 +142,7 @@ async function tavily(query: string, key: string, fetcher: typeof fetch): Promis
     const content = plainText(row.content, 700);
     if (!sourceUrl || !source || !content) return [];
     return [{ id: `tavily-${index}`, source, sourceUrl, content, evidenceStatus: 'UNVERIFIED' }];
-  });
+  }).sort((a, b) => Number(onSourceDomain(b.sourceUrl, domains)) - Number(onSourceDomain(a.sourceUrl, domains)));
 }
 
 async function collect(source: Promise<WebEvidence[]>): Promise<{ evidence: WebEvidence[]; status: SourceStatus }> {
@@ -140,7 +160,7 @@ export async function searchPublicWeb(question: string, fetcher: typeof fetch = 
   if (!query) return { status: 'NO_RESULTS', evidence: [] };
   const lang = /[\u0e00-\u0e7f]/.test(query) ? 'th' : 'en';
   if (tavilyKey) {
-    const primary = await collect(tavily(query, tavilyKey, fetcher));
+    const primary = await collect(tavily(query, lang, tavilyKey, fetcher));
     const fallback = primary.evidence.length ? null : await collect(wikipedia(query, lang, fetcher));
     const evidence = [...new Map((fallback?.evidence ?? primary.evidence).map(x => [x.sourceUrl, x])).values()];
     return { status: evidence.length ? 'RETRIEVED' : (primary.status === 'NO_RESULTS' && fallback?.status === 'NO_RESULTS' ? 'NO_RESULTS' : 'UNAVAILABLE'),
