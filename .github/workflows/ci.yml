@@ -42,6 +42,8 @@ jobs:
           node --import tsx scripts/testAnalysisQuotaBoundary.ts
           node --import tsx scripts/testAnalysisRequestIdempotency.ts
           node --import tsx scripts/testAnalysisRequestFailureState.ts
+      - name: Cloudflare web search routing
+        run: node --import tsx scripts/testWorkerWebEvidence.ts
       - name: Cloudflare deploy guard
         run: npm run test:deploy-guard
       - name: Core tests

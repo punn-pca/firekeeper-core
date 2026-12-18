@@ -31,6 +31,7 @@ export interface WorkerEnv {
   STRIPE_PRICE_PROFESSIONAL?: string;
   STRIPE_PRICE_TEAM?: string;
   STRIPE_PRICE_BUSINESS?: string;
+  TAVILY_API_KEY?: string;
   X_BEARER_TOKEN?: string;
   X_API_KEY?: string; // X API Key is not a substitute for the Bearer Token used by v2 search.
   X_EVIDENCE_ENABLED?: string;

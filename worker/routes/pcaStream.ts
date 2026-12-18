@@ -20,7 +20,7 @@ import {
 } from '../lib/llm';
 import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
-import { searchXEvidence } from '../lib/xEvidence';
+import { formatPublicWebEvidence, retrieveWorkerExternalEvidence } from '../lib/webEvidence';
 import { createWorkerTraceEntry, type WorkerTraceEntry } from '../lib/trace';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
@@ -250,8 +250,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         .map((d) => `Source (${d.docName}):\n${d.content}`)
         .join('\n\n');
 
-      // Search X only for explicit social/current-events queries. Retrieved posts remain UNVERIFIED.
-      const xResult = await searchXEvidence(c.env, question);
+      // Both external sources honor the toggle and the entitlement check above.
+      const { x: xResult, web: webResult } = await retrieveWorkerExternalEvidence(c.env, question, body.webSearch === true);
       const xEvidenceText = xResult.evidence.length
         ? [
             '[External X Posts — UNVERIFIED; retrieval does not establish truth]',
@@ -262,7 +262,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         : xResult.error
           ? `[X search unavailable: ${xResult.error}; do not imply that X was searched successfully]`
           : '';
-      const combinedDocsText = [docsText, xEvidenceText].filter(Boolean).join('\n\n');
+      const combinedDocsText = [docsText, formatPublicWebEvidence(webResult), xEvidenceText].filter(Boolean).join('\n\n');
 
       const compressedSummary =
         typeof body.compressedContext === 'string'
@@ -310,6 +310,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
             document_chunks_used: docChunks.length,
             attachment_count: attachments.length,
             x_evidence_count: xResult.evidence.length,
+            web_evidence_count: webResult.evidence.length,
+            web_search_status: webResult.status,
           },
         }));
       }
@@ -417,6 +419,9 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         },
         question,
         external_evidence: xResult.evidence,
+        web_evidence: webResult.evidence,
+        web_search_status: webResult.status,
+        web_search_sources: webResult.sources,
         input_summary: {
           topic_preview: question.slice(0, 120) || 'Attachment Analysis',
           attachment_count: attachments.length,

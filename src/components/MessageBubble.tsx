@@ -20,6 +20,7 @@ import { useModel } from '../context/ModelContext';
 import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
 import { getTaxonomyMeta, normalizeTaxonomyType } from '../utils/taxonomyTokens';
 import { classifyEvidenceValidity, mapHypothesesForDecision } from '../utils/executiveAnalysis';
+import { publicWebUrl } from '../utils/publicWebUrl';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 interface MessageBubbleProps {
@@ -1008,6 +1009,42 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
               })}
             </div>
             <p className={`px-3.5 py-2 text-[10px] ${isLight ? 'text-slate-500 bg-slate-100' : 'text-slate-400 bg-slate-900'}`}>โพสต์ที่ดึงจาก X เป็นข้อมูลที่ยังไม่ยืนยัน ต้องตรวจสอบกับแหล่งข้อมูลต้นทางก่อนใช้อ้างอิงเป็นข้อเท็จจริง</p>
+          </section>
+        )}
+
+        {!isUser && (turn.pcaState as any)?.web_search_status && (turn.pcaState as any)?.web_search_status !== 'NOT_REQUESTED' && (
+          <section className="mt-4 rounded-xl border border-slate-500/30 px-3.5 py-3 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Globe2 className="w-4 h-4 text-sky-500 shrink-0" />
+              หลักฐานจากเว็บ
+            </div>
+            {Array.isArray((turn.pcaState as any)?.web_evidence) && (turn.pcaState as any).web_evidence.length > 0 ? (
+              <>
+                <ul className="space-y-1 pl-1">
+                  {(turn.pcaState as any).web_evidence.map((item: { id: string; source: string; sourceUrl: string }) =>
+                    (typeof item?.sourceUrl === 'string' && (/^https:\/\/(?:news\.google\.com|(?:th|en)\.wikipedia\.org)\//i.test(item.sourceUrl) ||
+                      (/^tavily-\d+$/.test(item.id) && publicWebUrl(item.sourceUrl)))) ? (
+                      <li key={item.id} className="text-xs">
+                        <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className={`underline break-words ${isLight ? 'text-sky-700' : 'text-sky-300'}`}>
+                          {item.source}
+                        </a>
+                      </li>
+                    ) : null)}
+                </ul>
+                {(turn.pcaState as any)?.web_search_sources?.tavily && (turn.pcaState as any).web_search_sources.tavily !== 'RETRIEVED' && (
+                  <p className="text-xs opacity-80">{(turn.pcaState as any).web_search_sources.tavily === 'QUOTA_EXHAUSTED'
+                    ? 'Tavily ถึงขีดจำกัดการค้นหา แสดงผลจาก Wikipedia แทน'
+                    : 'การค้นเว็บทั่วไปไม่มีผลที่ใช้ได้ แสดงผลจาก Wikipedia แทน'}</p>
+                )}
+                <p className="text-[10px] opacity-70">แหล่งที่ค้นพบยังไม่ใช่ข้อเท็จจริงที่ตรวจสอบแล้ว</p>
+              </>
+            ) : <p className="text-xs opacity-80">
+              {(turn.pcaState as any)?.web_search_sources?.tavily === 'QUOTA_EXHAUSTED'
+                ? 'Tavily ถึงขีดจำกัดการค้นหา และไม่พบผลจาก Wikipedia'
+                : (turn.pcaState as any).web_search_status === 'UNAVAILABLE'
+                  ? 'การค้นเว็บบางแหล่งไม่สำเร็จ และยังไม่มีผลที่ใช้ได้'
+                  : 'ไม่พบแหล่งข้อมูลเว็บจากการค้นครั้งนี้'}
+            </p>}
           </section>
         )}
 
