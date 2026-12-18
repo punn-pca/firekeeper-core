@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readWranglerConfig } from './readWranglerConfig.mjs';
 
-const config = JSON.parse(readFileSync('wrangler.staging.jsonc', 'utf8'));
-const production = JSON.parse(readFileSync('wrangler.jsonc', 'utf8'));
+const config = readWranglerConfig('wrangler.staging.jsonc');
+const production = readWranglerConfig('wrangler.jsonc');
 const stagingD1 = config.d1_databases?.find((entry) => entry.binding === 'DB');
 const productionD1 = production.d1_databases?.find((entry) => entry.binding === 'DB');
 

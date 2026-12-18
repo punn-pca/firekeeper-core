@@ -34,7 +34,7 @@
     "test:gemini-enterprise": "node --import tsx scripts/testGeminiEnterpriseWorkerGateway.ts",
     "cf:deploy:staging": "node scripts/guardCloudflareDeploy.mjs wrangler.staging.jsonc && node scripts/optimize-images-webp.mjs && vite build && wrangler deploy --config wrangler.staging.jsonc",
     "cf:db:migrate:staging:remote": "node scripts/guardCloudflareDeploy.mjs wrangler.staging.jsonc && wrangler d1 migrations apply firekeeper-core-staging-db --remote --config wrangler.staging.jsonc",
-    "validate:staging-config": "node scripts/validateStagingConfig.mjs"
+    "validate:staging-config": "node --test scripts/readWranglerConfig.test.mjs && node scripts/validateStagingConfig.mjs"
   },
   "dependencies": {
     "@google-cloud/firestore": "^7.11.0",
@@ -80,6 +80,7 @@
     "@types/node": "^22.14.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
+    "jsonc-parser": "3.3.1",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readWranglerConfig } from './readWranglerConfig.mjs';
 
 const configPath = process.argv[2];
 if (!configPath) {
@@ -17,7 +17,7 @@ try {
 
 let config;
 try {
-  config = JSON.parse(readFileSync(configPath, 'utf8'));
+  config = readWranglerConfig(configPath);
 } catch (error) {
   console.error(`Cannot parse Cloudflare config ${configPath}: ${error.message}`);
   process.exit(2);
