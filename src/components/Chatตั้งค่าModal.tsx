@@ -38,8 +38,6 @@ interface ChatSettingsModalProps {
   setReasoningProfile: (profile: ReasoningProfile) => void;
   selectedModel?: string;
   setSelectedModel?: (model: string) => void;
-  deepSeekApiKey: string;
-  setDeepSeekApiKey: (key: string) => void;
   hasBackendDeepSeekKey?: boolean;
   isLight: boolean;
   ollamaUrl?: string;
@@ -59,8 +57,6 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
   setReasoningProfile,
   selectedModel: selectedModelProp,
   setSelectedModel: setSelectedModelProp,
-  deepSeekApiKey,
-  setDeepSeekApiKey,
   hasBackendDeepSeekKey = false,
   isLight,
   ollamaUrl: ollamaUrlProp,
@@ -145,7 +141,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
         body: JSON.stringify({
           provider: activeProvider,
           model: resolvedProviderModel,
-          apiKey: currentProviderConfig.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : ''),
+          apiKey: currentProviderConfig.apiKey || '',
           // Gemini uses the native Google SDK for the official endpoint; only send a
           // base URL when the user explicitly points Gemini at a non-Google proxy.
           baseUrl: activeProvider === 'gemini' && currentProviderConfig.baseUrl?.includes('googleapis.com')
@@ -430,14 +426,8 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                     </div>
                     <input
                       type="password"
-                      value={currentProviderConfig.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : '')}
-                      onChange={(e) => {
-                        const key = e.target.value;
-                        updateProviderConfig(activeProvider, { apiKey: key });
-                        if (activeProvider === 'deepseek') {
-                          setDeepSeekApiKey(key);
-                        }
-                      }}
+                      value={currentProviderConfig.apiKey || ''}
+                      onChange={(e) => updateProviderConfig(activeProvider, { apiKey: e.target.value })}
                       placeholder={
                         activeProvider === 'deepseek' && hasBackendDeepSeekKey
                           ? '•••••••••••••••• (ใช้คีย์จากเซิร์ฟเวอร์)'
@@ -506,7 +496,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                     <span>นโยบายความปลอดภัย Zero-Persistence (Client-Side Only)</span>
                   </div>
                   <div className="text-[10px] leading-relaxed text-slate-400">
-                    • <strong>ไม่บันทึกลง Database / Server:</strong> API Key จะถูกเก็บในเครื่องของคุณ (Browser Local Storage) เท่านั้น<br />
+                    • <strong>ไม่บันทึกลง Database / Server:</strong> เก็บ API Key ในเซสชันของแท็บนี้ ไม่บันทึกใน Local Storage<br />
                     • <strong>Ephemeral Proxy:</strong> เซิร์ฟเวอร์ทำหน้าที่เพียงส่งต่อคำขอแบบชั่วคราวไปยัง Provider โดยตรงและลบทันที ไม่มีการทำ Log หรือจัดเก็บข้อมูลกุญแจ
                   </div>
                 </div>

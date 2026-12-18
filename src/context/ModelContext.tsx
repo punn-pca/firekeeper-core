@@ -273,6 +273,26 @@ export const PROVIDER_CONFIGS_KEY = 'fire_keeper_provider_configs';
 export const PROVIDER_SECRETS_KEY = 'fire_keeper_provider_secrets_session';
 const CLEAR_PROVIDER_SECRETS_EVENT = 'firekeeper:clear-provider-secrets';
 
+function withoutProviderApiKeys(configs: Record<string, ProviderUserConfig>) {
+  return Object.fromEntries(Object.entries(configs).map(([id, config]) => {
+    if (!config || typeof config !== 'object') return [id, config];
+    const { apiKey: _apiKey, ...safeConfig } = config;
+    return [id, safeConfig];
+  }));
+}
+
+function readProviderSecrets(): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return Object.assign(Object.create(null), parsed);
+    }
+  } catch {
+    // Corrupt session data must not prevent scrubbing obsolete local credentials.
+  }
+  return Object.create(null);
+}
+
 export function clearProviderSecrets(): void {
   safeSessionStorage.removeItem(PROVIDER_SECRETS_KEY);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLEAR_PROVIDER_SECRETS_EVENT));
@@ -292,20 +312,22 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const savedRaw = safeLocalStorage.getItem(PROVIDER_CONFIGS_KEY);
       if (savedRaw) {
         const parsed = JSON.parse(savedRaw);
-        const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
+        const secrets = readProviderSecrets();
         let migratedSecrets = false;
         for (const [providerId, config] of Object.entries(parsed as Record<string, ProviderUserConfig>)) {
           if (!config || typeof config !== 'object') continue;
-          if (config?.apiKey) {
-            secrets[providerId] = config.apiKey;
+          if (Object.prototype.hasOwnProperty.call(config, 'apiKey')) {
+            if (!secrets[providerId] && typeof config.apiKey === 'string' && config.apiKey) {
+              secrets[providerId] = config.apiKey;
+            }
             delete config.apiKey;
             migratedSecrets = true;
           }
-          if (secrets[providerId]) config.apiKey = secrets[providerId];
+          if (typeof secrets[providerId] === 'string' && secrets[providerId]) config.apiKey = secrets[providerId];
         }
         if (migratedSecrets) {
           safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify(secrets));
-          safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(parsed));
+          safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(withoutProviderApiKeys(parsed)));
         }
         // Auto-migrate any deprecated Gemini models
         if (parsed.gemini) {
@@ -383,11 +405,8 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const nextConfig = { ...existing, ...normalizedUpdates };
       const updated = { ...prev, [providerId]: nextConfig };
       try {
-        const persistentConfigs = Object.fromEntries(Object.entries(updated).map(([id, config]) => {
-          const { apiKey: _apiKey, ...safeConfig } = config;
-          return [id, safeConfig];
-        }));
-        const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
+        const persistentConfigs = withoutProviderApiKeys(updated);
+        const secrets = readProviderSecrets();
         if (Object.prototype.hasOwnProperty.call(normalizedUpdates, 'apiKey')) {
           if (normalizedUpdates.apiKey) secrets[providerId] = normalizedUpdates.apiKey;
           else delete secrets[providerId];
