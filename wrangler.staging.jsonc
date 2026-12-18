@@ -24,6 +24,7 @@
     }
   ],
   "vars": {
+    "APP_ORIGIN": "https://firekeeper-core-staging.kriangkrai-tmlth.workers.dev",
     "CONVERSATION_RETENTION_DAYS": "7",
     "MEMORY_RETENTION_DAYS": "7",
     "AUDIT_LOG_RETENTION_DAYS": "30"
