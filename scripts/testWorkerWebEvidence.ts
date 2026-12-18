@@ -7,7 +7,7 @@ async function main() {
   const wiki = '{"query":{"search":[{"pageid":42,"title":"Example &amp; test","snippet":"<span>Source excerpt</span>"}]}}';
   const news = '<rss version="2.0"><channel><item><title>Example headline</title><link>https://news.google.com/rss/articles/abc?x=1&amp;y=2</link></item><item><title>Invalid host</title><link>https://x.com/test</link></item></channel></rss>';
   const fake: typeof fetch = async (input, options) => {
-    assert.equal(options?.redirect, 'error');
+    assert.equal(options?.redirect, 'manual');
     assert.ok(options?.signal);
     const url = new URL(String(input));
     calls.push(url);
@@ -33,6 +33,9 @@ async function main() {
     assert.equal(fallback.status, 'RETRIEVED');
     assert.equal(fallback.evidence.length, 1);
     assert.equal((await searchPublicWeb('NASA', async () => new Response('Blocked', { status: 403 }))).status, 'UNAVAILABLE');
+    const redirect = await searchPublicWeb('NASA', async () => new Response(null, { status: 302, headers: { Location: 'https://example.test/' } }));
+    assert.equal(redirect.status, 'UNAVAILABLE');
+    assert.deepEqual(redirect.evidence, []);
     assert.equal((await searchPublicWeb('NASA', async input => new Response(String(input).includes('news.google.com') ? '<rss><channel></channel></rss>' : '{"query":{"search":[]}}'))).status, 'NO_RESULTS');
     const badNews = await searchPublicWeb('NASA', async input => new Response(
       String(input).includes('news.google.com') ? '<rss><channel><item><title>Invalid</title><link>https://x.com/example</link></item></channel></rss>' : '{"query":{"search":[]}}'));

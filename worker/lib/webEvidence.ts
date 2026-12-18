@@ -22,7 +22,9 @@ function plainText(raw: string, limit: number): string {
 
 async function readUpstream(url: URL, fetcher: typeof fetch): Promise<string> {
   const response = await fetcher(url.toString(), {
-    redirect: 'error',
+    // Workers without fetch_redirect_error reject that option before networking.
+    // Manual mode still keeps redirects from being followed; non-2xx is rejected below.
+    redirect: 'manual',
     signal: AbortSignal.timeout(5000),
     headers: { 'User-Agent': 'FIRE-KEEPER/1.0 (https://firekeeper.site)' },
   });
