@@ -42,6 +42,8 @@ jobs:
           node --import tsx scripts/testAnalysisQuotaBoundary.ts
           node --import tsx scripts/testAnalysisRequestIdempotency.ts
           node --import tsx scripts/testAnalysisRequestFailureState.ts
+      - name: Cloudflare deploy guard
+        run: npm run test:deploy-guard
       - name: Core tests
         run: npm run test:core
       - name: Grounding and final-claim regressions
