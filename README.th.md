@@ -62,7 +62,7 @@ FIRE KEEPER Core เป็น repository ที่มีโค้ด Frontend/Ba
 
 ## Epistemic Taxonomy
 
-Canonical user-facing epistemic taxonomy มี 16 tags:
+สเปก v1.0 กำหนดป้ายกำกับข้อมูลสำหรับผู้ใช้ 16 ป้าย ตรงกับชุดที่ Cloudflare Worker อนุญาตให้โมเดลใช้ เลือกเฉพาะป้ายที่ตรงกับข้อความ ไม่ต้องใส่ครบทุกป้ายในแต่ละคำตอบ:
 
 - `[FACT]` — ข้อกล่าวอ้างที่มีหลักฐานและสถานะการตรวจสอบเป็น `VERIFIED`
 - `[EVIDENCE]` — หลักฐานหรือแหล่งข้อมูลที่ใช้ประเมิน claim; ไม่ได้หมายความว่าหลักฐานนั้น verified แล้ว
@@ -85,7 +85,7 @@ Canonical user-facing epistemic taxonomy มี 16 tags:
 
 Tags เป็น **annotations** ไม่ใช่หัวข้อของคำตอบ และไม่ใช่สิ่งทดแทน evidence
 
-Legacy labels เช่น `[HYPOTHESIS]`, `[ASSUMPTION]`, `[UNCERTAINTY]`, `[CONTRADICTION]`, `[CONSTRAINT]`, `[DECISION GAP]`, `[EVIDENCE]`, `[SCENARIO]` และ `[ESTIMATE]` ยังรองรับเพื่อ compatibility ของข้อมูลเก่า แต่ไม่ควรถูก emit เป็น routine user-facing tags ใน v1.0
+ระบบยังอ่านป้ายแบบเดิมในข้อมูลย้อนหลังได้ เช่น `[DECISION GAP]` ส่วนป้ายมาตรฐานสำหรับข้อมูลใหม่คือ `[DECISION_GAP]`
 
 ---
 
@@ -114,8 +114,11 @@ Stage 6 `EVIDENCE_EVALUATION` ทำงานก่อน Stage 7 `HYPOTHESIS_FO
 ดังนั้น:
 
 - heuristic score ไม่ควรถูกเรียกว่า statistical probability
-- ไม่มีหลักฐานหรือไม่มีฐาน calibration → ไม่ควรสร้างตัวเลข confidence ที่ทำให้เข้าใจว่าเป็นความน่าจะเป็นทางสถิติ
+- ข้อกำหนด v1.0: ถ้าไม่มีฐานวัดที่เพียงพอ ให้ส่งคะแนนเป็น `null` และแสดง `N/A` แทนตัวเลข
 - ความมีอยู่ของ `BayesianMetrics` หรือ test modules ใน repository ไม่ได้แปลว่า confidence engine ผ่าน empirical calibration แล้ว
+
+
+**ข้อจำกัดบน Production:** Trace ของ Cloudflare Worker ยังส่ง `confidence.global_score` เป็น `0.82` เมื่อมีชิ้นส่วนเอกสาร และ `0.72` เมื่อไม่มี ค่านี้ดูแค่ว่ามีชิ้นส่วนเอกสารหรือไม่ ไม่ได้วัดคุณภาพหลักฐาน ไม่ใช่ความน่าจะเป็นที่ผ่านการสอบเทียบ และไม่ควรใช้เปรียบเทียบคำตอบหรือตัดสินใจ
 
 ---
 

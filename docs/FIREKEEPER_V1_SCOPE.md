@@ -18,24 +18,40 @@ This document defines what v1.0 is intended to claim. It does not certify that e
 
 These five stages are the user-facing operating model. Legacy internal stage identifiers may remain during migration, but must not be presented as proof that five or twelve substantive reasoning operations ran. Trace status must be derived from actual runtime records.
 
-## Active epistemic tags
+## Canonical epistemic labels
 
-Only these six labels are part of the v1.0 user-facing vocabulary:
+v1.0 defines 16 labels for user-facing output, matching the vocabulary allowed by the [Cloudflare Worker prompt](../worker/services/pcaPromptService.ts):
 
-- `[FACT]`: explicitly supported by evidence with verification status `VERIFIED`.
-- `[USER_CLAIM]`: supplied or asserted by the user; not independently verified.
+- `[FACT]`: claim verified against evidence for the current scope.
+- `[EVIDENCE]`: source or item used to evaluate a claim; not itself proof.
+- `[USER_CLAIM]`: user assertion not independently verified.
+- `[MODEL_KNOWLEDGE]`: stable background knowledge from the model, not current evidence.
+- `[UNVERIFIED]`: claim not adequately verified.
+- `[INFERENCE]`: conclusion drawn from stated premises.
+- `[HYPOTHESIS]`: testable explanation or candidate.
+- `[ESTIMATE]`: approximation with its basis and limits.
+- `[SCENARIO]`: conditional situation, not a current fact.
+- `[UNCERTAINTY]`: unresolved uncertainty.
 - `[UNKNOWN]`: not established from available evidence.
-- `[INFERENCE]`: conclusion derived from stated premises.
-- Risk is an analytical category, not an epistemic tag. Risk statements must carry an appropriate epistemic status such as `[INFERENCE]`, `[HYPOTHESIS]`, `[UNCERTAINTY]`, or `[SCENARIO]`.
-- `[TRADE_OFF]`: material comparison of benefits, costs, or competing priorities.
+- `[CONTRADICTION]`: material conflict between claims or evidence.
+- `[ASSUMPTION]`: unverified premise used in analysis.
+- `[CONSTRAINT]`: limit or requirement that must be respected.
+- `[TRADE_OFF]`: material comparison of competing benefits, costs, or priorities.
+- `[DECISION_GAP]`: missing information that could change a decision.
 
-Tags are annotations, not headings and not a substitute for evidence. Legacy tags remain parseable for old records but should not be emitted routinely in v1.0.
+Use labels where they clarify a material claim. They are not headings or a substitute for evidence. `RISK` is an analytical category, not a label. Older spellings may still be read in historic records; for new output, use the canonical spelling above.
+
+## Verified runtime differences (18 December 2026)
+
+The Cloudflare Worker on Production was matched to commit `377bbfa` on this date. The Worker prompt permits all 16 labels, but a local taxonomy test still checks a six-label preset. Neither fact proves that every model emits the right labels end to end.
+
+**Confidence requirement:** when no measured basis is available, the numeric score must be `null` and the user-facing display must be `N/A`. The [PCA stream](../worker/routes/pcaStream.ts) still returns legacy trace placeholders: `0.82` when document chunks are present, `0.72` otherwise. These values are not measured confidence and do not meet the requirement.
 
 ## Explicitly deferred capabilities
 
 | Capability | v1.0 treatment | Re-enable condition |
 |---|---|---|
-| Bayesian posterior / confidence calibration | Disabled as a user-facing claim; do not display posterior probabilities | Valid prior/likelihood provenance and calibration dataset with measured performance |
+| Bayesian posterior / confidence calibration | Do not display posterior probabilities; confidence must be `N/A` when no measured basis exists | Valid prior/likelihood provenance and calibration dataset with measured performance |
 | Full MECE / exhaustive ACH | Deferred; use only 2–3 genuinely distinct, task-relevant hypotheses | Demonstrated quality on adversarial and domain-specific benchmarks |
 | Admiralty A–F scoring | Replace in active UI with High / Medium / Low evidence-quality descriptors; never equate source reliability with claim truth | Inter-rater agreement and documented scoring protocol |
 | Long-term memory as reasoning evidence | Off by default for decision evidence; memory may be contextual only when explicitly retrieved and isolated | Real user demand, consent/retention controls, isolation tests, and provenance |

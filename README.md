@@ -46,7 +46,7 @@ The repository retains legacy internal PCA stage identifiers for compatibility d
 
 ### v1.0 capability boundaries
 
-- Canonical user-facing epistemic tags: `[FACT]`, `[EVIDENCE]`, `[USER_CLAIM]`, `[MODEL_KNOWLEDGE]`, `[UNVERIFIED]`, `[INFERENCE]`, `[HYPOTHESIS]`, `[ESTIMATE]`, `[SCENARIO]`, `[UNCERTAINTY]`, `[UNKNOWN]`, `[CONTRADICTION]`, `[ASSUMPTION]`, `[CONSTRAINT]`, `[TRADE_OFF]`, and `[DECISION_GAP]`.
+- v1.0 defines 16 canonical user-facing epistemic labels: `[FACT]`, `[EVIDENCE]`, `[USER_CLAIM]`, `[MODEL_KNOWLEDGE]`, `[UNVERIFIED]`, `[INFERENCE]`, `[HYPOTHESIS]`, `[ESTIMATE]`, `[SCENARIO]`, `[UNCERTAINTY]`, `[UNKNOWN]`, `[CONTRADICTION]`, `[ASSUMPTION]`, `[CONSTRAINT]`, `[TRADE_OFF]`, `[DECISION_GAP]`. The Worker prompt permits this same vocabulary; use a label only when it fits the claim.
 - `RISK` is an analytical category, not an epistemic tag.
 - Bayesian posterior/calibration claims are deferred until probability provenance and empirical calibration data exist.
 - Exhaustive MECE/ACH, Admiralty A–F scoring, and full relationship DAG modeling are deferred.
@@ -88,11 +88,13 @@ FIRE KEEPER treats uncertainty and evidence quality as mathematical first-class 
 
 When verified evidence is present, the Calibrated Confidence Engine computes an empirical score using multi-criteria weighted synthesis:
 
-Confidence is calculated only when the runtime has measured evidence and a stated calibration basis; otherwise it returns `null` / `N/A`. Heuristic signals are not statistical probabilities.
+**v1.0 requirement:** without a measured basis and stated calibration, return `null` for the score and display `N/A`. Heuristic signals are not statistical probabilities.
+
+**Current Cloudflare Worker limitation:** the production PCA trace still emits fixed `confidence.global_score` values (`0.82` when document chunks are present, `0.72` otherwise). These are legacy placeholders based on document presence, not measurements of evidence quality or calibrated probabilities. Do not use them to compare answers or make decisions.
 
 - **Measured basis required:** coverage, source reliability, evidence quality, relevance/directness, and applicable penalties are evaluated only within the implemented calibration boundary.
 - **Conflict rule:** conflicting or unmeasured evidence can require `null` / `N/A` rather than a numeric score.
-- **Invariant Rule:** A score of `null` (`N/A`) is returned whenever evidence is absent or unmeasured, strictly preventing synthetic certainty.
+- **Target invariant:** a score must be `null` (`N/A`) when evidence is absent or unmeasured. The Worker trace behavior above does not yet meet this invariant.
 
 ---
 
