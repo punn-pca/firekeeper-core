@@ -1145,7 +1145,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     source_retrieval: sourceRetrieval || undefined,
     user_claim_candidates: userClaimCandidates,
     version_manifest: versionManifest,
-    claim_evidence_matrix: claimMatrixResult.matrix,
+    claim_evidence_matrix: pcaState?.claim_evidence_matrix ?? claimMatrixResult.matrix,
     bayesian_proof: bayesianProof,
     logical_argument_extraction: (pcaState as any)?.logical_argument_extraction || null,
     logical_validation: logicalValidation,

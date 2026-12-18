@@ -44,6 +44,8 @@ jobs:
           node --import tsx scripts/testAnalysisRequestFailureState.ts
       - name: Cloudflare web search routing
         run: node --import tsx scripts/testWorkerWebEvidence.ts
+      - name: Verify Worker claim-to-retrieval citations
+        run: node --import tsx scripts/testWorkerWebClaimCitations.ts
       - name: Cloudflare deploy guard
         run: npm run test:deploy-guard
       - name: Core tests

@@ -648,9 +648,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   const provenanceItems = useMemo(() => {
     if (isUser) return [];
 
-    const matrix = Array.isArray(executionTrace?.claim_evidence_matrix)
-      ? executionTrace.claim_evidence_matrix
-      : [];
+    const matrix = turn.pcaState?.claim_evidence_matrix ?? executionTrace?.claim_evidence_matrix ?? [];
     const evidence = Array.isArray(turn.pcaState?.evidence_explorer)
       ? turn.pcaState.evidence_explorer
       : [];
@@ -681,63 +679,34 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
         sources,
       };
     }).filter((claim: any) => claim.text);
-  }, [isUser, executionTrace, turn.pcaState?.evidence_explorer]);
+  }, [isUser, executionTrace, turn.pcaState?.claim_evidence_matrix, turn.pcaState?.evidence_explorer]);
 
-  // The immutable trace is authoritative when it contains claim links. During
-  // older/partial traces the backend may still have canonical evidence URLs in
-  // pcaState.evidence_explorer. Surface those as CONTEXTUAL provenance rather
-  // than falsely claiming there is no source.
+  // Retrieved links not cited on a particular claim stay in their own group.
   const traceableProvenanceItems = useMemo(() => {
     if (isUser) return [];
-    const evidence = Array.isArray(turn.pcaState?.evidence_explorer)
-      ? turn.pcaState.evidence_explorer
-      : [];
-    const fallbackSources = evidence
-      .map((item: any) => {
-        const locator = String(item?.sourceUrl || item?.locator || item?.documentId || item?.provenance || '').trim();
-        return {
-          evidenceId: String(item?.id || item?.evidence_id || ''),
-          source: String(item?.source || 'แหล่งข้อมูล'),
-          locator,
-          sourceUrl: String(item?.sourceUrl || (/^https?:\/\/[^\s]+$/i.test(locator) ? locator : '')).trim(),
-          citationQuote: String(item?.citationQuote || item?.content || '').slice(0, 200),
-        };
-      })
-      .filter((source: any) => source.evidenceId || source.locator);
-
-    if (provenanceItems.length === 0 && fallbackSources.length > 0) {
-      return [{
-        id: 'retrieved-evidence-provenance',
-        text: 'แหล่งข้อมูลที่ใช้ประกอบคำตอบนี้',
-        tag: '[EVIDENCE: RETRIEVED]',
-        status: 'UNTESTED',
-        rationale: 'แสดงแหล่งข้อมูลที่ระบบดึงมาได้เพื่อให้ตรวจสอบต้นฉบับ โดยไม่ได้ถือว่าการดึงข้อมูลเท่ากับการยืนยันข้อเท็จจริง',
-        sources: fallbackSources,
-      }];
-    }
-
-    return provenanceItems.map((claim: any) => {
-      // Verification linkage and source navigation are separate concerns.
-      // Keep explicitly linked claim evidence, but also expose every retrieved
-      // canonical source as CONTEXTUAL provenance so users can always inspect
-      // the original even when it has not been promoted to claim evidence.
-      const seen = new Set(
-        claim.sources.map((source: any) => String(source.evidenceId || source.locator || ''))
-      );
-      const contextualSources = fallbackSources.filter((source: any) =>
-        !seen.has(String(source.evidenceId || source.locator || ''))
-      );
-      return {
-        ...claim,
-        sources: [...claim.sources, ...contextualSources],
-        rationale: contextualSources.length > 0
-          ? (claim.rationale
-              ? `${claim.rationale} · แสดงแหล่งที่ดึงมาเป็น CONTEXTUAL provenance เพื่อการตรวจสอบต้นฉบับ`
-              : 'แสดงแหล่งที่ดึงมาเป็น CONTEXTUAL provenance เพื่อการตรวจสอบต้นฉบับ')
-          : claim.rationale,
-      };
+    const state = turn.pcaState as any;
+    const cited = new Set(provenanceItems.flatMap(claim => claim.sources.map(source => source.evidenceId)));
+    const seenUrls = new Set(provenanceItems.flatMap(claim => claim.sources.map(source => source.sourceUrl).filter(Boolean)));
+    const candidates = [state?.evidence_explorer, state?.web_evidence, state?.external_evidence]
+      .flatMap(rows => Array.isArray(rows) ? rows : []);
+    const unlinked = candidates.flatMap((item: any) => {
+      const evidenceId = String(item?.id || item?.evidence_id || '');
+      const locator = String(item?.sourceUrl || item?.locator || item?.documentId || '').trim();
+      const sourceUrl = publicWebUrl(item?.sourceUrl) || publicWebUrl(locator) || '';
+      if (!locator || cited.has(evidenceId) || (sourceUrl && seenUrls.has(sourceUrl))) return [];
+      if (sourceUrl) seenUrls.add(sourceUrl);
+      return [{ evidenceId, locator, sourceUrl, source: String(item?.source || 'แหล่งข้อมูล'),
+        citationQuote: String(item?.citationQuote || item?.content || '').slice(0, 200) }];
     });
-  }, [isUser, provenanceItems, turn.pcaState?.evidence_explorer]);
+    return [...provenanceItems, ...(unlinked.length ? [{
+      id: 'retrieved-evidence-provenance',
+      text: 'แหล่งข้อมูลที่ค้นพบ แต่ยังไม่ผูกกับข้ออ้าง',
+      tag: '[EVIDENCE]',
+      status: 'UNTESTED',
+      rationale: 'เปิดดูต้นฉบับได้ แต่ไม่ได้ถือว่าแหล่งเหล่านี้ยืนยันข้ออ้างใด',
+      sources: unlinked,
+    }] : [])];
+  }, [isUser, provenanceItems, turn.pcaState]);
 
   return (
     <div
@@ -1071,7 +1040,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
               <span>ที่มาและสถานะหลักฐาน</span>
               <span className={`ml-auto text-[10px] font-mono ${
                 isLight ? 'text-slate-500' : 'text-slate-400'
-              }`}>{traceableProvenanceItems.length} claims</span>
+              }`}>{provenanceItems.length} ข้ออ้าง</span>
             </summary>
             <div className={`border-t divide-y ${
               isLight ? 'border-slate-200 divide-slate-200' : 'border-slate-800 divide-slate-800'
@@ -1109,9 +1078,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
                       // Navigation and claim verification are separate. Prefer the
                       // canonical retrieval URL whenever the backend supplied one; only
                       // fall back to locator when the locator itself is an explicit URL.
-                      const resolvedUrl = /^https?:\/\/[^\s]+$/i.test(rawSourceUrl)
-                        ? rawSourceUrl
-                        : (/^https?:\/\/[^\s]+$/i.test(rawLocator) ? rawLocator : '');
+                      const resolvedUrl = publicWebUrl(rawSourceUrl) || publicWebUrl(rawLocator) || '';
                       const label = source.source || source.evidenceId || `Source ${sourceIndex + 1}`;
                       return resolvedUrl ? (
                         <a

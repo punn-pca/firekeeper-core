@@ -21,6 +21,7 @@ import {
 import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 import { formatPublicWebEvidence, retrieveWorkerExternalEvidence } from '../lib/webEvidence';
+import { formatClaimCitationGuide, resolveWebClaimCitations } from '../lib/webClaimCitations';
 import { createWorkerTraceEntry, type WorkerTraceEntry } from '../lib/trace';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
@@ -269,6 +270,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           ? body.compressedContext
           : body.compressedContext?.summary || body.compressedContext?.executiveSummary || '';
 
+      const retrievedSources = [...webResult.evidence, ...xResult.evidence];
       const systemPrompt = buildPcaSystemPrompt({
         tone: body.tone,
         deepReasoning: Boolean(body.deepReasoning),
@@ -278,7 +280,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         compressedSummary,
         provider: providerConfig.provider,
         model: providerConfig.model,
-      });
+      }) + (retrievedSources.length ? '\n\n' + formatClaimCitationGuide(retrievedSources) : '');
 
       const messages: LlmMessage[] = [{ role: 'system', content: systemPrompt }];
 
@@ -359,7 +361,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       // Stage 3: Post-generation Epistemic & Taxonomy Standardization across all models
       activeStage = { stage: 'epistemic_standardization', startedAtMs: Date.now() };
       const standardized = standardizeModelResponse(rawGeneratedText);
-      const finalGeneratedText = standardized.text;
+      const citations = resolveWebClaimCitations(standardized.text, retrievedSources);
+      const finalGeneratedText = citations.text;
 
       workerTrace.push(createWorkerTraceEntry({
         stage: 'epistemic_standardization',
@@ -422,6 +425,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         web_evidence: webResult.evidence,
         web_search_status: webResult.status,
         web_search_sources: webResult.sources,
+        ...(retrievedSources.length ? { claim_evidence_matrix: citations.claims } : {}),
         input_summary: {
           topic_preview: question.slice(0, 120) || 'Attachment Analysis',
           attachment_count: attachments.length,
