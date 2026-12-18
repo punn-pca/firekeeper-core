@@ -46,7 +46,7 @@ The repository retains legacy internal PCA stage identifiers for compatibility d
 
 ### v1.0 capability boundaries
 
-- The v1.0 target defines six primary user-facing labels: `[FACT]`, `[EVIDENCE]`, `[USER_CLAIM]`, `[UNKNOWN]`, `[INFERENCE]`, and `[TRADE_OFF]`. The deployed Cloudflare Worker prompt currently allows a broader 16-label set. That is current behavior, not conformance to the six-label target.
+- v1.0 defines 16 canonical user-facing epistemic labels: `[FACT]`, `[EVIDENCE]`, `[USER_CLAIM]`, `[MODEL_KNOWLEDGE]`, `[UNVERIFIED]`, `[INFERENCE]`, `[HYPOTHESIS]`, `[ESTIMATE]`, `[SCENARIO]`, `[UNCERTAINTY]`, `[UNKNOWN]`, `[CONTRADICTION]`, `[ASSUMPTION]`, `[CONSTRAINT]`, `[TRADE_OFF]`, `[DECISION_GAP]`. The Worker prompt permits this same vocabulary; use a label only when it fits the claim.
 - `RISK` is an analytical category, not an epistemic tag.
 - Bayesian posterior/calibration claims are deferred until probability provenance and empirical calibration data exist.
 - Exhaustive MECE/ACH, Admiralty A–F scoring, and full relationship DAG modeling are deferred.
@@ -88,7 +88,7 @@ FIRE KEEPER treats uncertainty and evidence quality as mathematical first-class 
 
 When verified evidence is present, the Calibrated Confidence Engine computes an empirical score using multi-criteria weighted synthesis:
 
-**v1.0 target:** confidence needs a measured basis and stated calibration; otherwise show `null` / `N/A`. Heuristic signals are not statistical probabilities.
+**v1.0 requirement:** without a measured basis and stated calibration, return `null` for the score and display `N/A`. Heuristic signals are not statistical probabilities.
 
 **Current Cloudflare Worker limitation:** the production PCA trace still emits fixed `confidence.global_score` values (`0.82` when document chunks are present, `0.72` otherwise). These are legacy placeholders based on document presence, not measurements of evidence quality or calibrated probabilities. Do not use them to compare answers or make decisions.
 

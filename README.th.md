@@ -62,9 +62,7 @@ FIRE KEEPER Core เป็น repository ที่มีโค้ด Frontend/Ba
 
 ## Epistemic Taxonomy
 
-สเปก v1.0 กำหนดป้ายหลักสำหรับผู้ใช้ 6 ป้าย: `[FACT]`, `[EVIDENCE]`, `[USER_CLAIM]`, `[UNKNOWN]`, `[INFERENCE]` และ `[TRADE_OFF]`
-
-ปัจจุบันคำสั่งที่ Cloudflare Worker ส่งให้โมเดลยังอนุญาต 16 ป้ายตามรายการด้านล่าง ไม่ได้หมายความว่าทุกคำตอบต้องใช้ครบ หรือว่า Production ตรงตามเป้าหมาย 6 ป้ายแล้ว:
+สเปก v1.0 กำหนดป้ายกำกับข้อมูลสำหรับผู้ใช้ 16 ป้าย ตรงกับชุดที่ Cloudflare Worker อนุญาตให้โมเดลใช้ เลือกเฉพาะป้ายที่ตรงกับข้อความ ไม่ต้องใส่ครบทุกป้ายในแต่ละคำตอบ:
 
 - `[FACT]` — ข้อกล่าวอ้างที่มีหลักฐานและสถานะการตรวจสอบเป็น `VERIFIED`
 - `[EVIDENCE]` — หลักฐานหรือแหล่งข้อมูลที่ใช้ประเมิน claim; ไม่ได้หมายความว่าหลักฐานนั้น verified แล้ว
@@ -87,7 +85,7 @@ FIRE KEEPER Core เป็น repository ที่มีโค้ด Frontend/Ba
 
 Tags เป็น **annotations** ไม่ใช่หัวข้อของคำตอบ และไม่ใช่สิ่งทดแทน evidence
 
-ระบบยังอ่านป้ายแบบเดิมในข้อมูลย้อนหลังได้ เช่น `[DECISION GAP]` ส่วน `[EVIDENCE]` เป็นหนึ่งใน 6 ป้ายหลักของสเปก v1.0
+ระบบยังอ่านป้ายแบบเดิมในข้อมูลย้อนหลังได้ เช่น `[DECISION GAP]` ส่วนป้ายมาตรฐานสำหรับข้อมูลใหม่คือ `[DECISION_GAP]`
 
 ---
 
@@ -116,7 +114,7 @@ Stage 6 `EVIDENCE_EVALUATION` ทำงานก่อน Stage 7 `HYPOTHESIS_FO
 ดังนั้น:
 
 - heuristic score ไม่ควรถูกเรียกว่า statistical probability
-- เป้าหมาย v1.0: เมื่อไม่มีหลักฐานหรือฐานวัดที่เพียงพอ ให้แสดง `null` / `N/A` แทนคะแนนตัวเลข
+- ข้อกำหนด v1.0: ถ้าไม่มีฐานวัดที่เพียงพอ ให้ส่งคะแนนเป็น `null` และแสดง `N/A` แทนตัวเลข
 - ความมีอยู่ของ `BayesianMetrics` หรือ test modules ใน repository ไม่ได้แปลว่า confidence engine ผ่าน empirical calibration แล้ว
 
 
