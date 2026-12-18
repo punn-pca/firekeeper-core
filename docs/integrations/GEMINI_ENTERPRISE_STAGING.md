@@ -10,16 +10,15 @@ This configuration is intentionally isolated from the production Worker.
 - Production `wrangler.jsonc` and production D1 database ID are not referenced.
 - No deployment, secret write, D1 migration, or Gemini Enterprise registration is performed by this change.
 
-## Required setup before deployment
+## Required setup
 
-1. In the intended Cloudflare account, verify that the supplied D1 ID `afb101fe-abe7-4392-9aac-69a4e0724be0` belongs to the dedicated database named `firekeeper-core-staging-db`. The ID is recorded in `wrangler.staging.jsonc`, but its Cloudflare ownership and database name have not yet been independently verified. If it does not match, create a dedicated Staging D1 database and update the config with its actual ID. Never use the Production D1 ID.
+1. In the intended Cloudflare account, verify that the supplied D1 ID `afb101fe-abe7-4392-9aac-69a4e0724be0` belongs to the dedicated database named `firekeeper-core-staging-db`. Confirm the ID and name against Cloudflare before any remote operation. If it does not match, create a dedicated Staging D1 database and update the config with its actual ID. Never use the Production D1 ID.
 2. Review both migration files (`migrations/0001_init.sql` and `migrations/0002_gemini_enterprise_analyses.sql`). They create the initial application schema and the A2A analysis table. After confirming the database identity, apply them to the Staging database only:
    `npm run cf:db:migrate:staging:remote`
 3. Determine the exact HTTPS origin for the Staging Worker (the `workers.dev` hostname assigned to this account, or a dedicated Staging hostname) and set it as `vars.APP_ORIGIN` in `wrangler.staging.jsonc`. Run `npm run validate:staging-config` again. Do not use `https://firekeeper.site` as the Staging origin.
-4. Configure the Staging Worker variable `ADMIN_EMAILS` with the email address reserved for the Staging test administrator. Do not reuse a Production admin identity unless explicitly intended.
-5. Deploy only with:
-   `npm run cf:deploy:staging`
-6. Register the dedicated Staging test account through `POST /api/auth/register` on the Staging origin. Because `ADMIN_EMAILS` is server-configured, this account receives the admin role for Staging; workspace routes treat that role as Enterprise entitlement.
+4. Leave `ADMIN_EMAILS` and `ADMIN_UID` unset for the first deploy. Registration does not verify ownership of an email address, so do not grant Staging admin access by email.
+5. Deploy the isolated Worker only with `npm run cf:deploy:staging`. Verify `/healthz`, the Staging D1 binding, and that Gemini requests fail closed until configured. Do not add Production secrets.
+6. Have the operator register a dedicated Staging account through `POST /api/auth/register` and sign in on the Staging origin. Verify the account UID via `GET /api/auth/me` on that authenticated session; do not infer the UID from an email lookup alone. Configure `ADMIN_UID` on the Staging Worker only with that verified UID, leave `ADMIN_EMAILS` unset, then verify the authenticated session now has the admin role. Workspace routes treat that role as Enterprise entitlement.
 7. Sign in as that Staging account and create a workspace through `POST /api/workspaces`. Use the returned workspace ID for `GEMINI_ENTERPRISE_WORKSPACE_ID`. The A2A gateway resolves the workspace owner from D1 and requires that owner to be a valid registered account.
 8. Configure Staging-only Worker secrets:
    - `DEEPSEEK_API_KEY` (or another provider key supported by the configured provider)
