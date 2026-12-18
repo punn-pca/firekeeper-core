@@ -17,7 +17,7 @@ async function main() {
   };
   try {
     globalThis.fetch = fake;
-    const off = await retrieveWorkerExternalEvidence({ X_BEARER_TOKEN: 'test-only' }, 'ค้น X และเว็บ', false);
+    const off = await retrieveWorkerExternalEvidence({ X_BEARER_TOKEN: 'test-only', TAVILY_API_KEY: 'mock-key' }, 'ค้น X และเว็บ', false);
     assert.equal(off.web.status, 'NOT_REQUESTED');
     assert.equal(off.x.enabled, false);
     assert.equal(calls.length, 0);
@@ -46,6 +46,48 @@ async function main() {
     const badNews = await searchPublicWeb('NASA', async input => new Response(
       String(input).includes('news.google.com') ? '<rss><channel><item><title>Invalid</title><link>https://x.com/example</link></item></channel></rss>' : '{"query":{"search":[]}}'));
     assert.deepEqual(badNews.evidence, []);
+    const tavilyCalls: string[] = [];
+    const tavilyMock: typeof fetch = async (input, opts) => {
+      const dest = String(input);
+      tavilyCalls.push(new URL(dest).hostname);
+      if (dest !== 'https://api.tavily.com/search') {
+        assert.equal(new Headers(opts?.headers).has('Authorization'), false);
+        return fake(input, opts);
+      }
+      assert.equal(opts?.method, 'POST');
+      assert.equal(opts?.redirect, 'manual');
+      assert.ok(opts?.signal);
+      assert.equal(new Headers(opts?.headers).get('Authorization'), 'Bearer mock-key');
+      assert.deepEqual(JSON.parse(String(opts?.body)), { query: 'นโยบายพลังงาน', topic: 'general',
+        search_depth: 'basic', max_results: 4, auto_parameters: false, include_answer: false, include_raw_content: false });
+      return Response.json({ results: [
+        { url: 'https://www.eppo.go.th/report', title: 'ข้อมูลพลังงาน', content: 'หลักฐานจากเว็บไซต์' },
+        { url: 'javascript:alert(1)', title: 'Invalid', content: 'Bad' },
+        { url: 'https://127.0.0.1/secret', title: 'Local', content: 'Bad' },
+        { url: 'https://user:pass@some-domain.org/report', title: 'Credentialed', content: 'Bad' },
+      ] });
+    };
+    const primary = await searchPublicWeb('นโยบายพลังงาน https://example.test/private', tavilyMock, 'mock-key');
+    assert.deepEqual(tavilyCalls, ['api.tavily.com']);
+    assert.deepEqual(primary.sources, { tavily: 'RETRIEVED', wikipedia: 'NOT_USED', google_news: 'NOT_USED' });
+    assert.deepEqual(primary.evidence.map(item => item.sourceUrl), ['https://www.eppo.go.th/report']);
+    assert.equal(primary.evidence[0].evidenceStatus, 'UNVERIFIED');
+    for (const [status, wanted] of [[432, 'QUOTA_EXHAUSTED'], [429, 'HTTP_429'], [302, 'HTTP_302']] as const) {
+      const order: string[] = [];
+      const result = await searchPublicWeb('นโยบายพลังงาน', async (input, opts) => {
+        const host = new URL(String(input)).hostname;
+        order.push(host);
+        return host === 'api.tavily.com'
+          ? new Response(null, { status, headers: { Location: 'https://elsewhere.example/' } })
+          : fake(input, opts);
+      }, 'mock-key');
+      assert.deepEqual(order, ['api.tavily.com', 'th.wikipedia.org']);
+      assert.deepEqual(result.sources, { tavily: wanted, wikipedia: 'RETRIEVED', google_news: 'NOT_USED' });
+      assert.match(formatPublicWebEvidence(result), /Wikipedia fallback/);
+    }
+    const failed = await searchPublicWeb('NASA', async () => new Response('Unavailable', { status: 503 }), 'mock-key');
+    assert.equal(failed.status, 'UNAVAILABLE');
+    assert.deepEqual(failed.evidence, []);
   } finally {
     globalThis.fetch = original;
   }
