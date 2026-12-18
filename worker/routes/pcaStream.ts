@@ -421,6 +421,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         external_evidence: xResult.evidence,
         web_evidence: webResult.evidence,
         web_search_status: webResult.status,
+        web_search_sources: webResult.sources,
         input_summary: {
           topic_preview: question.slice(0, 120) || 'Attachment Analysis',
           attachment_count: attachments.length,

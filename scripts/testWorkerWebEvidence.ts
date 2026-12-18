@@ -32,6 +32,12 @@ async function main() {
       String(input).includes('news.google.com') ? new Response('Unavailable', { status: 503 }) : fake(input, opts));
     assert.equal(fallback.status, 'RETRIEVED');
     assert.equal(fallback.evidence.length, 1);
+    assert.deepEqual(fallback.sources, { wikipedia: 'RETRIEVED', google_news: 'HTTP_503' });
+    const unreachable = await searchPublicWeb('NASA', async (input, opts) => {
+      if (String(input).includes('news.google.com')) throw new TypeError('test-only network failure');
+      return fake(input, opts);
+    });
+    assert.deepEqual(unreachable.sources, { wikipedia: 'RETRIEVED', google_news: 'TRANSPORT_ERROR' });
     assert.equal((await searchPublicWeb('NASA', async () => new Response('Blocked', { status: 403 }))).status, 'UNAVAILABLE');
     const redirect = await searchPublicWeb('NASA', async () => new Response(null, { status: 302, headers: { Location: 'https://example.test/' } }));
     assert.equal(redirect.status, 'UNAVAILABLE');
