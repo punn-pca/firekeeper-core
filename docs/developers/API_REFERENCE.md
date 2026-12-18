@@ -96,6 +96,8 @@ A `CRITICAL` policy conflict always produces `ESCALATE`.
 
 ## 5. Runtime trace
 
+The Decision Object's nullable confidence score and the Cloudflare Worker stream's trace metadata are separate. In the deployed Worker, `pcaState.confidence.global_score` is currently a legacy constant (`0.82` with document chunks, otherwise `0.72`), and `calibrated_level` is likewise based on chunk presence, not calibration. Integrations should treat both as unmeasured and not use them as probabilities, thresholds, or quality signals. See the [v1.0 target and runtime differences](../FIREKEEPER_V1_SCOPE.md#verified-runtime-differences-18-december-2026).
+
 The runtime trace contract contains:
 
 - requestId

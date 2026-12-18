@@ -18,18 +18,29 @@ This document defines what v1.0 is intended to claim. It does not certify that e
 
 These five stages are the user-facing operating model. Legacy internal stage identifiers may remain during migration, but must not be presented as proof that five or twelve substantive reasoning operations ran. Trace status must be derived from actual runtime records.
 
-## Active epistemic tags
+## Primary epistemic labels (v1.0 target)
 
-Only these six labels are part of the v1.0 user-facing vocabulary:
+The v1.0 target defines these six primary user-facing labels:
 
 - `[FACT]`: explicitly supported by evidence with verification status `VERIFIED`.
 - `[USER_CLAIM]`: supplied or asserted by the user; not independently verified.
 - `[UNKNOWN]`: not established from available evidence.
 - `[INFERENCE]`: conclusion derived from stated premises.
-- Risk is an analytical category, not an epistemic tag. Risk statements must carry an appropriate epistemic status such as `[INFERENCE]`, `[HYPOTHESIS]`, `[UNCERTAINTY]`, or `[SCENARIO]`.
+- `[EVIDENCE]`: a source or item used to evaluate a claim; not by itself proof that a claim is verified.
 - `[TRADE_OFF]`: material comparison of benefits, costs, or competing priorities.
 
+Risk is an analytical category, not an epistemic label. Qualify risk statements using an appropriate primary label such as `[INFERENCE]` or `[UNKNOWN]`.
+
 Tags are annotations, not headings and not a substitute for evidence. Legacy tags remain parseable for old records but should not be emitted routinely in v1.0.
+
+## Verified runtime differences (18 December 2026)
+
+The Cloudflare Worker on Production was matched to commit `377bbfa` on this date. The deployed behavior differs from the target in two ways:
+
+- The [Worker prompt](../worker/services/pcaPromptService.ts) allows 16 labels for model output, not just the six primary labels above. The local six-label taxonomy test does not verify what every provider emits end to end.
+- The [PCA stream](../worker/routes/pcaStream.ts) returns legacy trace confidence placeholders: `0.82` when document chunks are present, `0.72` otherwise. These are not measured confidence. The target is `null` / `N/A` without a measured basis; the deployed trace does not yet meet it.
+
+These differences are open implementation gaps, not revisions to the v1.0 target or evidence of production readiness.
 
 ## Explicitly deferred capabilities
 
