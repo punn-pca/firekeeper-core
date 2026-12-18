@@ -4,7 +4,7 @@ import { NavigationDrawer } from './components/NavigationDrawer';
 import { Chatข้อมูลนำเข้า } from './components/Chatข้อมูลนำเข้า';
 import { MessageBubble, StreamingMessageBubble } from './components/MessageBubble';
 import { MessageSkeleton } from './components/Skeletons';
-import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey, getDeepSeekApiKeyStorageKey } from './utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey, purgeLegacyDeepSeekApiKeys } from './utils/safeStorage';
 import { getSafePathname } from './utils/safeLocation';
 import { auth, onAuthStateChanged, signInAsGuest } from './lib/firebase';
 import { trackAnalysisStarted, trackAnalysisCompleted, trackAnalysisFailed, trackPageView } from './lib/analytics';
@@ -29,7 +29,7 @@ import { exportToHtmlReport } from './utils/exportUtils';
 
 import { การสนทนาProvider, useการสนทนา } from './context/การสนทนาContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import { ModelProvider, useModel } from './context/ModelContext';
+import { clearProviderSecrets, ModelProvider, useModel } from './context/ModelContext';
 import { APP_CONFIG, getApiEndpoint } from './config/env';
 import { estimateTokenCount } from './utils/tokenUtils';
 import { getThemeTokens } from './utils/themeTokens';
@@ -234,14 +234,6 @@ function MainWorkspace() {
       return '';
     }
   });
-  const [deepSeekApiKey, setDeepSeekApiKey] = useState<string>(() => {
-    try {
-      const uid = auth.currentUser?.uid || null;
-      return safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(uid)) || '';
-    } catch {
-      return '';
-    }
-  });
   const [hasBackendDeepSeekKey, setHasBackendDeepSeekKey] = useState<boolean>(false);
   const [isMobileView, setIsMobileView] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -299,23 +291,23 @@ function MainWorkspace() {
   }, []);
 
   useEffect(() => {
-    try {
-      const uid = currentUser?.uid || null;
-      safeLocalStorage.setItem(getDeepSeekApiKeyStorageKey(uid), deepSeekApiKey);
-    } catch {}
-  }, [deepSeekApiKey, currentUser]);
+    // Retire the redundant persistent DeepSeek credential. ModelContext owns BYOK keys.
+    purgeLegacyDeepSeekApiKeys();
+  }, []);
 
+  const lastByokAccount = useRef<string | null | undefined>(undefined);
   // Track Firebase Auth State & Admin Status & Fetch Memories on Auth Ready
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
       const uid = user?.uid || null;
-      // Immediately hydrate user-scoped memories, draft prompt, and private API key
+      if (lastByokAccount.current !== undefined && lastByokAccount.current !== uid) clearProviderSecrets();
+      lastByokAccount.current = uid;
+      setCurrentUser(user);
+      // Immediately hydrate user-scoped memories and draft prompt
       setMemories(memoryRepository.loadMemories(uid));
       setความจำCandidates([]);
       setLatestPcaState(null);
       setDraftPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '');
-      setDeepSeekApiKey(safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(uid)) || '');
 
       if (user) {
         // Prefer the server-authoritative admin claim used by protected /api/admin/*
@@ -599,9 +591,9 @@ function MainWorkspace() {
         reasoningProfile: submitReasoningProfile,
         model: selectedModel,
         provider: activeProvider,
-        apiKey: activeProviderConfig?.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : ''),
+        apiKey: activeProviderConfig?.apiKey || '',
         customBaseUrl: activeProviderConfig?.baseUrl || '',
-        deepSeekApiKey: activeProviderConfig?.apiKey || deepSeekApiKey,
+        deepSeekApiKey: activeProvider === 'deepseek' ? activeProviderConfig?.apiKey : undefined,
         ollamaBaseUrl: ollamaUrl || activeProviderConfig?.baseUrl || '',
         personalContext: '',
         // Bind contextual payload to the session it was resolved from. The backend
@@ -1724,8 +1716,6 @@ function MainWorkspace() {
             setReasoningProfile={setReasoningProfile}
             selectedModel={selectedModel}
             setSelectedModel={setSelectedModel}
-            deepSeekApiKey={deepSeekApiKey}
-            setDeepSeekApiKey={setDeepSeekApiKey}
             hasBackendDeepSeekKey={hasBackendDeepSeekKey}
             ollamaUrl={ollamaUrl}
             setOllamaUrl={setOllamaUrl}

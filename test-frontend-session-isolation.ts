@@ -3,7 +3,8 @@
  * Verifies client-side isolation, storage namespacing, and zero residual state leakage across user switches.
  */
 
-import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey, getDeepSeekApiKeyStorageKey, purgeLegacyUnscopedStorage } from './src/utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey, purgeLegacyDeepSeekApiKeys, purgeLegacyUnscopedStorage } from './src/utils/safeStorage';
+import { clearProviderSecrets, PROVIDER_SECRETS_KEY } from './src/context/ModelContext';
 import { memoryRepository } from './src/services/memoryRepository';
 import { ConversationSession } from './src/types';
 
@@ -38,8 +39,13 @@ async function runFrontendIsolationSuite() {
   // Alice's draft prompt
   safeLocalStorage.setItem(getDraftPromptStorageKey(aliceUid), "Alice's Secret Strategy Draft");
 
-  // Alice's private DeepSeek API key
-  safeLocalStorage.setItem(getDeepSeekApiKeyStorageKey(aliceUid), "sk-alice-super-secret-key");
+  // Legacy persistent keys are removed; the current tab uses session storage only.
+  const aliceLegacyKey = `fire_keeper_deepseek_api_key_user_${aliceUid}`;
+  safeLocalStorage.setItem(aliceLegacyKey, 'synthetic-legacy');
+  purgeLegacyDeepSeekApiKeys();
+  safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify({ deepseek: 'synthetic-alice-session' }));
+  assert(safeLocalStorage.getItem(aliceLegacyKey) === null, 'Alice legacy persistent credential is removed');
+  assert(safeLocalStorage.getItem(PROVIDER_SECRETS_KEY) === null, 'Current BYOK credentials are not in local storage');
 
   // Alice's Memory Bank
   memoryRepository.addMemory("Alice's Private Core Principle", 'Fact', 'Manual Entry', aliceUid);
@@ -78,7 +84,8 @@ async function runFrontendIsolationSuite() {
   // Step 2: Alice logs out (Unauthenticated / Guest State)
   console.log(`\n--- 2. Alice Logs Out -> System Transitions to Guest State ---`);
   const guestDraft = safeLocalStorage.getItem(getDraftPromptStorageKey(null));
-  const guestKey = safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(null));
+  clearProviderSecrets();
+  const guestKey = safeSessionStorage.getItem(PROVIDER_SECRETS_KEY);
   const guestMemories = memoryRepository.loadMemories(null);
   const guestConvKey = `fire_keeper_conversations_user_guest`;
   const guestConversations = safeLocalStorage.getItem(guestConvKey);
@@ -94,7 +101,7 @@ async function runFrontendIsolationSuite() {
 
   // Bob's storage inspection
   const bobDraft = safeLocalStorage.getItem(getDraftPromptStorageKey(bobUid));
-  const bobKey = safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(bobUid));
+  const bobKey = safeSessionStorage.getItem(PROVIDER_SECRETS_KEY);
   const bobMemories = memoryRepository.loadMemories(bobUid);
   const bobConvKey = `fire_keeper_conversations_user_${bobUid}`;
   const bobConvRaw = safeLocalStorage.getItem(bobConvKey);
@@ -110,7 +117,7 @@ async function runFrontendIsolationSuite() {
   // Step 4: Bob creates his own conversation and memory
   console.log(`\n--- 4. Bob creates his own independent data ---`);
   safeLocalStorage.setItem(getDraftPromptStorageKey(bobUid), "Bob's Public Inquiries");
-  safeLocalStorage.setItem(getDeepSeekApiKeyStorageKey(bobUid), "sk-bob-key-999");
+  safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify({ deepseek: 'synthetic-bob-session' }));
   memoryRepository.addMemory("Bob's Knowledge Item", 'Context', 'Manual Entry', bobUid);
 
   const bobConversation: ConversationSession = {
@@ -152,11 +159,11 @@ async function runFrontendIsolationSuite() {
   // Step 6: Verify Alice's data remains intact in Alice's namespace and unaffected by Bob
   console.log(`\n--- 6. Verify Alice's Data Integrity in Alice's Namespace ---`);
   const aliceDraftStillIntact = safeLocalStorage.getItem(getDraftPromptStorageKey(aliceUid));
-  const aliceKeyStillIntact = safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(aliceUid));
+  const aliceLegacyKeyStillRemoved = safeLocalStorage.getItem(aliceLegacyKey) === null;
   const aliceMemoriesStillIntact = memoryRepository.loadMemories(aliceUid);
 
   assert(aliceDraftStillIntact === "Alice's Secret Strategy Draft", "Alice draft preserved in her own partition");
-  assert(aliceKeyStillIntact === "sk-alice-super-secret-key", "Alice API key preserved in her own partition");
+  assert(aliceLegacyKeyStillRemoved, "Account switch did not recreate Alice’s legacy API key");
   assert(aliceMemoriesStillIntact.some(m => m.content === "Alice's Private Core Principle" && m.userId === aliceUid), "Alice memory preserved in her own partition");
 
   console.log('\n================================================================');

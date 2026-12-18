@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "firekeeper-core-staging",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/healthz", "/health", "/articles/*", "/publication"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "firekeeper-core-staging-db",
+      "database_id": "afb101fe-abe7-4392-9aac-69a4e0724be0",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_ORIGIN": "https://firekeeper-core-staging.kriangkrai-tmlth.workers.dev",
+    "CONVERSATION_RETENTION_DAYS": "7",
+    "MEMORY_RETENTION_DAYS": "7",
+    "AUDIT_LOG_RETENTION_DAYS": "30"
+  }
+}

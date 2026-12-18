@@ -29,6 +29,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript
         run: npm run lint
+      - name: Staging configuration isolation
+        run: npm run validate:staging-config
       - name: Gemini Enterprise integration contract
         run: npm run test:gemini-enterprise
       - name: Shared PCA access services

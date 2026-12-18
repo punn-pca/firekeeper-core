@@ -126,8 +126,25 @@ export function getDraftPromptStorageKey(userId: string | null = null): string {
   return `fire_keeper_draft_prompt_user_${userId || 'guest'}`;
 }
 
-export function getDeepSeekApiKeyStorageKey(userId: string | null = null): string {
-  return `fire_keeper_deepseek_api_key_user_${userId || 'guest'}`;
+const LEGACY_DEEPSEEK_KEY_PREFIX = 'fire_keeper_deepseek_api_key_user_';
+
+/** Remove only obsolete persistent credentials, without reading or copying their values. */
+export function purgeLegacyDeepSeekApiKeys(): void {
+  try {
+    const storage = typeof window !== 'undefined' ? window.localStorage : null;
+    if (storage) {
+      for (let index = storage.length - 1; index >= 0; index--) {
+        const key = storage.key(index);
+        if (key?.startsWith(LEGACY_DEEPSEEK_KEY_PREFIX)) storage.removeItem(key);
+      }
+    }
+  } catch {
+    // Storage may be unavailable in private or restricted browser contexts.
+  }
+
+  for (const key of memoryFallbacks.local.keys()) {
+    if (key.startsWith(LEGACY_DEEPSEEK_KEY_PREFIX)) memoryFallbacks.local.delete(key);
+  }
 }
 
 export function getUserSettingsStorageKey(userId: string | null = null): string {
@@ -149,7 +166,7 @@ export function purgeAccountStorage(userId: string | null): void {
     `fire_keeper_memory_bank_user_${uid}`,
     `fire_keeper_deleted_memory_ids_user_${uid}`,
     `fire_keeper_draft_prompt_user_${uid}`,
-    `fire_keeper_deepseek_api_key_user_${uid}`,
+    `${LEGACY_DEEPSEEK_KEY_PREFIX}${uid}`,
     `fire_keeper_settings_user_${uid}`,
     `fire_keeper_preferences_user_${uid}`,
   ];
