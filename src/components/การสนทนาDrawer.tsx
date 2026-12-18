@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { MessageSquare, Plus, Trash2, X, Clock, Sliders, Brain, Compass, Sparkles, DollarSign, Award, Zap, CheckCircle2 } from 'lucide-react';
 import { useConversation } from '../context/การสนทนาContext';
 import { ToneMode, ReasoningProfile } from '../types';
@@ -32,8 +33,9 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
 
   if (!isDrawerOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex">
+  // Keep the drawer above sticky Workspace chrome and outside app stacking contexts.
+  return createPortal(
+    <div className="fixed inset-0 z-[130] flex">
       {/* Backdrop */}
       <div
         onClick={closeDrawer}
@@ -68,6 +70,7 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
                 onClick={() => {
                   createNewConversation();
                   closeDrawer();
+                  onNavigateToChat?.();
                 }}
                 className="w-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl p-3 font-semibold text-xs flex items-center justify-center space-x-2 transition-all shadow-md cursor-pointer"
               >
@@ -144,7 +147,8 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 export const การสนทนาDrawer = ConversationDrawer;
