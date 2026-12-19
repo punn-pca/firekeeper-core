@@ -1,6 +1,6 @@
 # คู่มือ Deploy `firekeeper-core` บน Cloudflare Workers + D1 + R2 (เลิกใช้ Cloud Run & Firebase)
 
-โค้ดเฟส 1 ในโปรเจกต์นี้ถูกย้ายไปรันแบบเต็มตัวบน **Cloudflare Workers (Hono) + D1 (SQLite) + R2** พร้อมระบบ **D1 Auth** (PBKDF2-SHA256 + HttpOnly Cookie / Bearer Token) โดยไม่พึ่งพา Google Cloud Run หรือ Firebase SDK อีกต่อไป
+Repository ปัจจุบันมี production Worker entry point บน **Cloudflare Workers (Hono) + D1 (SQLite)** พร้อม optional R2 binding และ D1 Auth (PBKDF2-SHA256 + HttpOnly Cookie / Bearer Token) ทั้งนี้การยืนยันว่า production traffic ใช้ Worker revision นี้จริงต้องตรวจจาก deployment/runtime health evidence แยกต่างหาก; legacy Node/Express และ Firebase-related dependencies/files อาจยังคงอยู่ใน repository จนกว่าจะทำ inventory และ cleanup ครบถ้วน
 
 ## สิ่งที่สร้างและอัปเดตแล้ว (Phase 1 + Phase 2 + Guest Mode)
 - **Wrangler & Schema:** `wrangler.jsonc`, `migrations/0001_init.sql`, `.dev.vars.example`
@@ -11,7 +11,8 @@
   - **Document Resources:** `GET/POST/DELETE /api/document-resources` (แตกข้อความจาก `.txt`/`.md`/`.json`/`.docx` เก็บ chunks ใน D1 และเก็บไฟล์ดิบใน R2 เมื่อเปิดใช้งาน)
   - **PCA Stream & Epistemic Governance:** `POST /api/pca/stream` (Multi-provider LLM SSE Streaming, 16 Epistemic Taxonomy Tags, X Evidence `[UNVERIFIED]` boundary, Execution Trace จริง และ SHA-256 Hash-Chained Audit Log ลง D1), `POST /api/compress-context`, `POST /api/llm/test-connection`
   - **Workspaces, Admin & Billing:** `/api/workspaces/*` (พร้อมบังคับ Separation of Duties ในการอนุมัติ), `/api/admin/*` (Usage, Policy, Governance Dashboard, Public Article Studio), `/api/public/articles*`, `/api/billing/*` (Stripe Web Crypto Verification)
-- **Frontend (`src/`):** ถอด Firebase SDK ออก 100%, ปรับโฉม UI ใหม่ให้ทันสมัยรองรับทั้ง Dark/Light Mode พร้อมปุ่มเริ่มใช้งานโหมด Guest แบบคลิกเดียวทุกหน้าหลัก และอัปเดตข้อความ/เอกสารในเว็บให้ตรงกับความสามารถจริง
+- **Frontend (`src/`):** React/Vite application รองรับ Dark/Light Mode และ Guest entry points ตาม route ที่ implement ไว้ ตรวจสอบการทำงานจริงด้วย regression tests และ production smoke tests ก่อนถือว่า verified
+- **Legacy boundary:** package dependencies และ Node/Express modules อาจยังมี Firebase-related references; ห้ามระบุว่า Firebase SDK ถูกถอดออก 100% จนกว่าจะตรวจ dependency tree และ imports ทั้ง repository
 
 ---
 
@@ -59,4 +60,4 @@ npm run cf:deploy
 ### 6. ตรวจสอบหลัง Deploy
 - เปิด `https://firekeeper.site/api/health` → ต้องได้ `200 OK` พร้อม `"runtime": "cloudflare-workers"` และ `"d1": true`
 - เปิด `https://firekeeper.site/` → กด **สมัครสมาชิก (Sign Up)** ด้วยอีเมลและรหัสผ่าน → ทดลองส่งคำถามในแชท PCA
-- เมื่อยืนยันว่าทำงานสมบูรณ์แล้ว สามารถปิด/ลบ service บน Google Cloud Run ได้ทันที
+- **ห้ามลบ Cloud Run/Firebase resources ทันทีจากการผ่าน smoke test เพียงครั้งเดียว** ต้องตรวจ traffic cutover, backup/export, data reconciliation, authentication parity, rollback path และ retention/legal obligations ก่อน decommission

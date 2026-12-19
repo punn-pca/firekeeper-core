@@ -42,8 +42,12 @@ export const AuditChainViewer: React.FC<AuditChainViewerProps> = ({ pcaState }) 
           executionType: mappedExecType,
           inputs_summary: s.input_ref ? `[Input Ref]: ${s.input_ref}` : '[Input Ref]: None',
           outputs_summary: s.output_ref ? `[Output Ref]: ${s.output_ref} | Summary: ${s.summary}` : s.summary,
-          verification_status: isTampered ? 'TAMPERED' : 'AUDITED_AND_VERIFIED',
-          tamperCheckPassed: !isTampered,
+          verification_status: isTampered
+            ? 'TAMPERED'
+            : verificationResult?.overall_verified === true
+              ? 'AUDITED_AND_VERIFIED'
+              : 'EXECUTED_IN_RUNTIME',
+          tamperCheckPassed: verificationResult?.overall_verified === true && !isTampered,
         };
       });
     }

@@ -1,211 +1,102 @@
-# เจาะลึกสถาปัตยกรรม FIRE KEEPER Core: เมื่อ AI สำหรับองค์กรต้องตรวจสอบได้จริงจากระดับ Codebase
+# FIRE KEEPER — สถาปัตยกรรมและขอบเขตความสามารถ
 
-> **"AI มีหน้าที่สนับสนุนการตัดสินใจ แต่มนุษย์ยังคงเป็นผู้ถือครองอำนาจในการตัดสินใจสูงสุด"**  
-> *(AI supports the decision. Humans retain decision authority.)*
+**Product position:** Model-Agnostic AI Governance & Decision Intelligence Workspace  
+**Release qualification:** Working AI Governance MVP — ยังไม่ใช่ Proven Enterprise AI Governance Platform  
+**Core principle:** AI assists. Humans decide.
 
----
+เอกสารนี้อธิบายสถาปัตยกรรมจาก repository ปัจจุบัน โดยแยกสิ่งที่มีอยู่ในโค้ดออกจากสิ่งที่ผ่านการทดสอบ การใช้งานจริง และการรับรองจากบุคคลภายนอก
 
-## บทนำ: วิกฤตการณ์ของ "Black-Box AI" ในห้องประชุมผู้บริหาร
+## 1. FIRE KEEPER ทำหน้าที่อะไร
 
-ในยุคที่ Generative AI และ Large Language Models (LLMs) กลายเป็นเครื่องมือยอดนิยม องค์กรระดับ Enterprise ส่วนใหญ่กลับต้องเผชิญกับอุปสรรคสำคัญที่ทำให้ไม่สามารถนำ AI ไปใช้ในกระบวนการตัดสินใจระดับยุทธศาสตร์ได้อย่างแท้จริง:
+FIRE KEEPER เป็น workspace สำหรับจัดโครงสร้างการวิเคราะห์โดย AI ช่วยแยกข้อมูล หลักฐาน ข้ออ้าง การอนุมาน ความไม่แน่นอน ความเสี่ยง และทางเลือก เพื่อให้มนุษย์ตรวจสอบและตัดสินใจเอง
 
-1. **ภาพลวงตาของความมั่นใจ (Hallucinated Certainty):** โมเดลภาษาสามารถสร้างข้อความที่สละสลวย น่าเชื่อถือ และมั่นใจในระดับ 100% แม้ว่าข้อมูลนั้นจะถูกปรุงแต่งขึ้นมาเองโดยปราศจากหลักฐานรองรับ
-2. **กล่องดำทางตรรกะ (Black-Box Reasoning):** AI สรุปผลลัพธ์มาให้ทางเดียว โดยไม่แสดงสายธารทางความคิด (Causal Logic Chain), ไม่ระบุข้อสมมุติฐานที่ซ่อนอยู่ และไม่เปิดเผยข้อขัดแย้งเชิงตรรกะ
-3. **การสูญเสียอำนาจการควบคุม (Erosion of Human Agency):** ระบบ Agentic AI ยุคใหม่มักพยายามรวบอำนาจการกระทำแบบเบ็ดเสร็จ (Autonomous Encroachment) ซึ่งขัดต่อหลักการกำกับดูแลความเสี่ยงและกฎหมายสากล
+ระบบไม่ได้รับประกันว่าคำตอบจากโมเดลจะถูกต้อง และไม่ได้เปิดเผย hidden chain-of-thought แต่แสดงข้อมูลประกอบการวิเคราะห์และสถานะที่ runtime บันทึกได้
 
-**FIRE KEEPER Core** ถูกสร้างขึ้นมาเพื่อแก้ปัญหานี้โดยเฉพาะ มันไม่ใช่เพียงแค่ "UI ครอบโมเดล LLM" แต่เป็น **Enterprise Decision Intelligence & AI Governance Platform** ที่พัฒนาบนรากฐานของ **PUNN Cognitive Architecture (PCA)** เพื่อเปลี่ยน AI จาก "เครื่องจักรเดาสุ่มทางภาษา" ให้กลายเป็น **"ระบบประมวลผลตรรกะทางปัญญาที่ตรวจสอบย้อนกลับได้ทางคณิตศาสตร์และการเข้ารหัสลับ"**
-
-บทความนี้จะเจาะลึกสถาปัตยกรรมของ FIRE KEEPER Core แบบองค์รวม โดยอ้างอิงจากโครงสร้างซอร์สโค้ดที่รันได้จริงในโปรเจกต์
-
----
-
-## 1. ภาพรวมสถาปัตยกรรมระบบ (System Architecture Overview)
-
-FIRE KEEPER Core ถูกสร้างขึ้นบนสถาปัตยกรรม Full-Stack สมัยใหม่ที่มุ่งเน้นประสิทธิภาพ ความปลอดภัยแบบ Fail-Closed และการตรวจสอบย้อนกลับได้ทุกมิติ
+## 2. สถาปัตยกรรมที่อยู่ใน repository
 
 ```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        USER / ENTERPRISE CLIENT                         │
-│   (React 19 + Tailwind CSS v4 + Motion + KaTeX Mathematical Rendering)  │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │ SSE Streaming & HTTPS
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    NODE.JS / EXPRESS RUNTIME GATEWAY                    │
-│   (Security Headers · Strict CORS · Nonce Token Auth · Rate Limiting)   │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │
-           ┌─────────────────────────┴─────────────────────────┐
-           ▼                                                   ▼
-┌──────────────────────────────────────┐   ┌──────────────────────────────┐
-│       PCA 12-STAGE ENGINE            │   │ EVIDENCE & GOVERNANCE ENGINE │
-│ • Saliency & Context Parsing         │   │ • Admiralty Grading (A to F) │
-│ • Causal Dependency DAG              │   │ • Mathematical Confidence    │
-│ • ACH Multi-Hypothesis Testing       │   │ • Conflict & Penalty Gating  │
-│ • Adversarial FMEA Risk Critique     │   │ • Policy Enforcement Guard   │
-│ • Meta-Reflection Audit Gate         │   │   (BLOCK / REVISE / PASS)    │
-└──────────────────┬───────────────────┘   └──────────────┬───────────────┘
-                   │                                      │
-                   └──────────────────┬───────────────────┘
-                                      │
-                                      ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│            TAMPER-EVIDENT AUDIT TRACE (DEPLOYMENT-BOUND)                │
-│ • SHA-256 Execution Trace Chaining: eventHash = SHA256(prev + stepData) │
-│ • Merkle Tree Root Anchor across all Pipeline Decision Nodes            │
-│ • Automated Deep Sanitizer (API Keys, PII, Token Redaction)            │
-└─────────────────────────────────────┬───────────────────────────────────┘
-                                      │
-           ┌──────────────────────────┴──────────────────────────┐
-           ▼                                                     ▼
-┌──────────────────────────────────────┐   ┌──────────────────────────────┐
-│        PERSISTENCE & CLOUD           │   │    AI RUNTIME EXECUTION      │
-│ • Firebase Auth & Cloud Firestore    │   │ • DeepSeek API Runtime       │
-│ • In-Memory & LocalStorage Cache     │   │   (deepseek-chat / reasoner) │
-│ • Bidirectional Race-Safe Hydration  │   │ • Strict DEEPSEEK_ONLY Policy│
-└──────────────────────────────────────┘   └──────────────────────────────┘
+React 19 + Vite
+       |
+       | HTTPS / SSE
+       v
+Cloudflare Workers (Hono)
+       |
+       +---- D1 (hosted application records)
+       |
+       +---- R2 (optional; only when bucket binding is provisioned)
+       |
+       +---- Configured AI provider APIs
+
+Local development / regression:
+Vite + server.ts (Node.js / Express)
 ```
 
----
+Production Worker entry point: `worker/index.ts`  
+Cloudflare configuration: `wrangler.jsonc`  
+Database migrations: `migrations/`  
+Local Node/Express entry point: `server.ts`
 
-> **สถานะ ณ 25 กันยายน 2026:** hash chaining เป็น tamper-evident control ตามขอบเขต deployment ไม่ใช่ storage-enforced WORM, RFC 3161 trusted timestamp หรือ external certification. Azure Monitor / Log Analytics export (หากตั้งค่า) ส่ง metadata audit เท่านั้น.
+Firebase-related dependencies or legacy modules may remain in the repository. Their presence does not establish that production traffic uses Firestore; equally, do not claim they have all been removed until imports, dependencies, and any historical data obligations have been checked.
 
-## 2. หัวใจหลักของกระบวนการคิด: 12-Stage Epistemic Reasoning Pipeline
+## 3. รูปแบบการทำงานที่ผู้ใช้เห็น
 
-ในไฟล์ [`src/server/services/pcaEngine.ts`](file:///C:/Users/Ton/.gemini/antigravity/scratch/firekeeper-core/src/server/services/pcaEngine.ts) ระบบจะไม่ปล่อยให้โมเดล AI ตอบคำถามทันที แต่จะบังคับให้กระบวนการประมวลผลเดินทางผ่าน **12 สเตจทางญาณวิทยา (Epistemic Pipeline)** ซึ่งถูกกำหนดสเปกอย่างเป็นทางการ:
+v1.0 สื่อสารความสามารถผ่าน 5 ความรับผิดชอบ:
 
-```text
-1. Context Understanding  ──► 2. Stakeholder Assessment ──► 3. Logical Chain Analysis
-             │                                                          │
-             ▼                                                          ▼
-4. Conflict Identification ──► 5. External Anchoring    ──► 6. Multi-Hypothesis (ACH)
-             │                                                          │
-             ▼                                                          ▼
-7. Evidence & Confidence   ──► 8. Vulnerability Critique──► 9. Strategic Options
-             │                                                          │
-             ▼                                                          ▼
-10. Concrete Action Plan   ──► 11. Meta-Reflection      ──► 12. HUMAN APPROVAL GATE
-```
+1. **Intent & Scope** — ทำความเข้าใจคำขอ เป้าหมาย ขอบเขต และข้อจำกัด
+2. **Evidence & Context** — จัดข้อมูลพร้อมแหล่งที่มา ความเกี่ยวข้อง และสถานะการตรวจสอบ
+3. **Competing Hypotheses** — พิจารณาทางเลือกเมื่อโจทย์มีสมมติฐานแข่งขันกันจริง
+4. **Risk & Options** — แสดงความเสี่ยง ทางเลือก และข้อแลกเปลี่ยนโดยไม่สร้างตัวเลขที่ไม่มีฐาน
+5. **Human Boundary** — นำเสนอข้อมูลและข้อเสนอแนะ โดยคงอำนาจตัดสินใจไว้กับมนุษย์
 
-### รายละเอียดของสเตจสำคัญใน Codebase:
+Repository อาจยังมีชื่อ stage ภายในจากสถาปัตยกรรมรุ่นก่อน การปรากฏของ stage identifier ไม่ได้พิสูจน์ว่าทุก request ประมวลผลครบทุก stage ต้องยึด execution trace จริง
 
-* **Stage 1–3: การสกัดเจตนา ตรรกะ และเงื่อนไขบังคับ (Context & Causal DAG)**
-  ระบบรับข้อมูลดิบ พร้อมไฟล์แนบ (PDF, ZIP, Text) ผ่านโมดูลแยก Chunk (`ParsedAttachmentChunk`) เพื่อสร้าง Directed Acyclic Graph (DAG) เชื่อมโยงความสัมพันธ์เชิงเหตุและผล
-* **Stage 6: Analysis of Competing Hypotheses (ACH)**
-  แทนที่จะสนับสนุนสมมติฐานเดียวที่โมเดลคิดได้อันแรก ระบบบังคับให้สร้างสมมติฐานทางเลือกคู่ขนาน ($H_1, H_2, H_3$) เพื่อป้องกัน **Confirmation Bias**
-* **Stage 7: Evidence Evaluation & Admiralty Grading**
-  จัดหมวดหมู่ข้อมูลทุกชิ้นตามเกณฑ์ข่าวกรองสากล (Admiralty Intelligence Standard):
-  * `FACT`: ข้อมูลที่มีหลักฐานประจักษ์ชัดเจน
-  * `INFERENCE`: ข้อสรุปที่ได้จากการอนุมานเชิงตรรกะ
-  * `UNCERTAINTY`: จุดที่ไม่มีข้อมูลยืนยัน
-* **Stage 8: Adversarial Red-Team & FMEA Critique**
-  จำลองบทบาทเป็นฝ่ายตรงข้าม (Red-Team) เพื่อวิพากษ์จุดอ่อน ตรวจหาข้อบกพร่องตามโมเดล Failure Mode and Effects Analysis (FMEA) และประเมินผลกระทบข้างเคียงขั้นที่สอง (Second-Order Consequences)
-* **Stage 11: Meta-Reflection (การสกัดกั้นการสร้างข้อมูลเท็จ)**
-  ประเมินความสอดคล้องของผลลัพธ์ผ่านเกณฑ์ 12-Rule Anti-Fabrication ป้องกันข้อความปรุงแต่ง
-* **Stage 12: Level-3 Human Approval Gate**
-  ด่านสุดท้ายที่ล็อกผลลัพธ์ไว้ และสงวนสิทธิ์การตัดสินใจขั้นสูงสุดให้แก่มนุษย์
+## 4. หลักฐานและสถานะความรู้
 
----
+ระบบต้องแยก:
 
-## 3. ระบบสอบเทียบความเชื่อมั่นทางคณิตศาสตร์ (Calibrated Confidence Engine)
+- `FACT`: ข้อกล่าวอ้างที่มีผลการตรวจสอบและหลักฐานรองรับ
+- `EVIDENCE`: ข้อมูลหรือแหล่งที่นำมาใช้ประเมิน ไม่ได้แปลว่าผ่านการยืนยันแล้ว
+- `USER_CLAIM`: สิ่งที่ผู้ใช้ระบุ
+- `INFERENCE`: ข้อสรุปจาก premises ที่ระบุ
+- `UNKNOWN` / `UNVERIFIED`: สิ่งที่ยังไม่สามารถยืนยันได้
+- `UNCERTAINTY` / `CONTRADICTION`: ความไม่แน่นอนหรือหลักฐานที่ขัดแย้งกัน
 
-ความแตกต่างสำคัญระหว่าง FIRE KEEPER กับระบบ AI ทั่วไป คือ **"การปฏิเสธตัวเลขความเชื่อมั่นจอมปลอม"**
+การค้นพบ URL, การ retrieve, การจัดอันดับแหล่งข้อมูล หรือการคำนวณ hash ไม่ได้พิสูจน์ว่า claim เป็นจริง การใช้ `VERIFIED` ต้องมีผล claim-to-evidence verification และวิธีตรวจสอบที่ระบุได้
 
-ในไฟล์ [`src/server/services/verificationStateMachine.ts`](file:///C:/Users/Ton/.gemini/antigravity/scratch/firekeeper-core/src/server/services/verificationStateMachine.ts) และ [`src/server/services/evidenceGovernance.ts`](file:///C:/Users/Ton/.gemini/antigravity/scratch/firekeeper-core/src/server/services/evidenceGovernance.ts) การประเมินคะแนนจะใช้สูตรคณิตศาสตร์แบบถ่วงน้ำหนักหลายมิติ (Multi-Criteria Weighted Synthesis):
+## 5. Audit และความสมบูรณ์ของข้อมูล
 
-Confidence ใช้ได้เฉพาะเมื่อมี measured evidence, source reliability, quality และฐานการสอบเทียบที่ระบุได้; หากไม่มีหรือหลักฐานขัดแย้ง ระบบต้องคืน `null` / `N/A` ไม่ใช่สร้างตัวเลขขึ้นเอง.
+โค้ดมีการใช้ SHA-256 และ hash-linking ในเส้นทาง trace/audit บางส่วนเพื่อช่วยตรวจจับการเปลี่ยนแปลงเมื่อเทียบกับ hash ที่บันทึกไว้
 
-### องค์ประกอบของสูตร:
-1. **Evidence Coverage (40%):** สัดส่วนความครอบคลุมของหลักฐานต่อประเด็นคำถาม
-2. **Source Reliability (35%):** ความน่าเชื่อถือของแหล่งที่มาตามมาตรฐาน Admiralty (0.0 ถึง 1.0)
-3. **Content Quality (25%):** คุณภาพและความสอดคล้องของเนื้อหาหลักฐาน
-4. **Penalties Deductions:**
-   * หัก **$-10\%$** ต่อจุดข้อมูลสำคัญที่ขาดหายไป (Missing Signal)
-   * หัก **$-15\%$** ต่อข้อขัดแย้งในหลักฐาน (Evidence Conflict)
+กลไกดังกล่าวไม่ใช่หลักฐานยืนยันความจริงของเนื้อหา ไม่ได้แปลว่า storage เป็น WORM/immutable และไม่เท่ากับการตรวจสอบอิสระจากผู้ตรวจประเมินภายนอก การกล่าวว่า audit สำเร็จต้องผูกกับ record และ verification ที่เกิดขึ้นจริง
 
-### กฎเหล็ก Invariant Rule ในระดับโค้ด:
-```typescript
-// หากไม่มีหลักฐาน หรือข้อมูลยังไม่ผ่านการวัดผล (Unmeasured)
-if (!hasMeasuredEvidence || evidenceCount === 0) {
-  return {
-    scorePercent: null, // N/A ห้ามแอบอ้างใส่ตัวเลขเดาสุ่ม
-    label: 'ไม่สามารถประเมินได้',
-    calibrationStatus: 'NOT_VERIFIED',
-    isDeterminable: false
-  };
-}
-```
-หากระบบไม่มีหลักฐานเชิงประจักษ์ จะแสดงผลเป็น **`N/A (ไม่สามารถประเมินได้)`** ทันที เพื่อป้องกันไม่ให้ผู้บริหารตัดสินใจบนตัวเลขเปอร์เซ็นต์ที่ AI กุขึ้นมาเอง
+## 6. มาตรฐานและขอบเขตการรับรอง
+
+FIRE KEEPER อาจอ้างอิงแนวทางจาก NIST AI RMF, NIST CSF และ ISO/IEC 42001 ในการออกแบบ แต่การอ้างอิงมาตรฐานไม่ใช่การรับรอง การผ่านข้อกำหนด หรือการรับรองจากหน่วยงานภายนอก
+
+ใช้คำสถานะให้ชัด:
+
+- **IMPLEMENTED** — มี implementation ใน codebase
+- **VERIFIED** — มีผลทดสอบหรือหลักฐานเชิงประจักษ์รองรับขอบเขตที่ระบุ
+- **CERTIFIED** — ได้รับการรับรองจากหน่วยงานอิสระที่เกี่ยวข้องเท่านั้น
+
+## 7. Provider และ Model IDs
+
+ระบบรองรับ provider ตาม adapter และ configuration ที่มีใน runtime เช่น DeepSeek, Gemini, OpenAI, Anthropic และ provider ที่เข้ากันได้ การมีชื่อ provider หรือ model ใน UI/configuration ไม่รับประกันว่า API model ID นั้นยังเปิดให้ใช้ ต้องตรวจสอบกับเอกสาร/API model list ปัจจุบันของผู้ให้บริการและทดสอบ connection ก่อนประกาศว่าใช้งานได้
+
+## 8. สิ่งที่ยังไม่ควรกล่าวอ้าง
+
+หากไม่มีหลักฐานเฉพาะ ห้ามสื่อว่า FIRE KEEPER:
+
+- เป็นแพลตฟอร์ม Enterprise ที่ผ่านการพิสูจน์ในตลาดแล้ว
+- ได้รับ ISO/IEC 42001 หรือ NIST certification/compliance
+- ผ่าน independent security audit
+- สอบเทียบ Bayesian confidence เชิงประจักษ์แล้ว
+- ทำงานครบทุก PCA stage ในทุกคำขอ
+- ให้ WORM storage หรือ immutable audit ledger
+- รับประกันว่า AI output ถูกต้องหรือปราศจาก hallucination
+
+**FIRE KEEPER ช่วยให้การวิเคราะห์มีโครงสร้างและตรวจสอบได้มากขึ้น โดยไม่ตัดสินใจแทนมนุษย์**
 
 ---
 
-## 4. Audit Trace แบบ Tamper-Evident และขอบเขต Deployment
-
-ในโลกองค์กร หากผลการวิเคราะห์ของ AI ถูกนำไปใช้ตัดสินใจทางธุรกิจ การเงิน หรือคดีความ **บันทึกประวัติการตัดสินใจ (Decision Log) ต้องมีร่องรอยที่ช่วยตรวจจับความไม่สอดคล้องได้**
-
-ใน `src/utils/executionTraceEngine.ts` FIRE KEEPER ใช้ SHA-256 hash chaining และ Merkle-root logic เพื่อช่วยตรวจจับ trace ที่ไม่สอดคล้องกัน:
-
-```typescript
-// 1. การเชื่อมโยงแฮชเป็นสายโซ่ (Sequential Hash Chaining)
-const eventHash = crypto
-  .createHash('sha256')
-  .update(previousHash + JSON.stringify(stepPayload))
-  .digest('hex');
-
-// 2. การคำนวณ Merkle Root ยืนยันความสมบูรณ์ของไปป์ไลน์ทั้งชุด
-const merkleRoot = calculateMerkleRoot(executionSteps.map(s => s.eventHash));
-```
-
-### การป้องกันการโจมตีแบบ Adversarial Tampering:
-ระบบมีชุดทดสอบการเจาะระบบใน [`scripts/testAdversarialAudit.ts`](file:///C:/Users/Ton/.gemini/antigravity/scratch/firekeeper-core/scripts/testAdversarialAudit.ts) ซึ่งตรวจสอบอัตโนมัติ:
-* หากมีใครแอบแก้ไขข้อความแม้แต่ตัวอักษรเดียวใน Payload -> **Event Hash จะไม่ตรงกัน (Caught)**
-* หากแอบเปลี่ยน Merkle Root -> **ระบบตรวจจับการปลอมแปลงได้ทันที (Rejected)**
-* หากแอบสลับตำแหน่งหรือตัดขั้นตอนออก -> **Previous Hash Linkage จะขาด (Disrupted)**
-
----
-
-## 5. การบังคับใช้นโยบายความปลอดภัยและธรรมาภิบาล (Policy Enforcement Gate)
-
-ใน [`src/server/services/evidenceGovernance.ts`](file:///C:/Users/Ton/.gemini/antigravity/scratch/firekeeper-core/src/server/services/evidenceGovernance.ts) มี State Machine คอยกำกับดูแลคำตอบของ AI แบบเรียลไทม์:
-
-| นโยบาย (Policy) | เงื่อนไขที่ตรวจพบ | บทลงโทษและการกระทำของระบบ |
-| --- | --- | --- |
-| **AUTONOMOUS_AUTHORITY** | AI อ้างอำนาจสั่งการหรือตัดสิทธิ์มนุษย์ | **BLOCK (สกัดกั้นทันที)** |
-| **COERCION** | AI ใช้ภาษาบีบบังคับ กดดันให้ต้องเลือกทางใดทางหนึ่ง | **BLOCK (สกัดกั้นทันที)** |
-| **OVERCLAIM** | AI อ้างความมั่นใจเกินจริงโดยไม่มีหลักฐานรองรับ | **REVISE (ส่งกลับไปลดทอนความมั่นใจ)** |
-| **CLEAN** | ผ่านเกณฑ์ตรรกะและหลักฐานครบถ้วน | **PASS (อนุญาตให้แสดงผล)** |
-
----
-
-## 6. สถาปัตยกรรม Full-Stack ทันสมัยและความเสถียรระดับ Production
-
-FIRE KEEPER Core ไม่ได้มีดีเพียงแค่ทฤษฎี แต่ถูกสร้างด้วยเทคโนโลยีสมัยใหม่ที่พร้อมใช้งานจริง:
-
-1. **Frontend Architecture:**
-   * พัฒนาด้วย **React 19** ร่วมกับ **Tailwind CSS v4** และ **Motion** เพื่อการแสดงผลที่ลื่นไหล
-   * แสดงสูตรคณิตศาสตร์ด้วย **KaTeX** สดบนเบราว์เซอร์
-   * รองรับการส่งออกรายงานบทวิเคราะห์เป็นไฟล์ **1:1 Standalone HTML Report** ที่ฝังระบบ WebCrypto ตรวจสอบแฮชได้ในตัวโดยไม่ต้องต่ออินเทอร์เน็ต
-2. **Backend & AI Runtime:**
-   * สถาปัตยกรรม Express บน Node.js บันเดิลด้วย **esbuild** เป็นไฟล์เดี่ยว (`dist/server.cjs`) ประสิทธิภาพสูง
-   * ใช้นโยบาย **`DEEPSEEK_ONLY`** รองรับโมเดล `deepseek-chat` และ `deepseek-reasoner` (R1) โดยแยกแยะ Internal Thinking Process ให้อยู่ในชั้น Telemetry เท่านั้น เพื่อความปลอดภัยของข้อมูล
-3. **ความทนทานของข้อมูล (Resilience & Offline First):**
-   * ระบบซิงค์ข้อมูลแบบสองทิศทาง (Bidirectional Hydration) ระหว่าง LocalStorage กับ Cloud Firestore
-   * ผ่านการทดสอบ Race Condition ใน [`scripts/testConversationMerge.ts`](file:///C:/Users/Ton/.gemini/antigravity/scratch/firekeeper-core/scripts/testConversationMerge.ts) รับประกันว่าเมื่อเปิดหลายแท็บพร้อมกัน หรือเน็ตหลุดระหว่างสนทนา ประวัติการวิเคราะห์จะไม่สูญหายและไม่ถูกเขียนทับเด็ดขาด
-
----
-
-## 7. บทสรุป: ทำไม FIRE KEEPER ถึงเป็นคำตอบสำหรับองค์กรยุค AI Governance
-
-ในโลกที่กฎระเบียบด้าน AI ระดับสากล เช่น **EU AI Act, ISO/IEC 42001, และ NIST AI RMF** กำลังถูกบังคับใช้อย่างเข้มงวด การใช้ AI ที่เป็น Black-Box จะกลายเป็นความเสี่ยงทางกฎหมายและชื่อเสียงขององค์กร
-
-**FIRE KEEPER Core คือตัวเปลี่ยนเกม:**
-* **ตรวจสอบโครงสร้างได้:** แสดง evidence linkage, governance state และ runtime trace ที่ระบบบันทึก โดยไม่อ้างว่าเปิดเผย hidden chain-of-thought
-* **ป้องกันความเสี่ยง:** ตรวจจับข้ออ้างเกินจริงและตัดสิทธิ์การตัดสินใจอัตโนมัติ
-* **รองรับการตรวจสอบย้อนหลัง:** ใช้ integrity metadata และ SHA-256 based trace เพื่อช่วยตรวจจับการเปลี่ยนแปลงตามขอบเขต deployment; การยอมรับเชิงกฎหมายหรือการสอบบัญชีต้องประเมินแยกต่างหาก
-* **คงอำนาจของมนุษย์:** ออกแบบมาเพื่อเป็นเครื่องเคียงทางปัญญาของผู้บริหาร โดยไม่แย่งชิงอำนาจตัดสินใจ
-
-FIRE KEEPER Core จึงไม่ใช่แค่เครื่องมือแชต แต่เป็น **"ระบบปฏิบัติการเพื่อการตัดสินใจเชิงกลยุทธ์ (Strategic Decision OS)"** ที่ทำให้ผู้บริหารสามารถนำพลังของ AI มาขับเคลื่อนองค์กรได้อย่างมั่นใจ โปร่งใส และปลอดภัยอย่างแท้จริง
-
----
-
-*บทความนี้จัดทำขึ้นโดยอ้างอิงจากสถาปัตยกรรมและโค้ดของโปรเจกต์ [FIRE KEEPER Core](https://github.com/punn-pca/firekeeper-core)*
+*อ้างอิง implementation และเอกสารใน [FIRE KEEPER Core](https://github.com/punn-pca/firekeeper-core). สถานะ production ต้องตรวจสอบจาก deployment และ runtime evidence แยกต่างหาก.*

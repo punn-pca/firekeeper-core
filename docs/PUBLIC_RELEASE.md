@@ -27,7 +27,7 @@ The repository is divided strictly into public and private/excluded classificati
 ├──────────────────────────────┬──────────────────────────────┤
 │         PUBLIC ASSETS        │      EXCLUDED / PRIVATE      │
 │                              │                              │
-│ • Source Code (React/Express)│ • API Keys & Secrets         │
+│ • React UI + Cloudflare Worker│ • API Keys & Secrets        │
 │ • Architecture Documentation │ • .env / Local Configurations│
 │ • Whitepaper & Governance    │ • .data/ Runtime State       │
 │ • Evidence & Decision Models │ • Ticks Logs (*.jsonl)       │
@@ -41,11 +41,12 @@ The repository is divided strictly into public and private/excluded classificati
 The public release contains:
 
 - **Core Application Source Code**:
-  - React 18 + Vite frontend interface
-  - Express backend server and streaming SSE pipeline
-  - 12-stage PCA epistemic engine implementation
-  - Evidence classification and dynamic ACH (Analysis of Competing Hypotheses) modules
-  - Audit log sanitization and export utilities
+  - React 19 + Vite frontend interface
+  - Cloudflare Workers (Hono) production API entry point (`worker/index.ts`)
+  - Cloudflare D1 schema and migrations; optional R2 binding
+  - Local Node/Express runtime (`server.ts`) for development and regression testing
+  - Shared PCA, evidence, governance, audit, and export modules
+  - Request-dependent runtime stages; a stage identifier is not proof that an operation executed
 - **Canonical Architecture & Governance Specifications**:
   - `README.md` — Product and executive overview
   - `WHITEPAPER.md` — Canonical architecture and theoretical design specification
@@ -59,8 +60,10 @@ The public release contains:
 - **Public Assets & Configuration**:
   - Public UI screenshots (`docs/screenshots/`)
   - Icons, favicons, and vector branding (`public/`)
-  - Web client Firebase configuration (`firebase-applet-config.json`)
-  - Firestore security rules (`firestore.rules`)
+  - Cloudflare Worker configuration (`wrangler.jsonc`)
+  - D1 migrations (`migrations/`)
+  - Environment variable templates with placeholders (`.env.example`, `.dev.vars.example`)
+  - Legacy Firebase-related files or dependencies, if present, must be classified as legacy until their imports and runtime use are removed; they do not describe the active Worker persistence path.
   - Environment variable template with empty placeholders (`.env.example`)
 
 ### 2.2 What is Intentionally Excluded (Never in Public Release)
@@ -99,9 +102,9 @@ All telemetry, audit exports, and execution traces pass through `sanitizeAuditPa
 
 ### 3.3 Role-Based Access Control & Rules
 
-- Protected endpoints require cryptographically verified Firebase ID tokens (verified against Google X.509 certificates).
+- Production Worker authentication uses the D1-backed authentication/session implementation. The local Node/Express runtime may retain legacy auth modules; verify the route and runtime before describing a production auth path.
 - Administrative capabilities require explicit role claims (`admin: true`), document-based admin registry checks, or `ADMIN_UID` environment configuration.
-- Firestore security rules (`firestore.rules`) enforce a default-deny posture and strict user data isolation.
+- Worker routes apply D1-backed identity and account scoping. Do not attribute production isolation to legacy Firestore rules without evidence that the relevant route uses Firestore.
 
 ---
 
@@ -146,9 +149,9 @@ Before pushing changes to a public repository:
 - [ ] `npm run build` succeeds cleanly.
 
 
-## 7. Core Reduction Status — 1 October 2026
+## 7. Repository and Runtime Boundary — December 2026
 
 - Flood AI remains a specialized lab/direct route and is no longer part of the Core navigation.
 - Legacy Instagram/X OAuth and autonomous social-publishing TypeScript runtime files have been removed.
-- Historical Firestore autonomous collections/rules are retained pending an explicit migration/data-retention decision.
+- Legacy Firebase/Firestore packages, files, or historical data references may remain in the repository. Do not claim complete removal until a repository-wide dependency/import inventory and any required data-retention decision are complete.
 - The active Core security boundary is conversation isolation, evidence/retrieval safety, governance, human approval, and audit integrity.
