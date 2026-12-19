@@ -118,7 +118,7 @@ Stage 6 `EVIDENCE_EVALUATION` ทำงานก่อน Stage 7 `HYPOTHESIS_FO
 - ความมีอยู่ของ `BayesianMetrics` หรือ test modules ใน repository ไม่ได้แปลว่า confidence engine ผ่าน empirical calibration แล้ว
 
 
-**ข้อจำกัดบน Production:** Trace ของ Cloudflare Worker ยังส่ง `confidence.global_score` เป็น `0.82` เมื่อมีชิ้นส่วนเอกสาร และ `0.72` เมื่อไม่มี ค่านี้ดูแค่ว่ามีชิ้นส่วนเอกสารหรือไม่ ไม่ได้วัดคุณภาพหลักฐาน ไม่ใช่ความน่าจะเป็นที่ผ่านการสอบเทียบ และไม่ควรใช้เปรียบเทียบคำตอบหรือตัดสินใจ
+**ขอบเขต Cloudflare Worker:** เมื่อไม่มีการสอบเทียบ จะส่ง `confidence.global_score` เป็น `null` และแสดง `N/A` การตรวจความหมายด้วย LLM อาจแสดงหลักฐานที่รองรับเป็น `[EVIDENCE]` แต่ไม่ได้ยืนยันข้อเท็จจริงโดยอิสระ; ข้ออ้างที่ยังไม่ผ่านการตรวจจะเป็น `[UNVERIFIED]`
 
 ---
 

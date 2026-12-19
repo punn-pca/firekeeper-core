@@ -890,7 +890,7 @@ export async function* streamLlmCompletion(
 export async function callLlmOnce(
   config: ResolvedProviderConfig,
   messages: LlmMessage[],
-  options: { temperature?: number; maxTokens?: number } = {},
+  options: { temperature?: number; maxTokens?: number; signal?: AbortSignal } = {},
 ): Promise<{ text: string; reasoning?: string; totalTokens?: number }> {
   let text = '';
   let reasoning = '';

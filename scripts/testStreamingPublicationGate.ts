@@ -10,6 +10,7 @@ const rawBuffer = modelService.indexOf('rawText += chunk.token', generationLoop)
 const returnedRawText = modelService.indexOf('return { rawText, reasoningCharacters, totalTokens }', rawBuffer);
 const executeCall = route.indexOf('const modelExecution = await executePcaModel(');
 const standardize = route.indexOf('standardizeModelResponse(rawGeneratedText)', executeCall);
+const claimGate = route.indexOf('await governWorkerResponse(standardized.text', standardize);
 const auditPersist = route.indexOf('persistPcaAuditAndUsage({', standardize);
 const statePublish = route.indexOf("formatSse('state', pcaState)", auditPersist);
 const tokenPublish = route.indexOf("formatSse('token', { token, totalTokens })", statePublish);
@@ -21,7 +22,9 @@ assert.ok(rawBuffer > generationLoop, 'provider output must be buffered in the m
 assert.ok(returnedRawText > rawBuffer, 'model service must return buffered raw output without publishing it');
 assert.ok(standardize > executeCall, 'route must standardize model output after shared execution');
 assert.ok(auditWrite >= 0, 'shared audit service must persist the audit record');
-assert.ok(auditPersist > standardize, 'audit persistence must follow standardization');
+assert.ok(claimGate > standardize, 'semantic publication gate must follow standardization');
+assert.ok(auditPersist > claimGate, 'audit persistence must follow claim publication gate');
+assert.ok(route.includes('const finalGeneratedText = governed.text'), 'published text must come from the gate');
 assert.ok(statePublish > auditPersist, 'state must publish after persisted audit');
 assert.ok(tokenPublish > statePublish, 'token events must publish only after audit persistence');
 assert.ok(completePublish > tokenPublish, 'complete event must follow standardized token publication');

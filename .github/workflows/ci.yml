@@ -49,7 +49,9 @@ jobs:
       - name: Cloudflare web search routing
         run: node --import tsx scripts/testWorkerWebEvidence.ts
       - name: Verify Worker claim-to-retrieval citations
-        run: node --import tsx scripts/testWorkerWebClaimCitations.ts
+        run: |
+          node --import tsx scripts/testWorkerWebClaimCitations.ts
+          node --import tsx scripts/testWorkerClaimPublicationGate.ts
       - name: Worker audit retention
         run: node --import tsx scripts/testWorkerAuditRetention.ts
       - name: Cloudflare deploy guard

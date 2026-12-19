@@ -22,7 +22,8 @@ import {
 import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 import { formatPublicWebEvidence, retrieveWorkerExternalEvidence } from '../lib/webEvidence';
-import { formatClaimCitationGuide, resolveWebClaimCitations } from '../lib/webClaimCitations';
+import { formatClaimCitationGuide } from '../lib/webClaimCitations';
+import { governWorkerResponse, UNCALIBRATED_CONFIDENCE } from '../lib/claimPublicationGate';
 import { createWorkerTraceEntry, type WorkerTraceEntry } from '../lib/trace';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
@@ -341,7 +342,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       });
       const rawGeneratedText = modelExecution.rawText;
       const capturedReasoningChars = modelExecution.reasoningCharacters;
-      const totalTokens = modelExecution.totalTokens;
+      let totalTokens = modelExecution.totalTokens;
 
       if (activeStage?.stage === 'model_reasoning') {
         workerTrace.push(createWorkerTraceEntry({
@@ -362,8 +363,11 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       // Stage 3: Post-generation Epistemic & Taxonomy Standardization across all models
       activeStage = { stage: 'epistemic_standardization', startedAtMs: Date.now() };
       const standardized = standardizeModelResponse(rawGeneratedText);
-      const citations = resolveWebClaimCitations(standardized.text, retrievedSources);
-      const finalGeneratedText = citations.text;
+      const governed = await governWorkerResponse(standardized.text, retrievedSources, (system, prompt, signal) =>
+        callLlmOnce(providerConfig, [{ role: 'system', content: system }, { role: 'user', content: prompt }], { temperature: 0, maxTokens: 1800, signal }));
+      const finalGeneratedText = governed.text;
+      totalTokens += governed.verifierTokens;
+      const publishedTags = standardizeModelResponse(finalGeneratedText).detectedTags;
 
       workerTrace.push(createWorkerTraceEntry({
         stage: 'epistemic_standardization',
@@ -372,9 +376,10 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         status: 'COMPLETED',
         output: {
           standard_id: UNIFIED_MODEL_STANDARD_ID,
-          taxonomy_tags_count: standardized.detectedTags.length,
-          tags_normalized: standardized.tagsNormalized,
+          taxonomy_tags_count: publishedTags.length,
+          tags_normalized: standardized.tagsNormalized || finalGeneratedText !== standardized.text,
           think_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
+          claim_publication_review: governed.review,
         },
       }));
       activeStage = null;
@@ -416,8 +421,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           tone: String(body.tone || 'Formal Architect'),
           reasoning_profile: String(body.reasoningProfile || 'Auto'),
           deep_reasoning: Boolean(body.deepReasoning),
-          detected_taxonomy_tags: standardized.detectedTags,
-          tags_normalized: standardized.tagsNormalized,
+          detected_taxonomy_tags: publishedTags,
+          tags_normalized: standardized.tagsNormalized || finalGeneratedText !== standardized.text,
           think_scratchpad_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
           advisory_boundary: 'HUMAN_DECISION_AUTHORITY',
         },
@@ -426,7 +431,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         web_evidence: webResult.evidence,
         web_search_status: webResult.status,
         web_search_sources: webResult.sources,
-        ...(retrievedSources.length ? { claim_evidence_matrix: citations.claims } : {}),
+        claim_evidence_matrix: governed.claims,
+        claim_publication_review: governed.review,
         input_summary: {
           topic_preview: question.slice(0, 120) || 'Attachment Analysis',
           attachment_count: attachments.length,
@@ -436,10 +442,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           x_evidence_count: xResult.evidence.length,
           x_evidence_error: xResult.error || null,
         },
-        confidence: {
-          calibrated_level: docChunks.length > 0 ? 'สูง' : 'ปานกลาง',
-          global_score: docChunks.length > 0 ? 0.82 : 0.72,
-        },
+        confidence: UNCALIBRATED_CONFIDENCE,
         executiveMetrics: {
           tokenUsage: { totalTokens },
           executionTimeMs,

@@ -18,6 +18,7 @@ export function formatClaimCitationGuide(items: RetrievedSource[]): string {
 export function resolveWebClaimCitations(response: string, retrieved: RetrievedSource[]): {
   text: string;
   claims: ClaimEvidenceItem[];
+  claimLineIndexes: number[];
 } {
   const evidence = new Map<string, RetrievedSource>();
   const urls = new Map<string, string>();
@@ -28,8 +29,9 @@ export function resolveWebClaimCitations(response: string, retrieved: RetrievedS
     if (!urls.has(url)) urls.set(url, item.id);
   }
   const claims: ClaimEvidenceItem[] = [];
+  const claimLineIndexes: number[] = [];
   let fence: string | null = null;
-  const text = response.split('\n').map(line => {
+  const text = response.split('\n').map((line, lineIndex) => {
     const fenceMatch = line.trimStart().match(/^`{3,}|^~{3,}/);
     if (fenceMatch) {
       if (!fence) fence = fenceMatch[0];
@@ -38,7 +40,7 @@ export function resolveWebClaimCitations(response: string, retrieved: RetrievedS
     }
     if (fence) return line;
     const clean = line.replace(marker, '').trimEnd();
-    if (!evidence.size || claims.length >= 40) return clean;
+    if (claims.length >= 40) return clean;
     const match = clean.match(taggedClaim);
     const tag = match && normalizeTaxonomyType(match[1]);
     if (!tag || !match) return clean;
@@ -54,8 +56,9 @@ export function resolveWebClaimCitations(response: string, retrieved: RetrievedS
       return { evidence_id: id, source_name: item.source, source_url_or_locator: item.sourceUrl,
         relation: 'CONTEXTUAL', relevance_score: null, credibility_score: null, citation_quote: item.content.slice(0, 200) };
     });
+    claimLineIndexes.push(lineIndex);
     claims.push({
-      claim_id: `CLM-WEB-${claims.length + 1}`, claim_text: claimText.slice(0, 1800),
+      claim_id: `CLM-WEB-${claims.length + 1}`, claim_text: claimText,
       category: tag === 'FACT' ? 'FACT' : tag === 'INFERENCE' ? 'INFERENCE' : tag === 'HYPOTHESIS' ? 'HYPOTHESIS' : 'MODEL_OUTPUT_CLAIM',
       epistemic_tag: `[${tag}]`, status: 'UNTESTED', confidence_score: null,
       supporting_evidence_count: 0, counter_evidence_count: 0, evidence_links: links,
@@ -66,5 +69,5 @@ export function resolveWebClaimCitations(response: string, retrieved: RetrievedS
       `[แหล่ง ${i + 1}](<${link.source_url_or_locator}>)`);
     return [clean, ...added].filter(Boolean).join(' ');
   }).join('\n');
-  return { text, claims };
+  return { text, claims, claimLineIndexes };
 }

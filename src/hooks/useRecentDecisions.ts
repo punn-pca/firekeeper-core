@@ -38,20 +38,15 @@ export function useRecentDecisions(userId: string | null) {
           const dateStr = dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
           const displayTime = isToday ? timeStr : `${dateStr} ${timeStr}`;
 
-          let status: PcaDecision['status'] = 'VERIFIED';
-          let statusColor = 'border-emerald-500/30 text-emerald-400 bg-emerald-500/5';
-
-          const conf = data.confidence;
-          const level = typeof conf === 'string' ? conf : conf?.calibrated_level || '';
-          const score = typeof conf?.global_score === 'number' ? conf.global_score : 0.8;
-
-          if (level === 'ต่ำ' || level.toLowerCase() === 'low' || score < 0.6) {
-            status = 'CRITICAL';
-            statusColor = 'border-rose-500/30 text-rose-400 bg-rose-500/5';
-          } else if (level === 'ปานกลาง' || level.toLowerCase() === 'medium' || score < 0.8) {
-            status = 'ADVISORY';
-            statusColor = 'border-amber-500/30 text-amber-400 bg-amber-500/5';
-          }
+          // A numeric confidence (including legacy Worker constants) is not
+          // proof of verification or human approval. Keep recent results advisory
+          // unless the recorded claim review explicitly found a contradiction.
+          const hasConflict = Array.isArray(data.claim_evidence_matrix) &&
+            data.claim_evidence_matrix.some((claim: any) => claim?.status === 'CONTRADICTED');
+          const status: PcaDecision['status'] = hasConflict ? 'CRITICAL' : 'ADVISORY';
+          const statusColor = hasConflict
+            ? 'border-rose-500/30 text-rose-400 bg-rose-500/5'
+            : 'border-amber-500/30 text-amber-400 bg-amber-500/5';
 
           const title =
             data.input_summary?.topic_preview ||
