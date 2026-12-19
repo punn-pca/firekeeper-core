@@ -1,6 +1,11 @@
+# API and admin routes are not crawl targets. Robots rules are not access control.
 User-agent: *
 Allow: /
+Disallow: /api$
 Disallow: /api/
+Disallow: /admin$
 Disallow: /admin/
+Disallow: /admin-dashboard$
+Disallow: /admin-dashboard/
 
 Sitemap: https://firekeeper.site/sitemap.xml

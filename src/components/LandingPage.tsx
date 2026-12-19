@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { PLAN_DEFINITIONS, PlanFeature, PlanId } from '../config/plans';
 import { useTheme } from '../context/ThemeContext';
+import { ProcurementDemo } from './ProcurementDemo';
 import './LandingPage.css';
 
 interface LandingPageProps {
@@ -105,7 +106,7 @@ const planFeatureLabels: Record<PlanFeature, string> = {
   evidence_lineage: 'เชื่อมโยงหลักฐานและที่มา',
   audit_log: 'Audit log',
   long_term_history: 'ประวัติการทำงานระยะยาว',
-  advanced_export: 'ส่งออกผลวิเคราะห์ขั้นสูง',
+  advanced_export: 'ส่งออกผลวิเคราะห์ตามแพ็กเกจ',
   workspace: 'Workspace สำหรับการทำงานร่วมกัน',
   approval_workflow: 'กระบวนการ review และ approval',
   admin_policy: 'นโยบายและการควบคุมผู้ใช้',
@@ -265,26 +266,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <img src="/images/firekeeper_cinematic_bg_1789391548119.jpg" alt="" aria-hidden="true" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1080} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.12]" />
         <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-b from-white/45 via-white/75 to-[#f4f7f8]" : "bg-gradient-to-b from-[#070d18]/30 via-[#070d18]/65 to-[#070d18]"}`} />
         <motion.div style={{ scale: reducedMotion ? 1 : heroScale }} initial={reducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }} className="relative z-10 flex w-full max-w-5xl flex-col items-center">
-          <div className="fk-eyebrow mb-7 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-[.18em]"><span className="fk-status-dot" /> EXECUTIVE DECISION INTELLIGENCE · AI GOVERNANCE · HUMAN DECISION AUTHORITY</div>
-          <h1 className="fk-hero-title font-semibold">ก่อนเลือกทาง<br /><span className="fk-hero-accent">เห็นเหตุผลให้ครบ</span></h1>
-          <p className={`mt-7 max-w-3xl text-lg leading-8 ${muted}`}>
-            จัดบริบท หลักฐาน สมมติฐาน ทางเลือก และความเสี่ยงให้อยู่ในภาพเดียว เพื่อให้ผู้บริหารมองเห็นทั้งสิ่งที่รู้ สิ่งที่ยังไม่แน่ใจ และข้อมูลที่ต้องตรวจเพิ่ม ก่อนตัดสินใจโดยมนุษย์
+          <div className="fk-eyebrow mb-6 inline-flex items-center justify-center gap-2.5 rounded-full border border-orange-500/25 bg-orange-500/[0.07] px-4 py-1.5 text-[11px] font-semibold tracking-wide"><span className="fk-status-dot" /> สำหรับทีมจัดซื้อและคนที่ต้องส่งเรื่องอนุมัติ</div>
+          <h1 className="fk-hero-title font-semibold">เทียบใบเสนอราคา<br /><span className="fk-hero-accent">พร้อมหลักฐานให้หัวหน้าตรวจได้</span></h1>
+          <p className={`mt-6 max-w-3xl text-lg leading-8 ${muted}`}>
+            เปลี่ยนใบเสนอราคาหลายใบเป็นสรุปสำหรับผู้อนุมัติ เห็นว่าราคาและเงื่อนไขมาจากไหน อะไรยังต้องถามผู้ขาย และเรื่องไหนต้องให้คนตัดสินใจ
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <button type="button" onClick={onEnter} className="fk-primary inline-flex min-h-12 items-center justify-center gap-2.5 rounded-2xl px-6 py-3.5 font-bold cursor-pointer">เริ่มใช้งานฟรี · 20 ครั้ง/วัน <ArrowRight className="h-4 w-4" /></button>
-            {onStartGuest && (
-              <button
-                type="button"
-                onClick={onStartGuest}
-                className="fk-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-orange-500/40 bg-orange-500/[0.08] px-5 py-3.5 font-bold text-orange-400 hover:bg-orange-500/[0.15] cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4" />
-                ทดลองแบบ Guest ทันที (ไม่ต้องสมัคร)
-              </button>
-            )}
-            <a href="#decision-record" className="fk-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 font-medium">ดูตัวอย่างผลวิเคราะห์ <ArrowUpRight className="h-4 w-4" /></a>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <a href="#decision-record" className="fk-primary inline-flex min-h-12 items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 font-bold">ลองเดโมใบเสนอราคา <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
+            <button type="button" onClick={onStartGuest || onEnter} className="fk-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 font-bold cursor-pointer">เริ่มวิเคราะห์ฟรี <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>
           </div>
-          <p className={`mt-4 text-xs ${muted}`}>โหมด Guest ทดลองฟรี 5 ครั้ง/วัน (เก็บเซสชันชั่วคราว 3 วัน) · สมัครสมาชิกฟรีรับ 20 ครั้ง/วัน หรือใช้ BYOK API Key ได้ไม่จำกัด</p>
+          <p className={`mt-4 text-xs ${muted}`}>เดโมไม่ต้องสมัคร ไม่ใช้ API key และไม่ใช้โควตาวิเคราะห์</p>
           <div className={`mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm ${muted}`}>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />ผูกข้อสรุปกับหลักฐานที่มีอยู่</span>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />เปิดเผยสิ่งที่ยังไม่รู้</span>
@@ -295,6 +286,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <span>AI ช่วยจัดโครงสร้างการคิด · คุณตรวจสอบและเลือกสิ่งที่จะนำไปใช้</span>
         </div>
       </section>
+
+      <ProcurementDemo isLight={isLight} onTry={onStartGuest || onEnter} />
 
       {/* Flagship Conceptual Documents Showcase */}
       <section id="conceptual-foundation" className="mx-auto max-w-7xl px-5 pb-12 pt-4 lg:px-8 lg:pb-16">
@@ -485,27 +478,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </article>
           ))}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
-        <div className={`fk-example grid gap-8 rounded-3xl border p-6 sm:p-10 lg:grid-cols-[.8fr_1.2fr] ${surface}`}>
-          <div>
-            <div className="fk-eyebrow text-xs tracking-[.2em]">A PRACTICAL EXAMPLE</div>
-            <h2 className="mt-5 text-3xl font-semibold leading-snug">ไม่หยุดแค่<br />“ราคาไหนถูกกว่า”</h2>
-            <p className={`mt-5 leading-7 ${muted}`}>สำหรับการเลือกผู้ขาย ระบบช่วยแยกข้อมูลราคาออกจากข้อสรุปเรื่องความคุ้มค่า ชี้สิ่งที่ต้องตรวจเพิ่ม และช่วยให้ผู้อนุมัติเห็นเงื่อนไขก่อนตัดสินใจ</p>
-          </div>
-          <div id="decision-record" className="min-w-0 scroll-mt-8">
-            <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 text-xs ${muted}`}><span className="font-mono tracking-wider">ILLUSTRATIVE DECISION RECORD</span><span className="rounded-full border px-3 py-1.5">ตัวอย่างประกอบ · ไม่ใช่ผลวิเคราะห์จริง</span></div>
-            <div className="space-y-3">
-              {[
-                ['ข้อเท็จจริง', 'ใบเสนอราคาของผู้ขาย A ต่ำกว่าผู้ขาย B', 'border-cyan-500/30 bg-cyan-500/[.06]'],
-                ['ข้ออนุมาน', 'A อาจคุ้มค่ากว่า หากต้นทุนดูแลไม่สูงกว่า', 'border-violet-500/30 bg-violet-500/[.06]'],
-                ['สิ่งที่ยังไม่รู้', 'ค่าบำรุงรักษา เงื่อนไขบริการ และต้นทุนตลอดอายุใช้งาน', 'border-amber-500/30 bg-amber-500/[.06]'],
-              ].map(([title, text, style]) => <div key={title} className={`rounded-xl border p-4 ${style}`}><div className="text-xs font-semibold">{title}</div><p className="mt-2 text-sm leading-6">{text}</p></div>)}
-              <div className={`flex items-start gap-3 rounded-xl border p-4 ${isLight ? 'border-orange-200 bg-orange-50' : 'border-orange-500/20 bg-orange-500/[.06]'}`}><UserRound className="mt-0.5 h-5 w-5 shrink-0 text-orange-500" /><div><div className="text-sm font-bold">จุดที่ต้องทบทวนโดยมนุษย์</div><p className={`mt-1 text-xs leading-5 ${muted}`}>ตรวจต้นทุนรวมและเงื่อนไขบริการก่อนอนุมัติการเลือกผู้ขาย</p></div></div>
-            </div>
-          </div>
         </div>
       </section>
 

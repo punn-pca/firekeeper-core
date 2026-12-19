@@ -35,6 +35,10 @@ jobs:
         run: node --import tsx scripts/testPcaSharedServices.ts
       - name: Build
         run: npm run build
+      - name: Public demo and SEO output
+        run: |
+          node --import tsx scripts/testProcurementDemo.tsx
+          node scripts/testSeoOutput.mjs
       - name: Contextual search regression
         run: node --import tsx scripts/testContextualSearchResolver.ts
       - name: Quota and request-state regressions

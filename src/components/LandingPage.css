@@ -210,3 +210,14 @@
 .fk-feature:hover{z-index:2}
 @media(min-width:1280px){.fk-feature:nth-child(2){transform:translateY(8px)}.fk-feature:nth-child(3){transform:translateY(16px)}.fk-feature:nth-child(4){transform:translateY(8px)}.fk-feature:nth-child(2):hover,.fk-feature:nth-child(3):hover,.fk-feature:nth-child(4):hover{transform:translateY(3px)}}
 @media(prefers-reduced-motion:reduce){.fk-observatory .fk-header-main{transition:none!important}}
+
+/* Keep the procurement wording readable in narrow Thai layouts. */
+.fk-observatory .fk-hero .fk-hero-title{
+  max-width:1000px;
+  font-size:clamp(2.15rem,5.8vw,4.65rem)!important;
+  line-height:1.22!important;
+  letter-spacing:-.025em!important;
+}
+@media(max-width:640px){
+  .fk-observatory .fk-hero .fk-hero-title{font-size:clamp(1.95rem,8.7vw,3rem)!important}
+}

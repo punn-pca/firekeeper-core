@@ -2,11 +2,19 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {writeSeoPages} from './scripts/buildSeoPages.mjs';
 
 export default defineConfig(() => {
   return {
     base: '/',
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), {
+      name: 'firekeeper-public-canonicals',
+      apply: 'build',
+      writeBundle({dir}) {
+        if (!dir) throw new Error('FIRE KEEPER SEO pages require an output directory');
+        writeSeoPages(dir, process.env.FIREKEEPER_PREVIEW_NOINDEX === '1');
+      },
+    }],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
