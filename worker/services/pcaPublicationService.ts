@@ -1,7 +1,7 @@
 import { governWorkerResponse, UNCALIBRATED_CONFIDENCE } from '../lib/claimPublicationGate';
 import { callLlmOnce, UNIFIED_MODEL_STANDARD_ID, type ResolvedProviderConfig } from '../lib/llm';
 import { sha256Hex } from '../lib/crypto';
-import { standardizeModelResponse } from './pcaPromptService';
+import { preserveCloudflareIncidentWindow, standardizeModelResponse } from './pcaPromptService';
 
 export const PCA_ADVISORY_GOVERNANCE_STATUS = 'ADVISORY_COMPLETED' as const;
 
@@ -13,13 +13,15 @@ export const PCA_ADVISORY_GOVERNANCE_STATUS = 'ADVISORY_COMPLETED' as const;
 export async function preparePcaPublication(input: {
   providerConfig: ResolvedProviderConfig;
   rawText: string;
+  question?: string;
   reasoningCharacters: number;
   modelTokens: number;
   disableModelFallback?: boolean;
   sources: Parameters<typeof governWorkerResponse>[1];
 }) {
   const standardized = standardizeModelResponse(input.rawText);
-  const governed = await governWorkerResponse(standardized.text, input.sources, (system, prompt, signal) =>
+  const groundedText = preserveCloudflareIncidentWindow(standardized.text, input.question ?? '');
+  const governed = await governWorkerResponse(groundedText, input.sources, (system, prompt, signal) =>
     callLlmOnce(input.providerConfig, [{ role: 'system', content: system }, { role: 'user', content: prompt }],
       { temperature: 0, maxTokens: 1800, signal, disableModelFallback: input.disableModelFallback }));
   const detectedTags = standardizeModelResponse(governed.text).detectedTags;
@@ -48,6 +50,7 @@ export async function preparePcaPublication(input: {
       taxonomy_tags_count: detectedTags.length,
       tags_normalized: tagsNormalized,
       think_stripped: thinkStripped,
+      incident_window_corrected: groundedText !== standardized.text,
       claim_review_policy: governed.review.policy,
       claim_review_attempted: governed.review.attempted,
       claim_review_completed: governed.review.completed,

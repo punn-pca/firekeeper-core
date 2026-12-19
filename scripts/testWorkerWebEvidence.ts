@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { formatPublicWebEvidence, retrieveWorkerExternalEvidence, searchPublicWeb } from '../worker/lib/webEvidence';
 
+import { preserveCloudflareIncidentWindow } from '../worker/services/pcaPromptService';
+
 async function main() {
   const calls: URL[] = [];
   const original = globalThis.fetch;
@@ -96,6 +98,41 @@ async function main() {
       return Response.json({ results: [secondary, lookalike, official].map(url => ({url, title: 'Title', content: 'Excerpt'})) });
     }, 'mock-key');
     assert.deepEqual(preferred.evidence.map(x => x.sourceUrl), [official, secondary, lookalike]);
+    const cloudflareCase = 'Cloudflare Workers Free: D1 มี 3 เหตุการณ์ exceededResources วันที่ 10 ธ.ค. ไม่พบซ้ำใน 3,066 คำขอหลังจากนั้น';
+    const officialCalls: string[] = [];
+    const cloudflareMock = (d1Available: boolean): typeof fetch => async (url, opts) => {
+      const dest = new URL(String(url));
+      officialCalls.push(dest.href);
+      assert.equal(dest.origin, 'https://developers.cloudflare.com');
+      assert.equal(dest.search, '');
+      assert.equal(new Headers(opts?.headers).has('Authorization'), false);
+      const content = dest.pathname.startsWith('/workers/')
+        ? '| Feature | Workers Free | Workers Paid |\n| [Requests](#daily-requests) | 100,000/day | No limit |\n| CPU time per HTTP request | 10 ms | 5 min (default: 30 seconds) |'
+        : '| Metric | Workers Free | Workers Paid |\n| Rows read | 5 million / day | 25 billion / month |\n| Rows written | 100,000 / day | 50 million / month |';
+      return dest.pathname.startsWith('/d1/') && !d1Available ? new Response(null, { status: 503 }) : new Response(content);
+    };
+    globalThis.fetch = cloudflareMock(true);
+    const cf = await retrieveWorkerExternalEvidence({ TAVILY_API_KEY: 'mock-key', X_BEARER_TOKEN: 'test-only' }, cloudflareCase, true);
+    assert.equal(cf.x.enabled, false);
+    assert.deepEqual(officialCalls.sort(), [
+      'https://developers.cloudflare.com/d1/platform/pricing/index.md',
+      'https://developers.cloudflare.com/workers/platform/limits/index.md',
+    ]);
+    assert.deepEqual(cf.web.evidence.map(x => x.id), ['cf-doc-workers', 'cf-doc-d1']);
+    assert.ok(cf.web.evidence.every(x => x.evidenceStatus === 'UNVERIFIED'));
+    assert.match(formatPublicWebEvidence(cf.web), /Workers=RETRIEVED; D1=RETRIEVED/);
+    assert.match(formatPublicWebEvidence(cf.web), /5 million \/ day/);
+    assert.match(formatPublicWebEvidence(cf.web), /100,000\/day/);
+    const partial = await searchPublicWeb(cloudflareCase, cloudflareMock(false), 'mock-key');
+    assert.equal(partial.status, 'RETRIEVED');
+    assert.deepEqual(partial.evidence.map(x => x.id), ['cf-doc-workers']);
+    assert.match(formatPublicWebEvidence(partial), /D1=HTTP_503/);
+    const inaccurate = '[INFERENCE] แนะนำอยู่ Free ต่อ เพราะเหตุการณ์เกิดครั้งเดียวใน 3,066 คำขอ';
+    const corrected = preserveCloudflareIncidentWindow(inaccurate, cloudflareCase);
+    assert.match(corrected, /พบ 3 เหตุการณ์ในช่วงแรก และไม่พบซ้ำใน 3,066 คำขอถัดมา/);
+    assert.equal(preserveCloudflareIncidentWindow(inaccurate.replace('3,066', '900'), cloudflareCase), inaccurate.replace('3,066', '900'));
+    assert.equal(preserveCloudflareIncidentWindow(inaccurate, 'Cloudflare Workers Free'), inaccurate);
+    assert.equal(preserveCloudflareIncidentWindow(corrected, cloudflareCase), corrected);
     const failed = await searchPublicWeb('NASA', async () => new Response('Unavailable', { status: 503 }), 'mock-key');
     assert.equal(failed.status, 'UNAVAILABLE');
     assert.deepEqual(failed.evidence, []);
