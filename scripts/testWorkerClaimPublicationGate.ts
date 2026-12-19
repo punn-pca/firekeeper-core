@@ -52,11 +52,14 @@ assert.equal(many.text.match(/\[UNVERIFIED\]/g)?.length, 41);
 assert.deepEqual(UNCALIBRATED_CONFIDENCE, { calibrated_level: 'N/A', global_score: null, calibration_status: 'NOT_CALIBRATED' });
 for (const path of ['../worker/routes/pcaStream.ts', '../worker/services/pcaExecutionService.ts']) {
   const route = readFileSync(new URL(path, import.meta.url), 'utf8');
-  assert.ok(route.indexOf('await governWorkerResponse(') < route.indexOf('await persistPcaAuditAndUsage('));
-  assert.ok(route.includes('claim_evidence_matrix: governed.claims'));
-  assert.ok(route.includes('confidence: UNCALIBRATED_CONFIDENCE'));
+  assert.ok(route.indexOf('await preparePcaPublication(') < route.indexOf('await persistPcaAuditAndUsage('));
+  assert.ok(route.includes('...publication.auditFields'));
+  assert.ok(route.includes('governanceStatus: publication.governanceStatus'));
   assert.doesNotMatch(route, /global_score:\s*(?:0\.82|0\.72)/);
 }
+const publication = readFileSync(new URL('../worker/services/pcaPublicationService.ts', import.meta.url), 'utf8');
+assert.ok(publication.includes('confidence: UNCALIBRATED_CONFIDENCE'));
+assert.ok(publication.includes('claim_evidence_matrix: governed.claims'));
 const recent = readFileSync(new URL('../src/hooks/useRecentDecisions.ts', import.meta.url), 'utf8');
 assert.doesNotMatch(recent, /global_score|status: PcaDecision\['status'\] = 'VERIFIED'/);
 console.log('PASS: Worker claim publication boundary, semantic review failure, cap, and null confidence.');

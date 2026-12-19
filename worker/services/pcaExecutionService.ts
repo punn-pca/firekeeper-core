@@ -1,8 +1,8 @@
 import { resolveAuditRetentionDays } from '../lib/auditRetention';
 import { findUserById, failAnalysisRequest, isoNow, listUserMemories } from '../lib/db';
 import { isConfiguredAdmin } from '../middleware/auth';
-import { callLlmOnce, resolveProviderConfig, UNIFIED_MODEL_STANDARD_ID, type LlmMessage } from '../lib/llm';
-import { governWorkerResponse, UNCALIBRATED_CONFIDENCE } from '../lib/claimPublicationGate';
+import { resolveProviderConfig, UNIFIED_MODEL_STANDARD_ID, type LlmMessage } from '../lib/llm';
+import { preparePcaPublication } from './pcaPublicationService';
 import { formatClaimCitationGuide } from '../lib/webClaimCitations';
 import { searchXEvidence } from '../lib/xEvidence';
 import { createWorkerTraceEntry } from '../lib/trace';
@@ -10,7 +10,7 @@ import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccount
 import { checkPcaDailyQuota, reservePcaAnalysisRequest } from './pcaQuotaReservationService';
 import { executePcaModel } from './pcaModelExecutionService';
 import { persistPcaAuditAndUsage } from './pcaAuditService';
-import { buildPcaSystemPrompt, standardizeModelResponse } from './pcaPromptService';
+import { buildPcaSystemPrompt } from './pcaPromptService';
 import { retrieveRelevantDocumentChunks } from './pcaContextService';
 import type { WorkerEnv } from '../types';
 
@@ -171,16 +171,16 @@ export async function executePcaAnalysis(input: {
 
     activeStage = 'epistemic_standardization';
     activeStageStartedAt = Date.now();
-    const standardized = standardizeModelResponse(model.rawText);
-    const governed = await governWorkerResponse(standardized.text, xResult.evidence, (system, prompt, signal) =>
-      callLlmOnce(providerConfig, [{ role: 'system', content: system }, { role: 'user', content: prompt }], { temperature: 0, maxTokens: 1800, signal }));
-    const publishedTags = standardizeModelResponse(governed.text).detectedTags;
+    const publication = await preparePcaPublication({
+      providerConfig, rawText: model.rawText, reasoningCharacters: model.reasoningCharacters,
+      modelTokens: model.totalTokens, sources: xResult.evidence,
+    });
     trace.push(createWorkerTraceEntry({
       stage: 'epistemic_standardization',
       startedAtMs: activeStageStartedAt,
       endedAtMs: Date.now(),
       status: 'COMPLETED',
-      output: { standard_id: UNIFIED_MODEL_STANDARD_ID, taxonomy_tags_count: publishedTags.length, tags_normalized: standardized.tagsNormalized || governed.text !== standardized.text, think_stripped: standardized.thinkStripped || model.reasoningCharacters > 0 },
+      output: publication.traceOutput,
     }));
     activeStage = null;
 
@@ -210,17 +210,13 @@ export async function executePcaAnalysis(input: {
         requested_model: providerConfig.requestedModel,
         executed_model: providerConfig.model,
         canonical_model_tag: providerConfig.canonicalModelTag,
-        detected_taxonomy_tags: publishedTags,
-        tags_normalized: standardized.tagsNormalized || governed.text !== standardized.text,
-        think_scratchpad_stripped: standardized.thinkStripped || model.reasoningCharacters > 0,
+        ...publication.taxonomyMetadata,
         advisory_boundary: 'HUMAN_DECISION_AUTHORITY',
       },
       external_evidence: xResult.evidence,
-      claim_evidence_matrix: governed.claims,
-      claim_publication_review: governed.review,
+      ...publication.auditFields,
       input_summary: { topic_preview: normalizedQuestion.slice(0, 120), memories_used: Math.min(memories.length, 12), document_chunks_used: docs.length, x_evidence_count: xResult.evidence.length, x_evidence_enabled: xResult.enabled, x_evidence_error: xResult.error || null },
-      confidence: UNCALIBRATED_CONFIDENCE,
-      executiveMetrics: { tokenUsage: { totalTokens: model.totalTokens + governed.verifierTokens }, executionTimeMs },
+      executiveMetrics: { tokenUsage: { totalTokens: publication.totalTokens }, executionTimeMs },
       human_agency_audit: {
         approval_required: approvalRequired,
         approval_status: approvalRequired ? 'PENDING_HUMAN_APPROVAL' : 'ADVISORY_ONLY',
@@ -241,13 +237,13 @@ export async function executePcaAnalysis(input: {
       auditRetentionDays: auditDays,
       analysisRequestId,
       hasPdf: false,
-      governanceStatus: 'ADVISORY_COMPLETED',
+      governanceStatus: publication.governanceStatus,
     });
     pcaState.integrity_hash = audit.integrityHash;
     pcaState.prev_hash = audit.prevHash;
 
     return {
-      response: governed.text,
+      response: publication.text,
       executionId,
       traceId,
       provider: providerConfig.provider,

@@ -26,7 +26,7 @@ export async function persistPcaAuditAndUsage(input: {
     executionId: input.executionId,
     traceId: input.traceId,
     model: input.model,
-    governanceStatus: input.governanceStatus || 'VERIFIED',
+    governanceStatus: input.governanceStatus || 'ADVISORY_COMPLETED',
     payload: input.payload,
     expiresAt: retentionExpiryIso(input.auditRetentionDays),
   });

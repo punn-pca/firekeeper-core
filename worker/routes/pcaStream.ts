@@ -23,7 +23,7 @@ import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 import { formatPublicWebEvidence, retrieveWorkerExternalEvidence } from '../lib/webEvidence';
 import { formatClaimCitationGuide } from '../lib/webClaimCitations';
-import { governWorkerResponse, UNCALIBRATED_CONFIDENCE } from '../lib/claimPublicationGate';
+import { preparePcaPublication } from '../services/pcaPublicationService';
 import { createWorkerTraceEntry, type WorkerTraceEntry } from '../lib/trace';
 
 export const pcaStreamRoutes = new Hono<WorkerAppEnv>();
@@ -362,28 +362,19 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 
       // Stage 3: Post-generation Epistemic & Taxonomy Standardization across all models
       activeStage = { stage: 'epistemic_standardization', startedAtMs: Date.now() };
-      const standardized = standardizeModelResponse(rawGeneratedText);
-      const governed = await governWorkerResponse(standardized.text, retrievedSources, (system, prompt, signal) =>
-        callLlmOnce(providerConfig, [{ role: 'system', content: system }, { role: 'user', content: prompt }], { temperature: 0, maxTokens: 1800, signal }));
-      const finalGeneratedText = governed.text;
-      totalTokens += governed.verifierTokens;
-      const publishedTags = standardizeModelResponse(finalGeneratedText).detectedTags;
+      const publication = await preparePcaPublication({
+        providerConfig, rawText: rawGeneratedText, reasoningCharacters: capturedReasoningChars,
+        modelTokens: totalTokens, sources: retrievedSources,
+      });
+      const finalGeneratedText = publication.text;
+      totalTokens = publication.totalTokens;
 
       workerTrace.push(createWorkerTraceEntry({
         stage: 'epistemic_standardization',
         startedAtMs: activeStage.startedAtMs,
         endedAtMs: Date.now(),
         status: 'COMPLETED',
-        output: {
-          standard_id: UNIFIED_MODEL_STANDARD_ID,
-          taxonomy_tags_count: publishedTags.length,
-          tags_normalized: standardized.tagsNormalized || finalGeneratedText !== standardized.text,
-          think_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
-          claim_review_policy: governed.review.policy,
-          claim_review_attempted: governed.review.attempted,
-          claim_review_completed: governed.review.completed,
-          claim_review_independent: governed.review.independent_verification,
-        },
+        output: publication.traceOutput,
       }));
       activeStage = null;
 
@@ -424,9 +415,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           tone: String(body.tone || 'Formal Architect'),
           reasoning_profile: String(body.reasoningProfile || 'Auto'),
           deep_reasoning: Boolean(body.deepReasoning),
-          detected_taxonomy_tags: publishedTags,
-          tags_normalized: standardized.tagsNormalized || finalGeneratedText !== standardized.text,
-          think_scratchpad_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
+          ...publication.taxonomyMetadata,
           advisory_boundary: 'HUMAN_DECISION_AUTHORITY',
         },
         question,
@@ -434,8 +423,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         web_evidence: webResult.evidence,
         web_search_status: webResult.status,
         web_search_sources: webResult.sources,
-        claim_evidence_matrix: governed.claims,
-        claim_publication_review: governed.review,
+        ...publication.auditFields,
         input_summary: {
           topic_preview: question.slice(0, 120) || 'Attachment Analysis',
           attachment_count: attachments.length,
@@ -445,7 +433,6 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           x_evidence_count: xResult.evidence.length,
           x_evidence_error: xResult.error || null,
         },
-        confidence: UNCALIBRATED_CONFIDENCE,
         executiveMetrics: {
           tokenUsage: { totalTokens },
           executionTimeMs,
@@ -474,6 +461,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         auditRetentionDays: auditDays,
         analysisRequestId,
         hasPdf: attachmentCtx.hasPdf,
+        governanceStatus: publication.governanceStatus,
       });
 
       pcaState.integrity_hash = auditRecord.integrityHash;

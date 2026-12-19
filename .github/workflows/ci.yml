@@ -52,6 +52,8 @@ jobs:
         run: |
           node --import tsx scripts/testWorkerWebClaimCitations.ts
           node --import tsx scripts/testWorkerClaimPublicationGate.ts
+      - name: Worker cross-provider claim publication benchmark (mock)
+        run: npm run test:worker-claim-benchmark
       - name: Worker audit retention
         run: node --import tsx scripts/testWorkerAuditRetention.ts
       - name: Cloudflare deploy guard
