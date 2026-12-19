@@ -1,3 +1,4 @@
+import { resolveAuditRetentionDays } from '../lib/auditRetention';
 import { Hono } from 'hono';
 import JSZip from 'jszip';
 import {
@@ -456,7 +457,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         },
       };
 
-      const auditDays = Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365;
+      const auditDays = resolveAuditRetentionDays(plan, user.isGuest, c.env.AUDIT_LOG_RETENTION_DAYS);
       const auditRecord = await persistPcaAuditAndUsage({
         db: c.env.DB,
         userId: user.userId,

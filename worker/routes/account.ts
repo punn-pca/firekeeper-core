@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { resolveAuditRetentionDays } from '../lib/auditRetention';
 import { getPlan } from '../../src/config/plans';
 import { getDailyAnalysisCount, listRecentAuditLogs } from '../lib/db';
 import { requireUserOrGuest } from '../middleware/auth';
@@ -83,7 +84,7 @@ accountRoutes.get('/api/account/plan', requireUserOrGuest, async (c) => {
   const isGuest = Boolean(user.isGuest);
   const convDays = isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
   const memDays = isGuest ? 3 : (Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90);
-  const auditDays = isGuest ? 3 : (Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365);
+  const auditDays = resolveAuditRetentionDays(plan, isGuest, c.env.AUDIT_LOG_RETENTION_DAYS);
 
   return c.json({
     retention: {

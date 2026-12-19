@@ -1,3 +1,4 @@
+import { resolveAuditRetentionDays } from '../lib/auditRetention';
 import { findUserById, failAnalysisRequest, isoNow, listUserMemories } from '../lib/db';
 import { isConfiguredAdmin } from '../middleware/auth';
 import { resolveProviderConfig, UNIFIED_MODEL_STANDARD_ID, type LlmMessage } from '../lib/llm';
@@ -222,7 +223,7 @@ export async function executePcaAnalysis(input: {
         coercion_free: true,
       },
     };
-    const auditDays = Number(env.AUDIT_LOG_RETENTION_DAYS) || quota.plan.retentionDays || 365;
+    const auditDays = resolveAuditRetentionDays(quota.plan, principal.isGuest, env.AUDIT_LOG_RETENTION_DAYS);
     const audit = await persistPcaAuditAndUsage({
       db: env.DB,
       userId: principal.userId,
