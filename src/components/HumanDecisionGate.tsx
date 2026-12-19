@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { fetchWithAuthorization } from '../config/authFetch';
 import { decisionActions, HumanDecisionActions, type DecisionStatus as Status } from './HumanDecisionActions';
@@ -19,15 +19,33 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
   const [selected, setSelected] = useState<Status | null>(null);
   const [notes, setNotes] = useState('');
   const [selectedOption, setSelectedOption] = useState('');
+  const [excerptLimit, setExcerptLimit] = useState(12);
+  const confirmationHelpId = useId();
   const [permission, setPermission] = useState<{ canAccept: boolean; reason: string | null }>({ canAccept: false, reason: null });
   const [integrity, setIntegrity] = useState<'MATCH' | 'NOT_RECORDED' | null>(null);
   const isApproval = selected === 'ACCEPTED' || selected === 'CONDITIONAL';
   const optionValid = Boolean(selectedOption.trim()) && content.includes(selectedOption.trim());
+  const excerpts = useMemo(() => {
+    if (!isApproval) return [];
+    // Present selectable excerpts without rewriting the text that will be recorded.
+    return [...new Set(content.split(/\r?\n/).map(line => line.trim()).filter(line =>
+      line.length > 0 && line.length <= 2000 && !/^(?:#{1,6}\s|\`\`\`|~~~|[-–—|: ]+$)/.test(line),
+    ))];
+  }, [content, isApproval]);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const pending = useRef(false);
+  const missingInputs = selected ? [
+    ...(isApproval && !permission.canAccept ? ['บัญชีนี้ไม่มีสิทธิ์อนุมัติผลวิเคราะห์ฉบับนี้'] : []),
+    ...(isApproval && !optionValid ? [selectedOption.trim()
+      ? 'ข้อความไม่ตรงกับต้นฉบับ ให้เลือกจากคำตอบโดยตรง'
+      : 'เลือกหรือวางข้อความข้อเสนอจากคำตอบ'] : []),
+    ...(selected === 'CONDITIONAL' && !conditions.trim() ? ['ระบุเงื่อนไขก่อนนำคำแนะนำไปใช้'] : []),
+    ...((selected !== 'ACCEPTED' || !!review) && !notes.trim()
+      ? [selected === 'REQUEST_MORE_EVIDENCE' ? 'ระบุข้อมูลหรือหลักฐานที่ต้องการเพิ่ม' : 'ระบุเหตุผลประกอบ'] : []),
+  ] : [];
   const endpoint = '/api/audit/' + encodeURIComponent(executionId) + '/human-decision';
 
   useEffect(() => {
@@ -60,7 +78,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
   }, [endpoint, auditHash, responseHash, content, retry]);
 
   async function save() {
-    if (!selected || !ready || busy || pending.current || (review && (!editing || integrity !== 'MATCH')) || ((selected !== 'ACCEPTED' || review) && !notes.trim()) || (isApproval && (!permission.canAccept || !optionValid)) || (selected === 'CONDITIONAL' && !conditions.trim())) return;
+    if (!selected || !ready || busy || pending.current || (review && (!editing || integrity !== 'MATCH')) || missingInputs.length > 0) return;
     pending.current = true;
     setBusy(true);
     setError('');
@@ -135,18 +153,38 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
       <HumanDecisionActions
         isLight={isLight} busy={busy} selected={selected} canAccept={permission.canAccept}
         canRevoke={Boolean(review && ['ACCEPTED', 'CONDITIONAL'].includes(review.status))}
-        onSelect={(status) => { setSelected(status); setError(''); setConditions(''); }}
+        onSelect={(status) => { setSelected(status); setError(''); setConditions(''); setExcerptLimit(12); }}
       />
       {selected && <div className="space-y-2">
         <p className={'text-xs font-semibold ' + muted}>บันทึกเมื่อกด «ยืนยันการตัดสินใจ» เท่านั้น</p>
-        {isApproval && <label className="block text-xs font-semibold">ตัวเลือกหรือข้อเสนอที่ต้องการอนุมัติ (จำเป็น)<textarea rows={3} maxLength={2000} value={selectedOption} onChange={e => setSelectedOption(e.target.value)} disabled={busy} placeholder="คัดลอกข้อความตัวเลือกจากผลวิเคราะห์ด้านบน" className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /><span className={'block mt-1 ' + muted}>{optionValid ? 'พบข้อความตรงกับผลวิเคราะห์ฉบับนี้' : 'ต้องตรงกับข้อความต้นฉบับ ไม่ใช่ตัวเลือกที่สร้างขึ้นใหม่'}</span></label>}
+        {isApproval && <div className="space-y-2">
+          {excerpts.length > 0 && <details className="rounded-lg border border-current/20 px-3 py-2">
+            <summary className="min-h-8 cursor-pointer text-sm font-semibold">เลือกข้อความจากคำตอบ</summary>
+            <p className={'mb-2 text-xs ' + muted}>แตะข้อความที่ต้องการ ระบบจะกรอกต้นฉบับให้โดยไม่ต้องคัดลอกเอง</p>
+            <div className="max-h-60 space-y-1 overflow-y-auto">
+              {excerpts.slice(0, excerptLimit).map(excerpt => <button
+                key={excerpt} type="button" disabled={busy} aria-pressed={selectedOption === excerpt}
+                className="block min-h-11 w-full whitespace-pre-wrap break-words rounded-md border border-current/20 px-2 py-2 text-start text-xs aria-pressed:border-amber-500"
+                onClick={() => setSelectedOption(excerpt)}
+              >{excerpt}</button>)}
+              {excerptLimit < excerpts.length && <button type="button" className="min-h-11 px-2 text-sm underline" onClick={() => setExcerptLimit(n => n + 12)}>แสดงข้อความเพิ่ม</button>}
+            </div>
+          </details>}
+          <label className="block text-xs font-semibold">ตัวเลือกหรือข้อเสนอที่ต้องการอนุมัติ (จำเป็น)
+            <textarea rows={3} maxLength={2000} value={selectedOption} onChange={e => setSelectedOption(e.target.value)} disabled={busy} placeholder="เลือกจากคำตอบด้านบน หรือวางข้อความต้นฉบับ" className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} />
+            {optionValid && <span className={'block mt-1 ' + muted}>พบข้อความตรงกับผลวิเคราะห์ฉบับนี้</span>}
+          </label>
+        </div>}
         {selected === 'CONDITIONAL' && <label className="block text-xs font-semibold">เงื่อนไขก่อนนำคำแนะนำไปใช้ (จำเป็น)<textarea rows={3} maxLength={2000} value={conditions} disabled={busy} onChange={e => setConditions(e.target.value)} className={'mt-1 block w-full rounded-lg border p-2 ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /></label>}
         <label className="block text-xs font-semibold">{selected === 'REQUEST_MORE_EVIDENCE' ? 'ระบุข้อมูลหรือหลักฐานที่ต้องการเพิ่ม' : selected === 'REJECTED' ? 'เหตุผลที่ปฏิเสธ (จำเป็น)' : selected === 'REVOKED' ? 'เหตุผลที่ถอนการอนุมัติ (จำเป็น)' : selected === 'CONDITIONAL' || review ? 'เหตุผลประกอบ (จำเป็น)' : 'เหตุผลประกอบ (ไม่บังคับ)'}
           <textarea maxLength={2000} rows={3} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} />
         </label>
         <p className={'text-xs ' + muted}>ยืนยันแล้วจะเพิ่มเวอร์ชันใหม่โดยเก็บการตัดสินใจเดิมไว้ทั้งหมด</p>
+        <div id={confirmationHelpId} aria-live="polite">
+          {missingInputs.length > 0 && <p className={'text-xs ' + muted}>ก่อนยืนยัน: {missingInputs.join(' · ')}</p>}
+        </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy || ((selected !== 'ACCEPTED' || !!review) && !notes.trim()) || (isApproval && (!permission.canAccept || !optionValid)) || (selected === 'CONDITIONAL' && !conditions.trim())} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50" onClick={save}>{busy ? 'กำลังบันทึก…' : 'ยืนยันการตัดสินใจ'}</button>
+          <button type="button" aria-describedby={confirmationHelpId} disabled={busy || missingInputs.length > 0} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50" onClick={save}>{busy ? 'กำลังบันทึก…' : 'ยืนยันการตัดสินใจ'}</button>
           <button type="button" disabled={busy} className="rounded-lg border border-slate-500 px-3 py-2 text-sm" onClick={() => { setSelected(null); setNotes(''); setEditing(false); }}>กลับ</button>
         </div>
       </div>}
