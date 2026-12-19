@@ -1,18 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, XCircle, Search, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { fetchWithAuthorization } from '../config/authFetch';
+import { decisionActions, HumanDecisionActions, type DecisionStatus as Status } from './HumanDecisionActions';
 
 import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
 
-type Status = 'ACCEPTED' | 'CONDITIONAL' | 'REJECTED' | 'REQUEST_MORE_EVIDENCE' | 'REVOKED';
 type Review = { status: Status; notes: string; timestamp: string; actorId: string; actorDisplayName: string | null; actorKind: 'ACCOUNT' | 'GUEST' | null; selectedOption: string | null; decisionHash: string | null; authorityScope: 'ACCOUNT_OWNER' | 'GUEST_SESSION' | null; version: number; previousDecisionHash: string | null; conditions: string | null };
-const options = [
-  { status: 'ACCEPTED', label: 'อนุมัติคำแนะนำ', icon: CheckCircle2, tone: 'border-emerald-500/60', light: 'text-emerald-700', dark: 'text-emerald-300' },
-  { status: 'CONDITIONAL', label: 'อนุมัติแบบมีเงื่อนไข', icon: CheckCircle2, tone: 'border-amber-500/60', light: 'text-amber-800', dark: 'text-amber-300' },
-  { status: 'REJECTED', label: 'ปฏิเสธ / ยกเลิก', icon: XCircle, tone: 'border-rose-500/60', light: 'text-rose-700', dark: 'text-rose-300' },
-  { status: 'REQUEST_MORE_EVIDENCE', label: 'ขอข้อมูลเพิ่มเติม', icon: Search, tone: 'border-amber-500/60', light: 'text-amber-800', dark: 'text-amber-300' },
-  { status: 'REVOKED', label: 'ถอนการอนุมัติ', icon: XCircle, tone: 'border-rose-500/60', light: 'text-rose-700', dark: 'text-rose-300' },
-] as const;
+
 
 export function HumanDecisionGate({ executionId, auditHash, responseHash, content, isLight, onInvestigate }: {
   executionId: string; auditHash: string; responseHash: string; content: string;
@@ -101,7 +95,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
     <div className="flex flex-wrap items-center gap-2">
       <ShieldCheck className="w-5 h-5 shrink-0 text-amber-500" />
       <h3 className="text-sm font-bold">Human Decision Gate</h3>
-      <span className="ml-auto text-xs font-semibold" role="status">{review ? options.find(o => o.status === review.status)?.label : ready ? 'รอการตัดสินใจ' : 'ยังไม่พร้อม'}</span>
+      <span className="ml-auto text-xs font-semibold" role="status">{review ? 'บันทึกแล้ว · ' + decisionActions.find(o => o.status === review.status)?.label : ready ? 'รอการตัดสินใจ' : error ? 'ยังไม่พร้อม' : 'กำลังโหลดบันทึก…'}</span>
     </div>
     <p className={'text-xs leading-relaxed ' + muted}>บันทึกการตัดสินใจส่วนบุคคลต่อผลวิเคราะห์ฉบับนี้ ไม่ใช่การยืนยันหลักฐานหรือการอนุมัติแทนองค์กร และไม่สั่งดำเนินการอัตโนมัติ</p>
     {review && <div className="space-y-2">
@@ -126,7 +120,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
       {history.length > 1 && <details className={'text-xs ' + muted}>
         <summary className="cursor-pointer font-semibold">ประวัติการตัดสินใจ ({history.length} เวอร์ชัน)</summary>
         <ol className="mt-2 space-y-2">{[...history].reverse().map(item => <li key={item.version} className="rounded border border-slate-500/30 p-2 break-words">
-          <p className="font-semibold">v{item.version} · {options.find(o => o.status === item.status)?.label} {item.version !== review.version && '(ถูกแทนที่)'}</p>
+          <p className="font-semibold">v{item.version} · {decisionActions.find(o => o.status === item.status)?.label} {item.version !== review.version && '(ถูกแทนที่)'}</p>
           <p>{item.actorDisplayName || (item.actorKind === 'GUEST' ? 'Guest' : item.actorId)} · {new Date(item.timestamp).toLocaleString('th-TH')}</p>
           {item.selectedOption && <p className="whitespace-pre-wrap">{item.selectedOption}</p>}
           {item.conditions && <p className="whitespace-pre-wrap">เงื่อนไข: {item.conditions}</p>}
@@ -134,16 +128,17 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
           <p className="font-mono break-all">{item.decisionHash}</p>
         </li>)}</ol>
       </details>}
-      {!editing && integrity === 'MATCH' && review.version < 100 && <button type="button" className="rounded-lg border border-amber-500 px-3 py-2 text-sm font-semibold" onClick={() => { setEditing(true); setSelected(null); setNotes(''); setConditions(''); setSelectedOption(''); }}>บันทึกการตัดสินใจใหม่ / ถอนการอนุมัติ</button>}
+      {!editing && integrity === 'MATCH' && review.version < 100 && <button type="button" className="rounded-lg border border-amber-500 px-3 py-2 text-sm font-semibold" onClick={() => { setEditing(true); setSelected(null); setNotes(''); setConditions(''); setSelectedOption(''); }}>เปลี่ยนการตัดสินใจ</button>}
     </div>}
     {ready && (!review || editing) ? <>
       {!permission.canAccept && <p className={'text-xs ' + muted}>{permission.reason === 'ACCOUNT_REQUIRED' ? 'Guest สามารถปฏิเสธหรือขอข้อมูลเพิ่มได้ หากต้องการอนุมัติให้เข้าสู่ระบบด้วยบัญชีสมาชิก' : 'ผลนี้ต้องผ่านขั้นตอนอนุมัติอย่างเป็นทางการของบัญชี / Workspace จึงไม่สามารถอนุมัติส่วนบุคคลแทนได้'}</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {options.filter(o => o.status !== 'REVOKED' || (review && ['ACCEPTED', 'CONDITIONAL'].includes(review.status))).map(o => <button key={o.status} type="button" disabled={busy || (['ACCEPTED', 'CONDITIONAL'].includes(o.status) && !permission.canAccept)} aria-pressed={selected === o.status}
-          className={'flex items-center justify-center gap-2 rounded-lg border px-2 py-3 text-xs font-semibold disabled:opacity-50 ' + o.tone + ' ' + (isLight ? o.light : o.dark) + (selected === o.status ? ' ring-2 ring-amber-500' : '')}
-          onClick={() => { setSelected(o.status); setError(''); setConditions(''); }}><o.icon className="w-4 h-4 shrink-0" />{o.label}</button>)}
-      </div>
+      <HumanDecisionActions
+        isLight={isLight} busy={busy} selected={selected} canAccept={permission.canAccept}
+        canRevoke={Boolean(review && ['ACCEPTED', 'CONDITIONAL'].includes(review.status))}
+        onSelect={(status) => { setSelected(status); setError(''); setConditions(''); }}
+      />
       {selected && <div className="space-y-2">
+        <p className={'text-xs font-semibold ' + muted}>บันทึกเมื่อกด «ยืนยันการตัดสินใจ» เท่านั้น</p>
         {isApproval && <label className="block text-xs font-semibold">ตัวเลือกหรือข้อเสนอที่ต้องการอนุมัติ (จำเป็น)<textarea rows={3} maxLength={2000} value={selectedOption} onChange={e => setSelectedOption(e.target.value)} disabled={busy} placeholder="คัดลอกข้อความตัวเลือกจากผลวิเคราะห์ด้านบน" className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /><span className={'block mt-1 ' + muted}>{optionValid ? 'พบข้อความตรงกับผลวิเคราะห์ฉบับนี้' : 'ต้องตรงกับข้อความต้นฉบับ ไม่ใช่ตัวเลือกที่สร้างขึ้นใหม่'}</span></label>}
         {selected === 'CONDITIONAL' && <label className="block text-xs font-semibold">เงื่อนไขก่อนนำคำแนะนำไปใช้ (จำเป็น)<textarea rows={3} maxLength={2000} value={conditions} disabled={busy} onChange={e => setConditions(e.target.value)} className={'mt-1 block w-full rounded-lg border p-2 ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /></label>}
         <label className="block text-xs font-semibold">{selected === 'REQUEST_MORE_EVIDENCE' ? 'ระบุข้อมูลหรือหลักฐานที่ต้องการเพิ่ม' : selected === 'REJECTED' ? 'เหตุผลที่ปฏิเสธ (จำเป็น)' : selected === 'REVOKED' ? 'เหตุผลที่ถอนการอนุมัติ (จำเป็น)' : selected === 'CONDITIONAL' || review ? 'เหตุผลประกอบ (จำเป็น)' : 'เหตุผลประกอบ (ไม่บังคับ)'}

@@ -5,6 +5,7 @@ import { auth, onAuthStateChanged } from '../lib/firebase';
 import { fetchWithAuthorization } from '../config/authFetch';
 import { sanitizeConversationForFirestore } from '../utils/auditSanitizer';
 import { appendTurnPair } from '../utils/conversationTurnMerge';
+import { selectOwnedConversationId } from '../utils/conversationSelection';
 
 // Purge legacy un-scoped storage on module load
 try {
@@ -203,10 +204,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(() => {
     const initial = loadLocalConversationsForUser(currentUserId);
     const lastSavedId = safeLocalStorage.getItem(getCurrentConversationKey(currentUserId));
-    if (lastSavedId && initial.some(s => s.id === lastSavedId)) {
-      return lastSavedId;
-    }
-    return initial.length > 0 ? initial[0].id : null;
+    return selectOwnedConversationId(initial, currentUserId, lastSavedId);
   });
 
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
@@ -252,6 +250,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       const authGeneration = ++authGenerationRef.current;
       const nextUid = user ? user.uid : null;
+      const storedConversationId = safeLocalStorage.getItem(getCurrentConversationKey(nextUid));
       currentUserIdRef.current = nextUid;
       setCurrentUserId(nextUid);
 
@@ -260,14 +259,12 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const cachedSessions = loadLocalConversationsForUser(nextUid);
         if (!isCancelled && authGenerationRef.current === authGeneration && currentUserIdRef.current === nextUid) {
           setConversations(cachedSessions);
-          if (cachedSessions.length > 0) {
-            const latestCached = [...cachedSessions].sort((a, b) => {
-              const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
-              const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
-              return timeB - timeA;
-            })[0];
-            setCurrentConversationId(latestCached?.id || cachedSessions[0].id);
-          }
+          const orderedCache = [...cachedSessions].sort((a, b) => {
+            const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
+            const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
+            return timeB - timeA;
+          });
+          setCurrentConversationId(selectOwnedConversationId(orderedCache, nextUid, storedConversationId));
         }
 
         // 2. Authoritative load from Cloudflare D1 (/api/conversations)
@@ -319,12 +316,9 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
             persistLocalSessions(nextUid, finalSessions);
             setConversations(finalSessions);
-            setCurrentConversationId((prevId) => {
-              if (prevId && finalSessions.some((s) => s.id === prevId && s.userId === nextUid)) {
-                return prevId;
-              }
-              return finalSessions.length > 0 ? finalSessions[0].id : null;
-            });
+            setCurrentConversationId((prevId) =>
+              selectOwnedConversationId(finalSessions, nextUid, prevId, storedConversationId)
+            );
           } catch (err) {
             console.warn('[ConversationContext] D1 conversations sync error (using local cache):', err);
           }
@@ -334,7 +328,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (!isCancelled && authGenerationRef.current === authGeneration) {
           if (guestSessions.length > 0) {
             setConversations(guestSessions);
-            setCurrentConversationId(guestSessions[0].id);
+            setCurrentConversationId(selectOwnedConversationId(guestSessions, null, storedConversationId));
           } else {
             const freshGuest: ConversationSession = {
               id: 'session-' + crypto.randomUUID(),

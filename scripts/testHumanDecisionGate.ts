@@ -124,6 +124,10 @@ async function main() {
   assert.equal(guestReview.actorKind, 'GUEST');
   assert.equal(guestReview.actorDisplayName, null);
   assert.equal(guestReview.authorityScope, 'GUEST_SESSION');
+  const guestAfterRefresh = await (await request('exec-3', 'guest-token')).json() as any;
+  assert.equal(guestAfterRefresh.review.decisionHash, guestReview.decisionHash);
+  assert.equal(guestAfterRefresh.review.status, 'REJECTED');
+  assert.equal(guestAfterRefresh.permission.reason, 'ACCOUNT_REQUIRED');
   assert.equal((db.prepare("SELECT governance_status FROM pca_audit_logs WHERE id = 'exec-1'").get() as any).governance_status, 'ADVISORY_COMPLETED');
   // Dashboard reports own retained decisions only; outcomes remain self-reported.
   const dashboard = async (token: string, offset = '0') => humanDecisionRoutes.request('/api/human-decisions?offset='+offset, { headers: { authorization: 'Bearer '+token } }, env);
