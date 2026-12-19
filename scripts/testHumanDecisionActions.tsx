@@ -22,3 +22,9 @@ const bubble = readFileSync(new URL('../src/components/MessageBubble.tsx', impor
 assert.match(bubble, /\['trace', 'Trace', Activity\]/);
 assert.match(bubble, /exportToHtmlReport\(/);
 console.log('Main decision actions remain a 2×2 grid, Guest permissions and revocation are preserved, and chat no longer injects a JSON download.');
+
+const gate = readFileSync(new URL('../src/components/HumanDecisionGate.tsx', import.meta.url), 'utf8');
+assert.match(gate, /บันทึกแล้ว · /);
+assert.match(gate, /เปลี่ยนการตัดสินใจ/);
+assert.match(gate, /บันทึกเมื่อกด «ยืนยันการตัดสินใจ» เท่านั้น/);
+assert.match(bubble, /คำตอบนี้ไม่มีบันทึกตรวจสอบให้ผูกการตัดสินใจ/);

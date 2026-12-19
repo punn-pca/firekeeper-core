@@ -161,6 +161,17 @@ export function sanitizeConversationForFirestore(session: any): any {
       if (turn.pcaState && typeof turn.pcaState === 'object') {
         const p = turn.pcaState;
         leanPcaState = {
+          // Persist the server-issued references that let the gate reload the same review.
+          // The review endpoint still checks the owner, retained record and published text.
+          ...(typeof p.execution_id === 'string' && p.execution_id
+            && typeof p.integrity_hash === 'string' && /^[a-f0-9]{64}$/i.test(p.integrity_hash)
+            && typeof p.published_response_sha256 === 'string' && /^[a-f0-9]{64}$/i.test(p.published_response_sha256)
+            ? {
+                execution_id: p.execution_id,
+                integrity_hash: p.integrity_hash,
+                published_response_sha256: p.published_response_sha256,
+              }
+            : {}),
           execution_time_ms: p.execution_time_ms,
           start_time: p.start_time,
           end_time: p.end_time,

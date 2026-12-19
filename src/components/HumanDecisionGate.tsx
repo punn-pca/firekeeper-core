@@ -95,7 +95,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
     <div className="flex flex-wrap items-center gap-2">
       <ShieldCheck className="w-5 h-5 shrink-0 text-amber-500" />
       <h3 className="text-sm font-bold">Human Decision Gate</h3>
-      <span className="ml-auto text-xs font-semibold" role="status">{review ? decisionActions.find(o => o.status === review.status)?.label : ready ? 'รอการตัดสินใจ' : 'ยังไม่พร้อม'}</span>
+      <span className="ml-auto text-xs font-semibold" role="status">{review ? 'บันทึกแล้ว · ' + decisionActions.find(o => o.status === review.status)?.label : ready ? 'รอการตัดสินใจ' : error ? 'ยังไม่พร้อม' : 'กำลังโหลดบันทึก…'}</span>
     </div>
     <p className={'text-xs leading-relaxed ' + muted}>บันทึกการตัดสินใจส่วนบุคคลต่อผลวิเคราะห์ฉบับนี้ ไม่ใช่การยืนยันหลักฐานหรือการอนุมัติแทนองค์กร และไม่สั่งดำเนินการอัตโนมัติ</p>
     {review && <div className="space-y-2">
@@ -128,7 +128,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
           <p className="font-mono break-all">{item.decisionHash}</p>
         </li>)}</ol>
       </details>}
-      {!editing && integrity === 'MATCH' && review.version < 100 && <button type="button" className="rounded-lg border border-amber-500 px-3 py-2 text-sm font-semibold" onClick={() => { setEditing(true); setSelected(null); setNotes(''); setConditions(''); setSelectedOption(''); }}>บันทึกการตัดสินใจใหม่ / ถอนการอนุมัติ</button>}
+      {!editing && integrity === 'MATCH' && review.version < 100 && <button type="button" className="rounded-lg border border-amber-500 px-3 py-2 text-sm font-semibold" onClick={() => { setEditing(true); setSelected(null); setNotes(''); setConditions(''); setSelectedOption(''); }}>เปลี่ยนการตัดสินใจ</button>}
     </div>}
     {ready && (!review || editing) ? <>
       {!permission.canAccept && <p className={'text-xs ' + muted}>{permission.reason === 'ACCOUNT_REQUIRED' ? 'Guest สามารถปฏิเสธหรือขอข้อมูลเพิ่มได้ หากต้องการอนุมัติให้เข้าสู่ระบบด้วยบัญชีสมาชิก' : 'ผลนี้ต้องผ่านขั้นตอนอนุมัติอย่างเป็นทางการของบัญชี / Workspace จึงไม่สามารถอนุมัติส่วนบุคคลแทนได้'}</p>}
@@ -138,6 +138,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
         onSelect={(status) => { setSelected(status); setError(''); setConditions(''); }}
       />
       {selected && <div className="space-y-2">
+        <p className={'text-xs font-semibold ' + muted}>บันทึกเมื่อกด «ยืนยันการตัดสินใจ» เท่านั้น</p>
         {isApproval && <label className="block text-xs font-semibold">ตัวเลือกหรือข้อเสนอที่ต้องการอนุมัติ (จำเป็น)<textarea rows={3} maxLength={2000} value={selectedOption} onChange={e => setSelectedOption(e.target.value)} disabled={busy} placeholder="คัดลอกข้อความตัวเลือกจากผลวิเคราะห์ด้านบน" className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /><span className={'block mt-1 ' + muted}>{optionValid ? 'พบข้อความตรงกับผลวิเคราะห์ฉบับนี้' : 'ต้องตรงกับข้อความต้นฉบับ ไม่ใช่ตัวเลือกที่สร้างขึ้นใหม่'}</span></label>}
         {selected === 'CONDITIONAL' && <label className="block text-xs font-semibold">เงื่อนไขก่อนนำคำแนะนำไปใช้ (จำเป็น)<textarea rows={3} maxLength={2000} value={conditions} disabled={busy} onChange={e => setConditions(e.target.value)} className={'mt-1 block w-full rounded-lg border p-2 ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /></label>}
         <label className="block text-xs font-semibold">{selected === 'REQUEST_MORE_EVIDENCE' ? 'ระบุข้อมูลหรือหลักฐานที่ต้องการเพิ่ม' : selected === 'REJECTED' ? 'เหตุผลที่ปฏิเสธ (จำเป็น)' : selected === 'REVOKED' ? 'เหตุผลที่ถอนการอนุมัติ (จำเป็น)' : selected === 'CONDITIONAL' || review ? 'เหตุผลประกอบ (จำเป็น)' : 'เหตุผลประกอบ (ไม่บังคับ)'}

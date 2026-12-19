@@ -988,11 +988,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
           </div>
         )}
 
-        {!isUser && reviewActorId && reviewReference?.execution_id && reviewReference.integrity_hash && reviewReference.published_response_sha256 && (
+        {!isUser && reviewActorId && turn.pcaState && (reviewReference?.execution_id && reviewReference.integrity_hash && reviewReference.published_response_sha256 ? (
           <HumanDecisionGate key={reviewActorId + ':' + reviewReference.integrity_hash} executionId={reviewReference.execution_id}
             auditHash={reviewReference.integrity_hash} responseHash={reviewReference.published_response_sha256}
             content={turn.content} isLight={isLight} onInvestigate={onInvestigate} />
-        )}
+        ) : (
+          <p className="mt-4 rounded-lg border border-current/15 p-3 text-xs">
+            ยังบันทึกการตัดสินใจไม่ได้: คำตอบนี้ไม่มีบันทึกตรวจสอบให้ผูกการตัดสินใจ ลองวิเคราะห์ใหม่หากต้องการบันทึกผล
+          </p>
+        ))}
 
         </div>
 
