@@ -14,6 +14,7 @@ import {
   standardizeModelResponse,
 } from '../worker/routes/pcaStream';
 import type { WorkerEnv } from '../worker/types';
+import { executePcaModel } from '../worker/services/pcaModelExecutionService';
 
 const mockEnv = {
   DEEPSEEK_API_KEY: 'sk-server-deepseek',
@@ -186,6 +187,30 @@ async function run() {
       assert.ok(sys.includes('LANGUAGE POLICY (PCA v3.0 Adaptive Language Directive)'));
     }
   }
+
+  // Settings alter the actual request sent to the provider, not merely the displayed label.
+  const savedFetch = globalThis.fetch;
+  const sent: Array<Record<string, any>> = [];
+  try {
+    globalThis.fetch = async (_input, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'mock answer' } }] }) + '\n\ndata: [DONE]\n\n',
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    for (const deepReasoning of [false, true]) {
+      const tone = deepReasoning ? 'Direct Expert' : 'Empathetic Guide';
+      const reasoningProfile = deepReasoning ? 'Investigation' : 'Monte Carlo Risk';
+      const content = buildPcaSystemPrompt({ tone, reasoningProfile, deepReasoning, memoriesText: '', docsText: '' });
+      await executePcaModel({ providerConfig: healedDeepSeek, deepReasoning, fallbackInputCharacters: 8,
+        messages: [{ role: 'system', content }, { role: 'user', content: 'QA check' }] });
+    }
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+  assert.deepEqual(sent.map(req => req.max_tokens), [4096, 6144]);
+  assert.deepEqual(sent.map(req => req.temperature), [0.35, 0.2]);
+  assert.match(sent[0].messages[0].content, /Empathetic Guide[\s\S]*Map baseline, upside, and downside scenarios/);
+  assert.match(sent[1].messages[0].content, /Direct Expert[\s\S]*Compare competing hypotheses[\s\S]*Perform deep multi-hypothesis analysis/);
 
   // 9. Post-generation Epistemic Standardization preserves code blocks & cleans non-standard model tags
   const messyModelOutput = [
