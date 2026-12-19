@@ -443,16 +443,12 @@ function MainWorkspace() {
   const [webSearch, setWebSearch] = useState<boolean>(() => {
     try {
       const saved = safeLocalStorage.getItem('fire_keeper_web_search');
-      return saved !== null ? saved === 'true' : true;
+      return saved === 'true';
     } catch {
-      return true;
+      return false;
     }
   });
   const [reasoningProfile, setReasoningProfile] = useState<ReasoningProfile>('Auto');
-
-  useEffect(() => {
-    if (!canUseWebSearch && webSearch) setWebSearch(false);
-  }, [canUseWebSearch, webSearch]);
 
   useEffect(() => {
     try {
@@ -667,7 +663,7 @@ function MainWorkspace() {
         }
         if (response.status === 403) {
           if (serverErrMsg === 'FEATURE_NOT_AVAILABLE') {
-            throw new Error('Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป');
+            throw new Error('ตรวจสิทธิ์บัญชีอีกครั้ง: ค้นเว็บได้ตั้งแต่แพ็กเกจ Free ส่วน BYOK เริ่มที่ Starter');
           }
           if (serverErrMsg === 'POLICY_PROVIDER_DENIED') {
             const providerLabel = activeProvider === 'gemini' ? 'Gemini' : (activeProvider || 'โมเดลที่เลือก');

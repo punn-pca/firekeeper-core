@@ -1,3 +1,4 @@
+import type { PcaWebSearchMode } from '../services/pcaPolicyService';
 import { searchXEvidence } from './xEvidence';
 import { publicWebUrl } from '../../src/utils/publicWebUrl';
 
@@ -212,11 +213,15 @@ export async function searchPublicWeb(question: string, fetcher: typeof fetch = 
 }
 
 export async function retrieveWorkerExternalEvidence(
-  env: Parameters<typeof searchXEvidence>[0] & { TAVILY_API_KEY?: string }, question: string, requested: boolean,
+  env: Parameters<typeof searchXEvidence>[0] & { TAVILY_API_KEY?: string }, question: string, mode: PcaWebSearchMode,
 ) {
-  if (!requested) return { web: { status: 'NOT_REQUESTED', evidence: [] } as WebResult, x: { enabled: false, evidence: [], error: undefined } as Awaited<ReturnType<typeof searchXEvidence>> };
-  const [web, x] = await Promise.all([searchPublicWeb(question, fetch, env.TAVILY_API_KEY?.trim()), (officialCloudflareQuotaTopics(question).length ? Promise.resolve({ enabled: false as const, evidence: [], error: undefined }) :
-      searchXEvidence(env, question))]);
+  const noX = { enabled: false as const, evidence: [], error: undefined } as Awaited<ReturnType<typeof searchXEvidence>>;
+  if (mode === 'off') return { web: { status: 'NOT_REQUESTED', evidence: [] } as WebResult, x: noX };
+  if (mode === 'public-only') return { web: await searchPublicWeb(question), x: noX };
+  const [web, x] = await Promise.all([
+    searchPublicWeb(question, fetch, env.TAVILY_API_KEY?.trim()),
+    officialCloudflareQuotaTopics(question).length ? Promise.resolve(noX) : searchXEvidence(env, question),
+  ]);
   return { web, x };
 }
 

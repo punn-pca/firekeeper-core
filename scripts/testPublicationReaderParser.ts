@@ -20,7 +20,11 @@ assert.equal(chapters.some((section) => /^#{1,2}\s+บทที่\s+\d+/m.test(
 assert.equal(/^---\s*\n/.test(sacredFlameMarkdown), false, 'Sacred Flame should not begin with raw YAML frontmatter');
 assert.equal(/^✦$/m.test(sacredFlameMarkdown), false, 'Unsupported separator glyphs should be replaced');
 
-assert.equal(getPlan('free').features.includes('web_search'), false, 'Free plan must not include Live Web Search');
+for (const plan of ['free', 'byok', 'professional', 'team', 'business', 'enterprise']) {
+  assert.equal(getPlan(plan).features.includes('web_search'), true, `${plan} members must have web search`);
+}
+assert.equal(getPlan('free').dailyAnalysisLimit, 20);
+assert.equal(getPlan('free').features.includes('byok'), false);
 assert.equal(getPlan('byok').features.includes('web_search'), true, 'Starter plan must include Live Web Search entitlement');
 
 console.log('Publication reader and web-search entitlement regression checks passed.');

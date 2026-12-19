@@ -457,11 +457,11 @@ export const Home: React.FC<HomeProps> = (props) => {
                           ? (isLight ? 'border-black/[0.07] bg-white text-slate-700' : 'border-white/[0.1] bg-white/[0.06] text-slate-200')
                           : (isLight ? 'border-transparent bg-transparent text-slate-500 hover:text-slate-800' : 'border-transparent bg-transparent text-slate-400 hover:text-slate-200')
                       }`}
-                      title={canUseWebSearch ? (webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด') : 'ต้องใช้แพ็กเกจ Starter ขึ้นไป'}
+                      title={canUseWebSearch ? (webSearch ? 'ค้นหาเว็บสด (เปิดใช้งานอยู่)' : 'เปิดใช้งานการค้นหาเว็บสด') : 'เข้าสู่ระบบด้วยบัญชีสมาชิกเพื่อค้นเว็บ'}
                     >
                       <Globe className="h-4 w-4" />
                       <span className="text-xs font-medium">ค้นหาเว็บ</span>
-                      {!canUseWebSearch && <span className="text-[10px] font-bold text-amber-500">Starter+</span>}
+                      {!canUseWebSearch && <span className="text-[10px] font-bold text-amber-500">สมาชิก</span>}
                       <div className={`h-1.5 w-1.5 rounded-full ${webSearch && canUseWebSearch ? 'bg-emerald-500' : 'bg-slate-500'}`} />
                     </button>
                     <div className={`h-4 w-px ${isLight ? 'bg-slate-200' : 'bg-white/10'} shrink-0`} />

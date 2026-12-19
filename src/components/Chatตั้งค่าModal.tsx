@@ -673,11 +673,11 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                     }`}>
                       <div className="flex items-center gap-2">
                         <Globe className="w-4 h-4 text-sky-400" />
-                        <span className="text-xs font-mono font-semibold">ค้นเว็บ {!canUseWebSearch && <span className="text-[10px] text-amber-400">(ตั้งแต่ Starter)</span>}</span>
+                        <span className="text-xs font-mono font-semibold">ค้นเว็บ {!canUseWebSearch && <span className="text-[10px] text-amber-400">(สำหรับสมาชิก)</span>}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[11px] font-bold text-slate-400">
-                          {!canUseWebSearch ? 'ยังไม่รองรับในแพ็กเกจนี้' : webSearch ? 'เปิด' : 'ปิด'}
+                          {!canUseWebSearch ? 'เข้าสู่ระบบเพื่อค้นเว็บ' : webSearch ? 'เปิด' : 'ปิด'}
                         </span>
                         <label className="relative inline-flex items-center cursor-pointer">
                           <input

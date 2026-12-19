@@ -98,7 +98,7 @@ accountRoutes.get('/api/account/plan', requireUserOrGuest, async (c) => {
     isAdmin: !isGuest && user.role === 'admin',
     dailyUsed,
     dailyLimit: isGuest ? GUEST_DAILY_ANALYSIS_LIMIT : plan.dailyAnalysisLimit,
-    features: plan.features,
+    features: isGuest ? plan.features.filter(feature => feature !== 'web_search') : plan.features,
     maxMembers: isGuest ? 1 : plan.maxMembers,
     retentionDays: isGuest ? 3 : plan.retentionDays,
   });
