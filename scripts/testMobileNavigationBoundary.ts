@@ -1,4 +1,5 @@
 import "./testCompactRightDrawer";
+import "./testInlineExecutionTrace";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isTrustedNavigation } from '../mobile/src/screens/trustedNavigation';
@@ -63,7 +64,13 @@ assert.match(app, /exampleRevision=\{exampleRevision\}/);
 assert.match(mobileChat, /exampleRevision=\{exampleRevision\}/);
 assert.match(bubble, /<HumanDecisionGate/);
 assert.match(bubble, /ที่มาและสถานะหลักฐาน/);
-assert.match(bubble, /เปิดดู Execution Trace/);
+const tracePane = bubble.match(/id=\{paneId \+ '-trace'\}[\s\S]*?<\/div>\}/)?.[0] ?? '';
+assert.match(tracePane, /answerPane === 'trace' && executionTrace && <InlineExecutionTrace trace=\{executionTrace\}/);
+assert.match(tracePane, /ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N\/A/);
+assert.match(tracePane, /ผังนี้สร้างจากคำตอบ ไม่ใช่บันทึกการรันจริง/);
+assert.doesNotMatch(bubble, /<ExecutionTraceModal|เปิด Trace ฉบับเต็ม/);
+const audit = readFileSync(new URL('../src/components/AuditChainViewer.tsx', import.meta.url), 'utf8');
+assert.match(audit, /<ExecutionTraceModal/);
 console.log('Clean chat preserves the input, evidence, Trace and Human Decision Gate.');
 
 assert.match(header, /role="group" aria-label="การสนทนา"/);

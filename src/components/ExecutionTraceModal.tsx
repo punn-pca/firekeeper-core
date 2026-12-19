@@ -83,11 +83,39 @@ const STAGE_COLORS: Record<ExecutionStepStageKey, { bg: string; text: string; bo
 
 type ActiveSubTab = 'step_detail' | 'evidence_lineage' | 'claim_evidence_matrix' | 'bayesian_proof' | 'decision_lineage' | 'version_manifest' | 'crypto_ledger';
 
-export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
-  isOpen,
-  onClose,
-  trace,
-}) => {
+export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({ isOpen, onClose, trace }) => {
+  useEffect(() => {
+    if (!isOpen || !trace) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, trace]);
+
+  if (!isOpen || !trace) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-stretch md:items-center justify-center overflow-hidden overscroll-none bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6"
+      style={{
+        paddingTop: "max(env(safe-area-inset-top), 0.5rem)",
+        paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)",
+      }}
+    >
+      <TraceExplorer trace={trace} onClose={onClose} />
+    </div>
+  );
+};
+
+export function InlineExecutionTrace({ trace }: { trace: DecisionExecutionTrace }) {
+  return <TraceExplorer trace={trace} inline />;
+}
+
+function TraceExplorer({ trace, inline = false, onClose }: {
+  trace: DecisionExecutionTrace;
+  inline?: boolean;
+  onClose?: () => void;
+}) {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const [selectedStepIndex, setSelectedStepIndex] = useState<number>(0);
@@ -97,22 +125,10 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const [viewMode, setViewMode] = useState<'visual' | 'json'>('visual');
   const detailScrollRef = useRef<HTMLDivElement>(null);
 
-  // Step and tab changes reset only the detail pane, never the document viewport.
+  // Do not auto-scroll a chat message or the document when changing an inline step.
   useEffect(() => {
-    detailScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-  }, [selectedStepIndex, activeTab, viewMode]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !trace) return null;
+    if (!inline) detailScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [inline, selectedStepIndex, activeTab, viewMode]);
 
   const steps = trace.steps || [];
   const currentStep: ExecutionStepRecord | undefined = steps[selectedStepIndex] || steps[0];
@@ -152,15 +168,10 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const isVerified = integrity.overall_integrity === 'VERIFIED';
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-stretch md:items-center justify-center overflow-hidden overscroll-none bg-black/80 backdrop-blur-md animate-fadeIn p-2 md:p-6"
-      style={{
-        paddingTop: "max(env(safe-area-inset-top), 0.5rem)",
-        paddingBottom: "max(env(safe-area-inset-bottom), 0.5rem)",
-      }}
-    >
-      <div
-        className={`relative isolate w-full max-w-6xl h-full max-h-full min-h-0 md:h-[92dvh] flex flex-col rounded-2xl md:rounded-2xl shadow-2xl border overflow-hidden ${
+      <div data-trace-display={inline ? 'inline' : 'overlay'}
+        className={`relative isolate w-full min-w-0 flex flex-col rounded-2xl border overflow-hidden ${inline
+          ? 'mt-3'
+          : 'max-w-6xl h-full max-h-full min-h-0 md:h-[92dvh] shadow-2xl'} ${
           isLight
             ? 'bg-[#F8FAFC] border-[#DCE2EA] text-[#172033]'
             : 'bg-[#0B1017] border-slate-800 text-slate-100'
@@ -168,7 +179,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
       >
         {/* MODAL HEADER */}
         <div
-          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b shrink-0 ${
+          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-3 sm:px-5 py-3.5 border-b shrink-0 ${
             isLight ? 'bg-white border-[#E2E8F0]' : 'bg-[#0F1622] border-slate-800/90'
           }`}
         >
@@ -178,15 +189,15 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold">
-                  Execution Trace & Decision Audit Trail
-                </h2>
+                {inline
+                  ? <h4 className="text-base font-bold">รายละเอียด Trace และบันทึกการวิเคราะห์</h4>
+                  : <h2 className="text-base sm:text-lg font-bold">Execution Trace &amp; Decision Audit Trail</h2>}
                 <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
                   {trace.schema_version}
                 </span>
               </div>
               <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                บันทึกจากรันไทม์ • ผังการวิเคราะห์ • ที่มาหลักฐาน
+                {inline ? 'ผังการวิเคราะห์และที่มาหลักฐาน' : 'บันทึกจากรันไทม์ • ผังการวิเคราะห์ • ที่มาหลักฐาน'}
               </p>
             </div>
           </div>
@@ -203,7 +214,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               title="คัดลอก Decision ID"
             >
               <Hash className="w-3.5 h-3.5 text-amber-500" />
-              <span>{trace.execution_id}</span>
+              <span className="min-w-0 break-all">{trace.execution_id}</span>
               {copiedField === 'exec_id' ? (
                 <Check className="w-3.5 h-3.5 text-emerald-500" />
               ) : (
@@ -211,6 +222,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               )}
             </button>
 
+            {!inline && <>
             {/* Toggle View Mode */}
             <div className={`p-0.5 rounded-lg border flex items-center ${isLight ? 'bg-slate-100 border-slate-300' : 'bg-slate-900 border-slate-800'}`}>
               <button
@@ -260,6 +272,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
+            </>}
           </div>
         </div>
 
@@ -300,7 +313,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             </div>
 
             <div className="text-[11px] font-mono text-slate-500 flex items-center gap-3">
-              <span>Latency: <strong>{typeof trace.total_duration_ms === 'number' ? `${trace.total_duration_ms} ms` : 'UNMEASURED'}</strong></span>
+              <span>Latency: <strong>{typeof trace.total_duration_ms === 'number' && Number.isFinite(trace.total_duration_ms) && trace.total_duration_ms > 0 ? `${trace.total_duration_ms} ms` : 'N/A'}</strong></span>
               <span>Model: <strong>{trace.model_name.split(' ')[0]}</strong></span>
             </div>
           </div>
@@ -344,10 +357,12 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             </pre>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
+          <div className={inline ? 'min-w-0 flex flex-col' : 'flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row'}>
             {/* LEFT SIDEBAR: 10-STAGE REAL TIMELINE */}
             <div
-              className={`w-full max-h-40 md:max-h-none md:h-full md:w-80 lg:w-96 border-b md:border-b-0 md:border-r overflow-y-auto overscroll-contain p-3 space-y-1.5 shrink-0 ${
+              className={`w-full overflow-y-auto overscroll-contain p-3 space-y-1.5 shrink-0 ${inline
+                ? 'max-h-52 border-b'
+                : 'max-h-40 md:max-h-none md:h-full md:w-80 lg:w-96 border-b md:border-b-0 md:border-r'} ${
                 isLight ? 'bg-white border-[#E2E8F0]' : 'bg-[#0E131C] border-slate-800/80'
               }`}
             >
@@ -363,7 +378,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                   <p className="font-semibold">ขั้นที่จับเวลาจริง ({runtimeStages.length})</p>
                   {runtimeStages.map(stage => (
                     <div key={stage.name + stage.started_at} className="flex justify-between gap-2">
-                      <span>{stage.name} · {stage.status}</span><span>{stage.duration_ms} ms</span>
+                      <span>{stage.name} · {stage.status}</span><span>{Number.isFinite(stage.duration_ms) && stage.duration_ms >= 0 ? `${stage.duration_ms} ms` : 'N/A'}</span>
                     </div>
                   ))}
                 </div>
@@ -376,6 +391,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                 return (
                   <button
                     key={step.event_id || idx}
+                    aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedStepIndex(idx);
                       setActiveTab('step_detail');
@@ -512,7 +528,9 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               </div>
 
               {/* TAB CONTENT CONTAINER */}
-              <div ref={detailScrollRef} className="flex-1 min-h-0 p-4 md:p-6 overflow-y-auto overscroll-contain space-y-6 pb-[calc(16px+env(safe-area-inset-bottom))]" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <div ref={detailScrollRef} className={`min-w-0 p-3 sm:p-4 space-y-6 ${inline
+                ? 'break-words'
+                : 'flex-1 min-h-0 md:p-6 overflow-y-auto overscroll-contain pb-[calc(16px+env(safe-area-inset-bottom))]'}`}>
                 
                 {/* ── SUB-TAB 1: STEP DETAIL & INPUT/OUTPUT FLOW ───────────── */}
                 {activeTab === 'step_detail' && (
@@ -1350,7 +1368,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                   setSelectedStepIndex(selectedStepIndex + 1);
                 }
               }}
-              disabled={selectedStepIndex === steps.length - 1}
+              disabled={selectedStepIndex >= steps.length - 1}
               className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 isLight ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700' : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
               }`}
@@ -1360,6 +1378,5 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
   );
-};
+}

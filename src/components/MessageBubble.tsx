@@ -16,7 +16,7 @@ import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } f
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
 import { generateการตัดสินใจExecutionTrace } from '../utils/executionTraceEngine';
-import { ExecutionTraceModal } from './ExecutionTraceModal';
+import { InlineExecutionTrace } from './ExecutionTraceModal';
 import { useTheme } from '../context/ThemeContext';
 import { useModel } from '../context/ModelContext';
 import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
@@ -540,7 +540,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   const reviewReference = turn.pcaState as (typeof turn.pcaState & { execution_id?: string; integrity_hash?: string; published_response_sha256?: string; human_decision_followup?: { execution_id: string; version: number; decision_hash: string } });
   const paneId = React.useId();
   const [answerPane, setAnswerPane] = useState<'answer' | 'evidence' | 'trace'>('answer');
-  const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'clean' | 'audit'>('clean');
@@ -1169,19 +1168,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
 
         {!isUser && <div id={paneId + '-trace'} data-answer-pane="true" hidden={answerPane !== 'trace'}>
           <h3 className="font-bold">Execution Trace</h3>
-          {turn.pcaState?.execution_trace?.runtime_stages?.length ? (
-            <ul className="mt-3 space-y-2 text-sm">
-              {turn.pcaState.execution_trace.runtime_stages.map((stage, i) => (
-                <li key={i} className="flex flex-wrap justify-between gap-2 rounded-lg border border-current/15 px-3 py-2">
-                  <span>{stage.name} · {stage.status}</span><span>{Number.isFinite(stage.duration_ms) && stage.duration_ms >= 0 ? `${stage.duration_ms} ms` : 'N/A'}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="mt-2 text-sm opacity-75">ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N/A</p>}
-          {executionTrace && <button type="button" onClick={() => setIsTraceModalOpen(true)} title="เปิดดู Execution Trace"
-            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 text-sm font-semibold hover:bg-amber-500/20">
-            <Activity className="h-4 w-4 text-amber-500" aria-hidden="true" /> เปิด Trace ฉบับเต็ม
-          </button>}
+          {!turn.pcaState?.execution_trace?.runtime_stages?.length && (
+            <p className="mt-2 text-sm opacity-75">ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N/A</p>
+          )}
+          {!turn.pcaState?.execution_trace && executionTrace && (
+            <p className="mt-2 text-sm opacity-75">ผังนี้สร้างจากคำตอบ ไม่ใช่บันทึกการรันจริง</p>
+          )}
+          {answerPane === 'trace' && executionTrace && <InlineExecutionTrace trace={executionTrace} />}
         </div>}
 
         {/* Assistant Footer & Human Agency ตรวจสอบย้อนหลัง Indicator */}
@@ -1248,14 +1241,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
         )}
       </div>
 
-      {/* Execution Trace Modal */}
-      {isTraceModalOpen && executionTrace && (
-        <ExecutionTraceModal
-          isOpen={isTraceModalOpen}
-          onClose={() => setIsTraceModalOpen(false)}
-          trace={executionTrace}
-        />
-      )}
     </div>
   );
 });
