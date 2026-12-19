@@ -25,7 +25,7 @@ import { INFORMATION_TAXONOMY_LIST, TAXONOMY_PILLARS, TaxonomyPillar } from './u
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AttachedFile, การสนทนาTurn, ความจำItem, PCAState, ToneMode, ReasoningProfile, ความจำCandidate } from './types';
 import { INITIAL_MEMORIES, SamplePrompt } from './data/pcaDefaults';
-import { Flame, Trash2, Brain, Sparkles, RefreshCw, AlertTriangle, Download, ShieldCheck, Activity, Plus, LayoutGrid, ChevronUp, ChevronDown, EyeOff, Eye, LogIn, Lock, ArrowUp, ArrowDown, FileText } from 'lucide-react';
+import { Flame, Trash2, Brain, Sparkles, RefreshCw, AlertTriangle, Download, ShieldCheck, Activity, Plus, LayoutGrid, ChevronUp, EyeOff, Eye, LogIn, Lock, ArrowUp, ArrowDown, FileText } from 'lucide-react';
 import { detectความจำCandidates, recordความจำAudit } from './utils/memoryCandidateEngine';
 import { exportToHtmlReport } from './utils/exportUtils';
 
@@ -423,18 +423,6 @@ function MainWorkspace() {
       // Sandbox security fallback
     }
   }, []);
-
-  // Executive Current Mission Directive
-  const [currentMission, setCurrentMission] = useState<string>('Enterprise Decision Intelligence');
-  const [isMissionSelectorOpen, setIsMissionSelectorOpen] = useState<boolean>(false);
-
-  const MISSION_PRESETS = [
-    { id: 'm1', label: 'Enterprise Decision Intelligence', icon: '⚡' },
-    { id: 'm2', label: 'Executive Dossier & CAPEX Allocation', icon: '🏢' },
-    { id: 'm3', label: 'Red Team Threat Model & Supply Audit', icon: '🛡️' },
-    { id: 'm4', label: 'ISO 42001 & Regulatory Governance', icon: '⚖️' },
-    { id: 'm5', label: 'M&A Due Diligence & Expansion Risk', icon: '🎯' },
-  ];
 
   const PIPELINE_STEPPER_STAGES = [
     { id: 's1', label: 'ข้อมูลนำเข้า', thai: 'รับคำสั่ง', icon: '📥' },
@@ -1216,7 +1204,7 @@ function MainWorkspace() {
             <div className={`flex flex-col flex-1 min-h-0 max-w-7xl mx-auto w-full rounded-3xl border overflow-hidden fk-glass-panel ${
               isLight ? 'bg-white/95 border-slate-200/90' : 'bg-[#0D1017]/85 border-white/[0.08]'
             }`}>
-                {/* Executive Current Mission Context Directive & PUNN Predictive Cognitive Architecture (PCA) Banner */}
+                {/* PUNN Predictive Cognitive Architecture (PCA) Workspace Banner */}
                 <div className={`shrink-0 border-b ${isLight ? 'bg-gradient-to-r from-white via-amber-50/50 to-white border-slate-200/80' : 'bg-gradient-to-r from-[#0F1219] via-[#171310] to-[#0F1219] border-white/[0.08]'} px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-[80] isolate backdrop-blur-xl`}>
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center w-7 h-7">
@@ -1233,49 +1221,6 @@ function MainWorkspace() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono font-semibold flex items-center gap-2 shadow-xs">
-                      <span className="w-2 h-2 rounded-full bg-amber-400" />
-                      <span className="truncate max-w-[200px] sm:max-w-xs">Mission: {currentMission}</span>
-                    </div>
-
-                    <div className="relative z-[110] shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setIsMissionSelectorOpen(!isMissionSelectorOpen)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-mono font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                      >
-                        <span>Switch Mission</span>
-                        <ChevronDown className="w-3.5 h-3.5 text-amber-400" />
-                      </button>
-
-                      {isMissionSelectorOpen && (
-                        <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] max-h-[min(70vh,24rem)] overflow-y-auto overscroll-contain bg-[#070A12] border border-slate-700 rounded-xl shadow-2xl z-[120] p-2 space-y-1 animate-fadeIn">
-                          <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800 mb-1">
-                            Select Executive Objective Preset
-                          </div>
-                          {MISSION_PRESETS.map((m) => (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => {
-                                setCurrentMission(m.label);
-                                setIsMissionSelectorOpen(false);
-                              }}
-                              className={`w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center gap-2.5 transition-all cursor-pointer ${
-                                currentMission === m.label
-                                  ? 'bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40'
-                                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                              }`}
-                            >
-                              <span className="text-base shrink-0">{m.icon}</span>
-                              <span className="truncate">{m.label}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
                 </div>
 
               {/* Scrollable Content Area */}
