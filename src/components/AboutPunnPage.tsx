@@ -111,7 +111,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
     {
       platform: 'Medium',
       handle: 'Punn FireKeeper',
-      url: 'https://medium.com',
+      url: 'https://medium.com/@punn.firekeeper',
       category: 'Long-form Essays & Whitepapers',
       description: 'บทความวิเคราะห์เชิงลึกว่าด้วย Cognitive Architecture, ธรรมาภิบาล AI และญาณวิทยา',
       badge: 'Official Medium',
