@@ -127,13 +127,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     : typeof pcaState?.execution_time_ms === 'number' && pcaState.execution_time_ms > 0
       ? pcaState.execution_time_ms
       : null;
-  const completedIso = options.endTimeIso || pcaState?.end_time || new Date().toISOString();
-  const startIso = options.startTimeIso || pcaState?.start_time || completedIso;
+  const recordedEnd = options.endTimeIso || pcaState?.end_time;
+  const recordedStart = options.startTimeIso || pcaState?.start_time;
+  const completedIso = recordedEnd || recordedStart || new Date().toISOString();
+  const startIso = recordedStart || completedIso;
   const startMs = new Date(startIso).getTime();
   const completedMs = new Date(completedIso).getTime();
-  const timestampDuration = options.startTimeIso || pcaState?.start_time
-    ? completedMs - startMs
-    : null;
+  const timestampDuration = recordedStart && recordedEnd ? completedMs - startMs : null;
   // When both wall-clock endpoints are available, they are the canonical trace
   // interval. Runtime-reported duration is retained only when timestamps are absent.
   const totalDurationMs = typeof timestampDuration === 'number' && Number.isFinite(timestampDuration) && timestampDuration >= 0
@@ -192,7 +192,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // Deterministic Execution ID based on date and start time hash
   const dateStr = startIso.slice(0, 10).replace(/-/g, '');
   const seedNum = Math.abs(startMs % 900000) + 100000;
-  const executionId = `DEC-${dateStr.slice(0, 4)}-${seedNum}`;
+  const executionId = pcaState?.execution_id || `DEC-${dateStr.slice(0, 4)}-${seedNum}`;
   const requestId = `REQ-${startMs.toString(36).toUpperCase()}-${Math.abs(userInput.length * 31).toString(36).toUpperCase()}`;
 
   // ── 1. EVIDENCE LINEAGE BUILDING ──────────────────────────────────────────

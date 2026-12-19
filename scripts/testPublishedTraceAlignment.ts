@@ -35,11 +35,13 @@ const options = {
   endTimeIso: new Date(start + 550).toISOString(),
 };
 const state = {
-  publication_sources: sources, claim_evidence_matrix: governed.claims,
+  execution_id: 'DEC-SYNTHETIC-SAVED', publication_sources: sources, claim_evidence_matrix: governed.claims,
   trace: recorded, trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS',
 } as unknown as Partial<PCAState>;
 const trace = buildRealDecisionExecutionTrace({ ...options, pcaState: state });
 const exported = JSON.parse(JSON.stringify(trace));
+assert.equal(exported.execution_id, state.execution_id);
+assert.equal(exported.response_text, governed.text);
 assert.equal(exported.summary_metrics.evidence_count, 2);
 assert.equal(exported.evidence_lineage.length, 2);
 assert.equal(exported.summary_metrics.claims_extracted_count, 3);
@@ -63,3 +65,6 @@ assert.deepEqual(historical.evidence_lineage.map(item => item.evidence_id), sour
 const noRecords = buildRealDecisionExecutionTrace({ ...options, pcaState: { ...state, publication_sources: [] } });
 assert.equal(noRecords.evidence_lineage.length, 0, 'Never create evidence from the URLs written by a model');
 console.log('Published Trace alignment verified: 2 exact sources, 3 claims, no false verification or synthetic step timings.');
+
+const noEndTime = buildRealDecisionExecutionTrace({ ...options, totalDurationMs: undefined, endTimeIso: undefined, pcaState: null });
+assert.equal(noEndTime.total_duration_ms, null, 'Opening saved chat is not a measurement of analysis time');

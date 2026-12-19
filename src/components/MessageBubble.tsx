@@ -9,13 +9,13 @@ import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import 'katex/dist/katex.min.css';
 import { User, Flame, ChevronDown, ChevronUp, Clock, ShieldCheck, Activity, Timer, Paperclip, FileText, FileCode, Database, Eye, X, Printer, Cpu, Copy, Check, Info, Zap, Globe2, Loader2, ExternalLink } from 'lucide-react';
-import { AttachedFile, ConversationTurn, ความมั่นใจCalibration } from '../types';
+import { AttachedFile, ConversationTurn, PCAState, ความมั่นใจCalibration } from '../types';
 import { formatFileSize, getFileCategory, copyToClipboard } from '../utils/fileUtils';
 import { markdownToPlainText } from '../utils/markdownToPlainText';
 import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } from '../utils/tokenUtils';
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
-import { generateการตัดสินใจExecutionTrace } from '../utils/executionTraceEngine';
+import { generateการตัดสินใจExecutionTrace, sha256 } from '../utils/executionTraceEngine';
 import { InlineExecutionTrace } from './ExecutionTraceModal';
 import { useTheme } from '../context/ThemeContext';
 import { useModel } from '../context/ModelContext';
@@ -540,6 +540,50 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   const reviewReference = turn.pcaState as (typeof turn.pcaState & { execution_id?: string; integrity_hash?: string; published_response_sha256?: string; human_decision_followup?: { execution_id: string; version: number; decision_hash: string } });
   const paneId = React.useId();
   const [answerPane, setAnswerPane] = useState<'answer' | 'evidence' | 'trace'>('answer');
+  const [restoredTrace, setRestoredTrace] = useState<{ key: string; state?: Partial<PCAState>; missing?: boolean } | null>(null);
+  const [traceRetry, setTraceRetry] = useState(0);
+  const hasPublicationState = Array.isArray(turn.pcaState?.claim_evidence_matrix) && Array.isArray(turn.pcaState?.publication_sources) && Array.isArray(turn.pcaState?.trace);
+  const executionId = reviewReference?.execution_id;
+  const auditHash = reviewReference?.integrity_hash;
+  const publishedHash = reviewReference?.published_response_sha256;
+  const traceKey = !isUser && reviewActorId && executionId && auditHash && publishedHash
+    ? JSON.stringify([reviewActorId, executionId, auditHash, publishedHash]) : '';
+  const publishedMatches = useMemo(() => !publishedHash || sha256(turn.content) === publishedHash, [publishedHash, turn.content]);
+  const needsRestore = Boolean(traceKey && !hasPublicationState && !turn.pcaState?.execution_trace);
+  const restoreResult = restoredTrace?.key === traceKey ? restoredTrace : null;
+  const showRecordedPanels = answerPane !== 'answer';
+  useEffect(() => {
+    if (!needsRestore || !publishedMatches || !showRecordedPanels || restoreResult?.state || !executionId || !auditHash || !publishedHash) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ auditHash, responseHash: publishedHash });
+    async function restore() {
+      try {
+        const response = await fetchWithAuthorization('/api/audit/' + encodeURIComponent(executionId!) + '/turn-trace?' + query, { signal: controller.signal });
+        if (!response.ok) throw new Error('AUDIT_UNAVAILABLE');
+        const state = await response.json();
+        if (state?.trace_scope !== 'CLOUDFLARE_WORKER_EXECUTED_STEPS' || !Array.isArray(state.trace)
+          || !Array.isArray(state.publication_sources) || !Array.isArray(state.claim_evidence_matrix)) throw new Error('TRACE_UNAVAILABLE');
+        if (!controller.signal.aborted) setRestoredTrace({ key: traceKey, state });
+      } catch {
+        if (!controller.signal.aborted) setRestoredTrace({ key: traceKey, missing: true });
+      }
+    }
+    void restore();
+    return () => controller.abort();
+  }, [needsRestore, publishedMatches, showRecordedPanels, executionId, auditHash, publishedHash, traceKey, traceRetry, restoreResult?.state]);
+  const traceState = useMemo(() => restoreResult?.state
+    ? { ...turn.pcaState, ...restoreResult.state, execution_id: executionId } as PCAState
+    : turn.pcaState, [turn.pcaState, restoreResult?.state, executionId]);
+  const recordedDataPending = needsRestore && !restoreResult?.state;
+  const recordedDataUnavailable = !publishedMatches || recordedDataPending;
+  const auditPanelNotice = recordedDataUnavailable && (
+    <div className="mt-2 text-sm opacity-80" role="status">
+      {!publishedMatches ? 'คำตอบไม่ตรงกับฉบับที่บันทึก จึงไม่แสดง Trace หรือหลักฐานว่าเป็นของคำตอบนี้'
+        : restoreResult?.missing ? 'ไม่พบบันทึกต้นทางของคำตอบนี้ หรือบันทึกหมดอายุแล้ว'
+        : 'กำลังโหลดบันทึกของคำตอบนี้…'}
+      {publishedMatches && restoreResult?.missing && <button type="button" className="ml-2 underline" onClick={() => { setRestoredTrace(null); setTraceRetry(n => n + 1); }}>ลองอีกครั้ง</button>}
+    </div>
+  );
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'clean' | 'audit'>('clean');
@@ -623,22 +667,23 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   }
   const formattedDuration = formatDuration(responseDurationMs);
 
-  // Generate or retrieve deterministic execution trace
+  // Prefer the current answer's recorded state. A timestamp supplied by the
+  // browser identifies the turn, not Worker processing time.
   const executionTrace = useMemo(() => {
-    if (isUser) return null;
-    if (turn.pcaState?.execution_trace) {
-      return turn.pcaState.execution_trace;
+    if (isUser || recordedDataUnavailable) return null;
+    if (traceState?.execution_trace && traceState.execution_trace.response_text === turn.content) {
+      return traceState.execution_trace;
     }
-    const userQuestion = previousTurn?.role === 'user' ? previousTurn.content : 'วิเคราะห์ประเด็นเชิงยุทธศาสตร์';
     return generateการตัดสินใจExecutionTrace({
-      userInput: userQuestion,
+      userInput: previousTurn?.role === 'user' ? previousTurn.content : traceState?.question || '',
       assistantOutput: turn.content,
-      pcaState: turn.pcaState,
-      modelName: assistantModelName,
-      totalDurationMs: responseDurationMs || turn.pcaState?.execution_time_ms || undefined,
-      startTimeIso: userQuestionTime,
+      pcaState: traceState,
+      modelName: traceState?.llm_model || assistantModelName,
+      totalDurationMs: traceState?.execution_time_ms,
+      startTimeIso: traceState?.start_time,
+      endTimeIso: traceState?.end_time,
     });
-  }, [isUser, turn, previousTurn, assistantModelName, responseDurationMs, userQuestionTime]);
+  }, [isUser, recordedDataUnavailable, traceState, turn.content, previousTurn, assistantModelName]);
 
   // Resolve ความมั่นใจ for assistant message using authoritative backend state
   const confidenceData: ความมั่นใจCalibration | null = useMemo(() => {
@@ -653,10 +698,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   // This keeps the chat UI aligned with the immutable audit lineage and avoids
   // re-running claim/evidence linking in the browser.
   const provenanceItems = useMemo(() => {
-    if (isUser) return [];
+    if (isUser || recordedDataUnavailable) return [];
 
-    const matrix = turn.pcaState?.claim_evidence_matrix ?? executionTrace?.claim_evidence_matrix ?? [];
-    const evidence = getPublishedTurnSources(turn.pcaState) ?? turn.pcaState?.evidence_explorer ?? [];
+    const matrix = traceState?.claim_evidence_matrix ?? executionTrace?.claim_evidence_matrix ?? [];
+    const evidence = getPublishedTurnSources(traceState) ?? traceState?.evidence_explorer ?? [];
     const evidenceById = new Map<string, (typeof evidence)[number]>(evidence.map((item) => [item.id, item] as const));
 
     return matrix.map((claim: any) => {
@@ -684,15 +729,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
         sources,
       };
     }).filter((claim: any) => claim.text);
-  }, [isUser, executionTrace, turn.pcaState]);
+  }, [isUser, recordedDataUnavailable, executionTrace, traceState]);
 
   // Retrieved links not cited on a particular claim stay in their own group.
   const traceableProvenanceItems = useMemo(() => {
-    if (isUser) return [];
-    const state = turn.pcaState as any;
+    if (isUser || recordedDataUnavailable) return [];
+    const state = traceState as any;
     const cited = new Set(provenanceItems.flatMap(claim => claim.sources.map(source => source.evidenceId)));
     const seenUrls = new Set(provenanceItems.flatMap(claim => claim.sources.map(source => source.sourceUrl).filter(Boolean)));
-    const candidates = getPublishedTurnSources(turn.pcaState) ?? (Array.isArray(state?.evidence_explorer) ? state.evidence_explorer : []);
+    const candidates = getPublishedTurnSources(traceState) ?? (Array.isArray(state?.evidence_explorer) ? state.evidence_explorer : []);
     const unlinked = candidates.flatMap((item: any) => {
       const evidenceId = String(item?.id || item?.evidence_id || '');
       const locator = String(item?.sourceUrl || (item && 'locator' in item ? item.locator : '') || (item && 'documentId' in item ? item.documentId : '') || '').trim();
@@ -710,7 +755,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
       rationale: 'เปิดดูต้นฉบับได้ แต่ไม่ได้ถือว่าแหล่งเหล่านี้ยืนยันข้ออ้างใด',
       sources: unlinked,
     }] : [])];
-  }, [isUser, provenanceItems, turn.pcaState]);
+  }, [isUser, recordedDataUnavailable, provenanceItems, traceState]);
 
   return (
     <div
@@ -1002,7 +1047,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
         {!isUser && <div id={paneId + '-evidence'} data-answer-pane="true" hidden={answerPane !== 'evidence'}>
           <h3 className="font-bold">ที่มาและสถานะหลักฐาน</h3>
           <p className="mt-1 text-xs opacity-75">การมีลิงก์ไม่เท่ากับการยืนยันข้ออ้าง ให้ดูสถานะของแต่ละข้อประกอบ</p>
-          {traceableProvenanceItems.length === 0 && <p className="mt-3 rounded-xl border border-current/15 p-3 text-sm">คำตอบนี้ไม่มีข้อมูลที่ผูกข้ออ้างกับหลักฐานให้แสดง</p>}
+          {auditPanelNotice}
+          {!recordedDataUnavailable && traceableProvenanceItems.length === 0 && <p className="mt-3 rounded-xl border border-current/15 p-3 text-sm">คำตอบนี้ไม่มีข้อมูลที่ผูกข้ออ้างกับหลักฐานให้แสดง</p>}
         {!isUser && Array.isArray((turn.pcaState as any)?.external_evidence) && (turn.pcaState as any).external_evidence.length > 0 && (
           <section className={`mt-4 rounded-xl border overflow-hidden ${isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-950/50'}`}>
             <div className={`px-3.5 py-3 flex items-center gap-2 border-b ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
@@ -1168,10 +1214,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
 
         {!isUser && <div id={paneId + '-trace'} data-answer-pane="true" hidden={answerPane !== 'trace'}>
           <h3 className="font-bold">Execution Trace</h3>
-          {!turn.pcaState?.execution_trace?.runtime_stages?.length && (
+          {auditPanelNotice}
+          {!recordedDataUnavailable && !executionTrace?.runtime_stages?.length && (
             <p className="mt-2 text-sm opacity-75">ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N/A</p>
           )}
-          {!turn.pcaState?.execution_trace && executionTrace && (
+          {!recordedDataUnavailable && !traceState?.execution_trace && executionTrace && (
             <p className="mt-2 text-sm opacity-75">ผังนี้สร้างจากคำตอบ ไม่ใช่บันทึกการรันจริง</p>
           )}
           {answerPane === 'trace' && executionTrace && <InlineExecutionTrace trace={executionTrace} />}

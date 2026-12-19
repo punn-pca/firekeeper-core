@@ -314,7 +314,7 @@ function TraceExplorer({ trace, inline = false, onClose }: {
 
             <div className="text-[11px] font-mono text-slate-500 flex items-center gap-3">
               <span>Latency: <strong>{typeof trace.total_duration_ms === 'number' && Number.isFinite(trace.total_duration_ms) && trace.total_duration_ms > 0 ? `${trace.total_duration_ms} ms` : 'N/A'}</strong></span>
-              <span>Model: <strong>{trace.model_name.split(' ')[0]}</strong></span>
+              <span>Model: <strong>{trace.model_name}</strong></span>
             </div>
           </div>
 
