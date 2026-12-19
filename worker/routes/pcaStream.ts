@@ -370,7 +370,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       // Stage 3: Post-generation Epistemic & Taxonomy Standardization across all models
       activeStage = { stage: 'epistemic_standardization', startedAtMs: Date.now() };
       const publication = await preparePcaPublication({
-        providerConfig, rawText: rawGeneratedText, reasoningCharacters: capturedReasoningChars,
+        providerConfig, rawText: rawGeneratedText, question: question, reasoningCharacters: capturedReasoningChars,
         modelTokens: totalTokens, sources: retrievedSources,
       });
       const finalGeneratedText = publication.text;

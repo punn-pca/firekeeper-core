@@ -61,6 +61,7 @@ export function buildPcaSystemPrompt(params: {
     '1. LANGUAGE POLICY (PCA v3.0 Adaptive Language Directive): Respond strictly in the same language as the user (natural Thai if the user writes Thai, English if English) unless the user explicitly instructs another output language. Never drift into Chinese or unrequested English prose when answering a Thai prompt, while keeping code identifiers and canonical taxonomy badges in their exact English token form.',
     '2. Clearly distinguish verified facts/evidence, assumptions/hypotheses, and uncertainties or missing information.',
     '3. Never fabricate citations, external measurements, numeric probabilities, or unobserved live data. State uncertainty explicitly.',
+    'Numeric fidelity: preserve user-supplied values, units, products, dates and denominators exactly when restating them. Distinguish a historical incident count from zero recurrences in a later window. Do not combine those windows, silently change counts, or let the recommendation contradict the earlier evidence section. Separate account observations from provider limits, CPU per request from daily quotas, and defaults from configurable maxima.',
     '4. Advisory boundary: You support human judgment and never claim autonomous approval authority.',
     '5. Apply the canonical FIRE KEEPER information taxonomy to substantive factual and analytical claims. Put the applicable short tag at the start of each claim or paragraph so the interface can render it as a colored badge.',
     '6. Use only these exact canonical tags when applicable: [FACT], [EVIDENCE], [USER_CLAIM], [MODEL_KNOWLEDGE], [UNVERIFIED], [INFERENCE], [HYPOTHESIS], [ESTIMATE], [SCENARIO], [UNCERTAINTY], [UNKNOWN], [CONTRADICTION], [ASSUMPTION], [CONSTRAINT], [TRADE_OFF], [DECISION_GAP].',
@@ -77,6 +78,27 @@ export function buildPcaSystemPrompt(params: {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/**
+ * Narrow guard for the observed Thai Cloudflare incident-window failure. Only
+ * correct an explicit contradictory count for the exact follow-up denominator
+ * given in the current question. This is not a general numerical verifier.
+ */
+export function preserveCloudflareIncidentWindow(text: string, question: string): string {
+  if (!/\bcloudflare\b/i.test(question) || !/\bexceededResources\b/i.test(question)) return text;
+  const counts = [...question.matchAll(/(?:มี|พบ)\s*(\d{1,3})\s*เหตุการณ์\s*[\x60"“']?exceededResources\b/gi)];
+  const windows = [...question.matchAll(/ไม่(?:พบ|เกิด)ซ้ำ\s*(?:ใน|ตลอด)\s*(\d[\d,]*)\s*คำขอ/g)];
+  if (counts.length !== 1 || windows.length !== 1) return text;
+  const count = counts[0][1];
+  const followup = windows[0][1];
+  if (Number(count) < 2 || !/^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(followup)) return text;
+  return text.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60)/g).map((part, i) => i % 2 ? part : part.replace(
+    /เหตุการณ์(?:ดังกล่าว)?\s*(?:เกิด|เกิดขึ้น)\s*(?:เพียง\s*)?(?:ครั้งเดียว|1\s*ครั้ง|หนึ่งครั้ง)\s*ใน\s*(\d[\d,]*)\s*คำขอ(?:ถัดมา|หลังจากนั้น)?/g,
+    (original, denominator: string) => denominator.replace(/,/g, '') === followup.replace(/,/g, '')
+      ? 'ตามข้อมูลที่ผู้ใช้ให้ พบ ' + count + ' เหตุการณ์ในช่วงแรก และไม่พบซ้ำใน ' + followup + ' คำขอถัดมา'
+      : original,
+  )).join('');
 }
 
 /**

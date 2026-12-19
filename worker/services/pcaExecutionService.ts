@@ -172,7 +172,7 @@ export async function executePcaAnalysis(input: {
     activeStage = 'epistemic_standardization';
     activeStageStartedAt = Date.now();
     const publication = await preparePcaPublication({
-      providerConfig, rawText: model.rawText, reasoningCharacters: model.reasoningCharacters,
+      providerConfig, rawText: model.rawText, question: normalizedQuestion, reasoningCharacters: model.reasoningCharacters,
       modelTokens: model.totalTokens, sources: xResult.evidence,
     });
     trace.push(createWorkerTraceEntry({
