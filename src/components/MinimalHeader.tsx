@@ -78,14 +78,14 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
               type="button"
               onClick={() => (onNavigateTab ? onNavigateTab('landing') : onNavigateLanding?.())}
               aria-label="หน้าแนะนำ FIRE KEEPER"
-              className={`group flex min-w-0 min-h-11 items-center gap-2 select-none cursor-pointer ${showMobileChatBrand ? 'shrink md:shrink-0' : 'shrink-0'}`}
+              className={`group flex min-w-0 min-h-11 items-center gap-2 select-none cursor-pointer ${showMobileChatBrand ? 'shrink md:shrink-0' : 'shrink-0'} ${compactSignedOut ? 'max-[359px]:gap-1' : ''}`}
             >
               <span className="relative h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-amber-600/5 border border-amber-500/35 flex items-center justify-center transition-all group-hover:scale-105 group-hover:border-amber-400/70 shadow-[0_0_18px_rgba(255,122,0,0.2)]">
                 <Flame className="w-[18px] h-[18px] text-amber-500" />
               </span>
               <div className={`min-w-0 flex-col items-start leading-none ${showMobileChatBrand ? 'flex' : 'hidden min-[420px]:flex'}`}>
                 <span className={`font-sans font-bold text-start ${showMobileChatBrand
-                  ? `max-md:text-[clamp(1rem,5.2vw,1.375rem)] max-md:font-black max-md:leading-[1.02] md:text-[14px] md:tracking-[0.12em] md:whitespace-nowrap ${isLight ? 'max-md:text-[#b54b00]' : 'max-md:text-[#ffb15c]'} ${compactSignedOut ? 'max-[359px]:text-[14px]!' : ''}`
+                  ? `max-md:text-[clamp(1rem,5.2vw,1.375rem)] max-md:font-black max-md:[overflow-wrap:anywhere] max-md:leading-[1.02] md:text-[14px] md:tracking-[0.12em] md:whitespace-nowrap ${isLight ? 'max-md:text-[#b54b00]' : 'max-md:text-[#ffb15c]'} ${compactSignedOut ? 'max-[359px]:text-[14px]!' : ''}`
                   : 'min-[420px]:tracking-[0.12em] min-[420px]:text-[13px] sm:text-[14px]'}`}>
                   FIRE KEEPER
                 </span>
@@ -142,14 +142,14 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
                     onClick={onStartGuest}
                     title="ทดลองใช้งานทันทีโดยไม่ต้องสมัครสมาชิก (5 ครั้ง/วัน)"
                     aria-label="ผู้เยี่ยมชม"
-                    className={`min-h-11 px-2 sm:px-3 ${showMobileChatBrand ? 'max-[419px]:w-11 max-[419px]:justify-center' : ''} rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                    className={`min-h-11 px-2 sm:px-3 ${showMobileChatBrand ? 'max-[479px]:w-11 max-[479px]:justify-center' : ''} rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                       isLight
                         ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                         : 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span className={showMobileChatBrand ? 'hidden min-[420px]:inline' : undefined}>ผู้เยี่ยมชม</span>
+                    <span className={showMobileChatBrand ? 'hidden min-[480px]:inline' : undefined}>ผู้เยี่ยมชม</span>
                   </button>
                 )}
                 <button
