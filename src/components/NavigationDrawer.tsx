@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
+  ChevronDown,
   MessageSquare,
   Brain,
   Database,
@@ -18,6 +19,99 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+
+type MenuItem = { id: string; label: string; icon: typeof Flame };
+const shortcuts: MenuItem[] = [
+  { id: 'home', label: 'ภาพรวม', icon: Flame },
+  { id: 'chat', label: 'แชท', icon: MessageSquare },
+  { id: 'resources', label: 'คลังหลักฐาน', icon: FileText },
+  { id: 'plans', label: 'แพ็กเกจ', icon: CreditCard },
+];
+
+const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuItem[] }[] = [
+  {
+    id: 'learn', label: 'คู่มือและเอกสาร', icon: BookOpen,
+    links: [
+      { id: 'guide', label: 'คู่มือเริ่มต้นใช้งาน', icon: BookOpen },
+      { id: 'docs', label: 'สารบัญเอกสารทั้งหมด', icon: FileText },
+      { id: 'publication', label: 'หนังสือ Firekeeper', icon: BookOpen },
+      { id: 'punn-pca', label: 'สถาปัตยกรรม PUNN PCA', icon: Brain },
+      { id: 'whitepaper', label: 'FIRE KEEPER Whitepaper', icon: FileText },
+      { id: 'about', label: 'ปรัชญาและอำนาจตัดสินใจของมนุษย์', icon: UserCheck },
+    ],
+  },
+  {
+    id: 'account', label: 'บัญชีและการตั้งค่า', icon: Sliders,
+    links: [
+      { id: 'settings', label: 'ตั้งค่าโมเดล AI และ API key', icon: Sliders },
+      { id: 'privacy-terms', label: 'ความเชื่อมั่นและความเป็นส่วนตัว', icon: ShieldCheck },
+    ],
+  },
+  {
+    id: 'extras', label: 'เครื่องมือเพิ่มเติม', icon: Sparkles,
+    links: [
+      { id: 'memory', label: 'ความจำและบริบท', icon: Database },
+      { id: 'ai-passport', label: 'AI Passport Companion', icon: Sparkles },
+      { id: 'download-apk', label: 'ดาวน์โหลดแอป Android', icon: Smartphone },
+    ],
+  },
+];
+const adminItem: MenuItem = { id: 'admin', label: 'บริหารระบบ', icon: BarChart3 };
+
+export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: {
+  activeTab: string; isAdmin: boolean; isLight: boolean; navigate: (destination: string) => void;
+}) {
+  const panel = isLight ? 'border-slate-200 bg-white' : 'border-white/10 bg-white/[0.03]';
+  const neutral = isLight ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-200 hover:bg-white/[0.07]';
+  const active = 'border-amber-500/50 bg-amber-500/15 font-semibold text-amber-600 dark:text-amber-300';
+  const visibleFocus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
+
+  const renderItem = ({ id, label, icon: Icon }: MenuItem, shortcut = false) => {
+    const isActive = activeTab === id;
+    return (
+      <button key={id} type="button" data-destination={id} onClick={() => navigate(id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm leading-snug transition-colors ${visibleFocus} ${shortcut ? 'border' : ''} ${isActive ? active : `${neutral} ${shortcut ? panel : ''}`}`}>
+        <Icon className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+        <span className="min-w-0 break-words">{label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <nav aria-label="ลิงก์ในเมนูทั้งหมด" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div role="group" aria-label="ทางลัด" className="grid grid-cols-2 gap-2">
+        {shortcuts.map(item => renderItem(item, true))}
+      </div>
+      <div className="mt-3 space-y-2">
+        {menuGroups.map(({ id, label, icon: Icon, links }) => {
+          const items = id === 'account' && isAdmin ? [...links, adminItem] : links;
+          const containsCurrentPage = items.some(item => item.id === activeTab);
+          return (
+            <details key={id} name="firekeeper-drawer-sections" className={`group rounded-xl border ${panel}`}>
+              <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden ${neutral} ${visibleFocus}`}>
+                <Icon className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+                <span>{label}</span>
+                {containsCurrentPage && <span className="text-[10px] font-normal text-amber-600 dark:text-amber-300">หน้าปัจจุบัน</span>}
+                <ChevronDown className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              </summary>
+              <div className="space-y-0.5 border-t border-current/10 p-1.5">
+                {items.map(item => renderItem(item))}
+                {id === 'extras' && (
+                  <a href="https://www.facebook.com/punn.firekeeper" target="_blank" rel="noopener noreferrer"
+                    className={`flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm ${neutral} ${visibleFocus}`}>
+                    <ExternalLink className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span>ติดต่อผู้สร้าง (PUNN)</span>
+                  </a>
+                )}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
 
 interface NavigationDrawerProps {
   isOpen: boolean;
@@ -51,39 +145,11 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     return () => { if (dialog.open) dialog.close(); };
   }, [isOpen]);
 
-  // Group secondary destinations; leave the workspace shortcuts visible in the header.
-  const menuItems = useMemo(
-    () => [
-      { section: 'พื้นที่ทำงาน' },
-      { id: 'home', label: 'ภาพรวม', icon: Flame },
-      { id: 'chat', label: 'แชทและวิเคราะห์', icon: MessageSquare },
-      { id: 'resources', label: 'คลังหลักฐาน', icon: FileText },
-      { id: 'memory', label: 'ความจำและบริบท', icon: Database },
-      { id: 'ai-passport', label: 'AI Passport Companion', icon: Sparkles },
-
-      { section: 'เรียนรู้และเอกสาร' },
-      { id: 'guide', label: 'คู่มือเริ่มต้นใช้งาน', icon: BookOpen },
-      { id: 'docs', label: 'สารบัญเอกสารทั้งหมด', icon: FileText },
-      { id: 'publication', label: 'ตำรา Firekeeper Theory (23 บท)', icon: BookOpen },
-      { id: 'punn-pca', label: 'สถาปัตยกรรม PUNN PCA', icon: Brain },
-      { id: 'whitepaper', label: 'FIRE KEEPER Whitepaper', icon: FileText },
-      { id: 'about', label: 'ปรัชญาและอำนาจตัดสินใจของมนุษย์', icon: UserCheck },
-
-      { section: 'บัญชีและระบบ' },
-      { id: 'plans', label: 'แพ็กเกจและสิทธิ์การใช้งาน', icon: CreditCard },
-      { id: 'settings', label: 'ตั้งค่าโมเดล AI และ API key', icon: Sliders },
-      { id: 'privacy-terms', label: 'ความเชื่อมั่นและความเป็นส่วนตัว', icon: ShieldCheck },
-      ...(isAdmin ? [{ id: 'admin', label: 'บริหารระบบ', icon: BarChart3 }] : []),
-      { id: 'download-apk', label: 'ดาวน์โหลดแอป Android', icon: Smartphone },
-    ],
-    [isAdmin],
-  );
-
   if (!isOpen || typeof document === 'undefined') return null;
 
   const navigate = (id: string) => {
     if (id === 'download-apk') {
-      window.open('https://github.com/punn-pca/firekeeper-core/releases/download/v1.0.0/FIREKE.1.APK', '_blank');
+      window.open('https://github.com/punn-pca/firekeeper-core/releases/download/v1.0.0/FIREKE.1.APK', '_blank', 'noopener,noreferrer');
       onClose();
       return;
     }
@@ -115,7 +181,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         }`}
       >
         <div
-          className={`h-[68px] px-5 flex items-center justify-between border-b ${
+          className={`h-14 shrink-0 px-3 sm:px-4 flex items-center justify-between border-b ${
             isLight ? 'border-slate-200 bg-white' : 'border-white/[0.07] bg-[#0C0E14]'
           }`}
         >
@@ -125,7 +191,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             </div>
             <div>
               <h2 id="firekeeper-navigation-title" className={`font-bold text-sm tracking-[0.08em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                เมนูทั้งหมด
+                เมนู
               </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">FIRE KEEPER</p>
             </div>
@@ -143,71 +209,10 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-1" aria-label="ลิงก์ในเมนูทั้งหมด">
-          {menuItems.map((item) => {
-            if ('section' in item && item.section) {
-              return (
-                <div
-                  key={item.section}
-                  className="px-3 pb-1.5 pt-4 first:pt-1 text-xs font-bold tracking-wide text-amber-500"
-                >
-                  {item.section}
-                </div>
-              );
-            }
-            if (!('id' in item) || !item.id || !item.icon) return null;
-            const isActive = activeTab === item.id;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-xl border text-left transition-all cursor-pointer ${
-                  isActive
-                    ? isLight
-                      ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold'
-                      : 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
-                    : isLight
-                      ? 'border-transparent text-slate-700 hover:text-slate-950 hover:bg-slate-200/60'
-                      : 'border-transparent text-slate-300 hover:text-white hover:bg-white/[0.06]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-slate-950' : 'text-current opacity-80'
-                    }`}
-                  />
-                  <span className="text-sm leading-snug">{item.label}</span>
-                </div>
-
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="px-4 py-3 space-y-1.5 border-t border-white/[0.06]">
-          <a
-            href="https://www.facebook.com/punn.firekeeper"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`w-full p-2.5 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
-              isLight
-                ? 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-                : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/[0.08] text-slate-300'
-            }`}
-          >
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold truncate">ติดต่อผู้สร้าง (PUNN)</div>
-              <div className="text-[9px] font-mono text-slate-500 truncate">fb.com/punn.firekeeper</div>
-            </div>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-          </a>
-        </div>
+        <NavigationDrawerMenu activeTab={activeTab} isAdmin={isAdmin} isLight={isLight} navigate={navigate} />
       </aside>
     </dialog>,
     document.body,
   );
 };
+
