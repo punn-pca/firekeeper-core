@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Sliders,
@@ -192,11 +193,12 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  // Escape the chat workspace stacking context, including its sticky banner.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[140] flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
       style={{
         paddingTop: 'max(env(safe-area-inset-top), 0.5rem)',
         paddingBottom: 'max(env(safe-area-inset-bottom), 0.5rem)',
@@ -720,7 +722,8 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 export const Chatตั้งค่าModal = ChatSettingsModal;

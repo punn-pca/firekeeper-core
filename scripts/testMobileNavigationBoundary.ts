@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { isTrustedNavigation } from '../mobile/src/screens/trustedNavigation';
 
 assert.equal(isTrustedNavigation('file:///android_asset/web/index.html'), true);
@@ -12,3 +13,14 @@ assert.equal(isTrustedNavigation('https://firekeeper.site.evil.example/'), false
 assert.equal(isTrustedNavigation('https://attacker.firebaseapp.com/'), false);
 assert.equal(isTrustedNavigation('javascript:alert(1)'), false);
 console.log('Mobile navigation boundary passed.');
+
+// Settings must be rooted outside the workspace and cover its sticky header.
+const settings = readFileSync(new URL('../src/components/Chatตั้งค่าModal.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const topNav = readFileSync(new URL('../src/components/Navbar.tsx', import.meta.url), 'utf8');
+assert.match(settings, /return createPortal\([\s\S]*document\.body,\s*\)/);
+const overlayLayer = Number(settings.match(/fixed inset-0 z-\[(\d+)\]/)?.[1]);
+const workspaceLayer = Number(app.match(/sticky top-0 z-\[(\d+)\] isolate/)?.[1]);
+const navLayer = Number(topNav.match(/sticky top-0 z-\[(\d+)\]/)?.[1]);
+assert.ok(overlayLayer > workspaceLayer && overlayLayer > navLayer, 'Model settings must cover the workspace and navbar');
+console.log('Model settings overlay boundary passed.');
