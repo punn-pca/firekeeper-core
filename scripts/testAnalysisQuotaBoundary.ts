@@ -35,12 +35,13 @@ assert.ok(
     mobileComposer.includes('fk-mobile-composer-tools flex w-full min-w-0'),
   'Mobile composer must separate the scrollable tools from the fixed send action',
 );
-assert.ok(
-  app.includes('relative z-[110] shrink-0') &&
-    app.includes('bg-[#070A12]') &&
-    app.includes('z-[120] p-2 space-y-1'),
-  'Mission dropdown must remain opaque and above chat cards',
+// The former picker only changed a badge, not the analysis request.
+assert.doesNotMatch(
+  app,
+  /Switch Mission|Select Executive Objective Preset|MISSION_PRESETS|isMissionSelectorOpen|currentMission/,
+  'Chat must not expose a Mission picker that does not affect analysis',
 );
+assert.ok(app.includes('FIRE KEEPER WORKSPACE'), 'Removing Mission must preserve the workspace header');
 
 // Guest guidance must not promise BYOK as an immediate quota workaround:
 // BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
