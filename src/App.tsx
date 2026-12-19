@@ -1673,6 +1673,7 @@ function MainWorkspace() {
             setDeepReasoning={setDeepReasoning}
             webSearch={webSearch}
             setWebSearch={setWebSearch}
+            canUseWebSearch={canUseWebSearch}
             reasoningProfile={reasoningProfile}
             setReasoningProfile={setReasoningProfile}
             selectedModel={selectedModel}
