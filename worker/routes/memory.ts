@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { containsLikelyMemorySecret, getRequestedMemory, isUserMemoryLayer } from '../../src/shared/contracts/memoryBank';
+import { listMemoryReview, proposeMemory, reviewMemory } from '../lib/memoryReview';
 import { getPlan } from '../../src/config/plans';
 import {
   deleteUserMemory,
@@ -12,6 +14,35 @@ import { requireUserOrGuest } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
 
 export const memoryRoutes = new Hono<WorkerAppEnv>();
+
+function memoryDays(isGuest: boolean, configured: string | undefined, planId: string) {
+  const config = Number(configured);
+  return isGuest ? 3 : (Number.isFinite(config) && config > 0 ? config : getPlan(planId).retentionDays || 90);
+}
+
+memoryRoutes.get('/api/memory/candidates', requireUserOrGuest, async c => {
+  return c.json(await listMemoryReview(c.env.DB, c.get('authUser')!.userId, isoNow()));
+});
+
+memoryRoutes.post('/api/memory/candidates', requireUserOrGuest, async c => {
+  const { userId, planId, isGuest } = c.get('authUser')!;
+  const body = await c.req.json<{message?: unknown}>().catch(() => null);
+  const candidate = getRequestedMemory(body?.message);
+  if (!candidate) return c.json({ error: 'MEMORY_REQUEST_NOT_ELIGIBLE' }, 400);
+  const days = memoryDays(isGuest, c.env.MEMORY_RETENTION_DAYS, planId);
+  const created = await proposeMemory(c.env.DB, { userId, ...candidate, now: isoNow(), expiresAt: retentionExpiryIso(Math.min(days, 7)) ?? isoNow() });
+  return c.json({ created, ...await listMemoryReview(c.env.DB, userId, isoNow()) }, created ? 201 : 200);
+});
+
+memoryRoutes.post('/api/memory/candidates/:id/review', requireUserOrGuest, async c => {
+  const { userId, planId, isGuest } = c.get('authUser')!;
+  const body = await c.req.json<{action?: unknown}>().catch(() => null);
+  if (body?.action !== 'approve' && body?.action !== 'dismiss') return c.json({ error: 'MEMORY_REVIEW_ACTION_REQUIRED' }, 400);
+  const days = memoryDays(isGuest, c.env.MEMORY_RETENTION_DAYS, planId);
+  const changed = await reviewMemory(c.env.DB, {userId, days}, c.req.param('id'), body.action, isoNow());
+  if (!changed) return c.json({ error: 'MEMORY_CANDIDATE_NOT_PENDING' }, 404);
+  return c.json({ success: true });
+});
 
 memoryRoutes.get('/api/memory', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
@@ -28,21 +59,21 @@ memoryRoutes.post('/api/memory', requireUserOrGuest, async (c) => {
     confidence?: number;
   } = await c.req.json().catch(() => ({}));
 
-  const content = String(body.content || '').trim();
-  if (!content) {
-    return c.json({ error: 'content is required' }, 400);
+  const content = typeof body?.content === 'string' ? body.content.trim() : '';
+  if (!content || content.length > 4000 || containsLikelyMemorySecret(content)) {
+    return c.json({ error: 'MEMORY_CONTENT_INVALID' }, 400);
   }
-
-  const plan = getPlan(user.planId);
-  const retentionDays = user.isGuest ? 3 : (Number(c.env.MEMORY_RETENTION_DAYS) || plan.retentionDays || 90);
+  const layer = body.layer ?? 'Context';
+  if (!isUserMemoryLayer(layer)) return c.json({ error: 'MEMORY_LAYER_INVALID' }, 400);
+  const retentionDays = memoryDays(user.isGuest, c.env.MEMORY_RETENTION_DAYS, user.planId);
 
   const newMem: StoredMemory = {
     id: `mem-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
     userId: user.userId,
-    content: content.slice(0, 4000),
-    layer: String(body.layer || 'Context').slice(0, 64),
-    source: String(body.source || 'User Input').slice(0, 128),
-    confidence: typeof body.confidence === 'number' && Number.isFinite(body.confidence) ? body.confidence : 0,
+    content,
+    layer,
+    source: 'User Input',
+    confidence: 0,
     created_at: isoNow(),
     expires_at: retentionExpiryIso(retentionDays),
   };

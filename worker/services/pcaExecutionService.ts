@@ -126,7 +126,7 @@ export async function executePcaAnalysis(input: {
       retrieveRelevantDocumentChunks(env.DB, principal.userId, normalizedQuestion),
       searchXEvidence(env, normalizedQuestion),
     ]);
-    const memoriesText = memories.slice(0, 12).map((m) => `- [${m.layer}] ${m.content}`).join('\n');
+    const memoriesText = memories.slice(0, 12).map((m) => JSON.stringify({layer: m.layer, content: m.content})).join('\n');
     const docsText = [
       docs.map((d) => `Source (${d.docName}):\n${d.content}`).join('\n\n'),
       xResult.evidence.length
