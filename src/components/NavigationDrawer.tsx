@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   X,
   ChevronDown,
+  ChevronRight,
   MessageSquare,
   Brain,
   Database,
@@ -28,6 +29,11 @@ const shortcuts: MenuItem[] = [
   { id: 'plans', label: 'แพ็กเกจ', icon: CreditCard },
 ];
 
+const directItems: MenuItem[] = [
+  { id: 'memory', label: 'ความจำและบริบท', icon: Database },
+  { id: 'settings', label: 'บัญชีและการตั้งค่า', icon: Sliders },
+];
+
 const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuItem[] }[] = [
   {
     id: 'learn', label: 'คู่มือและเอกสาร', icon: BookOpen,
@@ -38,19 +44,12 @@ const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuIt
       { id: 'punn-pca', label: 'สถาปัตยกรรม PUNN PCA', icon: Brain },
       { id: 'whitepaper', label: 'FIRE KEEPER Whitepaper', icon: FileText },
       { id: 'about', label: 'ปรัชญาและอำนาจตัดสินใจของมนุษย์', icon: UserCheck },
-    ],
-  },
-  {
-    id: 'account', label: 'บัญชีและการตั้งค่า', icon: Sliders,
-    links: [
-      { id: 'settings', label: 'ตั้งค่าโมเดล AI และ API key', icon: Sliders },
       { id: 'privacy-terms', label: 'ความเชื่อมั่นและความเป็นส่วนตัว', icon: ShieldCheck },
     ],
   },
   {
     id: 'extras', label: 'เครื่องมือเพิ่มเติม', icon: Sparkles,
     links: [
-      { id: 'memory', label: 'ความจำและบริบท', icon: Database },
       { id: 'ai-passport', label: 'AI Passport Companion', icon: Sparkles },
     ],
   },
@@ -83,10 +82,13 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
       <div role="group" aria-label="ทางลัด" className="grid grid-cols-4 gap-1.5">
         {shortcuts.map(item => renderItem(item, true))}
       </div>
-      <div className="mt-3 space-y-2">
+      <div role="group" aria-label="บัญชีและเครื่องมือหลัก" className={`mt-3 divide-y divide-current/10 rounded-xl border ${panel}`}>
+        {directItems.map(item => renderItem(item))}
+        {isAdmin && renderItem(adminItem)}
+      </div>
+      <div className="mt-2 space-y-2">
         {menuGroups.map(({ id, label, icon: Icon, links }) => {
-          const items = id === 'account' && isAdmin ? [...links, adminItem] : links;
-          const containsCurrentPage = items.some(item => item.id === activeTab);
+          const containsCurrentPage = links.some(item => item.id === activeTab);
           return (
             <details key={id} name="firekeeper-drawer-sections" className={`group rounded-xl border ${panel}`}>
               <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden ${neutral} ${visibleFocus}`}>
@@ -96,7 +98,7 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
                 <ChevronDown className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-0.5 border-t border-current/10 p-1.5">
-                {items.map(item => renderItem(item))}
+                {links.map(item => renderItem(item))}
               </div>
             </details>
           );
@@ -110,10 +112,14 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
         <span>ดาวน์โหลด APK</span>
         <ExternalLink className="ml-auto h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
       </button>
-      <a href="https://www.facebook.com/punn.firekeeper" target="_blank" rel="noopener noreferrer"
-        className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${panel} ${neutral} ${visibleFocus}`}>
-        <ExternalLink className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+      <a href="/about" onClick={event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigate('about');
+      }} className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${panel} ${neutral} ${visibleFocus}`}>
+        <UserCheck className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
         <span>ติดต่อผู้สร้าง (PUNN)</span>
+        <ChevronRight className="ml-auto h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
       </a>
     </footer>
   </>);
