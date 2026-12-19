@@ -10,8 +10,9 @@ const startingPoints = [
 export function CleanChatIntro({ onExample }: { onExample: (prompt: string) => void }) {
   return (
     <section aria-labelledby="clean-chat-intro" className="mx-auto max-w-2xl px-1 pb-5 pt-10 text-center sm:pb-8 sm:pt-16">
-      <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-500">
-        <Flame className="h-5 w-5" aria-hidden="true" />
+      <span data-chat-brand="firekeeper" role="img" aria-label="โลโก้ FIRE KEEPER"
+      className="relative isolate mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-amber-500/35 bg-amber-500/10 text-amber-500 shadow-[0_0_28px_rgba(245,158,11,.18)] sm:h-24 sm:w-24">
+        <Flame className="h-11 w-11 fill-amber-500/20 stroke-[1.8] sm:h-14 sm:w-14" aria-hidden="true" />
       </span>
       <h1 id="clean-chat-intro" className="mt-4 text-2xl font-semibold sm:text-3xl">วันนี้อยากวิเคราะห์เรื่องอะไร?</h1>
       <p className="mt-2 text-sm leading-relaxed opacity-75">พิมพ์คำถามหรือแนบไฟล์เพื่อเริ่ม หรือเลือกตัวอย่างมาแก้ก่อนส่ง</p>
