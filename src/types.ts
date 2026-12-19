@@ -74,6 +74,7 @@ export interface MemoryItem {
   created_at?: string;
   /** Hosted-mode retention deadline; Firestore TTL may expose this as a Timestamp at runtime. */
   expiresAt?: Date | string | { toDate(): Date };
+  expires_at?: string | null;
   provenanceId?: string;
   sourceUrl?: string;
   topicDomain?: 'Universal_Governance' | 'Firearms_Legal' | 'Health_Mental' | 'Early_Warning' | 'Business_Strategy' | 'Engineering_Tech' | 'General';

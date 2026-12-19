@@ -254,7 +254,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 
       const memoriesText = memories
         .slice(0, 12)
-        .map((m) => `- [${m.layer}] ${m.content}`)
+        .map((m) => JSON.stringify({layer: m.layer, content: m.content}))
         .join('\n');
 
       const docsText = docChunks

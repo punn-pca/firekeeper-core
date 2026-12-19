@@ -23,10 +23,9 @@ import { LandingPage } from './components/LandingPage';
 import { TaxonomyTag } from './components/TaxonomyTag';
 import { INFORMATION_TAXONOMY_LIST, TAXONOMY_PILLARS, TaxonomyPillar } from './utils/taxonomyTokens';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AttachedFile, การสนทนาTurn, ความจำItem, PCAState, ToneMode, ReasoningProfile, ความจำCandidate } from './types';
-import { INITIAL_MEMORIES, SamplePrompt } from './data/pcaDefaults';
+import { AttachedFile, การสนทนาTurn, PCAState, ToneMode, ReasoningProfile } from './types';
+import { SamplePrompt } from './data/pcaDefaults';
 import { Flame, Trash2, Brain, Sparkles, RefreshCw, AlertTriangle, Download, ShieldCheck, Activity, Plus, LayoutGrid, ChevronUp, EyeOff, Eye, LogIn, Lock, ArrowUp, ArrowDown, FileText } from 'lucide-react';
-import { detectความจำCandidates, recordความจำAudit } from './utils/memoryCandidateEngine';
 import { exportToHtmlReport } from './utils/exportUtils';
 
 import { การสนทนาProvider, useการสนทนา } from './context/การสนทนาContext';
@@ -35,7 +34,7 @@ import { ModelProvider, useModel } from './context/ModelContext';
 import { APP_CONFIG, getApiEndpoint } from './config/env';
 import { estimateTokenCount } from './utils/tokenUtils';
 import { getThemeTokens } from './utils/themeTokens';
-import { memoryRepository } from './services/memoryRepository';
+import { useMemoryBank } from './services/useMemoryBank';
 import { MobileChatLayout } from './components/MobileChatLayout';
 import { AccountPlan } from './services/planEntitlements';
 
@@ -190,8 +189,6 @@ function MainWorkspace() {
   } = useModel();
 
   const [activeTab, setActiveTab] = useState<AppTabType>(() => getInitialTabFromLocation());
-  const [memories, setMemories] = useState<ความจำItem[]>(() => memoryRepository.loadMemories());
-  const [memoryCandidates, setความจำCandidates] = useState<ความจำCandidate[]>([]);
   const [isกำลังวิเคราะห์, setIsกำลังวิเคราะห์] = useState(false);
   const [streamingStage, setStreamingStage] = useState<string>('');
   const [streamingResponseText, setStreamingResponseText] = useState<string>('');
@@ -206,6 +203,7 @@ function MainWorkspace() {
   const [isตั้งค่าModalOpen, setIsตั้งค่าModalOpen] = useState(false);
   const [isChatFooterVisible, setIsChatFooterVisible] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(() => auth.currentUser);
+  const memoryBank = useMemoryBank(currentUser, activeTab === 'memory');
   const [accountPlan, setAccountPlan] = useState<AccountPlan | null>(null);
   const canUseWebSearch = Boolean(!currentUser?.isGuest && accountPlan?.features?.includes('web_search'));
   const [isAdmin, setIsAdmin] = useState<boolean>(() => checkIsAdminSync(auth.currentUser));
@@ -309,14 +307,12 @@ function MainWorkspace() {
     } catch {}
   }, [deepSeekApiKey, currentUser]);
 
-  // Track Firebase Auth State & Admin Status & Fetch Memories on Auth Ready
+  // Track authenticated workspace and admin status.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       const uid = user?.uid || null;
-      // Immediately hydrate user-scoped memories, draft prompt, and private API key
-      setMemories(memoryRepository.loadMemories(uid));
-      setความจำCandidates([]);
+      // Immediately hydrate the user-scoped draft prompt and private API key.
       setLatestPcaState(null);
       setDraftPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '');
       setDeepSeekApiKey(safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(uid)) || '');
@@ -340,19 +336,6 @@ function MainWorkspace() {
         }
         setIsAdmin(adminCheck);
 
-        // Fetch memories securely once auth initialization is complete and user is verified
-        try {
-          const res = await fetchWithAuthลองใหม่('/api/memory');
-          if (res.ok) {
-            const data = await res.json();
-            if (data.memories && Array.isArray(data.memories) && data.memories.length > 0) {
-              setMemories(data.memories);
-              memoryRepository.saveMemories(data.memories, user.uid);
-            }
-          }
-        } catch (err) {
-          console.warn('Could not load memory bank from server:', err);
-        }
       } else {
         setIsAdmin(false);
       }
@@ -537,11 +520,6 @@ function MainWorkspace() {
     const isActiveTargetSession = Boolean(targetSessionId) && targetSessionId === activeการสนทนา?.id;
     const targetHistory = isActiveTargetSession ? currentTurns : [];
     const targetCompressedContext = isActiveTargetSession ? activeการสนทนา?.compressedContext : undefined;
-
-    const detectedCandidates = detectความจำCandidates(promptText, memories);
-    if (detectedCandidates.length > 0) {
-      setความจำCandidates(prev => [...detectedCandidates, ...prev]);
-    }
 
     setErrorMessage(null);
     setIsกำลังวิเคราะห์(true);
@@ -909,6 +887,10 @@ function MainWorkspace() {
           responseModel
         );
 
+        if (!isAbortedByผู้ใช้ && isStreamComplete && user && attachments.length === 0) {
+          void memoryBank.queueFromChat(promptText, user);
+        }
+
         // Refresh the server-authoritative daily quota after a completed analysis.
         // This keeps Guest Trial and member plan badges in sync without a reload.
         await refreshAccountPlan();
@@ -946,59 +928,6 @@ function MainWorkspace() {
     }
 
     handleส่งPrompt(sample.prompt, sample.tone, sample.deepReasoning, [], reasoningProfile);
-  };
-
-  // ความจำ Handlers
-  const handleAddความจำ = async (content: string, layer: ความจำItem['layer'], source: string, importance?: 'HIGH' | 'MEDIUM' | 'LOW') => {
-    try {
-      const uid = currentUser?.uid || null;
-      const newMem = memoryRepository.addความจำ(content, layer, source, uid, importance);
-      setMemories(memoryRepository.loadMemories(uid));
-
-      // Also sync to server API with Firebase ID token and retry mechanism
-      await fetchWithAuthลองใหม่('/api/memory', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ content, layer, source, importance }),
-      });
-    } catch (err) {
-      console.error('Failed to add memory:', err);
-    }
-  };
-
-  const handleDeleteความจำ = async (id: string) => {
-    try {
-      const uid = currentUser?.uid || null;
-      const updated = memoryRepository.deleteความจำ(id, uid);
-      setMemories(updated);
-
-      // Also sync to server API with Firebase ID token and retry mechanism
-      await fetchWithAuthลองใหม่(`/api/memory/${id}`, {
-        method: 'DELETE',
-      });
-    } catch (err) {
-      console.error('Failed to delete memory:', err);
-    }
-  };
-
-  const handleApproveCandidate = async (candidate: ความจำCandidate) => {
-    try {
-      await handleAddความจำ(candidate.content, candidate.layer, candidate.source, candidate.importance);
-      setความจำCandidates(prev => prev.map(c => c.id === candidate.id ? { ...c, status: 'APPROVED' } : c));
-      recordความจำAudit(candidate.id, candidate.source, 'MEMORY_CANDIDATE_APPROVED', 'ผู้ใช้ approved memory candidate into Active ความจำ Store', undefined, candidate.content);
-    } catch (err) {
-      console.error('Failed to approve candidate:', err);
-    }
-  };
-
-  const handleDismissCandidate = (candidateId: string) => {
-    setความจำCandidates(prev => prev.map(c => c.id === candidateId ? { ...c, status: 'DISMISSED' } : c));
-    const cand = memoryCandidates.find(c => c.id === candidateId);
-    if (cand) {
-      recordความจำAudit(candidateId, cand.source, 'MEMORY_CANDIDATE_DISMISSED', 'ผู้ใช้ dismissed memory candidate');
-    }
   };
 
   const isGuestUser = Boolean(currentUser?.isGuest);
@@ -1062,6 +991,13 @@ function MainWorkspace() {
       <main className={`firekeeper-chat-mobile min-w-0 overflow-x-hidden flex-1 min-h-0 w-full ${
         activeTab === 'chat' && isMobileView ? 'p-0 m-0 flex flex-col' : 'main-container py-4 flex flex-col space-y-4'
       }`}>
+        {activeTab === 'chat' && memoryBank.notice && (
+          <div role="status" className="mx-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-2 text-sm">
+            <span>{memoryBank.notice}</span>
+            <button type="button" className="font-semibold underline" onClick={() => { memoryBank.clearNotice(); navigateToTab('memory'); }}>เปิดคลังความจำ</button>
+            <button type="button" className="ml-auto underline" onClick={memoryBank.clearNotice}>ปิดข้อความ</button>
+          </div>
+        )}
         {/* Error Alert with Smart Auth Call-To-Action */}
         {errorMessage && !(activeTab === 'chat' && quotaMessage) && (
           <div className="bg-rose-950/90 border border-rose-500/60 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between text-rose-100 text-xs sm:text-sm shadow-xl gap-2.5 animate-fadeIn">
@@ -1310,13 +1246,11 @@ function MainWorkspace() {
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล ความจำ Bank Manager">
             <Suspense fallback={<SuspenseFallback text="กำลังโหลด ความจำ Bank Manager..." />}>
               <ความจำManager
-                memories={memories}
-                memoryCandidates={memoryCandidates}
-                onAddความจำ={handleAddความจำ}
-                onDeleteความจำ={handleDeleteความจำ}
-                onApproveCandidate={handleApproveCandidate}
-                onDismissCandidate={handleDismissCandidate}
-                isLoading={isกำลังวิเคราะห์}
+                key={currentUser?.uid ?? 'signed-out'}
+                bank={memoryBank}
+                isAuthenticated={Boolean(currentUser)}
+                isGuest={isGuestUser}
+                onSignIn={() => setIsAuthModalOpen(true)}
               />
             </Suspense>
           </ErrorBoundary>
