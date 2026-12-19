@@ -85,7 +85,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
               </span>
               <div className={`min-w-0 flex-col items-start leading-none ${showMobileChatBrand ? 'flex' : 'hidden min-[420px]:flex'}`}>
                 <span className={`font-sans font-bold text-start ${showMobileChatBrand
-                  ? `max-md:text-[clamp(1rem,5.2vw,1.375rem)] max-md:font-black max-md:leading-[1.02] md:text-[14px] md:tracking-[0.12em] md:whitespace-nowrap ${isLight ? 'max-md:text-[#b54b00]' : 'max-md:text-[#ffb15c]'} ${compactSignedOut ? 'max-[359px]:text-[14px]' : ''}`
+                  ? `max-md:text-[clamp(1rem,5.2vw,1.375rem)] max-md:font-black max-md:leading-[1.02] md:text-[14px] md:tracking-[0.12em] md:whitespace-nowrap ${isLight ? 'max-md:text-[#b54b00]' : 'max-md:text-[#ffb15c]'} ${compactSignedOut ? 'max-[359px]:text-[14px]!' : ''}`
                   : 'min-[420px]:tracking-[0.12em] min-[420px]:text-[13px] sm:text-[14px]'}`}>
                   FIRE KEEPER
                 </span>
