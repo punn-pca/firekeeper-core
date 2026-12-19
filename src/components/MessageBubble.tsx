@@ -1,3 +1,4 @@
+import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -21,6 +22,7 @@ import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
 import { getTaxonomyMeta, normalizeTaxonomyType } from '../utils/taxonomyTokens';
 import { classifyEvidenceValidity, mapHypothesesForDecision } from '../utils/executiveAnalysis';
 import { publicWebUrl } from '../utils/publicWebUrl';
+import { HumanDecisionGate } from './HumanDecisionGate';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 interface MessageBubbleProps {
@@ -28,6 +30,8 @@ interface MessageBubbleProps {
   turnIndex?: number;
   previousTurn?: ConversationTurn;
   isAdmin?: boolean;
+  reviewActorId?: string;
+  onInvestigate?: (notes: string, reference: HumanDecisionFollowupReference) => void;
 }
 
 export interface StreamingMessageBubbleProps {
@@ -526,12 +530,13 @@ export const StreamingMessageBubble: React.FC<StreamingMessageBubbleProps> = (pr
   );
 };
 
-export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, turnIndex, previousTurn, isAdmin = false }) => {
+export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, turnIndex, previousTurn, isAdmin = false, reviewActorId, onInvestigate }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const markdownComponents = useMemo(() => createMarkdownComponents(isLight), [isLight]);
 
   const isUser = turn.role === 'user';
+  const reviewReference = turn.pcaState as (typeof turn.pcaState & { execution_id?: string; integrity_hash?: string; published_response_sha256?: string; human_decision_followup?: { execution_id: string; version: number; decision_hash: string } });
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
@@ -1027,6 +1032,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
             {preprocessMarkdown(displayContent)}
           </ReactMarkdown>
         </div>
+
+        {!isUser && reviewReference?.human_decision_followup && (
+          <div className="mt-4 rounded-lg border border-amber-500/30 px-3 py-2 text-xs">
+            <p className="font-semibold">การวิเคราะห์ต่อจากคำขอข้อมูลเพิ่มเติม</p>
+            <p className="break-all">ต้นทาง: {reviewReference.human_decision_followup.execution_id} · เวอร์ชัน {reviewReference.human_decision_followup.version}</p>
+            <details><summary className="cursor-pointer">Parent Decision Hash</summary><p className="font-mono break-all">{reviewReference.human_decision_followup.decision_hash}</p></details>
+          </div>
+        )}
+
+        {!isUser && reviewActorId && reviewReference?.execution_id && reviewReference.integrity_hash && reviewReference.published_response_sha256 && (
+          <HumanDecisionGate key={reviewActorId + ':' + reviewReference.integrity_hash} executionId={reviewReference.execution_id}
+            auditHash={reviewReference.integrity_hash} responseHash={reviewReference.published_response_sha256}
+            content={turn.content} isLight={isLight} onInvestigate={onInvestigate} />
+        )}
 
         {/* Claim-level provenance: rendered from the same canonical lineage stored in the audit trace. */}
         {!isUser && traceableProvenanceItems.length > 0 && (

@@ -1,3 +1,4 @@
+import { resolveHumanDecisionFollowup } from './humanDecisions';
 import { resolveAuditRetentionDays } from '../lib/auditRetention';
 import { Hono } from 'hono';
 import JSZip from 'jszip';
@@ -135,6 +136,12 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     body.contextConversationId !== body.conversationId
   ) {
     return c.json({ error: 'CONTEXT_CONVERSATION_MISMATCH' }, 400);
+  }
+
+  const humanDecisionFollowup = body.humanDecisionFollowup === undefined
+    ? null : await resolveHumanDecisionFollowup(c.env.DB, user.userId, body.humanDecisionFollowup);
+  if (body.humanDecisionFollowup !== undefined && !humanDecisionFollowup) {
+    return c.json({ error: 'INVALID_HUMAN_DECISION_FOLLOWUP', message: 'ไม่พบคำขอข้อมูลเพิ่มเติมฉบับปัจจุบันที่ตรวจสอบได้' }, 409);
   }
 
   // Enforce paid feature entitlement before provider resolution, matching the existing Guest boundary.
@@ -391,6 +398,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       const turnApprovalRequired = Boolean(accountPolicy.approvalRequired);
       const pcaState: Record<string, unknown> = {
         execution_id: executionId,
+        ...(humanDecisionFollowup ? { human_decision_followup: humanDecisionFollowup } : {}),
         trace_id: traceId,
         runtime: 'cloudflare-workers',
         start_time: startTimeIso,

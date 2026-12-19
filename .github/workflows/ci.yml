@@ -57,6 +57,8 @@ jobs:
         run: npm run test:worker-claim-benchmark
       - name: Worker audit retention
         run: node --import tsx scripts/testWorkerAuditRetention.ts
+      - name: Human decision gate
+        run: node --import tsx scripts/testHumanDecisionGate.ts
       - name: Cloudflare deploy guard
         run: npm run test:deploy-guard
       - name: Core tests

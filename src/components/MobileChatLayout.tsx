@@ -1,3 +1,4 @@
+import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
 import React, { useRef, useEffect } from 'react';
 import { Flame, AlertTriangle, History, MessageSquare, Plus } from 'lucide-react';
 import { MessageBubble, StreamingMessageBubble } from './MessageBubble';
@@ -18,7 +19,9 @@ interface MobileChatLayoutProps {
     tone?: ToneMode,
     deepReasoning?: boolean,
     attachments?: AttachedFile[],
-    reasoningProfile?: ReasoningProfile
+    reasoningProfile?: ReasoningProfile,
+    forceSessionId?: string,
+    humanDecisionFollowup?: HumanDecisionFollowupReference
   ) => void;
   onCancelAnalysis: () => void;
   onOpenSettings: () => void;
@@ -34,6 +37,7 @@ interface MobileChatLayoutProps {
   errorMessage: string | null;
   onDismissError: () => void;
   draftPrompt: string;
+  reviewActorId?: string;
 }
 
 const QUICK_PROMPTS = [
@@ -65,6 +69,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   errorMessage,
   onDismissError,
   draftPrompt,
+  reviewActorId,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -224,6 +229,8 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
                 turn={turn}
                 turnIndex={idx}
                 previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
+                reviewActorId={reviewActorId}
+                onInvestigate={idx === currentTurns.length - 1 && !isAnalyzing ? (notes, reference) => onSendPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
               />
             ))}
 

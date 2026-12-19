@@ -8,6 +8,7 @@ import { conversationRoutes } from './routes/conversations';
 import { documentRoutes } from './routes/documents';
 import { geminiEnterpriseRoutes } from './routes/geminiEnterprise';
 import { geminiEnterpriseA2aRoutes } from './routes/geminiEnterpriseA2a';
+import { humanDecisionRoutes } from './routes/humanDecisions';
 import { memoryRoutes } from './routes/memory';
 import { pcaStreamRoutes } from './routes/pcaStream';
 import { workspaceRoutes } from './routes/workspaces';
@@ -70,6 +71,7 @@ app.use(
 
 // Mount Phase 1 + Phase 2 native Cloudflare Workers + D1 + R2 routes
 app.route('/', accountRoutes);
+app.route('/', humanDecisionRoutes);
 app.route('/', authRoutes);
 app.route('/', conversationRoutes);
 app.route('/', memoryRoutes);
