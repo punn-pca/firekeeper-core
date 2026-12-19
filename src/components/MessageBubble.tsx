@@ -1,3 +1,4 @@
+import { getPublishedTurnSources } from '../utils/publicationSources';
 import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -654,24 +655,22 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
     if (isUser) return [];
 
     const matrix = turn.pcaState?.claim_evidence_matrix ?? executionTrace?.claim_evidence_matrix ?? [];
-    const evidence = Array.isArray(turn.pcaState?.evidence_explorer)
-      ? turn.pcaState.evidence_explorer
-      : [];
-    const evidenceById = new Map(evidence.map((item) => [item.id, item]));
+    const evidence = getPublishedTurnSources(turn.pcaState) ?? turn.pcaState?.evidence_explorer ?? [];
+    const evidenceById = new Map<string, (typeof evidence)[number]>(evidence.map((item) => [item.id, item] as const));
 
     return matrix.map((claim: any) => {
       const links = Array.isArray(claim?.evidence_links) ? claim.evidence_links : [];
       const sources = links.map((link: any) => {
         const item = evidenceById.get(link?.evidence_id);
         const locator = String(
-          link?.source_url_or_locator || item?.sourceUrl || item?.locator || item?.documentId || ''
+          link?.source_url_or_locator || item?.sourceUrl || (item && 'locator' in item ? item.locator : '') || (item && 'documentId' in item ? item.documentId : '') || ''
         ).trim();
         return {
           evidenceId: String(link?.evidence_id || item?.id || ''),
           source: String(item?.source || link?.source_name || link?.source || 'แหล่งข้อมูล'),
           locator,
           sourceUrl: String(item?.sourceUrl || (/^https?:\/\/[^\s]+$/i.test(locator) ? locator : '')).trim(),
-          citationQuote: String(item?.citationQuote || link?.citation_quote || ''),
+          citationQuote: String(link?.citation_quote || (item && 'citationQuote' in item ? item.citationQuote : '') || ''),
         };
       }).filter((source: any) => source.evidenceId || source.locator);
 
@@ -684,7 +683,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
         sources,
       };
     }).filter((claim: any) => claim.text);
-  }, [isUser, executionTrace, turn.pcaState?.claim_evidence_matrix, turn.pcaState?.evidence_explorer]);
+  }, [isUser, executionTrace, turn.pcaState]);
 
   // Retrieved links not cited on a particular claim stay in their own group.
   const traceableProvenanceItems = useMemo(() => {
@@ -692,11 +691,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
     const state = turn.pcaState as any;
     const cited = new Set(provenanceItems.flatMap(claim => claim.sources.map(source => source.evidenceId)));
     const seenUrls = new Set(provenanceItems.flatMap(claim => claim.sources.map(source => source.sourceUrl).filter(Boolean)));
-    const candidates = [state?.evidence_explorer, state?.web_evidence, state?.external_evidence]
-      .flatMap(rows => Array.isArray(rows) ? rows : []);
+    const candidates = getPublishedTurnSources(turn.pcaState) ?? (Array.isArray(state?.evidence_explorer) ? state.evidence_explorer : []);
     const unlinked = candidates.flatMap((item: any) => {
       const evidenceId = String(item?.id || item?.evidence_id || '');
-      const locator = String(item?.sourceUrl || item?.locator || item?.documentId || '').trim();
+      const locator = String(item?.sourceUrl || (item && 'locator' in item ? item.locator : '') || (item && 'documentId' in item ? item.documentId : '') || '').trim();
       const sourceUrl = publicWebUrl(item?.sourceUrl) || publicWebUrl(locator) || '';
       if (!locator || cited.has(evidenceId) || (sourceUrl && seenUrls.has(sourceUrl))) return [];
       if (sourceUrl) seenUrls.add(sourceUrl);

@@ -1,3 +1,4 @@
+import { getPublishedTurnSources } from './publicationSources';
 import CryptoJS from 'crypto-js';
 import {
   DecisionExecutionTrace,
@@ -10,7 +11,7 @@ import {
   PCAState
 } from '../types';
 import { calculateExactBayesianPosterior, BayesianProof } from './bayesianEngine';
-import { buildClaimEvidenceMatrix, ClaimEvidenceMatrixResult } from './claimEvidenceMatrix';
+import { buildClaimEvidenceMatrix } from './claimEvidenceMatrix';
 import { linkClaimEvidence } from './claimEvidenceLinker';
 import { formatModelTag } from './modelUtils';
 import { validateFormalArgument, LogicalValidationResult } from './logicalValidation';
@@ -141,6 +142,20 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   const traceArr = (pcaState?.trace && Array.isArray(pcaState.trace)) ? pcaState.trace : [];
   const sourceRetrieval = (pcaState as any)?.source_retrieval || null;
+  const getRecordedTiming = (entry: any) => {
+    const start = entry?.start_time_ms;
+    const end = entry?.end_time_ms;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start
+      || Math.abs(start) > 8.64e15 || Math.abs(end) > 8.64e15) return null;
+    return { started_at: new Date(start).toISOString(), completed_at: new Date(end).toISOString(), duration_ms: end - start };
+  };
+  const isWorkerRuntime = (pcaState as any)?.trace_scope === 'CLOUDFLARE_WORKER_EXECUTED_STEPS';
+  const runtimeStages = traceArr.flatMap((entry: any) => {
+    const timing = getRecordedTiming(entry);
+    return timing && typeof entry.stage === 'string'
+      ? [{ ...timing, name: entry.stage, status: String(entry.status || 'NOT_RECORDED') }]
+      : [];
+  });
   const logicalArgument = (pcaState as any)?.logical_argument;
   const suppliedLogicalValidation = (pcaState as any)?.logical_validation;
   const logicalValidation: LogicalValidationResult = suppliedLogicalValidation &&
@@ -182,7 +197,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   // ── 1. EVIDENCE LINEAGE BUILDING ──────────────────────────────────────────
   const evidenceLineage: EvidenceLineageItem[] = [];
-  const rawEvidences = (pcaState?.evidence_explorer || []).filter((ev: any) => {
+  const publishedSources = getPublishedTurnSources(pcaState);
+  const hasPublishedRegistry = publishedSources !== undefined;
+  const rawEvidences = (publishedSources ?? pcaState?.evidence_explorer ?? []).filter((ev: any) => {
     const source = String(ev?.source || '').trim().toUpperCase();
     const content = String(ev?.content || ev?.citationQuote || '').trim();
     // Retrieval failure sentinels are diagnostics, never evidence objects.
@@ -191,7 +208,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
 
   if (rawEvidences.length > 0) {
     rawEvidences.forEach((ev: any, idx: number) => {
-      const evId = `E-${String(idx + 1).padStart(3, '0')}`;
+      const evId = hasPublishedRegistry ? ev.id : `E-${String(idx + 1).padStart(3, '0')}`;
       const content = ev.content || ev.citationQuote || '';
       const contentHash = content.trim() ? canonicalContentHash(content) : 'INVALID_EMPTY_CONTENT_HASH';
       const hasTraceableLocator = Boolean(
@@ -215,7 +232,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         // Prefer the canonical original URL for external evidence; use a
         // document locator only when there is no URL (for attachments/internal files).
         document_url_or_locator: ev.sourceUrl || ev.locator || ev.documentId || '',
-        retrieved_at: ev.retrievedAt || startIso,
+        retrieved_at: ev.retrievedAt || (hasPublishedRegistry ? '' : startIso),
         content_hash: contentHash,
         evidence_status: ev.evidence_status === 'CONFLICTING' || ev.verificationStatus === 'CONFLICTING' ? 'CONFLICTING' :
           ev.source && ev.content && hasTraceableLocator && ev.evidence_status === 'VERIFIED' ? 'VERIFIED' :
@@ -270,7 +287,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         linked_evidence_refs: Array.isArray(h.evidenceIds)
           ? h.evidenceIds.flatMap((id: string) => {
               const index = rawEvidences.findIndex((ev: any) => ev.id === id);
-              return index >= 0 ? [`E-${String(index + 1).padStart(3, '0')}`] : [];
+              return index >= 0 ? [evidenceLineage[index].evidence_id] : [];
             })
           : [],
       }))
@@ -391,9 +408,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   };
 
   // ── 4. REAL 10-STEP EVENT RECORDING & CHAINING ────────────────────────────
-  // Map trace stages if available from backend runtime, or construct deterministic runtime events
+  // Worker stage numbers belong to a different pipeline; never map by position.
   const findTrace = (stageKey: string, stepNum: number) => {
-    return traceArr.find((t: any) => t.stage === stageKey || t.stage_number === stepNum);
+    return traceArr.find((t: any) => t.stage === stageKey || (!isWorkerRuntime && t.stage_number === stepNum));
   };
 
   let prevHash = '0000000000000000000000000000000000000000000000000000000000000000'; // Genesis Hash
@@ -410,8 +427,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     rule_refs: string[];
     model_ref: string;
     execution_type: ExecutionStepRecord['execution_type'];
-    timeFractionStart: number;
-    timeFractionEnd: number;
     summaryGen: () => string;
     inputPayloadGen: () => Record<string, any>;
     outputPayloadGen: () => Record<string, any>;
@@ -431,8 +446,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-INPUT-VALIDATION-v1.2', 'RULE-PAYLOAD-SANITIZE'],
       model_ref: 'FIRE-KEEPER-INGESTION-GATEWAY',
       execution_type: 'RULE_CHECK',
-      timeFractionStart: 0.00,
-      timeFractionEnd: 0.05,
       summaryGen: () => `รับคำถามเข้าสู่ระบบ: "${userInput.slice(0, 90)}${userInput.length > 90 ? '...' : ''}"`,
       inputPayloadGen: () => ({
         raw_query: userInput,
@@ -476,8 +489,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-MEMORY-ISOLATION-v3.0', 'RULE-CROSS-TOPIC-GUARD'],
       model_ref: 'PUNN-LTM-MemoryRouter',
       execution_type: 'SEMANTIC_RERANKER',
-      timeFractionStart: 0.05,
-      timeFractionEnd: 0.14,
       summaryGen: () => `ดึงหน่วยความจำ ${pcaState?.memories?.length || 0} โหนด และคัดกรองสัญญาณรบกวน`,
       inputPayloadGen: () => ({
         user_id_context: 'session-user',
@@ -516,8 +527,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-GOVERNANCE-SCOPE', 'RULE-HUMAN-AGENCY-POLICY'],
       model_ref: 'PUNN-ScopeEngine',
       execution_type: 'RULE_CHECK',
-      timeFractionStart: 0.14,
-      timeFractionEnd: 0.20,
       summaryGen: () => `กำหนดวัตถุประสงค์และข้อจำกัดการวิเคราะห์ (Constraints: ${explicitConstraints.length} รายการ)`,
       inputPayloadGen: () => ({
         user_input_length: userInput.length,
@@ -547,8 +556,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-DATA-NORMALIZATION', 'RULE-LTM-RETRIEVAL'],
       model_ref: 'PUNN-MemoryRouter',
       execution_type: 'SEMANTIC_RERANKER',
-      timeFractionStart: 0.20,
-      timeFractionEnd: 0.28,
       summaryGen: () => `จัดโครงสร้างข้อมูลและดึงความจำ LTM (${pcaState?.memories?.length || 0} nodes)`,
       inputPayloadGen: () => ({
         query: userInput.slice(0, 100),
@@ -576,8 +583,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-DAG-CONSTRUCTION', 'RULE-LOGICAL-COHERENCE'],
       model_ref: 'PUNN-RelationshipEngine',
       execution_type: 'HEURISTIC_EVAL',
-      timeFractionStart: 0.28,
-      timeFractionEnd: 0.35,
       summaryGen: () => 'กำหนดกรอบความสัมพันธ์ของข้อมูลและบริบท; การตรวจโครงสร้างเหตุผลของคำตอบจะบันทึกใน Stage 11',
       inputPayloadGen: () => ({
         user_query: userInput.slice(0, 500),
@@ -607,8 +612,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-ANTI-FABRICATION-v3', 'RULE-SOURCE-VERIFICATION'],
       model_ref: 'PUNN-EvidenceEvaluator',
       execution_type: 'RULE_CHECK',
-      timeFractionStart: 0.35,
-      timeFractionEnd: 0.50,
       summaryGen: () => {
         const verifiedCount = actualEvidenceLineage.filter(e => e.evidence_status === 'VERIFIED').length;
         if (actualEvidenceLineage.length === 0) {
@@ -652,8 +655,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-ACH-ANALYSIS', 'RULE-BAYESIAN-SYNC'],
       model_ref: 'PUNN-BayesianEngine',
       execution_type: 'BAYESIAN_COMPUTATION',
-      timeFractionStart: 0.50,
-      timeFractionEnd: 0.65,
       summaryGen: () => {
         if (hypothesesNodes.length === 0) return 'ไม่ทำ Bayesian calibration: ไม่มีสมมติฐานที่สร้างขึ้น (NOT_APPLICABLE)';
         if (!hasVerifiedEvidence) return `มีสมมติฐาน ${hypothesesNodes.length} รายการ แต่ไม่มีหลักฐานที่ยืนยันแล้ว จึงไม่คำนวณ posterior เชิงประจักษ์ (UNCALIBRATED)`;
@@ -692,8 +693,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-CRITICAL-THINKING', 'RULE-FAILURE-MODE'],
       model_ref: 'PUNN-CritiqueModule',
       execution_type: 'RULE_CHECK',
-      timeFractionStart: 0.65,
-      timeFractionEnd: 0.75,
       summaryGen: () => `ระบุความเสี่ยงและข้อจำกัด ${risksNodes.length} ด้าน พร้อมมาตรการตอบโต้`,
       inputPayloadGen: () => ({
         potential_fail_points: ['Evidence Bias', 'Model Hallucination'],
@@ -721,8 +720,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-ADVISORY-MODE', 'RULE-AGENCY-PROTECTION'],
       model_ref: modelName,
       execution_type: 'LLM_GENERATION',
-      timeFractionStart: 0.75,
-      timeFractionEnd: 0.85,
       summaryGen: () => 'สังเคราะห์ข้อเสนอแนะเชิงยุทธศาสตร์ภายใต้การกำกับดูแลของ PUNN Predictive Cognitive Architecture (PCA)',
       inputPayloadGen: () => ({
         bayesian_verdict: canonicalBayesianVerdict,
@@ -750,8 +747,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-CRYPTOGRAPHIC-CHAIN-COMMIT', 'RULE-CRYPTOGRAPHIC-CHAIN-VERIFY'],
       model_ref: modelName,
       execution_type: 'LLM_GENERATION',
-      timeFractionStart: 0.88,
-      timeFractionEnd: 0.94,
       summaryGen: () => `สร้างคำตอบภายใต้ governed analysis communication (${assistantOutput.length} ตัวอักษร)`,
       inputPayloadGen: () => ({
         event_chain_head: 'event_009_decision',
@@ -798,8 +793,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-EPISTEMIC-INTEGRITY', 'RULE-SELF-CORRECTION-LOOP'],
       model_ref: 'FIRE-KEEPER-MetaReflection',
       execution_type: 'AUDIT_LOGIC',
-      timeFractionStart: 0.94,
-      timeFractionEnd: 0.97,
       summaryGen: () => {
         const runtimeReflection = Array.isArray(pcaState?.reflection) ? pcaState.reflection : [];
         const extraction = (pcaState as any)?.logical_argument_extraction;
@@ -876,8 +869,6 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       rule_refs: ['RULE-HUMAN-AGENCY-PROTECTION', 'RULE-NON-COERCIVE-ADVICE'],
       model_ref: 'FIRE-KEEPER-Governance',
       execution_type: 'AUDIT_LOGIC',
-      timeFractionStart: 0.97,
-      timeFractionEnd: 1.00,
       summaryGen: () => {
         const agencyChecks = Array.isArray(pcaState?.agency_checks) ? pcaState.agency_checks : [];
         return agencyChecks.length > 0
@@ -907,19 +898,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const steps: ExecutionStepRecord[] = stepConfigs.map((cfg) => {
     // Check if real trace item exists
     const matchingTrace = findTrace(cfg.stage_key, cfg.step_number);
-    let stepStartMs = startMs + Math.round(totalDurationMs * cfg.timeFractionStart);
-    let stepEndMs = startMs + Math.round(totalDurationMs * cfg.timeFractionEnd);
-
-    if (matchingTrace && typeof matchingTrace.start_time_ms === 'number' && typeof matchingTrace.end_time_ms === 'number') {
-      stepStartMs = matchingTrace.start_time_ms;
-      stepEndMs = matchingTrace.end_time_ms;
-    }
-
-    stepStartMs = Math.max(startMs, Math.min(completedMs, stepStartMs));
-    stepEndMs = Math.max(stepStartMs, Math.min(completedMs, stepEndMs));
-    const duration_ms = Math.max(0, stepEndMs - stepStartMs);
-    const stepStartIso = new Date(stepStartMs).toISOString();
-    const stepEndIso = new Date(stepEndMs).toISOString();
+    const timing = getRecordedTiming(matchingTrace);
+    const stepStartIso = timing?.started_at ?? null;
+    const stepEndIso = timing?.completed_at ?? null;
+    const duration_ms = timing?.duration_ms ?? null;
 
     const inPayload = cfg.inputPayloadGen();
     const outPayload = cfg.outputPayloadGen();
@@ -939,6 +921,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       started_at: stepStartIso,
       completed_at: stepEndIso,
       duration_ms,
+      timing_source: timing ? 'RECORDED_RUNTIME' : 'NOT_RECORDED',
       input_ref: cfg.input_ref,
       output_ref: cfg.output_ref,
       evidence_refs: cfg.evidence_refs,
@@ -1085,11 +1068,14 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     });
   }
 
-  const claimMatrixResult = buildClaimEvidenceMatrix(
+  const claimMatrix = pcaState?.claim_evidence_matrix ?? buildClaimEvidenceMatrix(
     claimsWithEvidenceLinks,
     matrixEvidence,
     userInput
-  );
+  ).matrix;
+  const assessedClaims = claimMatrix.filter(claim => claim.status !== 'UNTESTED').length;
+  // A same-provider review can establish support, never independently verified truth.
+  const verifiedClaims = 0;
 
   const topH = hypothesesNodes[0];
   const bayesianProof: BayesianProof | Record<string, any> = topH && typeof topH.likelihood === 'number'
@@ -1140,12 +1126,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     human_agency_level: 'Advisory boundary: no autonomous approval authority',
     steps,
     evidence_lineage: evidenceLineage,
+    runtime_stages: runtimeStages,
     decision_lineage: decisionLineage,
     response_text: assistantOutput,
     source_retrieval: sourceRetrieval || undefined,
     user_claim_candidates: userClaimCandidates,
     version_manifest: versionManifest,
-    claim_evidence_matrix: pcaState?.claim_evidence_matrix ?? claimMatrixResult.matrix,
+    claim_evidence_matrix: claimMatrix,
     bayesian_proof: bayesianProof,
     logical_argument_extraction: (pcaState as any)?.logical_argument_extraction || null,
     logical_validation: logicalValidation,
@@ -1180,13 +1167,13 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
       unique_sources_count: uniqueSources,
       evidence_objects_count: actualEvidenceLineage.length,
       source_references_count: actualEvidenceLineage.length > 0 ? (sourceRefsCount || uniqueSources) : 0,
-      claims_evaluated_count: claimMatrixResult.matrix.filter((claim: any) => claim.status !== 'UNTESTED').length,
-      claims_extracted_count: claimMatrixResult.matrix.length,
-      claims_verification_status: claimMatrixResult.matrix.some((claim: any) => claim.status !== 'UNTESTED')
+      claims_evaluated_count: assessedClaims,
+      claims_extracted_count: claimMatrix.length,
+      claims_verification_status: assessedClaims > 0
         ? 'PARTIALLY_ASSESSED_NOT_VERIFIED'
         : 'NOT_PERFORMED',
-      verified_claims_count: claimMatrixResult.verified_count,
-      unverified_claims_count: claimMatrixResult.unverified_count,
+      verified_claims_count: verifiedClaims,
+      unverified_claims_count: claimMatrix.length - verifiedClaims,
       requested_hypotheses: requestedMinHypotheses,
       generated_hypotheses: hypothesesNodes.length,
       requirement_status: hypothesisRequirementStatus,
@@ -1223,7 +1210,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     warnings: [
       ...verificationResult.details.filter(d => d.startsWith('FAIL') || d.startsWith('WARNING')),
       ...(hypothesisRequirementStatus === 'FAILED' ? ['WARNING: User requested hypothesis analysis but the pipeline generated fewer hypotheses than required.'] : []),
-      ...(actualEvidenceLineage.length === 0 ? ['WARNING: No retrievable evidence source was available; empirical claims remain unverified.'] : []),
+      ...(actualEvidenceLineage.length === 0 ? ['WARNING: No evidence source was recorded for this turn; empirical claims remain unverified.'] : []),
       ...(hypothesesNodes.length === 0 ? ['INFO: Bayesian calibration is NOT_APPLICABLE because no hypothesis was generated.'] : [])
     ],
     process_integrity: verificationResult.overall_verified
