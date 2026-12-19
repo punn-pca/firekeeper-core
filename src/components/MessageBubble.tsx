@@ -21,6 +21,7 @@ import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
 import { getTaxonomyMeta, normalizeTaxonomyType } from '../utils/taxonomyTokens';
 import { classifyEvidenceValidity, mapHypothesesForDecision } from '../utils/executiveAnalysis';
 import { publicWebUrl } from '../utils/publicWebUrl';
+import { HumanDecisionGate } from './HumanDecisionGate';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 interface MessageBubbleProps {
@@ -28,6 +29,8 @@ interface MessageBubbleProps {
   turnIndex?: number;
   previousTurn?: ConversationTurn;
   isAdmin?: boolean;
+  reviewActorId?: string;
+  onInvestigate?: (notes: string) => void;
 }
 
 export interface StreamingMessageBubbleProps {
@@ -526,12 +529,13 @@ export const StreamingMessageBubble: React.FC<StreamingMessageBubbleProps> = (pr
   );
 };
 
-export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, turnIndex, previousTurn, isAdmin = false }) => {
+export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, turnIndex, previousTurn, isAdmin = false, reviewActorId, onInvestigate }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const markdownComponents = useMemo(() => createMarkdownComponents(isLight), [isLight]);
 
   const isUser = turn.role === 'user';
+  const reviewReference = turn.pcaState as (typeof turn.pcaState & { execution_id?: string; integrity_hash?: string; published_response_sha256?: string });
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
@@ -1027,6 +1031,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
             {preprocessMarkdown(displayContent)}
           </ReactMarkdown>
         </div>
+
+        {!isUser && reviewActorId && reviewReference?.execution_id && reviewReference.integrity_hash && reviewReference.published_response_sha256 && (
+          <HumanDecisionGate key={reviewActorId + ':' + reviewReference.integrity_hash} executionId={reviewReference.execution_id}
+            auditHash={reviewReference.integrity_hash} responseHash={reviewReference.published_response_sha256}
+            content={turn.content} isLight={isLight} onInvestigate={onInvestigate} />
+        )}
 
         {/* Claim-level provenance: rendered from the same canonical lineage stored in the audit trace. */}
         {!isUser && traceableProvenanceItems.length > 0 && (

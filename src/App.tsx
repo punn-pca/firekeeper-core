@@ -1204,6 +1204,7 @@ function MainWorkspace() {
             errorMessage={errorMessage}
             onDismissError={() => setErrorMessage(null)}
             draftPrompt={draftPrompt}
+            reviewActorId={currentUser?.uid}
           />
         ) : activeTab === 'chat' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล สนทนา & วิเคราะห์">
@@ -1363,6 +1364,8 @@ function MainWorkspace() {
                         turnIndex={idx}
                         previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
                         isAdmin={isAdmin}
+                        reviewActorId={currentUser?.uid}
+                        onInvestigate={idx === currentTurns.length - 1 && !isกำลังวิเคราะห์ ? notes => handleส่งPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes) : undefined}
                       />
                     </div>
                   ))}
