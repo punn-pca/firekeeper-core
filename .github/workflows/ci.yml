@@ -38,6 +38,7 @@ jobs:
       - name: Public demo and SEO output
         run: |
           node --import tsx scripts/testProcurementDemo.tsx
+          node --import tsx scripts/testAdversarialEvidenceDemo.tsx
           node scripts/testSeoOutput.mjs
       - name: Contextual search regression
         run: node --import tsx scripts/testContextualSearchResolver.ts

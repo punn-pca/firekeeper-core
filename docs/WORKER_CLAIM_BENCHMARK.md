@@ -37,3 +37,7 @@ For another provider replace the suffix with its uppercase ID; use `PCA_BENCH_BA
 ## Known boundaries
 
 A same-provider semantic verdict is not independent factual verification. Even a positive result may be wrong. The publication service cannot establish real-world truth from a retrieved excerpt, and it does not invent missing evidence, calibration, or approval. In particular, a malicious or inaccurate reviewer can still misclassify semantic entailment; live evaluation must expose that through false-support counts rather than treating a zero FACT leakage rate as accuracy.
+
+## Public interactive walkthrough
+
+The landing page `#evidence-demo` presents four curated Thai synthetic scenarios with local source references, a reveal/reset interaction and a downloadable demo-only Decision Record. The result is prewritten; the public page makes no model or retrieval calls. `scripts/testAdversarialEvidenceDemo.tsx` exercises all four cases against the real Worker publication gate using labelled oracle replies and checks displayed and exported status consistency, both themes, and explicit lack of independent verification or human approval. This walkthrough is not an additional live-provider benchmark.
