@@ -1,3 +1,4 @@
+import type { HumanDecisionFollowupReference } from './shared/contracts/humanDecisionFollowup';
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { MinimalHeader } from './components/MinimalHeader';
 import { NavigationDrawer } from './components/NavigationDrawer';
@@ -527,7 +528,8 @@ function MainWorkspace() {
     submitDeepReasoning: boolean = deepReasoning,
     attachments: AttachedFile[] = [],
     submitReasoningProfile: ReasoningProfile = reasoningProfile,
-    forceSessionId?: string // Added parameter
+    forceSessionId?: string,
+    humanDecisionFollowup?: HumanDecisionFollowupReference
   ) => {
     if ((!promptText.trim() && attachments.length === 0) || isกำลังวิเคราะห์) return;
 
@@ -591,6 +593,7 @@ function MainWorkspace() {
       const analysisRequestId = crypto.randomUUID();
       const requestPayload = {
         analysisRequestId,
+        ...(humanDecisionFollowup ? { humanDecisionFollowup } : {}),
         conversationId: targetSessionId,
         question: promptText,
         tone: submitTone,
@@ -1365,7 +1368,7 @@ function MainWorkspace() {
                         previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
                         isAdmin={isAdmin}
                         reviewActorId={currentUser?.uid}
-                        onInvestigate={idx === currentTurns.length - 1 && !isกำลังวิเคราะห์ ? notes => handleส่งPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes) : undefined}
+                        onInvestigate={idx === currentTurns.length - 1 && !isกำลังวิเคราะห์ ? (notes, reference) => handleส่งPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
                       />
                     </div>
                   ))}

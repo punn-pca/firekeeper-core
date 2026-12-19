@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { humanDecisionRoutes, parseHumanDecision } from '../worker/routes/humanDecisions';
+import { humanDecisionRoutes, parseHumanDecision, resolveHumanDecisionFollowup } from '../worker/routes/humanDecisions';
 import { sha256Hex } from '../worker/lib/crypto';
 import type { WorkerEnv } from '../worker/types';
 
 async function main() {
   const db = new DatabaseSync(':memory:');
-  for (const migration of ['0001_init', '0003_human_decisions', '0004_human_decision_actor', '0005_human_decision_integrity']) {
+  for (const migration of ['0001_init', '0003_human_decisions', '0004_human_decision_actor', '0005_human_decision_integrity', '0006_human_decision_versions']) {
     db.exec(readFileSync('migrations/' + migration + '.sql', 'utf8'));
   }
   const adapter = {
     prepare(sql: string) {
       const stmt = db.prepare(sql);
       return { bind(...args: Array<string | number | null>) {
-        return { first: async () => stmt.get(...args) ?? null, run: async () => { stmt.run(...args); return { success: true }; } };
+        return { first: async () => stmt.get(...args) ?? null, all: async () => ({ results: stmt.all(...args) }), run: async () => { stmt.run(...args); return { success: true }; } };
       } };
     },
   };
@@ -43,13 +43,15 @@ async function main() {
   await seed('expired', 'owner', '2000-01-01T00:00:00.000Z');
   await seed('tamper', 'owner', future);
   await seed('legacy', 'owner', future);
-  const input = { responseHash, status: 'ACCEPTED', notes: '', selectedOption: 'Option A: defer deployment.', publishedResponse };
+  await seed('conditional', 'owner', future);
+  const input = { responseHash, status: 'ACCEPTED', notes: '', expectedVersion: 0, expectedDecisionHash: null, selectedOption: 'Option A: defer deployment.', publishedResponse };
   const example = { ...input, auditHash: hashes['exec-1'] };
   assert.equal(parseHumanDecision({ ...example, status: 'VERIFIED' }), null);
   assert.equal(parseHumanDecision({ ...example, status: 'REQUEST_MORE_EVIDENCE' }), null);
   assert.equal(parseHumanDecision({ ...example, notes: 'x'.repeat(2001) }), null);
   assert.equal(parseHumanDecision({ ...example, selectedOption: 'Invented option' }), null);
   assert.equal(parseHumanDecision({ ...example, selectedOption: '' }), null);
+  assert.equal(parseHumanDecision({ ...example, status: 'CONDITIONAL', notes: 'Reason', conditions: '' }), null);
   async function request(id: string, token: string, method = 'GET', overrides: Record<string, unknown> = {}) {
     const body = { ...input, auditHash: hashes[id], ...overrides };
     const path = '/api/audit/' + id + '/human-decision' + (method === 'GET' ? '?' + new URLSearchParams({ auditHash: String(body.auditHash), responseHash: String(body.responseHash) }) : '');
@@ -88,7 +90,33 @@ async function main() {
   assert.equal(reread.review.decisionHash, saved.decisionHash);
   assert.equal((await request('exec-1', 'owner-token', 'POST', { selectedOption: 'Option B: proceed after validation.' })).status, 409);
   assert.equal((await request('exec-1', 'owner-token', 'POST', { status: 'REJECTED', notes: 'Risk' })).status, 409);
-  assert.equal((await request('exec-2', 'owner-token', 'POST', { status: 'REQUEST_MORE_EVIDENCE', notes: 'Source?' })).status, 200);
+  assert.equal((await request('conditional', 'owner-token', 'POST', { status: 'REVOKED', notes: 'Invalid first revocation' })).status, 400);
+  const conditionalResponse = await request('conditional', 'owner-token', 'POST', { status: 'CONDITIONAL', notes: 'Risk', conditions: 'Obtain written approval' });
+  assert.equal(conditionalResponse.status, 200);
+  const conditional = (await conditionalResponse.json() as any).review;
+  assert.equal(conditional.status, 'CONDITIONAL');
+  assert.equal(conditional.conditions, 'Obtain written approval');
+  assert.equal(conditional.version, 1);
+  const revoke = { status: 'REVOKED', notes: 'Condition not met', expectedVersion: 1, expectedDecisionHash: conditional.decisionHash };
+  const revokedResponse = await request('conditional', 'owner-token', 'POST', revoke);
+  assert.equal(revokedResponse.status, 200);
+  const revoked = await revokedResponse.json() as any;
+  assert.equal(revoked.review.version, 2);
+  assert.equal(revoked.review.previousDecisionHash, conditional.decisionHash);
+  assert.equal(revoked.history[0].status, 'CONDITIONAL');
+  assert.equal(revoked.history[1].status, 'REVOKED');
+  assert.equal((await request('conditional', 'owner-token', 'POST', revoke)).status, 200);
+  assert.equal((await request('conditional', 'owner-token', 'POST', { ...revoke, notes: 'Stale edit' })).status, 409);
+  const followResponse = await request('exec-2', 'owner-token', 'POST', { status: 'REQUEST_MORE_EVIDENCE', notes: 'Source?' });
+  assert.equal(followResponse.status, 200);
+  const follow = (await followResponse.json() as any).review;
+  const ref = { executionId: 'exec-2', auditHash: hashes['exec-2'], responseHash, decisionHash: follow.decisionHash, version: follow.version };
+  assert.equal((await resolveHumanDecisionFollowup(env.DB, 'owner', ref))?.decision_hash, follow.decisionHash);
+  assert.equal(await resolveHumanDecisionFollowup(env.DB, 'other', ref), null);
+  assert.equal(await resolveHumanDecisionFollowup(env.DB, 'owner', { ...ref, decisionHash: 'f'.repeat(64) }), null);
+  const revised = await request('exec-2', 'owner-token', 'POST', { status: 'REJECTED', notes: 'Supersede request', expectedVersion: follow.version, expectedDecisionHash: follow.decisionHash });
+  assert.equal(revised.status, 200);
+  assert.equal(await resolveHumanDecisionFollowup(env.DB, 'owner', ref), null);
   const guestResponse = await request('exec-3', 'guest-token', 'POST', { status: 'REJECTED', notes: 'Insufficient evidence' });
   assert.equal(guestResponse.status, 200);
   const guestReview = (await guestResponse.json() as any).review;
@@ -98,18 +126,19 @@ async function main() {
   assert.equal(guestReview.authorityScope, 'GUEST_SESSION');
   assert.equal((db.prepare("SELECT governance_status FROM pca_audit_logs WHERE id = 'exec-1'").get() as any).governance_status, 'ADVISORY_COMPLETED');
   assert.throws(() => db.prepare("UPDATE human_decisions SET notes = 'tampered' WHERE audit_id = 'exec-1'").run(), /immutable/);
+  assert.throws(() => db.prepare("DELETE FROM human_decisions WHERE audit_id = 'conditional' AND version = 2").run(), /retain all versions/);
   // Simulate corruption/mutation outside the app write path.
   db.exec('DROP TRIGGER human_decisions_no_update');
   db.prepare("UPDATE human_decisions SET notes = 'tampered' WHERE audit_id = 'exec-1'").run();
   assert.equal((await request('exec-1', 'owner-token')).status, 409);
   db.prepare("UPDATE pca_audit_logs SET payload_json = json_set(payload_json, '$.extra', 'tampered') WHERE id = 'tamper'").run();
   assert.equal((await request('tamper', 'owner-token', 'POST')).status, 409);
-  db.prepare("INSERT INTO human_decisions (audit_id,actor_id,status,notes,created_at,response_hash) VALUES ('legacy','owner','ACCEPTED','',?,?)").run(now,responseHash);
+  db.prepare("INSERT INTO human_decisions (audit_id,version,actor_id,status,notes,created_at,response_hash,hash_version) VALUES ('legacy',1,'owner','ACCEPTED','',?,?,1)").run(now,responseHash);
   assert.equal((await (await request('legacy','owner-token')).json() as any).integrity, 'NOT_RECORDED');
   db.prepare("DELETE FROM pca_audit_logs WHERE id = 'exec-1'").run();
   assert.equal(db.prepare("SELECT * FROM human_decisions WHERE audit_id = 'exec-1'").get(), undefined);
   db.close();
-  console.log('Human decision gate: exact option, identity/scope, policy, audit hash, decision hash, immutability and retention passed.');
+  console.log('Human decision gate: exact option, policy, integrity, conditional approval, revocation, append-only versions, stale conflict and follow-up linkage passed.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
