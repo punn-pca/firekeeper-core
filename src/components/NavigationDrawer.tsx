@@ -20,11 +20,11 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-type MenuItem = { id: string; label: string; icon: typeof Flame };
+type MenuItem = { id: string; label: string; compactLabel?: string; icon: typeof Flame };
 const shortcuts: MenuItem[] = [
   { id: 'home', label: 'ภาพรวม', icon: Flame },
   { id: 'chat', label: 'แชท', icon: MessageSquare },
-  { id: 'resources', label: 'คลังหลักฐาน', icon: FileText },
+  { id: 'resources', label: 'คลังหลักฐาน', compactLabel: 'หลักฐาน', icon: FileText },
   { id: 'plans', label: 'แพ็กเกจ', icon: CreditCard },
 ];
 
@@ -52,7 +52,6 @@ const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuIt
     links: [
       { id: 'memory', label: 'ความจำและบริบท', icon: Database },
       { id: 'ai-passport', label: 'AI Passport Companion', icon: Sparkles },
-      { id: 'download-apk', label: 'ดาวน์โหลดแอป Android', icon: Smartphone },
     ],
   },
 ];
@@ -66,21 +65,22 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
   const active = 'border-amber-500/50 bg-amber-500/15 font-semibold text-amber-600 dark:text-amber-300';
   const visibleFocus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
 
-  const renderItem = ({ id, label, icon: Icon }: MenuItem, shortcut = false) => {
+  const renderItem = ({ id, label, compactLabel, icon: Icon }: MenuItem, shortcut = false) => {
     const isActive = activeTab === id;
     return (
       <button key={id} type="button" data-destination={id} onClick={() => navigate(id)}
         aria-current={isActive ? 'page' : undefined}
-        className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm leading-snug transition-colors ${visibleFocus} ${shortcut ? 'border' : ''} ${isActive ? active : `${neutral} ${shortcut ? panel : ''}`}`}>
+        aria-label={shortcut ? label : undefined}
+        className={`flex min-h-11 w-full min-w-0 items-center rounded-xl leading-snug transition-colors ${visibleFocus} ${shortcut ? 'flex-col justify-center gap-1 border px-0.5 py-2 text-center text-[11px] sm:text-xs' : 'gap-2 px-3 py-2 text-left text-sm'} ${isActive ? active : `${neutral} ${shortcut ? panel : ''}`}`}>
         <Icon className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
-        <span className="min-w-0 break-words">{label}</span>
+        <span className="min-w-0 break-words">{shortcut ? compactLabel || label : label}</span>
       </button>
     );
   };
 
-  return (
-    <nav aria-label="ลิงก์ในเมนูทั้งหมด" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div role="group" aria-label="ทางลัด" className="grid grid-cols-2 gap-2">
+  return (<>
+    <nav aria-label="ลิงก์ในเมนูทั้งหมด" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+      <div role="group" aria-label="ทางลัด" className="grid grid-cols-4 gap-1.5">
         {shortcuts.map(item => renderItem(item, true))}
       </div>
       <div className="mt-3 space-y-2">
@@ -110,7 +110,15 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
         })}
       </div>
     </nav>
-  );
+    <footer className="shrink-0 border-t border-current/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="ดาวน์โหลดแอป">
+      <button type="button" data-destination="download-apk" onClick={() => navigate('download-apk')}
+        className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors ${panel} ${neutral} ${visibleFocus}`}>
+        <Smartphone className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+        <span>ดาวน์โหลด APK</span>
+        <ExternalLink className="ml-auto h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+      </button>
+    </footer>
+  </>);
 }
 
 interface NavigationDrawerProps {
@@ -189,12 +197,9 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
               <Flame className="w-[18px] h-[18px] text-amber-500" />
             </div>
-            <div>
-              <h2 id="firekeeper-navigation-title" className={`font-bold text-sm tracking-[0.08em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                เมนู
-              </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">FIRE KEEPER</p>
-            </div>
+            <h2 id="firekeeper-navigation-title" className={`!m-0 !border-0 !p-0 text-sm font-bold leading-none ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              เมนู
+            </h2>
           </div>
           <button
             type="button"
