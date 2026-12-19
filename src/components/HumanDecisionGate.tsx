@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Check, ShieldCheck } from 'lucide-react';
 import { fetchWithAuthorization } from '../config/authFetch';
+import { markdownToPlainText } from '../utils/markdownToPlainText';
 import { decisionActions, HumanDecisionActions, type DecisionStatus as Status } from './HumanDecisionActions';
 
 import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
@@ -19,7 +20,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
   const [selected, setSelected] = useState<Status | null>(null);
   const [notes, setNotes] = useState('');
   const [selectedOption, setSelectedOption] = useState('');
-  const [excerptLimit, setExcerptLimit] = useState(12);
+  const [excerptLimit, setExcerptLimit] = useState(4);
   const confirmationHelpId = useId();
   const [permission, setPermission] = useState<{ canAccept: boolean; reason: string | null }>({ canAccept: false, reason: null });
   const [integrity, setIntegrity] = useState<'MATCH' | 'NOT_RECORDED' | null>(null);
@@ -27,10 +28,17 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
   const optionValid = Boolean(selectedOption.trim()) && content.includes(selectedOption.trim());
   const excerpts = useMemo(() => {
     if (!isApproval) return [];
-    // Present selectable excerpts without rewriting the text that will be recorded.
-    return [...new Set(content.split(/\r?\n/).map(line => line.trim()).filter(line =>
-      line.length > 0 && line.length <= 2000 && !/^(?:#{1,6}\s|\`\`\`|~~~|[-–—|: ]+$)/.test(line),
-    ))];
+    // The readable label is for display only; save the original, exact excerpt.
+    const lines = [...new Set(content.split(/\r?\n/).map(line => line.trim()))];
+    const optionLead = /^(?:ทางเลือก|ตัวเลือก|ข้อเสนอ|options?|recommendation)(?:\s+(?:ที่\s*)?[a-z\dก-ฮ]+)?\s*[:：.–—-]\s*\S/i;
+    const choices = lines.flatMap(original => {
+      if (!original || original.length > 2000 || /^(?:\x60{3}|~~~|[-–—|: ]+$)/.test(original)) return [];
+      const label = markdownToPlainText(original).replace(/^•\s+/, '').trim();
+      if (!label) return [];
+      const isOption = optionLead.test(label) || /^(?:ข้อเสนอแนะ|คำแนะนำ)\s*[:：]\s*\S/.test(label);
+      return isOption || !/^#{1,6}\s/.test(original) ? [{ original, label, isOption }] : [];
+    });
+    return [...choices.filter(c => c.isOption), ...choices.filter(c => !c.isOption)];
   }, [content, isApproval]);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,7 +49,7 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
     ...(isApproval && !permission.canAccept ? ['บัญชีนี้ไม่มีสิทธิ์อนุมัติผลวิเคราะห์ฉบับนี้'] : []),
     ...(isApproval && !optionValid ? [selectedOption.trim()
       ? 'ข้อความไม่ตรงกับต้นฉบับ ให้เลือกจากคำตอบโดยตรง'
-      : 'เลือกหรือวางข้อความข้อเสนอจากคำตอบ'] : []),
+      : 'แตะเลือกข้อเสนอที่จะอนุมัติ'] : []),
     ...(selected === 'CONDITIONAL' && !conditions.trim() ? ['ระบุเงื่อนไขก่อนนำคำแนะนำไปใช้'] : []),
     ...((selected !== 'ACCEPTED' || !!review) && !notes.trim()
       ? [selected === 'REQUEST_MORE_EVIDENCE' ? 'ระบุข้อมูลหรือหลักฐานที่ต้องการเพิ่ม' : 'ระบุเหตุผลประกอบ'] : []),
@@ -153,27 +161,30 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
       <HumanDecisionActions
         isLight={isLight} busy={busy} selected={selected} canAccept={permission.canAccept}
         canRevoke={Boolean(review && ['ACCEPTED', 'CONDITIONAL'].includes(review.status))}
-        onSelect={(status) => { setSelected(status); setError(''); setConditions(''); setExcerptLimit(12); }}
+        onSelect={(status) => { setSelected(status); setError(''); setConditions(''); setExcerptLimit(4); }}
       />
       {selected && <div className="space-y-2">
         <p className={'text-xs font-semibold ' + muted}>บันทึกเมื่อกด «ยืนยันการตัดสินใจ» เท่านั้น</p>
         {isApproval && <div className="space-y-2">
-          {excerpts.length > 0 && <details className="rounded-lg border border-current/20 px-3 py-2">
-            <summary className="min-h-8 cursor-pointer text-sm font-semibold">เลือกข้อความจากคำตอบ</summary>
-            <p className={'mb-2 text-xs ' + muted}>แตะข้อความที่ต้องการ ระบบจะกรอกต้นฉบับให้โดยไม่ต้องคัดลอกเอง</p>
-            <div className="max-h-60 space-y-1 overflow-y-auto">
-              {excerpts.slice(0, excerptLimit).map(excerpt => <button
-                key={excerpt} type="button" disabled={busy} aria-pressed={selectedOption === excerpt}
-                className="block min-h-11 w-full whitespace-pre-wrap break-words rounded-md border border-current/20 px-2 py-2 text-start text-xs aria-pressed:border-amber-500"
-                onClick={() => setSelectedOption(excerpt)}
-              >{excerpt}</button>)}
-              {excerptLimit < excerpts.length && <button type="button" className="min-h-11 px-2 text-sm underline" onClick={() => setExcerptLimit(n => n + 12)}>แสดงข้อความเพิ่ม</button>}
-            </div>
-          </details>}
-          <label className="block text-xs font-semibold">ตัวเลือกหรือข้อเสนอที่ต้องการอนุมัติ (จำเป็น)
-            <textarea rows={3} maxLength={2000} value={selectedOption} onChange={e => setSelectedOption(e.target.value)} disabled={busy} placeholder="เลือกจากคำตอบด้านบน หรือวางข้อความต้นฉบับ" className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} />
-            {optionValid && <span className={'block mt-1 ' + muted}>พบข้อความตรงกับผลวิเคราะห์ฉบับนี้</span>}
-          </label>
+          {excerpts.length > 0 && <div role="group" aria-label="เลือกข้อเสนอจากคำตอบ" className="space-y-2">
+            <p className="text-sm font-semibold">เลือกข้อเสนอที่จะอนุมัติ</p>
+            {excerpts.slice(0, excerptLimit).map(({ original, label }) => <button
+              key={original} type="button" disabled={busy} aria-pressed={selectedOption === original}
+              className="flex min-h-11 w-full items-start gap-2 whitespace-pre-wrap break-words rounded-lg border border-current/20 px-3 py-2 text-start text-sm aria-pressed:border-amber-500 aria-pressed:bg-amber-500/10"
+              onClick={() => setSelectedOption(original)}
+            >
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+              {selectedOption === original && <Check className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />}
+            </button>)}
+            {excerptLimit < excerpts.length && <button type="button" className="min-h-11 px-2 text-sm underline" onClick={() => setExcerptLimit(n => n + 8)}>ดูข้อความอื่นจากคำตอบ</button>}
+          </div>}
+          {optionValid && <p className={'text-xs ' + muted} role="status">เลือกแล้ว กดยืนยันเมื่อพร้อม</p>}
+          <details className="text-xs">
+            <summary className="min-h-8 cursor-pointer font-semibold">ระบุข้อความอื่นเอง</summary>
+            <label className="block">ข้อความต้นฉบับของข้อเสนอ
+              <textarea rows={3} maxLength={2000} value={selectedOption} onChange={e => setSelectedOption(e.target.value)} disabled={busy} className={'mt-1 block w-full rounded-lg border px-3 py-2 text-sm ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} />
+            </label>
+          </details>
         </div>}
         {selected === 'CONDITIONAL' && <label className="block text-xs font-semibold">เงื่อนไขก่อนนำคำแนะนำไปใช้ (จำเป็น)<textarea rows={3} maxLength={2000} value={conditions} disabled={busy} onChange={e => setConditions(e.target.value)} className={'mt-1 block w-full rounded-lg border p-2 ' + (isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700')} /></label>}
         <label className="block text-xs font-semibold">{selected === 'REQUEST_MORE_EVIDENCE' ? 'ระบุข้อมูลหรือหลักฐานที่ต้องการเพิ่ม' : selected === 'REJECTED' ? 'เหตุผลที่ปฏิเสธ (จำเป็น)' : selected === 'REVOKED' ? 'เหตุผลที่ถอนการอนุมัติ (จำเป็น)' : selected === 'CONDITIONAL' || review ? 'เหตุผลประกอบ (จำเป็น)' : 'เหตุผลประกอบ (ไม่บังคับ)'}
