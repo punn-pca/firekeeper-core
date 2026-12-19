@@ -43,9 +43,8 @@ type PublicationBook = {
 // technical specification and governance documentation have canonical owners
 // elsewhere (/guide, /punn-pca, /whitepaper, /developers).
 const BOOKS: PublicationBook[] = [
-  { id: 'theory', title: 'Firekeeper Theory', subtitle: 'ทฤษฎีผู้เฝ้าไฟ', markdown: '/firekeeper_publication/Firekeeper_Theory.md', html: '/firekeeper_publication/Firekeeper_Theory.html', epub: '/firekeeper_publication/Firekeeper_Theory.epub', cover: '/images/firekeeper_cinematic_bg_1789391548119.jpg' },
-  { id: 'case-studies', title: 'Case Studies', subtitle: 'กรณีศึกษา', markdown: '/firekeeper_publication/Firekeeper_Case_Studies.md', html: '/firekeeper_publication/Firekeeper_Case_Studies.html', epub: '/firekeeper_publication/Firekeeper_Case_Studies.epub', cover: '/images/strategic_analysis_card_1789394679861.jpg' },
-  { id: 'sacred-flame', title: 'Sacred Flame', subtitle: 'Firekeeper × Christian Theology', markdown: '/firekeeper_publication/Firekeeper_Sacred_Flame.md', html: '/firekeeper_publication/Firekeeper_Sacred_Flame.html', epub: '/firekeeper_publication/Firekeeper_Sacred_Flame.epub', cover: '/images/firekeeper_vibrant_bg_1789396881607.jpg' },
+  { id: 'theory', title: 'Firekeeper Theory', subtitle: 'ทฤษฎีผู้เฝ้าไฟ', markdown: '/firekeeper_publication/Firekeeper_Theory.md', html: '/firekeeper_publication/Firekeeper_Theory.html', epub: '/firekeeper_publication/Firekeeper_Theory.epub', cover: '/images/firekeeper_cinematic_bg_1789391548119.webp' },
+  { id: 'sacred-flame', title: 'Sacred Flame', subtitle: 'Firekeeper × Christian Theology', markdown: '/firekeeper_publication/Firekeeper_Sacred_Flame.md', html: '/firekeeper_publication/Firekeeper_Sacred_Flame.html', epub: '/firekeeper_publication/Firekeeper_Sacred_Flame.epub', cover: '/images/firekeeper_vibrant_bg_1789396881607.webp' },
 ];
 
 type ReaderSection = { id: string; title: string; category: string; content: string };
@@ -259,9 +258,9 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
           </div>
         </header>
         <main className="max-w-7xl mx-auto px-4 py-10">
-          <div className="mb-8"><div className="text-amber-500 text-xs font-mono tracking-[.2em] uppercase">Publication Library</div><h1 className="text-3xl sm:text-4xl font-black mt-2">หนังสือ FIRE KEEPER</h1><p className={`mt-2 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>คลังงานเขียนและกรณีศึกษาแบบ long-form เท่านั้น คู่มือใช้งานและเอกสารเทคนิคมี canonical source แยกต่างหาก</p></div>
+          <div className="mb-8"><div className="text-amber-500 text-xs font-mono tracking-[.2em] uppercase">Publication Library</div><h1 className="text-3xl sm:text-4xl font-black mt-2">หนังสือ FIRE KEEPER</h1><p className={`mt-2 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>งานเขียนสองเล่มของ FIRE KEEPER คู่มือใช้งานและเอกสารเทคนิคอ่านได้ในหน้าเอกสาร</p></div>
                     {publicArticles.length > 0 && <section className="mb-10"><div className="mb-4 flex items-center gap-2"><Globe className="w-4 h-4 text-amber-500"/><h2 className="text-lg font-bold">บทความสาธารณะ</h2><span className="text-xs text-slate-500">{publicArticles.length} บทความ</span></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{publicArticles.map(article => <button key={article.slug} onClick={() => openPublicArticle(article.slug)} className={`rounded-2xl border p-5 text-left transition-colors ${isLight ? 'border-slate-200 bg-white hover:border-amber-400' : 'border-slate-800 bg-slate-900 hover:border-amber-500/60'}`}><div className="text-[10px] font-mono uppercase tracking-widest text-amber-500">Public article</div><h3 className="mt-2 text-lg font-bold">{article.title}</h3><p className={`mt-2 line-clamp-3 text-sm leading-6 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{article.excerpt}</p><div className="mt-4 flex items-center justify-between text-xs text-slate-500"><span>{new Date(article.publishedAt).toLocaleDateString('th-TH')}</span><span className="inline-flex items-center gap-1 text-amber-500">อ่านบทความ <ChevronRight className="w-3.5 h-3.5"/></span></div></button>)}</div></section>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2">
             {BOOKS.map((book, index) => (
               <div key={book.id} className={`rounded-2xl border overflow-hidden ${isLight ? 'border-slate-200 bg-white shadow-sm' : 'border-slate-800 bg-slate-900'}`}>
                 <button onClick={() => setSelectedBookId(book.id)} className="w-full text-left">

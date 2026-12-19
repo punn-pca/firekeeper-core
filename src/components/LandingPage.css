@@ -221,3 +221,21 @@
 @media(max-width:640px){
   .fk-observatory .fk-hero .fk-hero-title{font-size:clamp(1.95rem,8.7vw,3rem)!important}
 }
+
+/* Keep the real case near the first viewport; legacy long-form demos stay available. */
+.fk-observatory.fk-landing-compact #landing-title{
+  font-size:clamp(2rem,5.8vw,4.65rem)!important;
+  line-height:1.12!important;
+  letter-spacing:-.035em;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+.fk-observatory.fk-landing-compact .fk-hero p{
+  font-size:clamp(1rem,1.6vw,1.2rem);
+  line-height:1.65;
+}
+.fk-landing-compact .fk-case-details summary:focus-visible{
+  outline:2px solid var(--obs-orange);
+  outline-offset:3px;
+}
+.fk-landing-compact #decision-record,.fk-landing-compact #evidence-demo{scroll-margin-top:7rem}

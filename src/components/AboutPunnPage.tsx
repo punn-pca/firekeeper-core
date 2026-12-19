@@ -175,7 +175,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
             <div className="flex justify-center sm:justify-start">
               <div className={`relative w-full max-w-[280px] overflow-hidden rounded-2xl border shadow-xl ${isLight ? 'border-slate-200 bg-slate-100' : 'border-amber-500/20 bg-slate-950'}`}>
                 <img
-                  src="/punn-creator-profile.jpg.jpg.JPG"
+                  src="/punn-creator-profile.jpg.webp.JPG"
                   alt="ภาพผู้สร้าง FIRE KEEPER"
                   className="block w-full aspect-[2/3] object-cover object-center"
                   loading="eager"
@@ -290,7 +290,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
                 <div>
                   <div className="text-xs font-mono font-bold text-cyan-500">PUBLICATIONS & WRITING</div>
                   <p className={`mt-2 text-sm leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                    Firekeeper Theory · Case Studies · Firekeeper and the Sacred Flame
+                    Firekeeper Theory · Firekeeper and the Sacred Flame
                   </p>
                 </div>
                 <div className="flex items-start gap-2">

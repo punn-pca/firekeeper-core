@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { firekeeperHeroCopy } from '../content/firekeeperHeroCopy';
 import {
   Activity,
   BookOpen,
@@ -334,13 +335,13 @@ export const Home: React.FC<HomeProps> = (props) => {
               <div className="min-w-0 text-center md:text-left">
                 <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.12em] ${isLight ? 'border-amber-300/70 bg-white/90 text-amber-800' : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-300'}`}>
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]" />
-                  PUNN COGNITIVE ARCHITECTURE · CLOUDFLARE EDGE
+                  {firekeeperHeroCopy.label}
                 </div>
                 <h1 className={`text-[clamp(2.15rem,5.2vw,4.15rem)] font-bold leading-[1.12] tracking-[-0.04em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                  มองให้ลึก<br /><span className="bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 bg-clip-text text-transparent">ก่อนตัดสินใจ</span>
+                  {firekeeperHeroCopy.title}<br /> <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 bg-clip-text text-transparent">{firekeeperHeroCopy.accent}</span>
                 </h1>
                 <p className={`mx-auto mt-4 max-w-2xl text-sm leading-7 sm:text-base sm:leading-8 md:mx-0 ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                  แยกข้อเท็จจริง สำรวจสมมติฐาน และประเมินความเสี่ยงอย่างเป็นระบบ พร้อมบันทึก Audit Hash-Chain บน Cloudflare D1 — โดยมนุษย์คงอำนาจตัดสินใจ
+                  {firekeeperHeroCopy.description}
                 </p>
                 <div className={`mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm md:justify-start ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-500" />แยกข้อเท็จจริงและความไม่แน่นอน</span>
