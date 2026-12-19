@@ -1,3 +1,4 @@
+import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import React, { useState, useRef } from 'react';
 import { firekeeperHeroCopy } from '../content/firekeeperHeroCopy';
 import {
@@ -599,7 +600,7 @@ export const Home: React.FC<HomeProps> = (props) => {
                     </span>
                   </div>
                   <h3 className={`mt-3 text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                    สถาปัตยกรรม PUNN PCA
+                    {FIREKEEPER_ARCHITECTURE_NAME}
                   </h3>
                   <p className={`mt-1.5 text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                     ข้อกำหนด Canonical Specification ครบ 12 ขั้นตอน พร้อมป้ายกำกับสถานะความรู้ (Epistemic Tags) 16 หมวด

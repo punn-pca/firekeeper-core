@@ -1,5 +1,5 @@
 /**
- * PUNN Predictive Cognitive Architecture (PCA v3.0)
+ * PUNN Predictive Cognitive Architecture (PCA) v3.0
  * Single Source of Truth & Governance Framework
  *
  * Architecture Tree:
@@ -219,7 +219,7 @@ export function buildUnifiedPcaGovernancePrompt(options?: {
 
   return [
     '══════════════════════════════════════════════════════════════════════════════',
-    'PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA v3.0) — GOVERNING FRAMEWORK',
+    'PUNN Predictive Cognitive Architecture (PCA) v3.0 — GOVERNING FRAMEWORK',
     '══════════════════════════════════════════════════════════════════════════════',
     PCA_SINGLE_IDENTITY,
     '',

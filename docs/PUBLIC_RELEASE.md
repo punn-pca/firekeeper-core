@@ -2,7 +2,7 @@
 
 **Specification Version:** 1.0  
 **Classification:** Public Release Specification  
-**Architecture:** PUNN Cognitive Architecture (PCA) / FIRE KEEPER Core  
+**Architecture:** PUNN Predictive Cognitive Architecture (PCA) / FIRE KEEPER Core
 **Date:** September 2026
 
 ---
@@ -11,7 +11,7 @@
 
 This document defines the boundary, public structure, security policies, and excluded components for the public release of **FIRE KEEPER Core**.
 
-FIRE KEEPER is an open research, engineering, and decision-intelligence platform built on the **PUNN Cognitive Architecture (PCA)**. It provides structured 12-stage epistemic reasoning, evidence classification, risk critique, and human-in-the-loop decision governance.
+FIRE KEEPER is an open research, engineering, and decision-intelligence platform built on the **PUNN Predictive Cognitive Architecture (PCA)**. It provides structured 12-stage epistemic reasoning, evidence classification, risk critique, and human-in-the-loop decision governance.
 
 > **Core Principle:** AI supports the decision. Humans retain decision authority.
 

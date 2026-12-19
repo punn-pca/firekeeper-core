@@ -3,18 +3,18 @@
 **Version:** 1.1
 **Status date:** 25 September 2026  
 **Status:** Engineering Specification  
-**Scope:** FIRE KEEPER Core / PUNN Predictive Cognitive Architecture (PCA) (PCA)
+**Scope:** FIRE KEEPER Core / PUNN Predictive Cognitive Architecture (PCA)
 
 ## 1. Purpose
 
-FIRE KEEPER is the governance and decision-intelligence layer of the PUNN Predictive Cognitive Architecture (PCA) (PCA). Its purpose is to structure AI-assisted reasoning, expose evidence and uncertainty, validate reasoning stages, and preserve human decision authority.
+FIRE KEEPER is the governance and decision-intelligence layer of the PUNN Predictive Cognitive Architecture (PCA). Its purpose is to structure AI-assisted reasoning, expose evidence and uncertainty, validate reasoning stages, and preserve human decision authority.
 
 This document describes the logical architecture. It does not imply that every described capability is production-ready or independently verified.
 
 ## 2. System Positioning
 
 ```text
-PUNN Predictive Cognitive Architecture (PCA) (PCA)
+PUNN Predictive Cognitive Architecture (PCA)
             │
             ▼
       FIRE KEEPER Core

@@ -1,3 +1,4 @@
+import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import { useEffect } from 'react';
 import { ArrowRight, BookOpen, CirclePlay, Flame, Github, Tag } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
@@ -137,7 +138,7 @@ export function LandingPage({
       <footer id="conceptual-foundation" className="scroll-mt-28 border-t border-current/10">
         <div className={`mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-1 px-4 py-5 sm:px-6 ${muted}`}>
           <button type="button" onClick={onNavigatePublication ?? onNavigateBooks ?? onNavigateDocs ?? onEnter} className={menuLink}>ตำราแนวคิด</button>
-          <button type="button" onClick={onNavigatePca ?? onNavigateDocs ?? onEnter} className={menuLink}>สถาปัตยกรรม PUNN PCA</button>
+          <button type="button" onClick={onNavigatePca ?? onNavigateDocs ?? onEnter} className={menuLink}>{FIREKEEPER_ARCHITECTURE_NAME}</button>
           <button type="button" onClick={onNavigateWhitepaper ?? onNavigateDocs ?? onEnter} className={menuLink}>Whitepaper</button>
           <button type="button" onClick={onNavigateAbout ?? onNavigateDocs ?? onEnter} className={menuLink}>ปรัชญาและผู้สร้าง</button>
           <a href="https://github.com/punn-pca/firekeeper-core" target="_blank" rel="noopener noreferrer" className={`${menuLink} gap-1.5`}><Github className="h-4 w-4" aria-hidden="true" />GitHub</a>

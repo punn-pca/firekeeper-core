@@ -128,7 +128,7 @@ const svgLandscape = `<svg width="1200" height="630" viewBox="0 0 1200 630" xmln
   <g transform="translate(600, 388)">
     <rect x="-260" y="-18" width="520" height="36" rx="18" fill="#0b1329" fill-opacity="0.9" stroke="url(#borderGrad)" stroke-width="1"/>
     <circle cx="-230" cy="0" r="4.5" fill="#f59e0b" filter="url(#softGlow)"/>
-    <text x="10" y="5" text-anchor="middle" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="12" font-weight="700" fill="#f8fafc" letter-spacing="0.22em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA)</text>
+    <text x="10" y="5" text-anchor="middle" font-family="'JetBrains Mono', 'Courier New', monospace" font-size="12" font-weight="700" fill="#f8fafc" letter-spacing="0.22em">PUNN Predictive Cognitive Architecture (PCA)</text>
   </g>
 
   <!-- Three Epistemic Pillars -->
@@ -256,7 +256,7 @@ const svgSquare = `<svg width="1000" height="1000" viewBox="0 0 1000 1000" xmlns
   <g transform="translate(500, 630)">
     <rect x="-265" y="-20" width="530" height="40" rx="20" fill="#0b1329" fill-opacity="0.95" stroke="url(#sqBorderGrad)" stroke-width="1.2"/>
     <circle cx="-230" cy="0" r="5" fill="#f59e0b"/>
-    <text x="10" y="6" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="700" fill="#f8fafc" letter-spacing="0.2em">PUNN PREDICTIVE COGNITIVE ARCHITECTURE</text>
+    <text x="10" y="6" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="700" fill="#f8fafc" letter-spacing="0.2em">PUNN Predictive Cognitive Architecture (PCA)</text>
   </g>
   <text x="500" y="685" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" fill="#f59e0b" letter-spacing="0.3em">FIRE KEEPER V1 · HUMAN DECISION AUTHORITY</text>
 

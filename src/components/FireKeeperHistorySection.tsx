@@ -138,7 +138,7 @@ export const FireKeeperHistorySection: React.FC = () => {
       content: (
         <div className="space-y-4">
           <p className={`leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-            สถาปัตยกรรม PUNN Cognitive Architecture (PCA) มีหลักฐานเชิงประวัติศาสตร์และเชิงเทคนิคที่บันทึกไว้ใน Repository:
+            สถาปัตยกรรม PUNN Predictive Cognitive Architecture (PCA) มีหลักฐานเชิงประวัติศาสตร์และเชิงเทคนิคที่บันทึกไว้ใน Repository:
           </p>
 
           <div className={`p-4 rounded-xl border font-mono text-xs space-y-2 ${isLight ? 'bg-slate-50 border-sky-300 text-sky-950' : 'bg-sky-950/40 border-sky-500/40 text-sky-200'}`}>
@@ -152,7 +152,7 @@ export const FireKeeperHistorySection: React.FC = () => {
               </span>
             </div>
             <p className="text-[11px] leading-relaxed opacity-90">
-              Repository นี้เป็นต้นแบบและพื้นที่พัฒนาระยะแรกของ PUNN Cognitive Architecture เพื่อพิสูจน์ว่า PCA ไม่ได้เริ่มต้นจากเว็บไซต์หรือผลิตภัณฑ์สำเร็จรูปในปัจจุบัน แต่มีพัฒนาการอย่างเป็นรูปธรรมจาก <strong>Cognitive Architecture Prototype</strong> มาก่อน
+              Repository นี้เป็นต้นแบบและพื้นที่พัฒนาระยะแรกของ PUNN Predictive Cognitive Architecture (PCA) เพื่อพิสูจน์ว่า PCA ไม่ได้เริ่มต้นจากเว็บไซต์หรือผลิตภัณฑ์สำเร็จรูปในปัจจุบัน แต่มีพัฒนาการอย่างเป็นรูปธรรมจาก <strong>Cognitive Architecture Prototype</strong> มาก่อน
             </p>
           </div>
 
@@ -298,7 +298,7 @@ export const FireKeeperHistorySection: React.FC = () => {
                 { phase: '2. Cognitive DNA', desc: 'วงจรกระบวนการรู้คิด 12 ขั้นตอนเชิงลำดับ (Observation → Learning)' },
                 { phase: '3. Firekeeper Supervision', desc: 'กลไกตรวจสอบ Human Agency, Uncertainty Disclosure, Evidence-backed' },
                 { phase: '4. Human Agency & Governance', desc: 'กรอบธรรมาภิบาลป้องกันการครอบงำการตัดสินใจ' },
-                { phase: '5. PUNN Cognitive Architecture (PCA)', desc: 'สถาปัตยกรรมการรู้คิดชั้นสูงที่จัดระเบียบตรรกะและการให้เหตุผล' },
+                { phase: '5. PUNN Predictive Cognitive Architecture (PCA)', desc: 'สถาปัตยกรรมการรู้คิดชั้นสูงที่จัดระเบียบตรรกะและการให้เหตุผล' },
                 { phase: '6. FIRE KEEPER Platform', desc: 'Model-Agnostic AI Governance & Decision Intelligence Workspace' },
               ].map((step, idx) => (
                 <div key={idx} className="flex items-start gap-2.5">
@@ -342,7 +342,7 @@ export const FireKeeperHistorySection: React.FC = () => {
         <div className="space-y-3">
           <div className={`p-4 rounded-xl border space-y-2 text-xs font-mono ${isLight ? 'bg-slate-50 border-slate-200 text-[#172033]' : 'bg-slate-950 border-slate-800 text-slate-300'}`}>
             <div className="flex items-center justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
-              <span className={`font-bold ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>PUNN Cognitive Architecture (PCA)</span>
+              <span className={`font-bold ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>PUNN Predictive Cognitive Architecture (PCA)</span>
               <span className={isLight ? 'text-slate-700' : 'text-slate-300'}>Underlying Cognitive Architecture (สถาปัตยกรรมการคิด)</span>
             </div>
             <div className="flex items-center justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">

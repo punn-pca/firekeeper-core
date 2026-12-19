@@ -1,3 +1,4 @@
+import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -41,7 +42,7 @@ const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuIt
       { id: 'guide', label: 'คู่มือเริ่มต้นใช้งาน', icon: BookOpen },
       { id: 'docs', label: 'สารบัญเอกสารทั้งหมด', icon: FileText },
       { id: 'publication', label: 'หนังสือ Firekeeper', icon: BookOpen },
-      { id: 'punn-pca', label: 'สถาปัตยกรรม PUNN PCA', icon: Brain },
+      { id: 'punn-pca', label: FIREKEEPER_ARCHITECTURE_NAME, icon: Brain },
       { id: 'whitepaper', label: 'FIRE KEEPER Whitepaper', icon: FileText },
       { id: 'about', label: 'ปรัชญาและอำนาจตัดสินใจของมนุษย์', icon: UserCheck },
       { id: 'privacy-terms', label: 'ความเชื่อมั่นและความเป็นส่วนตัว', icon: ShieldCheck },

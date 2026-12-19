@@ -1,3 +1,4 @@
+import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import React, { useState, useEffect } from 'react';
 import { Flame, ChevronUp, ChevronDown, ShieldCheck, Layers, UserCheck, Sparkles, LogIn } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
@@ -108,9 +109,9 @@ export const HeroWelcomeCard: React.FC<HeroWelcomeCardProps> = React.memo(
               <Flame className="w-5 h-5 text-amber-500" />
             </div>
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold tracking-[0.18em] text-amber-500 uppercase">
-                <span>PUNN COGNITIVE ARCHITECTURE</span>
-                <span>·</span>
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-mono font-bold tracking-[0.1em] text-amber-500">
+                <span>{FIREKEEPER_ARCHITECTURE_NAME}</span>
+                <span className="hidden sm:inline" aria-hidden="true">·</span>
                 <span>CLOUDFLARE WORKERS + D1</span>
               </div>
               <h1 className={`text-lg sm:text-xl font-bold tracking-tight mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>

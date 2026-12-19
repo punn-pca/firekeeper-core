@@ -2690,7 +2690,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
     if (intent !== 'GREETING') {
       sendSSE('pipeline_stage', { stage: 'Reasoning', detail: 'STAGE 05: การสร้างแบบจำลองความสัมพันธ์เชิงตรรกะ (Relationship Modeling & DAG)...' });
       await runStage(state, 'RELATIONSHIP_MODELING', 5, 'การสร้างแบบจำลองความสัมพันธ์เชิงตรรกะ', startMs, () => {
-        return { framework: 'PUNN Cognitive Architecture (PCA v2.0)' };
+        return { framework: 'PUNN Predictive Cognitive Architecture (PCA) v2.0' };
       });
     }
 
@@ -3034,7 +3034,7 @@ app.post('/api/pca/stream', rateLimiter, requireAuth, async (req, res) => {
         id: 'src-system-spec',
         category: 'System Specification',
         name: 'กรอบสถาปัตยกรรมและกฎความปลอดภัย (System Specification)',
-        description: 'PUNN Cognitive Architecture & Human Agency Protection Rules (ข้อกำหนดการคุ้มครองเจตจำนงอิสระของมนุษย์ และกรอบการให้เหตุผล)',
+        description: 'PUNN Predictive Cognitive Architecture (PCA) & Human Agency Protection Rules (ข้อกำหนดการคุ้มครองเจตจำนงอิสระของมนุษย์ และกรอบการให้เหตุผล)',
         isExternal: false,
         isEvidence: false,
       });
@@ -4322,7 +4322,7 @@ app.get('/api/conversations/:id/export', rateLimiter, requireAuth, async (req: R
     let report = `# EXECUTIVE DECISION DOSSIER\n`;
     report += `**Title:** ${title}\n`;
     report += `**ID:** \`${convId}\` | **Date:** ${createdAt}\n`;
-    report += `**Governance Framework:** PUNN Cognitive Architecture (12-Stage Pipeline)\n`;
+    report += `**Governance Framework:** PUNN Predictive Cognitive Architecture (PCA) (12-Stage Pipeline)\n`;
     report += `**Core Invariant:** IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED\n\n`;
     report += `---\n\n`;
     report += `## 📋 Analysis Summary\n\n`;

@@ -1259,7 +1259,7 @@ function MainWorkspace() {
         {/* TAB 4: PUNN PCA Specification */}
         {activeTab === 'punn-pca' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล PUNN PCA">
-            <Suspense fallback={<SuspenseFallback text="กำลังโหลด PUNN Predictive Cognitive Architecture (PCA) Architecture Spec..." />}>
+            <Suspense fallback={<SuspenseFallback text="กำลังโหลด PUNN Predictive Cognitive Architecture (PCA) Spec..." />}>
               <PunnPcaCanonicalPage
                 onBackToApp={() => navigateToTab('home')}
                 onNavigateHome={() => navigateToTab('home')}
