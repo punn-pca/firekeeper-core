@@ -2496,3 +2496,21 @@ button, input, select, textarea { max-width: 100%; }
 .markdown-body :is(h1, h2, h3, h4, h5, h6) a {
   text-decoration-color: currentColor !important;
 }
+
+/* A calm writing surface for chat; other pages keep their existing theme. */
+.fk-clean-app.fk-geometric-bg{background-image:none!important}
+.fk-clean-app{background-color:#101216!important}
+[data-theme="light"] .fk-clean-app{background-color:#fff!important}
+.fk-clean-session summary::-webkit-details-marker{display:none}
+.fk-clean-chat .markdown-body{line-height:1.75}
+@media(max-width:639px){
+  .fk-clean-dock{padding-bottom:max(.5rem,env(safe-area-inset-bottom))}
+}
+
+@keyframes fk-navigation-from-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fk-navigation-drawer-right { animation: fk-navigation-from-right 180ms ease-out both; }
+}

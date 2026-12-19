@@ -3772,6 +3772,8 @@ export async function generateHtmlChatReport(
       clone.querySelectorAll(
         '[data-export-ignore="true"], button, input, select, textarea, [role="toolbar"]'
       ).forEach((control) => control.remove());
+      // The downloaded report has no tab controls; include every answer pane.
+      clone.querySelectorAll('[data-answer-pane][hidden]').forEach((pane) => pane.removeAttribute('hidden'));
       bodyInnerHtml = clone.outerHTML;
     }
   }

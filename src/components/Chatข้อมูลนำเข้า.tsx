@@ -9,8 +9,6 @@ import {
   FileCode,
   Image as ImageIcon,
   File as FileGeneric,
-  Sun,
-  Moon,
   Square,
   Globe,
   Sparkles,
@@ -62,6 +60,7 @@ interface ChatInputProps {
   onOpenAuth?: () => void;
   onStartGuest?: () => void;
   externalPrompt?: string;
+  exampleRevision?: number;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = (props) => {
@@ -84,12 +83,13 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     onOpenAuth,
     onStartGuest,
     externalPrompt,
+    exampleRevision = 0,
   } = props;
 
   const handleSend = onส่ง || onSend;
   const handleCancel = onยกเลิก || onCancel;
   const handleOpenSettings = onOpenตั้งค่า || onOpenSettings || (() => {});
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const modelContext = useModel();
   const selectedModel = selectedModelProp || modelContext.selectedModel;
   const isLight = theme === 'light';
@@ -126,7 +126,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
       safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), externalPrompt);
       textareaRef.current?.focus();
     }
-  }, [externalPrompt]);
+  }, [externalPrompt, exampleRevision]);
 
   const processFileList = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
@@ -216,12 +216,12 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
           setIsDragging(false);
           if (e.dataTransfer.files?.length) processFileList(e.dataTransfer.files);
         }}
-        className={`fk-composer flex flex-col rounded-2xl sm:rounded-3xl border transition-all duration-200 overflow-hidden ${
+        className={`fk-composer flex flex-col rounded-2xl border transition-colors duration-200 overflow-hidden ${
           isDragging
             ? 'border-amber-500 bg-amber-500/10 shadow-[0_0_28px_rgba(245,158,11,0.28)]'
             : isLight
-              ? 'border-slate-200/90 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)] focus-within:border-amber-400 focus-within:shadow-[0_10px_34px_rgba(245,158,11,0.12)]'
-              : 'border-white/[0.09] bg-[#12151E] shadow-[0_12px_36px_rgba(0,0,0,0.45)] focus-within:border-amber-500/45 focus-within:shadow-[0_12px_40px_rgba(255,122,0,0.14)]'
+              ? 'border-slate-200/90 bg-white focus-within:border-amber-400'
+              : 'border-white/[0.09] bg-[#171a20] focus-within:border-amber-500/45'
         }`}
       >
         {/* Attached Files Strip */}
@@ -291,10 +291,11 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
           placeholder={
             isDragging
               ? 'วางไฟล์เพื่อแนบเข้าสู่การวิเคราะห์...'
-              : 'พิมพ์คำถาม โจทย์การตัดสินใจ หรือแนบไฟล์เอกสารเพื่อเริ่มวิเคราะห์...'
+              : 'พิมพ์คำถามหรือแนบไฟล์'
           }
-          rows={3}
-          className={`w-full bg-transparent px-4 pt-3.5 pb-2 sm:px-5 sm:pt-4 text-sm sm:text-[15px] resize-none outline-none min-h-[84px] max-h-56 font-sans leading-relaxed ${
+          aria-label="พิมพ์คำถาม"
+          rows={2}
+          className={`w-full bg-transparent px-4 pt-3.5 pb-2 sm:px-5 sm:pt-4 text-sm sm:text-[15px] resize-none outline-none min-h-[70px] max-h-56 font-sans leading-relaxed ${
             isLight
               ? 'text-slate-900 placeholder:text-slate-400'
               : 'text-[#F5F7FA] placeholder:text-slate-500'
@@ -372,18 +373,6 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={isLight ? 'สลับเป็นโหมดมืด' : 'สลับเป็นโหมดสว่าง'}
-              className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                isLight
-                  ? 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/60'
-                  : 'text-slate-400 hover:text-amber-300 hover:bg-white/[0.06]'
-              }`}
-            >
-              {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
           </div>
 
           {/* Right Submit / Guest / Cancel Controls */}

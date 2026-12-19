@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowUp, ArrowRight, Paperclip, Globe, X, Sparkles, Sliders, Sun, Moon, FileText, FileSpreadsheet, FileCode, Image as ImageIcon, File as FileGeneric } from 'lucide-react';
+import { ArrowUp, ArrowRight, Paperclip, Globe, X, Sparkles, Sliders, FileText, FileSpreadsheet, FileCode, Image as ImageIcon, File as FileGeneric } from 'lucide-react';
 import { AttachedFile, ToneMode, ReasoningProfile } from '../types';
 import { readFileAsAttachedFile, formatFileSize, getFileCategory, extractImagesFromClipboardEvent, MAX_ATTACHMENT_SIZE_BYTES } from '../utils/fileUtils';
 import { safeLocalStorage, getDraftPromptStorageKey } from '../utils/safeStorage';
@@ -28,6 +28,7 @@ interface MobileComposerProps {
   isAuthenticated: boolean;
   onOpenAuth: () => void;
   externalPrompt?: string;
+  exampleRevision?: number;
 }
 
 export const MobileComposer: React.FC<MobileComposerProps> = ({
@@ -45,8 +46,9 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
   isAuthenticated,
   onOpenAuth,
   externalPrompt,
+  exampleRevision = 0,
 }) => {
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const isLight = theme === 'light';
   const modelContext = useModel();
   const selectedModel = selectedModelProp || modelContext.selectedModel;
@@ -71,7 +73,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
       setPrompt(externalPrompt);
       safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), externalPrompt);
     }
-  }, [externalPrompt]);
+  }, [externalPrompt, exampleRevision]);
 
   // Auto-resize textarea upwards up to 35vh max height
   useEffect(() => {
@@ -135,10 +137,10 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
 
       <form
         onSubmit={handleSubmit}
-        className={`flex flex-col rounded-xl sm:rounded-2xl border transition-all duration-300 shadow-2xl backdrop-blur-xl focus-within:border-amber-500/40 ${
+        className={`fk-composer flex flex-col rounded-2xl border transition-colors duration-200 focus-within:border-amber-500/40 ${
           isLight
-            ? 'bg-white border-slate-200 shadow-slate-200/50'
-            : 'bg-[#0a0f1d] border-white/10 shadow-black/60'
+            ? 'bg-white border-slate-200'
+            : 'bg-[#171a20] border-white/10'
         }`}
       >
         {/* Attached Files Bar */}
@@ -172,9 +174,10 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
             setPrompt(val);
             safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), val);
           }}
-          placeholder="ถามคำถามเชิงกลยุทธ์ วิเคราะห์การตัดสินใจ..."
-          rows={3}
-          className={`w-full bg-transparent p-4 text-base outline-none resize-none font-sans min-h-[104px] max-h-[35vh] overflow-y-auto leading-relaxed ${
+          placeholder="พิมพ์คำถามหรือแนบไฟล์"
+          aria-label="พิมพ์คำถาม"
+          rows={2}
+          className={`w-full bg-transparent p-4 text-base outline-none resize-none font-sans min-h-[70px] max-h-[35vh] overflow-y-auto leading-relaxed ${
             isLight ? 'text-slate-900 placeholder:text-slate-400' : 'text-white placeholder:text-slate-500'
           }`}
           onKeyDown={(e) => {
@@ -219,14 +222,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
               <span className={`h-1.5 w-1.5 rounded-full ${webSearch && canUseWebSearch ? 'bg-sky-400 animate-pulse' : 'bg-slate-600'}`} />
             </button>
             <div className="h-4 w-px bg-white/10 shrink-0" />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className={`min-h-[38px] min-w-[38px] rounded-xl border px-2.5 py-1.5 flex items-center justify-center ${isLight ? 'border-slate-200 bg-slate-50 text-slate-700' : 'border-white/10 bg-white/5 text-slate-300'}`}
-              title={isLight ? 'เปลี่ยนเป็นโหมดมืด' : 'เปลี่ยนเป็นโหมดสว่าง'}
-            >
-              {isLight ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-sky-300" />}
-            </button>
+
             <div className="h-4 w-px bg-white/10 shrink-0" />
 
             {/* Model Badge ◈ / Settings Button */}

@@ -55,10 +55,15 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
 
   const userShortLabel = userEmail ? userEmail.split('@')[0].slice(0, 14) : 'บัญชีผู้ใช้';
 
-  const quickButton = `flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-xs font-semibold cursor-pointer sm:px-3 sm:text-sm ${iconBtn}`;
+  const quickButton = 'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent px-1.5 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 sm:px-3 sm:text-sm';
+  const quietButton = isLight
+    ? 'text-slate-700 hover:bg-slate-200/80'
+    : 'text-slate-200 hover:bg-white/10';
   const quickActive = isLight
-    ? 'border-amber-400 bg-amber-100 text-amber-950'
-    : 'border-amber-400/60 bg-amber-400/20 text-amber-100';
+    ? 'border-amber-400 bg-amber-100 text-amber-950 shadow-sm'
+    : 'border-amber-400/45 bg-amber-400/20 text-amber-100 shadow-sm';
+  const workGroup = isLight ? 'border-amber-200/85 bg-amber-50/70' : 'border-amber-500/20 bg-amber-500/[0.08]';
+  const utilityGroup = isLight ? 'border-slate-200 bg-slate-50' : 'border-white/10 bg-white/[0.04]';
 
   return (
     <header className={`sticky top-0 z-40 w-full border-b backdrop-blur-2xl transition-colors ${surface}`}>
@@ -188,23 +193,28 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
 
         {/* Four labeled shortcuts, no horizontal scrolling. Secondary destinations live in the drawer. */}
         {onNavigateTab && (
-          <nav aria-label="เมนูหลัก FIRE KEEPER" className="grid w-full grid-cols-4 gap-1.5 pb-2 sm:w-fit sm:gap-2">
-            <button type="button" onClick={() => onNavigateTab('chat')} aria-current={activeTab === 'chat' ? 'page' : undefined}
-              className={`${quickButton} ${activeTab === 'chat' ? quickActive : ''}`}>
-              <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" /><span>แชท</span>
-            </button>
-            <button type="button" onClick={() => openDrawer('history')} aria-label="ประวัติแชท" className={quickButton}>
-              <History className="h-4 w-4 shrink-0" aria-hidden="true" /><span>ประวัติ</span>
-            </button>
-            {handleOpenSettings && (
-              <button type="button" onClick={handleOpenSettings} aria-label="ตั้งค่าโมเดล" className={quickButton}>
-                <Sliders className="h-4 w-4 shrink-0" aria-hidden="true" /><span>ตั้งค่า</span>
+          <nav aria-label="เมนูหลัก FIRE KEEPER" className="mx-auto grid w-full max-w-[52rem] grid-cols-4 gap-2 pb-2 sm:gap-3">
+            <div role="group" aria-label="การสนทนา" className={`col-span-2 grid grid-cols-2 gap-0.5 rounded-xl border p-0.5 sm:gap-1 sm:p-1 ${workGroup}`}>
+              <button type="button" onClick={() => onNavigateTab('chat')} aria-current={activeTab === 'chat' ? 'page' : undefined}
+                className={`${quickButton} ${activeTab === 'chat' ? quickActive : quietButton}`}>
+                <MessageSquare className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" /><span>แชท</span>
               </button>
-            )}
-            <button type="button" onClick={onOpenDrawer} aria-haspopup="dialog" aria-expanded={navigationOpen}
-              aria-controls={navigationOpen ? 'firekeeper-navigation' : undefined} aria-label="เมนูทั้งหมด" className={quickButton}>
-              <Menu className="h-4 w-4 shrink-0" aria-hidden="true" /><span>เมนู</span>
-            </button>
+              <button type="button" onClick={() => openDrawer('history')} aria-label="ประวัติแชท" className={`${quickButton} ${quietButton}`}>
+                <History className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" /><span>ประวัติ</span>
+              </button>
+            </div>
+            <div role="group" aria-label="เครื่องมือและเมนู" className={`col-span-2 grid grid-cols-2 gap-0.5 rounded-xl border p-0.5 sm:gap-1 sm:p-1 ${utilityGroup}`}>
+              {handleOpenSettings && (
+                <button type="button" onClick={handleOpenSettings} aria-label="ตั้งค่าโมเดล" className={`${quickButton} ${quietButton}`}>
+                  <Sliders className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" /><span>ตั้งค่า</span>
+                </button>
+              )}
+              <button type="button" onClick={onOpenDrawer} aria-haspopup="dialog" aria-expanded={navigationOpen}
+                aria-controls={navigationOpen ? 'firekeeper-navigation' : undefined} aria-label="เมนูทั้งหมด"
+                className={`${quickButton} ${navigationOpen ? quickActive : quietButton} ${handleOpenSettings ? '' : 'col-span-2'}`}>
+                <Menu className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" /><span>เมนู</span>
+              </button>
+            </div>
           </nav>
         )}
       </div>

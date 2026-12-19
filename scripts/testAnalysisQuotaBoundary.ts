@@ -41,7 +41,9 @@ assert.doesNotMatch(
   /Switch Mission|Select Executive Objective Preset|MISSION_PRESETS|isMissionSelectorOpen|currentMission/,
   'Chat must not expose a Mission picker that does not affect analysis',
 );
-assert.ok(app.includes('FIRE KEEPER WORKSPACE'), 'Removing Mission must preserve the workspace header');
+const workspaceHeader = fs.readFileSync('src/components/MinimalHeader.tsx', 'utf8');
+assert.match(app, /<MinimalHeader\b/, 'Chat must still render the common header');
+assert.match(workspaceHeader, /<nav aria-label="เมนูหลัก FIRE KEEPER"/, 'The chat header must retain its accessible navigation');
 
 // Guest guidance must not promise BYOK as an immediate quota workaround:
 // BYOK is a Starter+ entitlement, while Guest remains on the Free plan.
