@@ -41,3 +41,11 @@ assert.deepEqual([...books.matchAll(/id: '([^']+)'/g)].map(match => match[1]), [
 const finalCta = source.match(/<section id="try"[\s\S]*?<\/section>/)?.[0] ?? '';
 assert.match(finalCta, /<a href="\/home"[^>]*>เริ่มวิเคราะห์ฟรี\s/);
 assert.doesNotMatch(finalCta, /onClick=\{start\}/);
+
+const overview = readFileSync(new URL('../src/components/Home.tsx', import.meta.url), 'utf8');
+for (const page of [source, overview]) {
+  assert.match(page, /import \{ firekeeperHeroCopy \} from '\.\.\/content\/firekeeperHeroCopy'/);
+  for (const key of ['label', 'title', 'accent', 'description']) {
+    assert.ok(page.includes('{firekeeperHeroCopy.' + key + '}'));
+  }
+}

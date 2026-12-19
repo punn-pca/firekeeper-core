@@ -4,6 +4,7 @@ import { useTheme } from '../context/ThemeContext';
 import { ProcurementDemo } from './ProcurementDemo';
 import { AdversarialEvidenceDemo } from './AdversarialEvidenceDemo';
 import { LiveDecisionDemo } from './LiveDecisionDemo';
+import { firekeeperHeroCopy } from '../content/firekeeperHeroCopy';
 import './LandingPage.css';
 
 interface LandingPageProps {
@@ -71,9 +72,9 @@ export function LandingPage({
       <div className="mx-auto max-w-6xl space-y-10 px-4 pb-12 sm:space-y-14 sm:px-6">
         <section className="fk-hero relative py-9 text-center sm:py-14" aria-labelledby="landing-title">
           <div className="relative">
-            <div className="text-sm font-semibold text-orange-500">AI ช่วยวิเคราะห์ · คนตัดสินใจ</div>
-            <h1 id="landing-title" className="mx-auto mt-3 max-w-4xl font-bold">ตัดสินใจเรื่องยาก<br className="hidden sm:block" /> <span className="fk-hero-accent">ด้วยหลักฐานที่ตรวจย้อนกลับได้</span></h1>
-            <p className={`mx-auto mt-3 max-w-2xl ${muted}`}>เอาคำถาม ข้อมูล หรือเอกสารมาจัดเป็นข้อเสนอที่ส่งต่อให้คนอื่นตรวจได้ เห็นว่าข้อสรุปมาจากไหน มีทางเลือกอะไร และยังต้องรู้อะไรเพิ่ม</p>
+            <div className="text-sm font-semibold text-orange-500">{firekeeperHeroCopy.label}</div>
+            <h1 id="landing-title" className="mx-auto mt-3 max-w-4xl font-bold">{firekeeperHeroCopy.title}<br className="hidden sm:block" /> <span className="fk-hero-accent">{firekeeperHeroCopy.accent}</span></h1>
+            <p className={`mx-auto mt-3 max-w-2xl ${muted}`}>{firekeeperHeroCopy.description}</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <a href="#firekeeper-case" className="fk-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-2.5 font-bold">ดูเดโมจากเคสจริง <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
               <button type="button" onClick={start} className="fk-secondary inline-flex min-h-12 items-center rounded-xl border px-5 py-2.5 font-semibold">ลองโจทย์ของคุณ</button>
