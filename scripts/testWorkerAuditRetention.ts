@@ -34,7 +34,7 @@ const db = { prepare(query: string) {
   };
 }};
 const app = new Hono<WorkerAppEnv>().route('/', authRoutes).route('/', accountRoutes).route('/', adminRoutes).route('/', pcaStreamRoutes);
-const env = { DB: db as unknown as WorkerAppEnv['Bindings']['DB'], AUDIT_LOG_RETENTION_DAYS: '180', DEEPSEEK_API_KEY: 'test-only-no-live-call', ASSETS: { fetch: async () => { throw new Error('Unexpected assets request'); } } };
+const env = { DB: db as unknown as WorkerAppEnv['Bindings']['DB'], AUDIT_LOG_RETENTION_DAYS: '180', DEEPSEEK_API_KEY: 'test-only-no-live-call', ASSETS: undefined as unknown as WorkerAppEnv['Bindings']['ASSETS'] };
 const call = (path: string, token?: string, data?: unknown) => app.request(path, {
   method: data === undefined ? 'GET' : 'POST',
   headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
