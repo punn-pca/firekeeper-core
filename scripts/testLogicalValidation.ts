@@ -207,7 +207,8 @@ assert.equal(trace.steps[10].output_payload.self_correction_required, true, 'Mis
 assert.equal(trace.overall_confidence, 'ไม่สามารถประเมินได้', 'Unverified answers must not inherit process confidence as answer confidence.');
 assert.equal(trace.steps[10].data.items.find((item: any) => item.label === 'Argument Extraction').value, 'EXTRACTED');
 assert.equal(trace.completed_at, '2026-11-27T04:00:10.000Z');
-assert.equal(trace.steps[11].completed_at, trace.completed_at, 'Final stage must not exceed execution completion time.');
+assert.equal(trace.steps[11].completed_at, null, 'Never assign the run completion timestamp to a stage that was not measured.');
+assert.equal(trace.steps[11].duration_ms, null);
 assert.equal(trace.total_duration_ms, 10000, 'Canonical timestamps must determine elapsed duration.');
 
 console.log('Logical validity and soundness tests passed.');

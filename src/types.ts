@@ -1,3 +1,4 @@
+import type { PublicationSource } from './utils/publicationSources';
 import type { ClaimEvidenceItem } from './utils/claimEvidenceMatrix';
 import { DecisionObject } from './shared/contracts/decision';
 
@@ -576,9 +577,10 @@ export interface ExecutionStepRecord {
   stage_label_th: string;
   stage_label_en: string;
   status_badge: string; // "INPUT_RECEIVED" | "CONTEXT_BUILT" | "EVIDENCE_RETRIEVED" | "EVIDENCE_VALIDATED" | "HYPOTHESES_GENERATED" | "REASONING_COMPLETED" | "RISK_ASSESSED" | "DECISION_FORMED" | "GOVERNANCE_CHECKED" | "OUTPUT_GENERATED"
-  started_at: string;
-  completed_at: string;
-  duration_ms: number;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  timing_source?: 'RECORDED_RUNTIME' | 'NOT_RECORDED';
   input_ref: string; // e.g. "user_request" or "event_002_context"
   output_ref: string; // e.g. "event_004_validation" or "final_response"
   evidence_refs: string[]; // e.g. ["E-001", "E-002"]
@@ -628,6 +630,7 @@ export interface DecisionExecutionTrace {
   human_agency_level: string;
   steps: ExecutionStepRecord[];
   evidence_lineage: EvidenceLineageItem[];
+  runtime_stages?: Array<{ name: string; started_at: string; completed_at: string; duration_ms: number; status: string }>;
   decision_lineage: DecisionLineageTree;
   /** Exact user-visible answer text, bound to provenance_hashes.output_sha256. */
   response_text?: string;
@@ -1011,6 +1014,9 @@ export interface PCAState {
   deep_web_retrieval?: any;
   human_agency_audit?: HumanAgencyAuditResult;
   evidence_explorer?: EvidenceItem[];
+  publication_sources?: PublicationSource[];
+  web_evidence?: unknown;
+  external_evidence?: unknown;
   claim_evidence_matrix?: ClaimEvidenceItem[];
   knowledge_graph?: KnowledgeGraphData;
   executive_dashboard?: ExecutiveMetrics;

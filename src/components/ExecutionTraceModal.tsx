@@ -117,13 +117,15 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
   const steps = trace.steps || [];
   const currentStep: ExecutionStepRecord | undefined = steps[selectedStepIndex] || steps[0];
   const evidenceLineage = trace.evidence_lineage || [];
+  const claims = trace.claim_evidence_matrix || [];
+  const runtimeStages = trace.runtime_stages || [];
   const decisionLineage = trace.decision_lineage;
   const versionManifest = trace.version_manifest;
   const integrity = trace.integrity_report || {
-    overall_integrity: 'VERIFIED',
-    event_chain_status: 'VALID',
-    evidence_links_status: 'VALID',
-    checksum_status: 'VALID',
+    overall_integrity: 'UNKNOWN',
+    event_chain_status: 'N/A',
+    evidence_links_status: 'N/A',
+    checksum_status: 'N/A',
     schema_compliance: 'PUNN-PCA-v3.0',
     execution_status: 'COMPLETE',
     integrity_notes: [],
@@ -184,7 +186,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                 </span>
               </div>
               <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                10-Stage Real Runtime Execution Trace • Evidence Lineage • Decision Lineage
+                บันทึกจากรันไทม์ • ผังการวิเคราะห์ • ที่มาหลักฐาน
               </p>
             </div>
           </div>
@@ -274,7 +276,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
               <div className="flex items-center gap-1.5 font-mono text-xs font-bold">
                 <span className={`w-2 h-2 rounded-full ${isVerified ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
                 <span className={isVerified ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                  {isVerified ? 'EXECUTION INTEGRITY: VERIFIED' : '⚠ INTEGRITY WARNING DETECTED'}
+                  {isVerified ? 'TRACE CHECKSUM: MATCHED' : '⚠ INTEGRITY WARNING DETECTED'}
                 </span>
               </div>
 
@@ -351,11 +353,21 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
             >
               <div className="flex items-center justify-between px-2 py-1">
                 <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Execution Stages ({steps.length})
+                  ผังการวิเคราะห์ ({steps.length})
                 </span>
-                <span className="text-[10px] font-mono text-amber-500">100% Real Runtime</span>
+                <span className="text-[10px] font-mono text-amber-500">ไม่ใช่เวลารันทุกขั้น</span>
               </div>
 
+              {runtimeStages.length > 0 && (
+                <div className="text-[11px] p-2 border rounded-lg border-inherit">
+                  <p className="font-semibold">ขั้นที่จับเวลาจริง ({runtimeStages.length})</p>
+                  {runtimeStages.map(stage => (
+                    <div key={stage.name + stage.started_at} className="flex justify-between gap-2">
+                      <span>{stage.name} · {stage.status}</span><span>{stage.duration_ms} ms</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {steps.map((step, idx) => {
                 const IconComponent = STAGE_ICONS[step.stage_key] || Terminal;
                 const isSelected = selectedStepIndex === idx;
@@ -398,7 +410,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       </div>
                       <div className="flex items-center justify-between text-[10.5px] text-slate-400 mt-0.5">
                         <span className="truncate">{step.stage_label_en}</span>
-                        <span className="font-mono text-[10px] text-slate-500 shrink-0 ml-1">{step.duration_ms}ms</span>
+                        <span className="font-mono text-[10px] text-slate-500 shrink-0 ml-1">{step.timing_source === 'RECORDED_RUNTIME' ? `${step.duration_ms} ms` : 'N/A'}</span>
                       </div>
                     </div>
                   </button>
@@ -447,7 +459,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                   }`}
                 >
                   <Table2 className="w-3.5 h-3.5 text-cyan-500" />
-                  <span>Claim-Evidence Matrix ({trace.summary_metrics.claims_extracted_count ?? trace.claim_evidence_matrix?.length ?? 0} extracted · {trace.summary_metrics.claims_evaluated_count ?? 0} assessed)</span>
+                  <span>Claim-Evidence Matrix ({claims.length} extracted · {claims.filter(m => m.status !== 'UNTESTED').length} assessed)</span>
                 </button>
 
                 <button
@@ -541,7 +553,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
 
                         <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
                           <span className={`px-2.5 py-1 rounded-lg border ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
-                            ⏱️ Latency: <strong>{currentStep.duration_ms} ms</strong>
+                            ⏱️ Latency: <strong>{currentStep.timing_source === 'RECORDED_RUNTIME' ? `${currentStep.duration_ms} ms` : 'N/A'}</strong>
                           </span>
                           <span className={`px-2.5 py-1 rounded-lg border ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
                             Model: <strong>{currentStep.model_ref}</strong>
@@ -733,11 +745,11 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                           <span>Evidence Lineage & Traceability Registry</span>
                         </h3>
                         <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                          หลักฐานเชิงประจักษ์ทุกชิ้นสามารถตรวจสอบย้อนกลับไปยังแหล่งที่มาและจุดที่ถูกใช้งานในกระบวนการตัดสินใจ
+                          รายการแหล่งที่บันทึกไว้ ไม่ได้หมายความว่าตรวจยืนยันข้ออ้างแล้ว
                         </p>
                       </div>
                       <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                        {evidenceLineage.length} Verified Evidence Records
+                        {evidenceLineage.length} แหล่งที่ค้นพบ · {evidenceLineage.filter(ev => ev.evidence_status === 'VERIFIED').length} ยืนยันแล้ว
                       </span>
                     </div>
 
@@ -781,11 +793,13 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-2 my-2.5 text-xs font-mono">
                               <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/60 border-slate-800'}`}>
                                 <span className="text-[10px] text-slate-500 block">Document / URL / Locator</span>
-                                <span className="font-semibold truncate block mt-0.5">{ev.document_url_or_locator}</span>
+                                {/^https?:\/\/[^\s]+$/i.test(ev.document_url_or_locator) ? (
+                                  <a className="font-semibold break-all text-blue-500 underline" href={ev.document_url_or_locator} target="_blank" rel="noopener noreferrer">{ev.document_url_or_locator}</a>
+                                ) : <span className="font-semibold break-all">{ev.document_url_or_locator || 'N/A'}</span>}
                               </div>
                               <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/60 border-slate-800'}`}>
                                 <span className="text-[10px] text-slate-500 block">Retrieved At</span>
-                                <span className="font-semibold block mt-0.5">{new Date(ev.retrieved_at).toLocaleString('th-TH')}</span>
+                                <span className="font-semibold block mt-0.5">{ev.retrieved_at ? new Date(ev.retrieved_at).toLocaleString('th-TH') : 'N/A'}</span>
                               </div>
                               <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/60 border-slate-800'}`}>
                                 <span className="text-[10px] text-slate-500 block">Content Hash (SHA-256)</span>
@@ -848,13 +862,13 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                       </div>
                       <div className="flex items-center gap-2 text-xs font-mono">
                         <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold">
-                          Verified: {trace.claim_evidence_matrix?.filter(m => m.verified_by_evidence).length ?? trace.summary_metrics.verified_claims_count ?? 0}
+                          ผูกแล้ว: {claims.filter(m => m.evidence_links?.length || m.linked_evidence_items?.length).length}
                         </span>
                         <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold">
-                          Assessed, not verified: {trace.claim_evidence_matrix?.filter(m => m.status !== 'UNTESTED' && !m.verified_by_evidence).length ?? trace.summary_metrics.unverified_claims_count ?? 0}
+                          ประเมินแล้ว: {claims.filter(m => m.status !== 'UNTESTED').length}
                         </span>
                         <span className="px-2.5 py-1 rounded-lg bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/30 font-bold">
-                          Not assessed: {trace.claim_evidence_matrix?.filter(m => m.status === 'UNTESTED').length ?? 0}
+                          ยังไม่สรุปผล: {claims.filter(m => m.status === 'UNTESTED').length}
                         </span>
                       </div>
                     </div>
@@ -886,7 +900,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                                       : 'bg-amber-500/10 text-amber-600 border border-amber-500/30'
                                   }`}
                                 >
-                                  [{item.epistemic_tag}]
+                                  {String(item.epistemic_tag || '').replace(/^\[?(.*?)\]?$/, '[$1]')}
                                 </span>
                                 <span
                                   className={`px-2 py-0.5 rounded text-[11px] font-bold ${
@@ -895,20 +909,36 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                                       : 'bg-rose-500/10 text-rose-500'
                                   }`}
                                 >
-                                  {item.verified_by_evidence ? '✓ VERIFIED' : '⚠ UNVERIFIED'}
+                                  {item.status || 'UNTESTED'}
                                 </span>
                               </div>
 
                               <span className="text-[11px] font-mono text-slate-400">
-                                Rule: {item.verification_rule}
+                                {item.verification_rationale || item.verification_rule}
                               </span>
                             </div>
 
-                            <p className="font-medium text-sm leading-relaxed">{item.statement}</p>
+                            <p className="font-medium text-sm leading-relaxed">{item.claim_text || item.statement}</p>
 
                             {/* EVIDENCE LINKAGES */}
                             <div className="pt-2 border-t border-inherit space-y-2">
-                              {item.linked_evidence_items && item.linked_evidence_items.length > 0 ? (
+                              {item.evidence_links?.length > 0 ? (
+                                <div className="space-y-1.5">
+                                  {item.evidence_links.map(link => {
+                                    const source = evidenceLineage.find(ev => ev.evidence_id === link.evidence_id);
+                                    const url = source?.document_url_or_locator || link.source_url_or_locator || '';
+                                    return (
+                                      <div key={link.evidence_id} className="p-2 rounded border border-inherit">
+                                        {/^(https?):\/\/[^\s]+$/i.test(url) ? (
+                                          <a href={url} target="_blank" rel="noopener noreferrer" className="text-blue-500 underline">{link.source_name}</a>
+                                        ) : <span>{link.source_name}</span>}
+                                        <span className="ml-2 text-slate-400">{link.evidence_id} · {link.relation}</span>
+                                        {link.citation_quote && <p className="mt-1">{link.citation_quote}</p>}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : item.linked_evidence_items && item.linked_evidence_items.length > 0 ? (
                                 <div className="space-y-1.5">
                                   <span className="text-[11px] font-mono font-bold text-slate-400 block">
                                     Linked Empirical Evidences ({item.linked_evidence_items.length}):
@@ -1221,11 +1251,11 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
                           <span>Cryptographic Provenance & Forward-Chain Ledger</span>
                         </h3>
                         <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                          บันทึกลำดับเหตุการณ์แบบ WORM (Write Once, Read Many) เชื่อมโยงแฮชแบบ Blockchain-like Proof
+                          เปรียบเทียบแฮชของข้อมูลใน Trace ไม่ใช่ลายเซ็นดิจิทัลหรือการยืนยันข้อเท็จจริง
                         </p>
                       </div>
                       <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/30">
-                        Merkle Tree Root Signed
+                        SHA-256 CHECKSUM
                       </span>
                     </div>
 
@@ -1297,7 +1327,7 @@ export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({
         >
           <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
             <Lock className="w-3.5 h-3.5 text-emerald-500" />
-            <span>WORM Cryptographic Trace: Verified & Signed ({trace.execution_id})</span>
+            <span>{isVerified ? 'Checksum ตรงกัน' : 'Checksum ยังไม่ยืนยัน'} · ไม่มีลายเซ็นดิจิทัล ({trace.execution_id})</span>
           </div>
 
           <div className="flex items-center gap-2">

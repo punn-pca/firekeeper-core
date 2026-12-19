@@ -1,3 +1,4 @@
+import { normalizePublicationSources } from '../../src/utils/publicationSources';
 import { governWorkerResponse, UNCALIBRATED_CONFIDENCE } from '../lib/claimPublicationGate';
 import { callLlmOnce, UNIFIED_MODEL_STANDARD_ID, type ResolvedProviderConfig } from '../lib/llm';
 import { sha256Hex } from '../lib/crypto';
@@ -21,7 +22,8 @@ export async function preparePcaPublication(input: {
 }) {
   const standardized = standardizeModelResponse(input.rawText);
   const groundedText = preserveCloudflareIncidentWindow(standardized.text, input.question ?? '');
-  const governed = await governWorkerResponse(groundedText, input.sources, (system, prompt, signal) =>
+  const sources = normalizePublicationSources(input.sources);
+  const governed = await governWorkerResponse(groundedText, sources, (system, prompt, signal) =>
     callLlmOnce(input.providerConfig, [{ role: 'system', content: system }, { role: 'user', content: prompt }],
       { temperature: 0, maxTokens: 1800, signal, disableModelFallback: input.disableModelFallback }));
   const detectedTags = standardizeModelResponse(governed.text).detectedTags;
@@ -29,6 +31,7 @@ export async function preparePcaPublication(input: {
   const thinkStripped = standardized.thinkStripped || input.reasoningCharacters > 0;
   const auditFields = {
     claim_evidence_matrix: governed.claims,
+    publication_sources: sources.map(source => ({ ...source, content: source.content.slice(0, 1000) })),
     claim_publication_review: governed.review,
     confidence: UNCALIBRATED_CONFIDENCE,
     published_response_sha256: await sha256Hex(governed.text),
