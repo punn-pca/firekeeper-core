@@ -1,3 +1,4 @@
+import "./testCompactRightDrawer";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isTrustedNavigation } from '../mobile/src/screens/trustedNavigation';
@@ -45,7 +46,7 @@ for (const label of ['ประวัติแชท', 'ตั้งค่าโ
 assert.match(header, /aria-expanded=\{navigationOpen\}/);
 assert.match(drawer, /dialog.showModal\(\)/);
 assert.match(drawer, /onCancel=\{event => \{ event.preventDefault\(\); onClose\(\); \}\}/);
-assert.ok(drawer.indexOf("section: 'พื้นที่ทำงาน'") < drawer.indexOf("section: 'เรียนรู้และเอกสาร'"));
+assert.ok(drawer.indexOf('aria-label="ทางลัด"') < drawer.indexOf('<details key={id}'));
 for (const route of ['home', 'chat', 'resources', 'memory', 'publication', 'punn-pca', 'whitepaper', 'about', 'docs', 'plans', 'privacy-terms', 'admin']) {
   assert.ok(drawer.includes("id: '" + route + "'"), 'Missing drawer destination: ' + route);
 }
