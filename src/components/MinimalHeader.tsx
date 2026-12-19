@@ -78,13 +78,15 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
               type="button"
               onClick={() => (onNavigateTab ? onNavigateTab('landing') : onNavigateLanding?.())}
               aria-label="หน้าแนะนำ FIRE KEEPER"
-              className="group flex min-w-0 min-h-11 items-center gap-2 shrink-0 select-none cursor-pointer"
+              className={`group flex min-w-0 min-h-11 items-center gap-2 select-none cursor-pointer ${showMobileChatBrand ? 'shrink md:shrink-0' : 'shrink-0'}`}
             >
-              <span className="relative h-9 w-9 rounded-xl bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-amber-600/5 border border-amber-500/35 flex items-center justify-center transition-all group-hover:scale-105 group-hover:border-amber-400/70 shadow-[0_0_18px_rgba(255,122,0,0.2)]">
+              <span className="relative h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-amber-600/5 border border-amber-500/35 flex items-center justify-center transition-all group-hover:scale-105 group-hover:border-amber-400/70 shadow-[0_0_18px_rgba(255,122,0,0.2)]">
                 <Flame className="w-[18px] h-[18px] text-amber-500" />
               </span>
-              <div className={`flex-col items-start leading-none ${showMobileChatBrand ? 'flex' : 'hidden min-[420px]:flex'}`}>
-                <span className={`font-sans font-bold min-[420px]:tracking-[0.12em] min-[420px]:text-[13px] sm:text-[14px] ${showMobileChatBrand ? `text-[11px] ${compactSignedOut ? 'max-[359px]:max-w-[3rem]' : 'whitespace-nowrap'}` : ''}`}>
+              <div className={`min-w-0 flex-col items-start leading-none ${showMobileChatBrand ? 'flex' : 'hidden min-[420px]:flex'}`}>
+                <span className={`font-sans font-bold text-start ${showMobileChatBrand
+                  ? `max-md:text-[clamp(1rem,5.2vw,1.375rem)] max-md:font-black max-md:leading-[1.02] md:text-[14px] md:tracking-[0.12em] md:whitespace-nowrap ${isLight ? 'max-md:text-[#b54b00]' : 'max-md:text-[#ffb15c]'} ${compactSignedOut ? 'max-[359px]:text-[14px]' : ''}`
+                  : 'min-[420px]:tracking-[0.12em] min-[420px]:text-[13px] sm:text-[14px]'}`}>
                   FIRE KEEPER
                 </span>
                 <span className={`hidden lg:inline text-[9px] font-mono tracking-[0.14em] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
@@ -95,7 +97,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
 
             {planLabel && (
               <span
-                className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
+                className={`hidden sm:inline-flex shrink-0 items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold whitespace-nowrap ${
                   isGuest
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
                     : isLight
