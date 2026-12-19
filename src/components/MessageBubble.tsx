@@ -656,7 +656,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
 
     const matrix = turn.pcaState?.claim_evidence_matrix ?? executionTrace?.claim_evidence_matrix ?? [];
     const evidence = getPublishedTurnSources(turn.pcaState) ?? turn.pcaState?.evidence_explorer ?? [];
-    const evidenceById = new Map(evidence.map((item) => [item.id, item]));
+    const evidenceById = new Map<string, (typeof evidence)[number]>(evidence.map((item) => [item.id, item] as const));
 
     return matrix.map((claim: any) => {
       const links = Array.isArray(claim?.evidence_links) ? claim.evidence_links : [];
