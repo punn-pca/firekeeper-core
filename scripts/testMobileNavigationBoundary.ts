@@ -34,3 +34,19 @@ console.log('Model settings only advertise interactive behavior supported by the
 assert.match(settings, />รูปแบบการตอบและวิเคราะห์<\/span>/);
 assert.match(settings, /value="Monte Carlo Risk"[^>]*>ความเสี่ยงและสถานการณ์<\/option>/);
 assert.match(settings, /value="Direct Expert"[^>]*>ตรงประเด็นเชิงเทคนิค<\/option>/);
+
+const header = readFileSync(new URL('../src/components/MinimalHeader.tsx', import.meta.url), 'utf8');
+const drawer = readFileSync(new URL('../src/components/NavigationDrawer.tsx', import.meta.url), 'utf8');
+assert.match(header, /aria-label="เมนูหลัก FIRE KEEPER"[^>]*grid-cols-4/);
+assert.doesNotMatch(header, /เลื่อนเมนูไปทาง|overflow-x-auto/);
+for (const label of ['ประวัติแชท', 'ตั้งค่าโมเดล', 'เมนูทั้งหมด']) {
+  assert.ok(header.includes('aria-label="' + label + '"'));
+}
+assert.match(header, /aria-expanded=\{navigationOpen\}/);
+assert.match(drawer, /dialog.showModal\(\)/);
+assert.match(drawer, /onCancel=\{event => \{ event.preventDefault\(\); onClose\(\); \}\}/);
+assert.ok(drawer.indexOf("section: 'พื้นที่ทำงาน'") < drawer.indexOf("section: 'เรียนรู้และเอกสาร'"));
+for (const route of ['home', 'chat', 'resources', 'memory', 'publication', 'punn-pca', 'whitepaper', 'about', 'docs', 'plans', 'privacy-terms', 'admin']) {
+  assert.ok(drawer.includes("id: '" + route + "'"), 'Missing drawer destination: ' + route);
+}
+console.log('Chat navigation: four visible shortcuts with secondary destinations preserved in an accessible drawer.');

@@ -1033,6 +1033,7 @@ function MainWorkspace() {
       {activeTab !== 'landing' && (
         <MinimalHeader
           onOpenDrawer={() => setIsNavigationDrawerOpen(true)}
+          navigationOpen={isNavigationDrawerOpen}
           isAuthenticated={!!currentUser}
           isGuest={isGuestUser}
           isAdmin={isAdmin}

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowRight, Flame, Github } from 'lucide-react';
+import { ArrowRight, BookOpen, CirclePlay, Flame, Github, Tag } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { ProcurementDemo } from './ProcurementDemo';
 import { AdversarialEvidenceDemo } from './AdversarialEvidenceDemo';
@@ -30,6 +30,10 @@ export function LandingPage({
   const surface = isLight ? 'border-stone-200 bg-white/90' : 'border-orange-500/20 bg-[#16120f]';
   const start = onStartGuest ?? onEnter;
   const menuLink = 'inline-flex min-h-10 items-center text-sm font-semibold hover:text-orange-500';
+  const navButton = 'flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-semibold sm:px-4';
+  const navSecondary = isLight
+    ? 'border-stone-300 bg-white text-stone-800 hover:border-orange-500 hover:bg-orange-50'
+    : 'border-white/20 bg-white/5 text-stone-100 hover:border-orange-400 hover:bg-orange-500/10';
 
   useEffect(() => {
     // Keep existing deep links useful even though secondary examples now start collapsed.
@@ -54,12 +58,12 @@ export function LandingPage({
   return (
     <main className={`fk-observatory fk-landing-compact min-h-screen ${isLight ? 'text-stone-950' : 'text-[#f4f1e8]'}`} data-theme={isLight ? 'light' : 'dark'}>
       <header className={`border-b backdrop-blur-xl ${isLight ? 'border-stone-200 bg-[#fff8f1]/95' : 'border-white/10 bg-[#110d0a]/95'}`}>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-0 px-4 py-2 sm:px-6">
-          <a href="/" className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap text-sm font-bold tracking-widest"><Flame className="h-5 w-5 text-orange-500" aria-hidden="true" /> FIRE KEEPER</a>
-          <nav aria-label="เมนูหลัก" className={`flex flex-wrap items-center gap-x-4 ${muted}`}>
-            <a href="#firekeeper-case" className={menuLink}>เคสจริง</a>
-            <a href="/plans" className={menuLink} onClick={onNavigatePlans ? e => { e.preventDefault(); onNavigatePlans(); } : undefined}>แพ็กเกจ</a>
-            <a href="/docs" className={menuLink} onClick={onNavigateDocs ? e => { e.preventDefault(); onNavigateDocs(); } : undefined}>เอกสาร</a>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <a href="/" className="inline-flex min-h-10 items-center gap-2 self-start whitespace-nowrap text-sm font-bold tracking-widest sm:self-auto"><Flame className="h-5 w-5 text-orange-500" aria-hidden="true" /> FIRE KEEPER</a>
+          <nav aria-label="เมนูหลัก" className="grid w-full grid-cols-3 gap-2 sm:w-auto">
+            <a href="#firekeeper-case" className={`${navButton} border-amber-400 bg-amber-400 text-stone-950 hover:bg-amber-300`}><CirclePlay className="h-4 w-4 shrink-0" aria-hidden="true" /><span>ดูเดโม</span></a>
+            <a href="/plans" className={`${navButton} ${navSecondary}`} onClick={onNavigatePlans ? e => { e.preventDefault(); onNavigatePlans(); } : undefined}><Tag className="h-4 w-4 shrink-0" aria-hidden="true" /><span>ราคา</span></a>
+            <a href="/docs" className={`${navButton} ${navSecondary}`} onClick={onNavigateDocs ? e => { e.preventDefault(); onNavigateDocs(); } : undefined}><BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" /><span>คู่มือ</span></a>
           </nav>
         </div>
       </header>
