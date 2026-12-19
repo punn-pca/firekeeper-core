@@ -12,8 +12,13 @@ for (const [isAuthenticated, isGuest] of [[false, false], [true, true], [true, f
       onOpenAuth={noop} onOpenSettings={noop} onStartAnalysis={noop} onOpenPlans={noop} /></ThemeProvider>,
   ));
   assert.equal($('article').length, 5);
-  assert.deepEqual($('article button[aria-pressed]').map((_, el) => $(el).text()).get(), ['1','2','3','4','5']);
-  for (const h of $('article h2').toArray()) assert.doesNotMatch($(h).text(), /^\s*\d+\./);
+  assert.equal($('article button[aria-pressed="false"]').length, 5);
+  $('article').each((index, article) => {
+    const heading = $(article).find('h2').text();
+    assert.ok(heading.startsWith(`${index + 1}. `));
+    assert.doesNotMatch(heading, /^\d+\.\s+\d+\./);
+    assert.equal($(article).find('button[aria-pressed]').text().trim(), '', 'Checklist button must not repeat the visible ordinal');
+  });
   assert.match($('article').eq(3).text(), /แท็บ Trace ใต้คำตอบ/);
   assert.doesNotMatch($('body').text(), /เก็บประวัติถาวร/);
 }

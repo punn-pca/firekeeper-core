@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Circle,
   KeyRound,
   MessageSquareText,
   Settings2,
@@ -161,12 +162,12 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
                         : 'border-slate-600 text-slate-300 hover:border-amber-400'
                   }`}
                 >
-                  {done ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
+                  {done ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <Circle className="h-3 w-3" aria-hidden="true" />}
                 </button>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Icon className="h-4 w-4 text-amber-500" />
-                    <h2 className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>{step.title}</h2>
+                    <h2 className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>{index + 1}. {step.title}</h2>
                   </div>
                   <p className={`mt-2 text-sm leading-6 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                     {step.detail}
