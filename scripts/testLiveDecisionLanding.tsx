@@ -17,7 +17,7 @@ assert.equal($('#case-demo-answer button').length, 4);
 assert.match($('#case-demo-trace').text(), /16[\s\S]*แหล่งที่ผูก2/);
 assert.equal(new Set($('a[href^="https://developers.cloudflare.com/"]').map((_, a) => $(a).attr('href')).get()).size, 2);
 assert.match($('#firekeeper-case').text(), /CPU หรือหน่วยความจำ/);
-assert.match($('#firekeeper-case').text(), /ไม่ใช่การอนุมัติหรือเปลี่ยนแพ็กเกจ/);
+assert.match($('#firekeeper-case').text(), /ไม่ใช่การอนุมัติจริง/);
 assert.match($('#case-demo-evidence').text(), /UNVERIFIED/);
 assert.doesNotMatch(html, /\b(?:823|3,406|687|3,066)\b/);
 const source = readFileSync(new URL('../src/components/LandingPage.tsx', import.meta.url), 'utf8');

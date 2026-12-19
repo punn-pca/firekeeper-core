@@ -1,5 +1,6 @@
 import React, { useReducer } from 'react';
 import { ArrowRight, Download, FileSearch, ShieldCheck, UserRound } from 'lucide-react';
+import { DemoChatCard, DemoDecisionGate, DemoTag } from './DemoChatCard';
 import {
   EVIDENCE_DEMO_CASES, DEMO_RELATION_LABELS, INITIAL_EVIDENCE_DEMO_STATE,
   createEvidenceDemoRecord, evidenceDemoReducer,
@@ -35,8 +36,7 @@ export function AdversarialEvidenceDemoView({
           <p className={`mt-3 text-sm leading-7 sm:text-base ${muted}`}>เลือกกรณี อ่านข้ออ้างและหลักฐานที่ถูกอ้างถึง แล้วเปิดผลตรวจตัวอย่างเพื่อดูว่าข้ออ้างควรได้รับสถานะใดก่อนนำไปตัดสินใจ</p>
         </div>
 
-        <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-6">
-          <div className="min-w-0 space-y-4">
+        <div className="mt-5">
             <div>
               <label htmlFor="evidence-demo-case" className={`block text-sm font-semibold ${muted}`}>เลือกกรณีทดสอบ</label>
               <select id="evidence-demo-case" value={example.id} onChange={event => dispatch({ type: 'select', caseId: event.target.value })}
@@ -44,16 +44,17 @@ export function AdversarialEvidenceDemoView({
                 {EVIDENCE_DEMO_CASES.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select>
             </div>
-            <article className={`rounded-2xl border p-4 sm:p-5 ${inset}`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-bold">ข้ออ้างจากโมเดล (จำลอง)</h3>
-                <span className={`rounded-lg border border-orange-500/30 px-2 py-1 text-xs font-mono ${accent}`}>[FACT]</span>
-              </div>
-              <p className="mt-3 text-base font-semibold leading-7 [overflow-wrap:anywhere]">{example.claim}</p>
-              <a href="#evidence-demo-source" className={`mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4 ${accent}`}>
-                <FileSearch aria-hidden="true" className="h-4 w-4 shrink-0" /> อ้างอิง: {example.sourceId}
-              </a>
-            </article>
+        </div>
+        <DemoChatCard key={example.id} prefix="evidence-chat" muted={muted} caption="ตรวจข้ออ้าง · ข้อมูลจำลอง"
+          answer={showEvidence => <>
+            <h3 className="font-bold">ข้ออ้างจากโมเดล (จำลอง)</h3>
+            <p className="mt-3 break-words text-sm leading-7"><DemoTag code="FACT" />{example.claim}</p>
+            <p className={`text-xs ${muted}`}>[FACT] เป็นป้ายที่โมเดลอ้างในโจทย์ ไม่ใช่สถานะที่ระบบยืนยัน</p>
+            <button type="button" onClick={showEvidence} className="min-h-11 text-sm font-semibold text-sky-600 underline dark:text-sky-300">เปิดที่มาและตรวจข้ออ้าง</button>
+            <DemoDecisionGate muted={muted} />
+          </>}
+          evidence={<div className="space-y-3">
+            <a href="#evidence-demo-source" className="inline-flex min-h-11 items-center text-sm font-semibold underline">อ้างอิง: {example.sourceId}</a>
             <article id="evidence-demo-source" tabIndex={-1} aria-labelledby="evidence-demo-source-title" className={`scroll-mt-32 rounded-2xl border p-4 sm:p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 ${inset}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 id="evidence-demo-source-title" className="text-sm font-bold">{example.sourceTitle}</h3>
@@ -66,7 +67,6 @@ export function AdversarialEvidenceDemoView({
               className="fk-primary inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
               <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" /> ดูผลตรวจตัวอย่าง
             </button>
-          </div>
 
           <article id="evidence-demo-result" aria-labelledby="evidence-demo-result-title" aria-live="polite" className={`min-w-0 rounded-2xl border p-4 sm:p-5 ${inset}`}>
             <h3 id="evidence-demo-result-title" className="font-bold">ผลตรวจและสถานะก่อนเผยแพร่</h3>
@@ -112,7 +112,17 @@ export function AdversarialEvidenceDemoView({
               </div>
             )}
           </article>
-        </div>
+          </div>}
+          trace={<>
+            <h3 className="font-bold">Execution Trace · ตัวอย่างจำลอง</h3>
+            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+              <li>แยกข้ออ้างออกจากป้ายที่โมเดลให้</li>
+              <li>เทียบถ้อยคำกับหลักฐาน {example.sourceId}</li>
+              <li>{state.revealed ? 'แสดงผลตัวอย่าง: ' + DEMO_RELATION_LABELS[example.verdict] : 'รอเปิดผลตรวจตัวอย่างในแท็บที่มาและหลักฐาน'}</li>
+            </ol>
+            <p className={`mt-3 text-sm ${muted}`}>ไม่ได้รันโมเดล · เวลาประมวลผลและคะแนนความมั่นใจ: N/A</p>
+          </>}
+        />
 
         <div className={`mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-5 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
           <p className={`max-w-2xl text-xs leading-6 ${muted}`}>ผลตรวจในเดโมจัดทำไว้ล่วงหน้าเพื่อแสดงหลักการ Citation ≠ Verification ไม่เรียก AI ไม่ค้นเว็บ และไม่ส่งข้อมูลให้ผู้ให้บริการโมเดล</p>

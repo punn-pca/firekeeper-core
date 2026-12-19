@@ -1,4 +1,5 @@
-import { ArrowRight, Download, FileText, UserRound } from 'lucide-react';
+import { ArrowRight, Download, FileText } from 'lucide-react';
+import { DemoChatCard, DemoDecisionGate, DemoTag } from './DemoChatCard';
 
 export const PROCUREMENT_PILOT_LINK = 'mailto:hello@firekeeper.site?subject=' +
   encodeURIComponent('FIRE KEEPER: ขอคุยเรื่องทดลองใช้กับทีมจัดซื้อ');
@@ -26,7 +27,7 @@ export function ProcurementDemo({ isLight, onTry }: { isLight: boolean; onTry: (
   return (
     <section id="decision-record" aria-labelledby="procurement-demo-title" className="mx-auto max-w-7xl scroll-mt-32 px-5 pb-16 lg:px-8">
       <div className={`rounded-3xl border p-5 sm:p-8 lg:p-10 ${panel}`}>
-        <div className="grid gap-6 lg:grid-cols-[.85fr_1.15fr] lg:gap-10">
+        <div className="space-y-4">
           <div className="min-w-0">
             <p className={`text-xs font-bold tracking-wide ${accent}`}>เดโมใช้ข้อมูลจำลอง · ไม่ต้องสมัคร</p>
             <h2 id="procurement-demo-title" className="mt-3 text-2xl font-bold leading-snug sm:text-4xl">ราคาถูกกว่า 3,000 บาท<br />แต่คุ้มกว่าจริงไหม?</h2>
@@ -36,13 +37,20 @@ export function ProcurementDemo({ isLight, onTry }: { isLight: boolean; onTry: (
             </a>
           </div>
 
-          <div className="min-w-0 space-y-3">
-            <article className={`rounded-2xl border p-4 sm:p-5 ${source}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold">สรุปให้ผู้อนุมัติ</h3>
-                <span className={`rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold ${accent}`}>รอข้อมูลเพิ่ม · ยังไม่อนุมัติ</span>
-              </div>
-              <p className="mt-3 text-sm leading-7">{finding}</p>
+          <DemoChatCard prefix="procurement-chat" caption="เทียบใบเสนอราคา · ข้อมูลจำลอง" muted={muted}
+            answer={showEvidence => <>
+              <h3 className="mb-3 font-bold">สรุปให้ผู้อนุมัติ</h3>
+              <ul className="space-y-3 text-sm leading-relaxed">
+                <li><DemoTag code="EVIDENCE" />{finding}{' '}<button type="button" onClick={showEvidence} className="min-h-11 text-sky-600 underline dark:text-sky-300">ดูใบเสนอราคา A และ B</button></li>
+                <li><DemoTag code="UNKNOWN" />ต้นทุนรวมของ A: ยังไม่ทราบ</li>
+                <li><DemoTag code="INFERENCE" />ถ้าค่าใช้จ่ายที่ยังไม่ระบุของ A เกิน 3,000 บาท ลำดับราคาอาจกลับกัน</li>
+                <li><DemoTag code="INFERENCE" />{nextStep}</li>
+              </ul>
+              <DemoDecisionGate muted={muted} status="รอข้อมูลเพิ่ม · ยังไม่อนุมัติ" />
+            </>}
+            evidence={<>
+              <h3 className="font-bold">ใบเสนอราคาที่ใช้ในเดโม</h3>
+              <p className={`mt-2 text-sm ${muted}`}>สองเอกสารเป็นข้อมูลจำลอง ไม่ใช่การยืนยันราคาจากผู้ขาย</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {quotes.map(q => (
                   <details key={q.id} className={`min-w-0 rounded-xl border ${panel}`}>
@@ -57,18 +65,18 @@ export function ProcurementDemo({ isLight, onTry }: { isLight: boolean; onTry: (
                   </details>
                 ))}
               </div>
-            </article>
+            </>}
+            trace={<>
+              <h3 className="font-bold">Execution Trace · ตัวอย่างจำลอง</h3>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+                <li>อ่านราคาและเงื่อนไขจาก DEMO-A และ DEMO-B</li>
+                <li>เทียบส่วนต่าง 3,000 บาท แล้วแยกต้นทุนที่ยังไม่ทราบ</li>
+                <li>เสนอขอข้อมูลเพิ่มก่อนลงมติ</li>
+              </ol>
+              <p className={`mt-3 text-sm ${muted}`}>ไม่ได้รันโมเดล · เวลาประมวลผลและคะแนนความมั่นใจ: N/A</p>
+            </>}
+          />
 
-            <article className={`rounded-2xl border p-4 sm:p-5 ${source}`}>
-              <h3 className={`font-bold ${accent}`}>สิ่งที่ยังไม่รู้: ต้นทุนรวมของ A</h3>
-              <p className={`mt-2 text-sm leading-6 ${muted}`}>ถ้าค่าใช้จ่ายที่ยังไม่ระบุของ A เกิน 3,000 บาท ลำดับราคาอาจกลับกัน เงื่อนไขรับประกันยังต้องเทียบต่างหาก</p>
-            </article>
-
-            <article className="flex gap-3 rounded-2xl border border-orange-500/30 bg-orange-500/[0.08] p-4 sm:p-5">
-              <UserRound className={`mt-0.5 h-5 w-5 shrink-0 ${accent}`} aria-hidden="true" />
-              <div><h3 className="font-bold">ก่อนคนตัดสินใจ</h3><p className={`mt-2 text-sm leading-6 ${muted}`}>{nextStep}</p></div>
-            </article>
-          </div>
         </div>
 
         <div className={`mt-7 flex flex-wrap items-center gap-3 border-t pt-5 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
