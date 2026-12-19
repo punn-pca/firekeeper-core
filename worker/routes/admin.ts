@@ -1,3 +1,4 @@
+import { ACTIVE_AUDIT_EXPIRY_SQL, resolveAuditRetentionDays } from '../lib/auditRetention';
 import { Hono, type Context } from 'hono';
 import { getPlan, type PlanId } from '../../src/config/plans';
 import { sha256Hex } from '../lib/crypto';
@@ -251,12 +252,13 @@ adminRoutes.get('/api/admin/audit-lookup', requireAuth, requireAdmin, async (c) 
     );
   }
 
+  const asOf = isoNow();
   let targetUserId = '';
   if (isExecutionId) {
     const match = await c.env.DB.prepare(
-      'SELECT user_id FROM pca_audit_logs WHERE execution_id = ? OR id = ? LIMIT 1',
+      `SELECT user_id FROM pca_audit_logs WHERE (execution_id = ? OR id = ?) AND ${ACTIVE_AUDIT_EXPIRY_SQL} LIMIT 1`,
     )
-      .bind(reference, reference)
+      .bind(reference, reference, asOf)
       .first<{ user_id: string }>();
     if (!match) return c.json({ success: true, result: null });
     targetUserId = match.user_id;
@@ -278,11 +280,11 @@ adminRoutes.get('/api/admin/audit-lookup', requireAuth, requireAdmin, async (c) 
     c.env.DB.prepare(
       `SELECT id, execution_id, trace_id, model, log_level, governance_status, integrity_hash, payload_json, created_at
        FROM pca_audit_logs
-       WHERE user_id = ? ${isExecutionId ? 'AND (execution_id = ? OR id = ?)' : ''}
+       WHERE user_id = ? AND ${ACTIVE_AUDIT_EXPIRY_SQL} ${isExecutionId ? 'AND (execution_id = ? OR id = ?)' : ''}
        ORDER BY created_at DESC
        LIMIT 10`,
     )
-      .bind(...(isExecutionId ? [targetUserId, reference, reference] : [targetUserId]))
+      .bind(targetUserId, asOf, ...(isExecutionId ? [reference, reference] : []))
       .all<{
         id: string;
         execution_id: string;
@@ -420,11 +422,11 @@ adminRoutes.get('/api/admin/audit', requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT id, execution_id, trace_id, model, log_level, governance_status, integrity_hash, prev_hash, payload_json, created_at
      FROM pca_audit_logs
-     WHERE user_id = ?
+     WHERE user_id = ? AND ${ACTIVE_AUDIT_EXPIRY_SQL}
      ORDER BY created_at DESC
      LIMIT ?`,
   )
-    .bind(user.userId, limit)
+    .bind(user.userId, isoNow(), limit)
     .all<{
       id: string;
       execution_id: string;
@@ -572,7 +574,7 @@ adminRoutes.post('/api/audit/decision', requireAuth, async (c) => {
   const user = c.get('authUser')!;
   const body: Record<string, unknown> = await c.req.json().catch(() => ({}));
   const plan = getPlan(effectivePlanId(user));
-  const auditDays = Number(c.env.AUDIT_LOG_RETENTION_DAYS) || plan.retentionDays || 365;
+  const auditDays = resolveAuditRetentionDays(plan, user.isGuest, c.env.AUDIT_LOG_RETENTION_DAYS);
   const executionId = String(body.execution_id || body.decisionId || `DEC-${crypto.randomUUID().slice(0, 12)}`);
 
   const record = await appendAuditLog(c.env.DB, {

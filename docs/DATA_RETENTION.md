@@ -4,7 +4,13 @@
 
 This policy applies to Hosted Mode. Offline Mode keeps conversations, memory, and settings on the user's device and does not write them to the hosted Firestore database.
 
-## Default retention
+## Cloudflare Workers / D1 audit logs
+
+New decision and PCA audit records use Guest 3 days, Free 7 days, Starter 30 days, Professional 365 days, Team 90 days, and Business 365 days. Enterprise and admin accounts use the finite `AUDIT_LOG_RETENTION_DAYS` deployment value (365 days by default). `/api/account/plan` reports the effective audit window in `retention.auditLogs`.
+
+Audit list and lookup endpoints exclude rows at or past their stored `expires_at`. Existing rows retain their original expiry; this policy does not backfill historical rows or physically delete data from D1. It does not change conversation or memory retention.
+
+## Default retention (legacy Firestore runtime)
 
 | Record | Default | Environment variable | Storage |
 | --- | ---: | --- | --- |
@@ -16,7 +22,7 @@ The server writes an `expiresAt` timestamp to newly saved hosted records. Conver
 
 Expired conversations and memories are excluded when read. Conversation physical deletion uses Firestore TTL rather than deleting an old snapshot that may have been refreshed concurrently. Memory reads also attempt lazy deletion. Audit-list endpoints exclude expired records. `/api/account/plan` returns the effective `retention` values per resource.
 
-## Firestore TTL requirement
+## Legacy Firestore TTL requirement
 
 Enable a Firestore TTL policy on the `expiresAt` field for these collection groups:
 

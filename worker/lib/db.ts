@@ -1,3 +1,4 @@
+import { ACTIVE_AUDIT_EXPIRY_SQL } from './auditRetention';
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 import type { PlanId } from '../../src/config/plans';
 import { sha256Hex } from './crypto';
@@ -592,11 +593,11 @@ export async function listRecentAuditLogs(
     .prepare(
       `SELECT id, created_at, model, governance_status, integrity_hash, payload_json
        FROM pca_audit_logs
-       WHERE user_id = ?
+       WHERE user_id = ? AND ${ACTIVE_AUDIT_EXPIRY_SQL}
        ORDER BY created_at DESC
        LIMIT ?`,
     )
-    .bind(userId, safeLimit)
+    .bind(userId, isoNow(), safeLimit)
     .all<{
       id: string;
       created_at: string;
