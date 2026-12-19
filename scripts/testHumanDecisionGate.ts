@@ -28,8 +28,8 @@ async function main() {
     db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(await sha256Hex(token), actor, actor + '@test.invalid', actor, guest, Date.now() + 86_400_000, now);
   }
-  async function seed(id: string, actor: string, expires: string, approvalRequired = false) {
-    const payload = JSON.stringify({ published_response_sha256: responseHash, human_agency_audit: { approval_required: approvalRequired } });
+  async function seed(id: string, actor: string, expires: string, approvalRequired = false, metadata = {}) {
+    const payload = JSON.stringify({ published_response_sha256: responseHash, human_agency_audit: { approval_required: approvalRequired }, ...metadata });
     const hash = await sha256Hex(`GENESIS|${id}|${actor}|${now}|${payload}`);
     hashes[id] = hash;
     db.prepare(`INSERT INTO pca_audit_logs (id,user_id,execution_id,trace_id,model,governance_status,integrity_hash,prev_hash,payload_json,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
@@ -69,6 +69,32 @@ async function main() {
   db.prepare('INSERT INTO account_policies VALUES (?, ?, ?)').run('owner', JSON.stringify({ approvalRequired: true }), now);
   assert.equal((await request('current-policy', 'owner-token', 'POST')).status, 403);
   db.prepare('DELETE FROM account_policies WHERE user_id = ?').run('owner');
+  const traceFixture = {
+    trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS',
+    trace: [{ stage: 'model_reasoning', status: 'COMPLETED', start_time_ms: 1000, end_time_ms: 1200, duration_ms: 200, output: { notForDisplay: 'test' } }],
+    publication_sources: [{ id: 'S-1', source: 'Public source', sourceUrl: 'https://example.org/doc', content: 'Recorded excerpt' }],
+    claim_evidence_matrix: [{ claim_id: 'C-1', claim_text: 'Recorded claim', evidence_links: [{ evidence_id: 'S-1' }] }],
+    question: 'Not part of the public projection',
+  };
+  await seed('trace', 'owner', future, false, traceFixture);
+  await seed('trace-expired', 'owner', '2000-01-01T00:00:00.000Z', false, traceFixture);
+  function traceRequest(id: string, token: string, response = responseHash) {
+    const query = new URLSearchParams({ auditHash: hashes[id], responseHash: response });
+    return humanDecisionRoutes.request('/api/audit/' + id + '/turn-trace?' + query, { headers: { authorization: 'Bearer ' + token } }, env);
+  }
+  const recordedTrace = await traceRequest('trace', 'owner-token');
+  assert.equal(recordedTrace.status, 200);
+  assert.equal(recordedTrace.headers.get('cache-control'), 'private, no-store');
+  const traceBody = await recordedTrace.json() as any;
+  assert.deepEqual(traceBody.publication_sources, traceFixture.publication_sources);
+  assert.deepEqual(traceBody.claim_evidence_matrix, traceFixture.claim_evidence_matrix);
+  assert.equal(traceBody.trace[0].duration_ms, 200);
+  assert.deepEqual(traceBody.trace[0].output, {});
+  assert.ok(!('question' in traceBody), 'Do not expose the rest of the audit payload');
+  assert.equal((await traceRequest('trace', 'other-token')).status, 404);
+  assert.equal((await traceRequest('trace-expired', 'owner-token')).status, 404);
+  assert.equal((await traceRequest('trace', 'owner-token', 'c'.repeat(64))).status, 404);
+  assert.equal((await traceRequest('legacy', 'owner-token')).status, 404);
   const pending = await (await request('exec-1', 'owner-token')).json() as any;
   assert.equal(pending.review, null);
   assert.equal(pending.permission.canAccept, true);

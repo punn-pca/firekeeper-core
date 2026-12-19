@@ -4,6 +4,7 @@ import type { AuthUser, WorkerAppEnv } from '../types';
 import { ACTIVE_AUDIT_EXPIRY_SQL } from '../lib/auditRetention';
 import { sha256Hex } from '../lib/crypto';
 import { loadPcaAccountPolicy } from '../services/pcaPolicyService';
+import { normalizePublicationSources } from '../../src/utils/publicationSources';
 
 export const humanDecisionRoutes = new Hono<WorkerAppEnv>();
 const HASH = /^[a-f0-9]{64}$/;
@@ -121,6 +122,39 @@ export async function resolveHumanDecisionFollowup(db: Db, actor: string, input:
   return { execution_id: v.executionId, audit_hash: v.auditHash, response_hash: v.responseHash,
     decision_hash: v.decisionHash, version: latest.version, status: latest.status };
 }
+
+// Read the recorded fields for one answer, using the same owner/retention
+// boundary as the decision gate. Never return the audit payload wholesale.
+humanDecisionRoutes.get('/api/audit/:executionId/turn-trace', requireUserOrGuest, async c => {
+  c.header('Cache-Control', 'private, no-store');
+  const auth = c.get('authUser')!;
+  const auditHash = c.req.query('auditHash') || '';
+  const responseHash = c.req.query('responseHash') || '';
+  if (!HASH.test(auditHash) || !HASH.test(responseHash)) return c.json({ error: 'INVALID_TRACE_REFERENCE' }, 400);
+  const audit = await findAudit(c.env.DB, auth.userId, c.req.param('executionId'), auditHash, responseHash, new Date().toISOString());
+  if (!audit) return c.json({ error: 'AUDIT_NOT_FOUND' }, 404);
+  if (!await auditMatches(audit, auth.userId, auditHash)) return c.json({ error: 'AUDIT_INTEGRITY_MISMATCH' }, 409);
+  const p = JSON.parse(audit.payload_json);
+  if (p.trace_scope !== 'CLOUDFLARE_WORKER_EXECUTED_STEPS'
+    || !Array.isArray(p.trace) || !Array.isArray(p.publication_sources) || !Array.isArray(p.claim_evidence_matrix)) {
+    return c.json({ error: 'TRACE_NOT_RECORDED' }, 404);
+  }
+  return c.json({
+    trace_scope: p.trace_scope as 'CLOUDFLARE_WORKER_EXECUTED_STEPS',
+    start_time: p.start_time,
+    end_time: p.end_time,
+    execution_time_ms: p.execution_time_ms,
+    llm_model: p.llm_model,
+    llm_provider: p.llm_provider,
+    publication_sources: normalizePublicationSources(p.publication_sources),
+    claim_evidence_matrix: p.claim_evidence_matrix,
+    trace: p.trace.map((stage: any) => ({
+      stage: stage.stage, status: stage.status, timestamp: stage.timestamp,
+      start_time_ms: stage.start_time_ms, end_time_ms: stage.end_time_ms,
+      duration_ms: stage.duration_ms, output: {},
+    })),
+  });
+});
 
 humanDecisionRoutes.get('/api/audit/:executionId/human-decision', requireUserOrGuest, async (c) => {
   const auth = c.get('authUser')!;

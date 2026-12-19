@@ -1015,6 +1015,8 @@ export interface PCAState {
   deep_web_retrieval?: any;
   human_agency_audit?: HumanAgencyAuditResult;
   evidence_explorer?: EvidenceItem[];
+  execution_id?: string;
+  trace_scope?: 'CLOUDFLARE_WORKER_EXECUTED_STEPS';
   publication_sources?: PublicationSource[];
   web_evidence?: unknown;
   external_evidence?: unknown;
