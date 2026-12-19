@@ -29,7 +29,7 @@ assert.equal(r.claims[0].evidence_links[0].relation, 'CONTEXTUAL');
 assert.match(r.text, /\[แหล่ง 1\]\(<https:\/\/www.bot.or.th/);
 assert.doesNotMatch(r.text, /cite:invented|cite:unsafe|Sources only:.*cite:/);
 assert.match(r.text, /`{3}text\n\[FACT\] ไม่ใช่ข้ออ้าง \{\{cite:tavily-0\}\}/);
-assert.deepEqual(resolveWebClaimCitations('[FACT] ไม่มีแหล่ง {{cite:tavily-0}}', []).claims, []);
+assert.equal(resolveWebClaimCitations('[FACT] ไม่มีแหล่ง {{cite:tavily-0}}', []).claims[0].status, 'UNTESTED');
 assert.equal(resolveWebClaimCitations('[FACT] ไม่มีแหล่ง {{cite:tavily-0}}', []).text, '[FACT] ไม่มีแหล่ง');
 
 console.log('Worker claim-to-retrieval citations passed.');

@@ -38,6 +38,7 @@ jobs:
       - name: Public demo and SEO output
         run: |
           node --import tsx scripts/testProcurementDemo.tsx
+          node --import tsx scripts/testAdversarialEvidenceDemo.tsx
           node scripts/testSeoOutput.mjs
       - name: Contextual search regression
         run: node --import tsx scripts/testContextualSearchResolver.ts
@@ -49,7 +50,11 @@ jobs:
       - name: Cloudflare web search routing
         run: node --import tsx scripts/testWorkerWebEvidence.ts
       - name: Verify Worker claim-to-retrieval citations
-        run: node --import tsx scripts/testWorkerWebClaimCitations.ts
+        run: |
+          node --import tsx scripts/testWorkerWebClaimCitations.ts
+          node --import tsx scripts/testWorkerClaimPublicationGate.ts
+      - name: Worker cross-provider claim publication benchmark (mock)
+        run: npm run test:worker-claim-benchmark
       - name: Worker audit retention
         run: node --import tsx scripts/testWorkerAuditRetention.ts
       - name: Cloudflare deploy guard

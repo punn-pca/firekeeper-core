@@ -90,11 +90,11 @@ When verified evidence is present, the Calibrated Confidence Engine computes an 
 
 **v1.0 requirement:** without a measured basis and stated calibration, return `null` for the score and display `N/A`. Heuristic signals are not statistical probabilities.
 
-**Current Cloudflare Worker limitation:** the production PCA trace still emits fixed `confidence.global_score` values (`0.82` when document chunks are present, `0.72` otherwise). These are legacy placeholders based on document presence, not measurements of evidence quality or calibrated probabilities. Do not use them to compare answers or make decisions.
+**Cloudflare Worker publication boundary:** uncalibrated confidence is `null` / `N/A`. Retrieved citations are not independent verification; bounded LLM semantic review may label supported excerpts as `[EVIDENCE]`, never promote a model-authored claim to `[FACT]`. Unsupported, unreviewed, or unavailable evidence remains `[UNVERIFIED]`.
 
 - **Measured basis required:** coverage, source reliability, evidence quality, relevance/directness, and applicable penalties are evaluated only within the implemented calibration boundary.
 - **Conflict rule:** conflicting or unmeasured evidence can require `null` / `N/A` rather than a numeric score.
-- **Target invariant:** a score must be `null` (`N/A`) when evidence is absent or unmeasured. The Worker trace behavior above does not yet meet this invariant.
+- **Target invariant:** a score must be `null` (`N/A`) when evidence is absent or unmeasured.
 
 ---
 

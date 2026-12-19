@@ -8,6 +8,7 @@ import {
 import { PLAN_DEFINITIONS, PlanFeature, PlanId } from '../config/plans';
 import { useTheme } from '../context/ThemeContext';
 import { ProcurementDemo } from './ProcurementDemo';
+import { AdversarialEvidenceDemo } from './AdversarialEvidenceDemo';
 import './LandingPage.css';
 
 interface LandingPageProps {
@@ -276,6 +277,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button type="button" onClick={onStartGuest || onEnter} className="fk-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 font-bold cursor-pointer">เริ่มวิเคราะห์ฟรี <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>
           </div>
           <p className={`mt-4 text-xs ${muted}`}>เดโมไม่ต้องสมัคร ไม่ใช้ API key และไม่ใช้โควตาวิเคราะห์</p>
+          <a href="#evidence-demo" className={`mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4 ${isLight ? "text-orange-800" : "text-orange-300"}`}>ลองตรวจข้ออ้างกับหลักฐาน <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
           <div className={`mt-10 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm ${muted}`}>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />ผูกข้อสรุปกับหลักฐานที่มีอยู่</span>
             <span className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" />เปิดเผยสิ่งที่ยังไม่รู้</span>
@@ -288,6 +290,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       <ProcurementDemo isLight={isLight} onTry={onStartGuest || onEnter} />
+      <AdversarialEvidenceDemo isLight={isLight} onTry={onStartGuest || onEnter} />
 
       {/* Flagship Conceptual Documents Showcase */}
       <section id="conceptual-foundation" className="mx-auto max-w-7xl px-5 pb-12 pt-4 lg:px-8 lg:pb-16">

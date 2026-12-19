@@ -752,7 +752,7 @@ export function buildOpenAiCompatibleRequestBody(
 export async function* streamLlmCompletion(
   config: ResolvedProviderConfig,
   messages: LlmMessage[],
-  options: { temperature?: number; maxTokens?: number; signal?: AbortSignal } = {},
+  options: { temperature?: number; maxTokens?: number; signal?: AbortSignal; disableModelFallback?: boolean } = {},
 ): AsyncGenerator<StreamChunk> {
   const temperature = options.temperature ?? 0.3;
   const maxTokens = options.maxTokens ?? 4096;
@@ -801,6 +801,7 @@ export async function* streamLlmCompletion(
   // Transparent Gemini alias compatibility when calling Google's official endpoint
   if (
     !response.ok &&
+    !options.disableModelFallback &&
     response.status === 404 &&
     config.provider === 'gemini' &&
     config.baseUrl.includes('generativelanguage.googleapis.com')
@@ -890,7 +891,7 @@ export async function* streamLlmCompletion(
 export async function callLlmOnce(
   config: ResolvedProviderConfig,
   messages: LlmMessage[],
-  options: { temperature?: number; maxTokens?: number } = {},
+  options: { temperature?: number; maxTokens?: number; signal?: AbortSignal; disableModelFallback?: boolean } = {},
 ): Promise<{ text: string; reasoning?: string; totalTokens?: number }> {
   let text = '';
   let reasoning = '';

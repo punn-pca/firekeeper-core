@@ -45,7 +45,7 @@ Use labels where they clarify a material claim. They are not headings or a subst
 
 The Cloudflare Worker on Production was matched to commit `377bbfa` on this date. The Worker prompt permits all 16 labels, but a local taxonomy test still checks a six-label preset. Neither fact proves that every model emits the right labels end to end.
 
-**Confidence requirement:** when no measured basis is available, the numeric score must be `null` and the user-facing display must be `N/A`. The [PCA stream](../worker/routes/pcaStream.ts) still returns legacy trace placeholders: `0.82` when document chunks are present, `0.72` otherwise. These values are not measured confidence and do not meet the requirement.
+**Confidence requirement:** when no measured basis is available, the numeric score must be `null` and the user-facing display must be `N/A`. Both Worker entry points use the shared uncalibrated confidence contract. The bounded semantic-review gate assesses linked retrieved excerpts only; same-provider review is not independent verification, and unreviewed claims remain unverified.
 
 ## Explicitly deferred capabilities
 
