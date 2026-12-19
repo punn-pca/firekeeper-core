@@ -4,6 +4,7 @@ import {
   View,
   Text,
   ActivityIndicator,
+  Alert,
   TouchableOpacity,
   BackHandler,
   Platform,
@@ -14,6 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
+import { deleteAsync, StorageAccessFramework, writeAsStringAsync } from 'expo-file-system/legacy';
+import { isAndroidReportExportPage, MAX_ANDROID_REPORT_MESSAGE_CHARS, parseAndroidReportExport, saveAndroidReportExport } from './androidReportExport';
 import { isTrustedNavigation } from './trustedNavigation';
 
 const WEB_URL = 'https://firekeeper.site';
@@ -59,6 +62,8 @@ true;
 export default function WebFirekeeperScreen() {
   const insets = useSafeAreaInsets();
   const webViewRef = useRef<WebView>(null);
+  const latestUrl = useRef(LOCAL_ASSET_URL);
+  const savingExport = useRef(false);
   const [canGoBack, setCanGoBack] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -106,6 +111,7 @@ export default function WebFirekeeperScreen() {
   }, [canGoBack]);
 
   const handleNavigationStateChange = useCallback((navState: WebViewNavigation) => {
+    latestUrl.current = navState.url;
     setCanGoBack(navState.canGoBack);
 
     // Auto recover if accidentally redirected to about:blank
@@ -168,6 +174,7 @@ export default function WebFirekeeperScreen() {
         mediaPlaybackRequiresUserAction={false}
         setSupportMultipleWindows={true}
         injectedJavaScriptBeforeContentLoaded={INJECTED_STICKY_HEADER_ONLY}
+        injectedJavaScript={Platform.OS === 'android' ? 'window.__FIREKEEPER_ANDROID_EXPORT_V1__ = true; true;' : undefined}
         onShouldStartLoadWithRequest={(request) => {
           if (isTrustedNavigation(request.url)) return true;
           if (/^https:\/\//i.test(request.url)) void Linking.openURL(request.url).catch(() => {});
@@ -193,9 +200,43 @@ export default function WebFirekeeperScreen() {
             setErrorMessage(`Server status ${nativeEvent.statusCode}`);
           }
         }}
-        onMessage={(event) => {
+        onMessage={async (event) => {
+          const { data: raw, url } = event.nativeEvent;
           try {
-            const data = JSON.parse(event.nativeEvent.data);
+            if (raw.length > MAX_ANDROID_REPORT_MESSAGE_CHARS) {
+              if (Platform.OS === 'android' && isAndroidReportExportPage(url) && isAndroidReportExportPage(latestUrl.current)) {
+                Alert.alert('ส่งออกไม่สำเร็จ', 'รายงานมีขนาดใหญ่เกินไป ลองส่งออกจากเว็บใน Chrome');
+              }
+              return;
+            }
+            const data = JSON.parse(raw);
+            if (data?.type === 'FIREKEEPER_EXPORT_HTML_V1') {
+              if (Platform.OS !== 'android' || savingExport.current
+                  || !isAndroidReportExportPage(latestUrl.current) || !isAndroidReportExportPage(url)) return;
+              const report = parseAndroidReportExport(url, data);
+              if (!report) {
+                Alert.alert('ส่งออกไม่สำเร็จ', 'รายงานไม่ถูกต้องหรือมีขนาดใหญ่เกินไป');
+                return;
+              }
+              savingExport.current = true;
+              try {
+                const saved = await saveAndroidReportExport(report, {
+                  pickDirectory: async () => {
+                    const permission = await StorageAccessFramework.requestDirectoryPermissionsAsync();
+                    return permission.granted ? permission.directoryUri : null;
+                  },
+                  createFile: StorageAccessFramework.createFileAsync,
+                  write: writeAsStringAsync,
+                  remove: (uri) => deleteAsync(uri, { idempotent: true }),
+                });
+                if (saved) Alert.alert('บันทึกรายงานแล้ว', 'ไฟล์ HTML อยู่ในโฟลเดอร์ที่คุณเลือก');
+              } catch {
+                Alert.alert('บันทึกรายงานไม่สำเร็จ', 'ลองเลือกโฟลเดอร์อื่นแล้วส่งออกใหม่');
+              } finally {
+                savingExport.current = false;
+              }
+              return;
+            }
             if (data.type === 'JS_ERROR') {
               console.warn('[WebView JS Error]:', data.message, data.url, data.line);
             }

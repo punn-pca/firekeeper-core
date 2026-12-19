@@ -1,3 +1,4 @@
+import "./testAndroidReportExport";
 import "./testCompactRightDrawer";
 import "./testInlineExecutionTrace";
 import assert from 'node:assert/strict';

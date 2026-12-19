@@ -1,3 +1,4 @@
+import { requestAndroidReportExport } from './androidReportExport';
 import { ConversationTurn, MemoryItem, PCAState } from '../types';
 import { formatModelTag } from './modelUtils';
 
@@ -4004,6 +4005,9 @@ export function downloadTextFile(
   content: string,
   mimeType: string = 'text/plain;charset=utf-8'
 ) {
+  if (mimeType === 'text/html;charset=utf-8' && requestAndroidReportExport(filename, content)) {
+    return 'android' as const;
+  }
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -4013,6 +4017,7 @@ export function downloadTextFile(
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+  return 'browser' as const;
 }
 
 /**
@@ -4463,7 +4468,7 @@ export async function exportToHtmlReport(
   const htmlContent = await generateHtmlChatReport(history, pcaState, memories, options, filename, analysisIndexOverride, targetElementId);
   const cleanFilename = filename.endsWith('.html') ? filename : `${filename}.html`;
   // Trigger direct download of the 1:1 HTML transcript file
-  downloadTextFile(cleanFilename, htmlContent, 'text/html;charset=utf-8');
+  if (downloadTextFile(cleanFilename, htmlContent, 'text/html;charset=utf-8') === 'android') return;
   try {
     const printWindow = window.open('', '_blank', 'width=950,height=1000');
     if (printWindow) {
