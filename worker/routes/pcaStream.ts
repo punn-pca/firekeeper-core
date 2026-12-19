@@ -379,7 +379,10 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           taxonomy_tags_count: publishedTags.length,
           tags_normalized: standardized.tagsNormalized || finalGeneratedText !== standardized.text,
           think_stripped: standardized.thinkStripped || capturedReasoningChars > 0,
-          claim_publication_review: governed.review,
+          claim_review_policy: governed.review.policy,
+          claim_review_attempted: governed.review.attempted,
+          claim_review_completed: governed.review.completed,
+          claim_review_independent: governed.review.independent_verification,
         },
       }));
       activeStage = null;

@@ -146,7 +146,7 @@ async function main() {
     if (url.startsWith('https://oauth2.googleapis.com/tokeninfo')) return Response.json(tokenInfo);
     providerCalls += 1;
     const body = [
-      'data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] A2A PCA execution test result.' } }] }),
+      'data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] A2A PCA execution test result.\n[FACT] Unsupported model assertion.' } }] }),
       '',
       'data: [DONE]',
       '',
@@ -186,6 +186,9 @@ async function main() {
   assert.equal(a2aReply.message.metadata.pcaState.confidence.global_score, null);
   assert.equal(providerCalls, 1);
   assert.match(a2aReply.message.content[0].text, /A2A PCA execution test result/);
+  assert.match(a2aReply.message.content[0].text, /\[UNVERIFIED\] Unsupported model assertion/);
+  assert.doesNotMatch(a2aReply.message.content[0].text, /\[FACT\]/);
+  assert.equal(a2aReply.message.metadata.pcaState.claim_evidence_matrix.find((claim: any) => claim.claim_text.includes('Unsupported model assertion')).epistemic_tag, '[UNVERIFIED]');
 
   response = await app.request('/api/integrations/gemini-enterprise/a2a/v1/message:send', {
     method: 'POST',
