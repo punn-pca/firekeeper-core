@@ -97,26 +97,24 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
               </summary>
               <div className="space-y-0.5 border-t border-current/10 p-1.5">
                 {items.map(item => renderItem(item))}
-                {id === 'extras' && (
-                  <a href="https://www.facebook.com/punn.firekeeper" target="_blank" rel="noopener noreferrer"
-                    className={`flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm ${neutral} ${visibleFocus}`}>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span>ติดต่อผู้สร้าง (PUNN)</span>
-                  </a>
-                )}
               </div>
             </details>
           );
         })}
       </div>
     </nav>
-    <footer className="shrink-0 border-t border-current/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="ดาวน์โหลดแอป">
+    <footer className="shrink-0 space-y-1.5 border-t border-current/10 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="ดาวน์โหลดและติดต่อ">
       <button type="button" data-destination="download-apk" onClick={() => navigate('download-apk')}
         className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors ${panel} ${neutral} ${visibleFocus}`}>
         <Smartphone className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
         <span>ดาวน์โหลด APK</span>
         <ExternalLink className="ml-auto h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
       </button>
+      <a href="https://www.facebook.com/punn.firekeeper" target="_blank" rel="noopener noreferrer"
+        className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm ${panel} ${neutral} ${visibleFocus}`}>
+        <ExternalLink className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+        <span>ติดต่อผู้สร้าง (PUNN)</span>
+      </a>
     </footer>
   </>);
 }
