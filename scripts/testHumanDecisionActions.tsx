@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { load } from 'cheerio';
+import { HumanDecisionActions } from '../src/components/HumanDecisionActions';
+
+const defaults = { isLight: false, busy: false, selected: null, canAccept: true, canRevoke: false, onSelect: () => undefined };
+const selector = '[role="group"][aria-label="ตัวเลือกการตัดสินใจ"]';
+const labels = ['อนุมัติคำแนะนำ', 'อนุมัติแบบมีเงื่อนไข', 'ปฏิเสธ / ยกเลิก', 'ขอข้อมูลเพิ่มเติม'];
+const normal = load(renderToStaticMarkup(<HumanDecisionActions {...defaults} />));
+assert.equal(normal(selector).attr('class'), 'grid grid-cols-2 gap-2');
+assert.deepEqual(normal(selector + ' button').map((_, b) => normal(b).text()).get(), labels);
+assert.equal(normal('button[disabled]').length, 0);
+const guest = load(renderToStaticMarkup(<HumanDecisionActions {...defaults} canAccept={false} />));
+assert.deepEqual(guest('button[disabled]').map((_, b) => guest(b).text()).get(), labels.slice(0, 2));
+const edit = load(renderToStaticMarkup(<HumanDecisionActions {...defaults} canRevoke selected="REVOKED" />));
+assert.equal(edit(selector + ' button').length, 4);
+assert.equal(edit('button[aria-pressed="true"]').text(), 'ถอนการอนุมัติ');
+const bootstrap = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(bootstrap, /installChatJsonDownload|fireKeeperJsonReady|↓ JSON|FIRE_KEEPER_CHAT_EXPORT/);
+const bubble = readFileSync(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+assert.match(bubble, /\['trace', 'Trace', Activity\]/);
+assert.match(bubble, /exportToHtmlReport\(/);
+console.log('Main decision actions remain a 2×2 grid, Guest permissions and revocation are preserved, and chat no longer injects a JSON download.');

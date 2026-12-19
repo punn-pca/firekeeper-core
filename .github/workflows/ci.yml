@@ -39,6 +39,7 @@ jobs:
         run: |
           node --import tsx scripts/testProcurementDemo.tsx
           node --import tsx scripts/testAdversarialEvidenceDemo.tsx
+          node --import tsx scripts/testHumanDecisionActions.tsx
           node scripts/testSeoOutput.mjs
       - name: Contextual search regression
         run: node --import tsx scripts/testContextualSearchResolver.ts
