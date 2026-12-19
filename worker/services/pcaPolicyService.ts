@@ -1,4 +1,4 @@
-import { hasPlanFeature } from '../../src/config/plans';
+import { getPlan, hasPlanFeature } from '../../src/config/plans';
 import type { WorkerAppEnv } from '../types';
 type PcaDb = WorkerAppEnv['Bindings']['DB'];
 
@@ -44,8 +44,19 @@ export type PcaPolicyDecision =
   | { allowed: true }
   | { allowed: false; status: 403; error: 'POLICY_PROVIDER_DENIED' | 'POLICY_CUSTOM_ENDPOINT_DENIED' | 'POLICY_TOPIC_RESTRICTED' | 'FEATURE_NOT_AVAILABLE'; feature?: string; requiredPlan?: string; message: string };
 
+export type PcaWebSearchMode = 'off' | 'public-only' | 'configured';
+type PcaEntitlementUser = { role: string; planId: string; isGuest: boolean };
+
+export function resolvePcaWebSearchMode(user: PcaEntitlementUser, requested: boolean): PcaWebSearchMode {
+  if (!requested || user.isGuest) return 'off';
+  const plan = getPlan(user.role === 'admin' ? 'enterprise' : user.planId);
+  if (!plan.features.includes('web_search')) return 'off';
+  // Free and unknown plan IDs never route to metered search providers.
+  return plan.id === 'free' ? 'public-only' : 'configured';
+}
+
 export function evaluatePcaFeatureEntitlement(input: {
-  user: { role: string; planId: string; isGuest: boolean };
+  user: PcaEntitlementUser;
   webSearch: boolean;
   usesByok?: boolean;
 }): PcaPolicyDecision {
@@ -61,14 +72,14 @@ export function evaluatePcaFeatureEntitlement(input: {
       message: 'การใช้ BYOK API Key ต้องใช้แพ็กเกจ Starter ขึ้นไป — Guest ต้องสมัครสมาชิกก่อน',
     };
   }
-  if (webSearch && (user.isGuest || !hasPlanFeature(entitlementPlanId, 'web_search'))) {
+  if (webSearch && resolvePcaWebSearchMode(user, true) === 'off') {
     return {
       allowed: false,
       status: 403,
       error: 'FEATURE_NOT_AVAILABLE',
       feature: 'web_search',
-      requiredPlan: 'byok',
-      message: 'Live Web Search ต้องใช้แพ็กเกจ Starter ขึ้นไป',
+      requiredPlan: 'free',
+      message: 'เข้าสู่ระบบด้วยบัญชีสมาชิกเพื่อค้นเว็บ แพ็กเกจ Free ใช้งานได้',
     };
   }
   return { allowed: true };

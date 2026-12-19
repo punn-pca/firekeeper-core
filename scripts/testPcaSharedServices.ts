@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
-import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement } from '../worker/services/pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, resolvePcaWebSearchMode } from '../worker/services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest } from '../worker/services/pcaQuotaReservationService';
 
 const guest = { userId: 'guest-1', role: 'user', planId: 'free', isGuest: true };
 const allowedPolicy = { allowedProviders: ['groq', 'deepseek'], restrictedTopics: ['weapons trafficking'], approvalRequired: false };
 
 assert.equal(evaluatePcaFeatureEntitlement({ user: guest, webSearch: true }).allowed, false);
+assert.equal(resolvePcaWebSearchMode(guest, true), 'off');
+for (const planId of ['free', 'byok', 'professional', 'team', 'business', 'enterprise']) {
+  const member = { ...guest, isGuest: false, planId };
+  assert.equal(evaluatePcaFeatureEntitlement({ user: member, webSearch: true }).allowed, true);
+  assert.equal(resolvePcaWebSearchMode(member, true), planId === 'free' ? 'public-only' : 'configured');
+}
+assert.equal(resolvePcaWebSearchMode({ ...guest, isGuest: false, planId: 'unknown' }, true), 'public-only');
 assert.equal(evaluatePcaFeatureEntitlement({ user: guest, webSearch: false }).allowed, true);
 assert.equal(evaluatePcaFeatureEntitlement({ user: guest, webSearch: false, usesByok: true }).allowed, false);
 assert.equal(evaluatePcaAccountPolicy({

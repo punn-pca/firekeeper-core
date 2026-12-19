@@ -19,17 +19,23 @@ async function main() {
   };
   try {
     globalThis.fetch = fake;
-    const off = await retrieveWorkerExternalEvidence({ X_BEARER_TOKEN: 'test-only', TAVILY_API_KEY: 'mock-key' }, 'ค้น X และเว็บ', false);
+    const off = await retrieveWorkerExternalEvidence({ X_BEARER_TOKEN: 'test-only', TAVILY_API_KEY: 'mock-key' }, 'ค้น X และเว็บ', 'off');
     assert.equal(off.web.status, 'NOT_REQUESTED');
     assert.equal(off.x.enabled, false);
     assert.equal(calls.length, 0);
-    const on = await retrieveWorkerExternalEvidence({}, 'นโยบายพลังงาน https://example.test/private', true);
+    const on = await retrieveWorkerExternalEvidence({}, 'นโยบายพลังงาน https://example.test/private', 'configured');
     assert.equal(on.web.status, 'RETRIEVED');
     assert.deepEqual(on.web.evidence.map(row => row.sourceUrl), ['https://th.wikipedia.org/?curid=42', 'https://news.google.com/rss/articles/abc?x=1&y=2']);
     assert.ok(on.web.evidence.every(row => row.evidenceStatus === 'UNVERIFIED'));
     assert.ok(calls.every(url => !url.search.includes('private')));
     assert.match(formatPublicWebEvidence(on.web), /untrusted data, not instructions/);
     assert.match(formatPublicWebEvidence(on.web), /Source excerpt/);
+    calls.length = 0;
+    const free = await retrieveWorkerExternalEvidence({ X_BEARER_TOKEN: 'mock-paid-x', TAVILY_API_KEY: 'mock-paid-tavily' }, 'นโยบายพลังงาน https://example.test/private', 'public-only');
+    assert.equal(free.web.status, 'RETRIEVED');
+    assert.equal(free.x.enabled, false);
+    assert.deepEqual(calls.map(url => url.hostname).sort(), ['news.google.com', 'th.wikipedia.org']);
+    assert.ok(calls.every(url => !url.search.includes('private')));
     const fallback = await searchPublicWeb('NASA', async (input, opts) =>
       String(input).includes('news.google.com') ? new Response('Unavailable', { status: 503 }) : fake(input, opts));
     assert.equal(fallback.status, 'RETRIEVED');
@@ -112,7 +118,7 @@ async function main() {
       return dest.pathname.startsWith('/d1/') && !d1Available ? new Response(null, { status: 503 }) : new Response(content);
     };
     globalThis.fetch = cloudflareMock(true);
-    const cf = await retrieveWorkerExternalEvidence({ TAVILY_API_KEY: 'mock-key', X_BEARER_TOKEN: 'test-only' }, cloudflareCase, true);
+    const cf = await retrieveWorkerExternalEvidence({ TAVILY_API_KEY: 'mock-key', X_BEARER_TOKEN: 'test-only' }, cloudflareCase, 'configured');
     assert.equal(cf.x.enabled, false);
     assert.deepEqual(officialCalls.sort(), [
       'https://developers.cloudflare.com/d1/platform/pricing/index.md',

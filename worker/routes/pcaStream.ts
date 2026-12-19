@@ -7,7 +7,7 @@ import {
   isoNow,
   listUserMemories,
 } from '../lib/db';
-import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccountPolicy } from '../services/pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccountPolicy, resolvePcaWebSearchMode } from '../services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
 import { executePcaModel } from '../services/pcaModelExecutionService';
 import { buildPcaSystemPrompt, standardizeModelResponse } from '../services/pcaPromptService';
@@ -144,7 +144,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: 'INVALID_HUMAN_DECISION_FOLLOWUP', message: 'ไม่พบคำขอข้อมูลเพิ่มเติมฉบับปัจจุบันที่ตรวจสอบได้' }, 409);
   }
 
-  // Enforce paid feature entitlement before provider resolution, matching the existing Guest boundary.
+  // Evaluate search eligibility from the authenticated account, not request-provided plan or routing flags.
+  const webSearchMode = resolvePcaWebSearchMode(user, body.webSearch === true);
   const featureDecision = evaluatePcaFeatureEntitlement({
     user: { role: user.role, planId: user.planId, isGuest: user.isGuest },
     webSearch: body.webSearch === true,
@@ -261,7 +262,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         .join('\n\n');
 
       // Both external sources honor the toggle and the entitlement check above.
-      const { x: xResult, web: webResult } = await retrieveWorkerExternalEvidence(c.env, question, body.webSearch === true);
+      const { x: xResult, web: webResult } = await retrieveWorkerExternalEvidence(c.env, question, webSearchMode);
       const xEvidenceText = xResult.evidence.length
         ? [
             '[External X Posts — UNVERIFIED; retrieval does not establish truth]',
@@ -430,6 +431,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         external_evidence: xResult.evidence,
         web_evidence: webResult.evidence,
         web_search_status: webResult.status,
+        web_search_scope: webSearchMode,
         web_search_sources: webResult.sources,
         ...publication.auditFields,
         input_summary: {

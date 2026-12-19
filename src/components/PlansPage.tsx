@@ -6,7 +6,7 @@ import React from 'react';
 import { useTheme } from '../context/ThemeContext';
 
 const plans = [
-  { id: 'free', name: 'Free', price: 'ฟรี', description: 'Explore AI และเริ่มสร้าง Governance ส่วนตัว', features: ['DeepSeek ระบบ', '20 analyses/วัน', 'Fact / Hypothesis / Risk', 'Audit Log 7 วัน'] },
+  { id: 'free', name: 'Free', price: 'ฟรี', description: 'Explore AI และเริ่มสร้าง Governance ส่วนตัว', features: ['DeepSeek ระบบ', '20 analyses/วัน', 'ค้นเว็บจากแหล่งสาธารณะ', 'Fact / Hypothesis / Risk', 'Audit Log 7 วัน'] },
   { id: 'byok', name: 'Starter', price: '490 บาท/เดือน', description: 'Personal Governance พร้อมใช้โมเดลของคุณเอง', features: ['เชื่อม OpenAI, Claude, Gemini และอื่น ๆ', 'Governance Pipeline + Trace', 'ค่า API คิดตามผู้ให้บริการโมเดล', 'ส่งออกผลวิเคราะห์ตามแพ็กเกจ'] },
   { id: 'professional', name: 'Professional', price: '990 บาท/เดือน', description: 'Decision Intelligence สำหรับนักวิเคราะห์และที่ปรึกษา', features: ['วิเคราะห์ตาม Fair Use', 'ประวัติระยะยาว', 'Export PDF / HTML / JSON', 'Decision Report และ Template'], featured: true },
   { id: 'team', name: 'Team', price: '4,900 บาท/เดือน', description: 'สำหรับทีมสูงสุด 5 คน', features: ['Shared Workspace', 'Role และ Review', 'Human Approval Workflow', 'Audit Log 90 วัน'] },
@@ -21,7 +21,7 @@ export const PlansPage: React.FC<{ onBack?: () => void; onCheckout?: (planId: st
   <main className={`fk-plans-page min-h-screen px-4 py-10 sm:px-8 ${isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#07090D] text-white'}`}>
     <div className="max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-8">
-        <div><p className="text-xs font-mono text-amber-400 tracking-widest">FIREKEEPER PLANS</p><h1 className="text-3xl sm:text-4xl font-black mt-2">เลือกแพ็กเกจที่เหมาะกับการตัดสินใจของคุณ</h1><p className="text-slate-400 mt-2">ใช้ AI ค่ายไหนก็ได้ แล้วเพิ่ม Governance Layer ให้ตรวจสอบได้</p></div>
+        <div><p className="text-xs font-mono text-amber-400 tracking-widest">FIREKEEPER PLANS</p><h1 className="text-3xl sm:text-4xl font-black mt-2">เลือกแพ็กเกจที่เหมาะกับการตัดสินใจของคุณ</h1><p className="text-slate-400 mt-2">ใช้ AI ค่ายไหนก็ได้ แล้วเพิ่ม Governance Layer ให้ตรวจสอบได้</p><p className="mt-2 text-sm">ค้นเว็บได้ทุกแพ็กเกจสมาชิก · Free ค้นจากแหล่งสาธารณะและใช้โควตาวิเคราะห์เดิม</p></div>
         <div className="flex items-center gap-3">{isAdmin && <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">Enterprise · Admin</span>}{onBack && <button onClick={onBack} className="px-3 py-2 rounded-lg border border-white/10 text-sm text-slate-300">กลับ</button>}</div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

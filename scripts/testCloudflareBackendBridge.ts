@@ -229,6 +229,51 @@ const bob = await register('bob@firekeeper.site', 'secret-bob-456');
 assert.equal(alice.user.role, 'admin');
 assert.equal(bob.user.role, 'user');
 
+// Free membership really advertises web search; BYOK remains separate.
+{
+  const freeRes = await worker.fetch(req('/api/account/plan', { headers: { Authorization: `Bearer ${bob.token}` } }), env);
+  const free = await freeRes.json();
+  assert.equal(free.plan, 'free');
+  assert.equal(free.features.includes('web_search'), true);
+  assert.equal(free.features.includes('byok'), false);
+  assert.equal(free.dailyLimit, 20);
+}
+
+// Exercise the complete Worker web-analysis path with an authenticated Free account.
+{
+  const requestedHosts: string[] = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    requestedHosts.push(url.hostname);
+    if (url.hostname.endsWith('.wikipedia.org')) {
+      return new Response(JSON.stringify({ query: { search: [{ pageid: 42, title: 'Wikipedia fixture', snippet: 'Test-only evidence excerpt' }] } }));
+    }
+    if (url.hostname === 'news.google.com') return new Response('<rss version="2.0"><channel></channel></rss>');
+    if (url.hostname === 'api.deepseek.com') {
+      return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] Test-only answer.' } }] }) + '\n\ndata: [DONE]\n\n',
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    }
+    throw new Error('Free routing attempted an unexpected host: ' + url.hostname);
+  };
+  try {
+    const response = await worker.fetch(req('/api/pca/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bob.token}` },
+      body: JSON.stringify({ question: 'Energy policy review', webSearch: true, planId: 'enterprise', webSearchMode: 'configured' }),
+    }), { ...env, DEEPSEEK_API_KEY: 'test-only', TAVILY_API_KEY: 'test-only', X_BEARER_TOKEN: 'test-only' });
+    assert.equal(response.status, 200);
+    const sse = await response.text();
+    assert.match(sse, /event: complete/);
+    assert.match(sse, /"web_search_scope":"public-only"/);
+    assert.match(sse, /"web_search_status":"RETRIEVED"/);
+    assert.match(sse, /Wikipedia fixture/);
+    assert.deepEqual(requestedHosts.sort(), ['api.deepseek.com', 'en.wikipedia.org', 'news.google.com']);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+}
+
 // 3. Login with PBKDF2-SHA256 verification
 {
   const badLogin = await worker.fetch(
