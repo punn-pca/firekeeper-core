@@ -107,10 +107,10 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       aria-labelledby="firekeeper-navigation-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
-      className={`fixed inset-0 m-0 open:flex h-full w-full max-h-none max-w-none overflow-hidden bg-transparent p-0 ${isLight ? 'backdrop:bg-slate-950/30' : 'backdrop:bg-black/65'}`}
+      className={`fixed inset-0 m-0 open:flex justify-end h-full w-full max-h-none max-w-none overflow-hidden bg-transparent p-0 ${isLight ? 'backdrop:bg-slate-950/30' : 'backdrop:bg-black/65'}`}
     >
       <aside
-        className={`fk-navigation-drawer relative w-[min(360px,100vw)] sm:w-[360px] max-w-full h-full shadow-2xl flex flex-col z-10 border-r ${
+        className={`fk-navigation-drawer fk-navigation-drawer-right relative w-[min(360px,100vw)] sm:w-[360px] max-w-full h-full shadow-2xl flex flex-col z-10 border-l ${
           isLight ? 'bg-[#f8fafc] border-slate-200' : 'bg-[#11141B] border-white/[0.08]'
         }`}
       >

@@ -2506,3 +2506,11 @@ button, input, select, textarea { max-width: 100%; }
 @media(max-width:639px){
   .fk-clean-dock{padding-bottom:max(.5rem,env(safe-area-inset-bottom))}
 }
+
+@keyframes fk-navigation-from-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fk-navigation-drawer-right { animation: fk-navigation-from-right 180ms ease-out both; }
+}

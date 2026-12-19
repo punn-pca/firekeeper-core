@@ -68,3 +68,6 @@ console.log('Clean chat preserves the input, evidence, Trace and Human Decision 
 assert.match(header, /role="group" aria-label="การสนทนา"/);
 assert.match(header, /role="group" aria-label="เครื่องมือและเมนู"/);
 assert.match(header, /aria-current=\{activeTab === 'chat' \? 'page'/);
+
+assert.match(drawer, /open:flex justify-end/);
+assert.match(drawer, /fk-navigation-drawer-right/);
