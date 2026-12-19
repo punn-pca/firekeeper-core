@@ -37,3 +37,7 @@ console.log('Live decision landing: sourced limits, no raw account metrics, no A
 const library = readFileSync(new URL('../src/components/FirekeeperPublicationPage.tsx', import.meta.url), 'utf8');
 const books = library.match(/const BOOKS: PublicationBook\[\] = \[([\s\S]*?)\];/)?.[1] ?? '';
 assert.deepEqual([...books.matchAll(/id: '([^']+)'/g)].map(match => match[1]), ['theory', 'sacred-flame']);
+
+const finalCta = source.match(/<section id="try"[\s\S]*?<\/section>/)?.[0] ?? '';
+assert.match(finalCta, /<a href="\/home"[^>]*>เริ่มวิเคราะห์ฟรี\s/);
+assert.doesNotMatch(finalCta, /onClick=\{start\}/);

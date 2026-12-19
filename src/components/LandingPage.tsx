@@ -103,7 +103,7 @@ export function LandingPage({
           <h2 id="try-title" className="font-bold">มีโจทย์ที่ต้องตัดสินใจอยู่ไหม?</h2>
           <p className={`mt-2 ${muted}`}>ลองหนึ่งโจทย์ฟรีก่อน ถ้าทีมต้องการประวัติและขั้นตอนตรวจทาน ค่อยดูสิทธิ์ของแต่ละแพ็กเกจ</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" onClick={start} className="fk-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-2.5 font-bold">เริ่มวิเคราะห์ฟรี <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+            <a href="/home" className="fk-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-2.5 font-bold">เริ่มวิเคราะห์ฟรี <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
             <a href="/plans" onClick={onNavigatePlans ? e => { e.preventDefault(); onNavigatePlans(); } : undefined} className="fk-secondary inline-flex min-h-12 items-center rounded-xl border px-5 py-2.5 font-semibold">ดูแพ็กเกจและราคา</a>
           </div>
         </section>
