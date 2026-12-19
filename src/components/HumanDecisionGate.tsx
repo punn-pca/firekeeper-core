@@ -3,7 +3,7 @@ import { CheckCircle2, XCircle, Search, ShieldCheck } from 'lucide-react';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 type Status = 'ACCEPTED' | 'REJECTED' | 'REQUEST_MORE_EVIDENCE';
-type Review = { status: Status; notes: string; timestamp: string };
+type Review = { status: Status; notes: string; timestamp: string; actorId: string; actorDisplayName: string | null; actorKind: 'ACCOUNT' | 'GUEST' | null };
 const options = [
   { status: 'ACCEPTED', label: 'อนุมัติคำแนะนำ', icon: CheckCircle2, tone: 'border-emerald-500/60', light: 'text-emerald-700', dark: 'text-emerald-300' },
   { status: 'REJECTED', label: 'ปฏิเสธ / ยกเลิก', icon: XCircle, tone: 'border-rose-500/60', light: 'text-rose-700', dark: 'text-rose-300' },
@@ -81,6 +81,16 @@ export function HumanDecisionGate({ executionId, auditHash, responseHash, conten
     </div>
     <p className={'text-xs leading-relaxed ' + muted}>บันทึกการตัดสินใจส่วนบุคคลต่อผลวิเคราะห์ฉบับนี้ ไม่ใช่การยืนยันหลักฐานหรือการอนุมัติแทนองค์กร และไม่สั่งดำเนินการอัตโนมัติ</p>
     {review ? <div className="space-y-2">
+      <dl className="space-y-1 text-xs">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <dt className={muted}>{review.status === 'ACCEPTED' ? 'ผู้อนุมัติ:' : 'ผู้ตัดสินใจ:'}</dt>
+          <dd className="font-semibold break-all">{review.actorKind === 'GUEST' ? 'ผู้ใช้ Guest (ไม่ยืนยันชื่อบุคคล)' : review.actorDisplayName || 'ไม่บันทึกชื่อ'}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <dt className={muted}>{review.actorKind === 'GUEST' ? 'Guest ID:' : 'Actor ID:'}</dt>
+          <dd className="font-mono break-all">{review.actorId}</dd>
+        </div>
+      </dl>
       {review.notes && <p className="text-sm whitespace-pre-wrap break-words">{review.notes}</p>}
       <time className={'block text-xs ' + muted} dateTime={review.timestamp}>{new Date(review.timestamp).toLocaleString('th-TH')}</time>
       {review.status === 'REQUEST_MORE_EVIDENCE' && onInvestigate &&

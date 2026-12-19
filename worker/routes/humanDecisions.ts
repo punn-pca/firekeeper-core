@@ -7,7 +7,7 @@ export const humanDecisionRoutes = new Hono<WorkerAppEnv>();
 const HASH = /^[a-f0-9]{64}$/;
 const statuses = ['ACCEPTED', 'REJECTED', 'REQUEST_MORE_EVIDENCE'] as const;
 type Status = typeof statuses[number];
-type Review = { status: Status; notes: string; timestamp: string };
+type Review = { status: Status; notes: string; timestamp: string; actorId: string; actorDisplayName: string | null; actorKind: 'ACCOUNT' | 'GUEST' | null };
 type Db = WorkerAppEnv['Bindings']['DB'];
 
 export function parseHumanDecision(input: unknown) {
@@ -32,7 +32,7 @@ async function findAudit(db: Db, userId: string, executionId: string, auditHash:
 }
 
 async function readDecision(db: Db, auditId: string, actorId: string) {
-  return db.prepare('SELECT status, notes, created_at AS timestamp FROM human_decisions WHERE audit_id = ? AND actor_id = ?')
+  return db.prepare('SELECT status, notes, created_at AS timestamp, actor_id AS actorId, actor_display_name AS actorDisplayName, actor_kind AS actorKind FROM human_decisions WHERE audit_id = ? AND actor_id = ?')
     .bind(auditId, actorId).first<Review>();
 }
 
@@ -53,7 +53,10 @@ humanDecisionRoutes.post('/api/audit/:executionId/human-decision', requireUserOr
   }
   const input = parseHumanDecision(await c.req.json().catch(() => null));
   if (!input) return c.json({ error: 'INVALID_HUMAN_DECISION' }, 400);
-  const actor = c.get('authUser')!.userId;
+  const authUser = c.get('authUser')!;
+  const actor = authUser.userId;
+  const actorKind = authUser.isGuest ? 'GUEST' : 'ACCOUNT';
+  const actorDisplayName = authUser.isGuest ? null : authUser.displayName;
   const executionId = c.req.param('executionId');
   const now = new Date().toISOString();
   const audit = await findAudit(c.env.DB, actor, executionId, input.auditHash, input.responseHash, now);
@@ -61,10 +64,10 @@ humanDecisionRoutes.post('/api/audit/:executionId/human-decision', requireUserOr
 
   // Recheck ownership, expiry and exact published response inside the write.
   // A single immutable decision per audit prevents races and accidental overwrites.
-  await c.env.DB.prepare(`INSERT INTO human_decisions (audit_id, actor_id, status, notes, created_at, response_hash)
-    SELECT id, user_id, ?, ?, ?, ? FROM pca_audit_logs WHERE id = ? AND ${ownedAudit}
+  await c.env.DB.prepare(`INSERT INTO human_decisions (audit_id, actor_id, status, notes, created_at, response_hash, actor_display_name, actor_kind)
+    SELECT id, user_id, ?, ?, ?, ?, ?, ? FROM pca_audit_logs WHERE id = ? AND ${ownedAudit}
     ON CONFLICT(audit_id) DO NOTHING`)
-    .bind(input.status, input.notes, now, input.responseHash, audit.id, actor, executionId, input.auditHash, now, input.responseHash).run();
+    .bind(input.status, input.notes, now, input.responseHash, actorDisplayName, actorKind, audit.id, actor, executionId, input.auditHash, now, input.responseHash).run();
   const review = await readDecision(c.env.DB, audit.id, actor);
   if (!review) return c.json({ error: 'AUDIT_NOT_FOUND' }, 404);
   if (review.status !== input.status || review.notes !== input.notes) {

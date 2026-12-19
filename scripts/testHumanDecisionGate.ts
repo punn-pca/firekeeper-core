@@ -9,6 +9,7 @@ async function main() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
   db.exec(readFileSync('migrations/0003_human_decisions.sql', 'utf8'));
+  db.exec(readFileSync('migrations/0004_human_decision_actor.sql', 'utf8'));
   // Exercise actual SQL and auth middleware through Hono, with D1's small binding surface.
   const adapter = {
     prepare(sql: string) {
@@ -49,12 +50,27 @@ async function main() {
   assert.equal((await request('expired', 'owner-token', 'POST')).status, 404);
   assert.equal((await request('exec-1', 'owner-token', 'POST', { ...input, responseHash: 'b'.repeat(64) })).status, 404);
   assert.deepEqual(await (await request('exec-1', 'owner-token')).json(), { review: null });
+  const forged = { ...input, actorId: 'other', actorDisplayName: 'AI', actorKind: 'GUEST' };
+  const accepted = await request('exec-1', 'owner-token', 'POST', forged);
+  assert.equal(accepted.status, 200);
+  const saved = (await accepted.json() as any).review;
+  assert.equal(saved.actorId, 'owner');
+  assert.equal(saved.actorDisplayName, 'owner');
+  assert.equal(saved.actorKind, 'ACCOUNT');
+  // Later session profile changes cannot rewrite the original review identity.
+  db.prepare("UPDATE sessions SET display_name = 'renamed' WHERE user_id = 'owner'").run();
   assert.equal((await request('exec-1', 'owner-token', 'POST')).status, 200);
-  assert.equal((await request('exec-1', 'owner-token', 'POST')).status, 200);
+  const reread = (await (await request('exec-1', 'owner-token')).json() as any).review;
+  assert.equal(reread.actorDisplayName, 'owner');
   assert.equal((await request('exec-1', 'owner-token', 'POST', { ...input, status: 'REJECTED', notes: 'Risk' })).status, 409);
   assert.equal((await (await request('exec-1', 'owner-token')).json() as any).review.status, 'ACCEPTED');
   assert.equal((await request('exec-2', 'owner-token', 'POST', { ...input, status: 'REQUEST_MORE_EVIDENCE', notes: 'Source?' })).status, 200);
-  assert.equal((await request('exec-3', 'guest-token', 'POST', { ...input, status: 'REJECTED', notes: 'Insufficient evidence' })).status, 200);
+  const guestResponse = await request('exec-3', 'guest-token', 'POST', { ...input, status: 'REJECTED', notes: 'Insufficient evidence' });
+  assert.equal(guestResponse.status, 200);
+  const guestReview = (await guestResponse.json() as any).review;
+  assert.equal(guestReview.actorId, 'guest');
+  assert.equal(guestReview.actorKind, 'GUEST');
+  assert.equal(guestReview.actorDisplayName, null);
   assert.equal((db.prepare('SELECT governance_status FROM pca_audit_logs WHERE id = ?').get('exec-1') as any).governance_status, 'ADVISORY_COMPLETED');
   db.prepare('DELETE FROM pca_audit_logs WHERE id = ?').run('exec-1');
   assert.equal(db.prepare('SELECT * FROM human_decisions WHERE audit_id = ?').get('exec-1'), undefined);
