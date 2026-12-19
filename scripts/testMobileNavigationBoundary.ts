@@ -64,3 +64,7 @@ assert.match(bubble, /<HumanDecisionGate/);
 assert.match(bubble, /ที่มาและสถานะหลักฐาน/);
 assert.match(bubble, /เปิดดู Execution Trace/);
 console.log('Clean chat preserves the input, evidence, Trace and Human Decision Gate.');
+
+assert.match(header, /role="group" aria-label="การสนทนา"/);
+assert.match(header, /role="group" aria-label="เครื่องมือและเมนู"/);
+assert.match(header, /aria-current=\{activeTab === 'chat' \? 'page'/);

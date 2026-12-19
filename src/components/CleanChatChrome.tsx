@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Ellipsis, Flame, Plus } from 'lucide-react';
+import { ArrowUpRight, Ellipsis, Flame, MessageSquare, Plus } from 'lucide-react';
 
 const startingPoints = [
   ['เทียบทางเลือก', 'ช่วยเทียบทางเลือกที่มี พร้อมข้อดี ข้อเสีย ความเสี่ยง และข้อมูลที่ยังต้องหาเพิ่ม'],
@@ -32,9 +32,12 @@ export function CleanChatSessionBar({
 }: { title?: string | null; onNew: () => void; children?: ReactNode; isLight: boolean }) {
   return (
     <div className="fk-clean-session flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-current/10 px-3 py-1 sm:px-4">
-      <span className="min-w-0 flex-1 truncate text-sm font-medium" title={title || undefined}>{title || 'แชทใหม่'}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <MessageSquare className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+        <span className="min-w-0 truncate text-sm font-medium" title={title || undefined}>{title || 'การสนทนา'}</span>
+      </div>
       <button type="button" onClick={() => onNew()} aria-label="แชทใหม่"
-        className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg border border-current/15 px-2.5 text-xs font-semibold hover:bg-current/5">
+        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${isLight ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100' : 'border-amber-500/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'}`}>
         <Plus className="h-4 w-4" aria-hidden="true" />แชทใหม่
       </button>
       {children && (
