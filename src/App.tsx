@@ -1447,10 +1447,10 @@ function MainWorkspace() {
                 <button type="button" onClick={() => navigateToTab('publication')}
                   className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-left hover:border-amber-500/50 transition-colors cursor-pointer sm:col-span-2">
                   <div className="font-mono text-sm font-bold text-amber-400 flex items-center justify-between">
-                    <span>Firekeeper Theory Publication (23 Chapters, PDF & EPUB)</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">Full Treatise</span>
+                    <span>หนังสือ FIRE KEEPER: Firekeeper Theory และ Sacred Flame</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono">PUBLICATION</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">ตำราและงานวิจัยฉบับสมบูรณ์ พร้อมเครื่องมืออ่านบทความและดาวน์โหลดไฟล์ PDF / EPUB / HTML / Markdown</p>
+                  <p className="mt-1 text-xs text-slate-400">อ่านออนไลน์พร้อมสารบัญ หรือดาวน์โหลด EPUB สำหรับอ่านแบบออฟไลน์ ลิงก์ HTML และ Markdown อยู่ในตัวอ่านของแต่ละเล่ม</p>
                 </button>
 
                 <button type="button" onClick={() => navigateToTab('punn-pca')}

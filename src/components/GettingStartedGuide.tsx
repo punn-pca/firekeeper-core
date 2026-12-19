@@ -44,7 +44,7 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
           : 'เลือกวิธีเริ่มใช้งาน: โหมด Guest หรือสมัครสมาชิกฟรี',
         detail: isAuthenticated
           ? isGuest
-            ? 'โหมด Guest ทดลองวิเคราะห์ได้ 5 ครั้ง/วัน (เก็บประวัติชั่วคราว 3 วัน) หากต้องการ 20 ครั้ง/วัน และเก็บประวัติถาวรบน Cloudflare D1 สามารถสมัครสมาชิกฟรีได้ทันที'
+            ? 'โหมด Guest ทดลองวิเคราะห์ได้ 5 ครั้ง/วัน (เก็บประวัติชั่วคราว 3 วัน) หากต้องการ 20 ครั้ง/วัน และเก็บประวัติตามระยะเวลาของบัญชีสมาชิก สามารถสมัครสมาชิกฟรีได้ทันที'
             : 'คุณเข้าสู่ระบบบน Cloudflare D1 แล้ว ระบบจะบันทึกประวัติการสนทนา ความจำ และ Audit Trace แยกตามบัญชีของคุณ'
           : 'ทดลองใช้งานแบบ Guest ได้ทันทีโดยไม่ต้องใช้รหัสผ่าน (5 ครั้ง/วัน) หรือสมัครสมาชิกด้วยอีเมลเพื่อรับสิทธิ์ฟรี 20 ครั้ง/วัน',
         action: isAuthenticated ? (isGuest ? 'สมัครสมาชิกฟรี' : 'พร้อมแล้ว') : 'เข้าสู่ระบบ / สมัครฟรี',
@@ -54,15 +54,15 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
         onAction: isAuthenticated && !isGuest ? undefined : onOpenAuth,
       },
       {
-        title: '2. เลือกโมเดล AI หรือเชื่อมต่อ BYOK API Key',
+        title: 'เลือกโมเดล AI หรือเชื่อมต่อ BYOK API Key',
         detail:
-          'ระบบรองรับ DeepSeek และ Google Gemini บนเซิร์ฟเวอร์โดยตรง หรือเปิดเมนูตั้งค่าโมเดลเพื่อใส่ API Key ของคุณเอง (OpenAI, Anthropic, Groq, OpenRouter, Mistral, Perplexity, Ollama) พร้อมปุ่ม Test Connection',
+          'ระบบรองรับ DeepSeek และ Google Gemini บนเซิร์ฟเวอร์โดยตรง หรือใช้เมนูตั้งค่าโมเดลเพื่อใส่ API Key ของคุณเองเมื่อแพ็กเกจรองรับ BYOK (OpenAI, Anthropic, Groq, OpenRouter, Mistral, Perplexity, Ollama) พร้อมปุ่ม Test Connection',
         action: 'ตั้งค่าโมเดล',
         icon: Settings2,
         onAction: onOpenSettings,
       },
       {
-        title: '3. ส่งโจทย์วิเคราะห์พร้อมบริบทหรือไฟล์แนบ',
+        title: 'ส่งโจทย์วิเคราะห์พร้อมบริบทหรือไฟล์แนบ',
         detail:
           'ระบุเป้าหมาย ทางเลือก ข้อจำกัด หรือแนบไฟล์ (.txt, .md, .json, .docx และรูปภาพ) ระบบจะแยกบริบทและสืบค้นคลังเอกสารภายในของคุณบน Cloudflare D1',
         action: 'ไปหน้าวิเคราะห์',
@@ -70,14 +70,14 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
         onAction: onStartAnalysis,
       },
       {
-        title: '4. อ่าน Epistemic Tags และตรวจ Execution Trace',
+        title: 'อ่าน Epistemic Tags และตรวจ Execution Trace',
         detail:
-          'สังเกตป้ายกำกับสถานะความรู้ 16 ประเภท เช่น [FACT], [INFERENCE], [ASSUMPTION], [UNCERTAINTY], [DECISION_GAP] และเปิดดู SHA-256 Execution Trace ก่อนตัดสินใจด้วยตัวเอง',
+          'สังเกตป้ายกำกับสถานะความรู้ 16 ประเภท เช่น [FACT], [INFERENCE], [ASSUMPTION], [UNCERTAINTY], [DECISION_GAP] แล้วกดแท็บ Trace ใต้คำตอบเพื่อดูบันทึกการวิเคราะห์ก่อนตัดสินใจ ถ้าไม่มีเวลารายขั้น ระบบจะแสดง N/A',
         action: 'ทำเครื่องหมายว่าเข้าใจแล้ว',
         icon: ShieldCheck,
       },
       {
-        title: '5. ขยายสู่การทำงานร่วมกันแบบทีม (Workspaces & Approvals)',
+        title: 'ขยายสู่การทำงานร่วมกันแบบทีม (Workspaces & Approvals)',
         detail:
           'แพ็กเกจ Team ขึ้นไปรองรับการสร้าง Workspace เพิ่มผู้ทบทวน และบังคับหลัก Separation of Duties (ผู้เสนอกับผู้อนุมัติคนละคน) สำหรับการตัดสินใจสำคัญ',
         action: 'ดูสิทธิ์และแพ็กเกจ',
@@ -151,6 +151,7 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
                 <button
                   type="button"
                   aria-label={`ทำขั้นตอน ${index + 1} เสร็จแล้ว`}
+                  aria-pressed={done}
                   onClick={() => toggleComplete(index)}
                   className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-bold cursor-pointer ${
                     done
@@ -165,7 +166,7 @@ export const GettingStartedGuide: React.FC<GettingStartedGuideProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Icon className="h-4 w-4 text-amber-500" />
-                    <h2 className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>{index + 1}. {step.title}</h2>
+                    <h2 className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>{step.title}</h2>
                   </div>
                   <p className={`mt-2 text-sm leading-6 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                     {step.detail}
