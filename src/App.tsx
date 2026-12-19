@@ -1,3 +1,4 @@
+import { DecisionHistoryDashboard } from './components/DecisionHistoryDashboard';
 import type { HumanDecisionFollowupReference } from './shared/contracts/humanDecisionFollowup';
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { MinimalHeader } from './components/MinimalHeader';
@@ -1180,6 +1181,7 @@ function MainWorkspace() {
               isLight={isLight}
               userId={currentUser?.uid}
             />
+            {currentUser?.uid && <DecisionHistoryDashboard key={currentUser.uid} isLight={isLight} />}
           </ErrorBoundary>
         )}
 

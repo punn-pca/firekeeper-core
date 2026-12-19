@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { humanDecisionRoutes, parseHumanDecision, resolveHumanDecisionFollowup } from '../worker/routes/humanDecisions';
+import { humanDecisionRoutes, parseHumanDecision, resolveHumanDecisionFollowup, parseOutcome } from '../worker/routes/humanDecisions';
 import { sha256Hex } from '../worker/lib/crypto';
 import type { WorkerEnv } from '../worker/types';
 
 async function main() {
   const db = new DatabaseSync(':memory:');
-  for (const migration of ['0001_init', '0003_human_decisions', '0004_human_decision_actor', '0005_human_decision_integrity', '0006_human_decision_versions']) {
+  for (const migration of ['0001_init', '0003_human_decisions', '0004_human_decision_actor', '0005_human_decision_integrity', '0006_human_decision_versions', '0007_human_decision_outcomes']) {
     db.exec(readFileSync('migrations/' + migration + '.sql', 'utf8'));
   }
   const adapter = {
@@ -125,8 +125,48 @@ async function main() {
   assert.equal(guestReview.actorDisplayName, null);
   assert.equal(guestReview.authorityScope, 'GUEST_SESSION');
   assert.equal((db.prepare("SELECT governance_status FROM pca_audit_logs WHERE id = 'exec-1'").get() as any).governance_status, 'ADVISORY_COMPLETED');
+  // Dashboard reports own retained decisions only; outcomes remain self-reported.
+  const dashboard = async (token: string, offset = '0') => humanDecisionRoutes.request('/api/human-decisions?offset='+offset, { headers: { authorization: 'Bearer '+token } }, env);
+  assert.equal((await dashboard('invalid')).status, 401);
+  assert.equal((await dashboard('owner-token','-1')).status, 400);
+  const ownerPage = await (await dashboard('owner-token')).json() as any;
+  assert.ok(ownerPage.records.some((r:any)=>r.executionId==='exec-1'));
+  assert.ok(!ownerPage.records.some((r:any)=>r.executionId==='exec-3'||r.executionId==='expired'));
+  assert.deepEqual((await (await dashboard('other-token')).json() as any).records, []);
+  const outcomeInput = { id:'outcome-test-00000001',auditHash:hashes['conditional'],responseHash,
+    decisionVersion:1, decisionHash:conditional.decisionHash,status:'MIXED',notes:'Observed result',observedOn:'2026-12-18' };
+  const postOutcome = (token: string, overrides:Record<string,unknown>={}) => humanDecisionRoutes.request('/api/audit/conditional/human-decision/outcomes',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({...outcomeInput,...overrides})
+  },env);
+  assert.equal(parseOutcome({...outcomeInput,observedOn:'2026-02-30'}),null);
+  assert.equal((await postOutcome('other-token')).status,404);
+  assert.equal((await postOutcome('guest-token')).status,401);
+  assert.equal((await postOutcome('owner-token',{decisionVersion:2,decisionHash:revoked.review.decisionHash})).status,400);
+  const outcomeRes=await postOutcome('owner-token',{actorId:'other',source:'VERIFIED'});
+  assert.equal(outcomeRes.status,200);
+  const outcomeData=await outcomeRes.json() as any;
+  assert.equal(outcomeData.report.actorId,'owner');
+  assert.equal(outcomeData.report.source,'USER_REPORTED');
+  assert.equal(outcomeData.report.decisionVersion,1);
+  assert.equal(outcomeData.outcomeIntegrity,'MATCH');
+  assert.equal((await postOutcome('owner-token')).status,200);
+  assert.equal((await postOutcome('owner-token',{notes:'Change prior report'})).status,409);
+  const afterOutcome = await (await dashboard('owner-token')).json() as any;
+  const tracked=afterOutcome.records.find((r:any)=>r.executionId==='conditional');
+  assert.equal(tracked.history[tracked.history.length-1].status,'REVOKED');
+  assert.equal(tracked.outcomes.length,1);
+  assert.throws(()=>db.prepare("UPDATE human_decision_outcomes SET notes='tamper'").run(),/immutable/);
+  assert.throws(()=>db.prepare("DELETE FROM human_decision_outcomes").run(),/retention/);
+  db.exec('DROP TRIGGER human_decision_outcomes_no_update');
+  db.prepare("UPDATE human_decision_outcomes SET notes='tampered'").run();
+  const corrupt=await (await dashboard('owner-token')).json() as any;
+  assert.equal(corrupt.records.find((r:any)=>r.executionId==='conditional').outcomeIntegrity,'MISMATCH');
+  assert.deepEqual(corrupt.records.find((r:any)=>r.executionId==='conditional').outcomes,[]);
   assert.throws(() => db.prepare("UPDATE human_decisions SET notes = 'tampered' WHERE audit_id = 'exec-1'").run(), /immutable/);
   assert.throws(() => db.prepare("DELETE FROM human_decisions WHERE audit_id = 'conditional' AND version = 2").run(), /retain all versions/);
+  db.prepare("DELETE FROM pca_audit_logs WHERE id='conditional'").run();
+  assert.equal(db.prepare("SELECT * FROM human_decision_outcomes WHERE audit_id='conditional'").get(),undefined);
   // Simulate corruption/mutation outside the app write path.
   db.exec('DROP TRIGGER human_decisions_no_update');
   db.prepare("UPDATE human_decisions SET notes = 'tampered' WHERE audit_id = 'exec-1'").run();

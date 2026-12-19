@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { requireUserOrGuest } from '../middleware/auth';
+import { requireUserOrGuest, requireAuth } from '../middleware/auth';
 import type { AuthUser, WorkerAppEnv } from '../types';
 import { ACTIVE_AUDIT_EXPIRY_SQL } from '../lib/auditRetention';
 import { sha256Hex } from '../lib/crypto';
@@ -217,4 +217,125 @@ humanDecisionRoutes.post('/api/audit/:executionId/human-decision', requireUserOr
     return c.json({ error: 'DECISION_VERSION_CONFLICT', review, history: updatedHistory, integrity }, 409);
   }
   return c.json({ review, history: updatedHistory, integrity });
+});
+
+const outcomeStatuses = ['NOT_STARTED', 'IN_PROGRESS', 'ACHIEVED', 'NOT_ACHIEVED', 'MIXED', 'UNKNOWN'] as const;
+type OutcomeStatus = typeof outcomeStatuses[number];
+type Outcome = { id: string; decisionVersion: number; decisionHash: string; actorId: string; status: OutcomeStatus; notes: string; observedOn: string | null; reportedAt: string; reportHash: string; source: 'USER_REPORTED' };
+const OUTCOME_LIMIT = 100;
+
+export function parseOutcome(input: unknown) {
+  if (!input || typeof input !== 'object') return null;
+  const v = input as Record<string, unknown>;
+  if (typeof v.id !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(v.id) ||
+      typeof v.auditHash !== 'string' || !HASH.test(v.auditHash) ||
+      typeof v.responseHash !== 'string' || !HASH.test(v.responseHash) ||
+      typeof v.decisionHash !== 'string' || !HASH.test(v.decisionHash) ||
+      typeof v.decisionVersion !== 'number' || !Number.isInteger(v.decisionVersion) || v.decisionVersion < 1 || v.decisionVersion > 100 ||
+      typeof v.status !== 'string' || !outcomeStatuses.includes(v.status as OutcomeStatus) ||
+      typeof v.notes !== 'string' || !v.notes.trim() || v.notes.length > 2000) return null;
+  let observedOn: string | null = null;
+  if (v.observedOn !== null && v.observedOn !== undefined && v.observedOn !== '') {
+    if (typeof v.observedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.observedOn)) return null;
+    const date = new Date(v.observedOn + 'T00:00:00Z');
+    if (!Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== v.observedOn) return null;
+    observedOn = v.observedOn;
+  }
+  return { id: v.id, auditHash: v.auditHash, responseHash: v.responseHash, decisionHash: v.decisionHash,
+    decisionVersion: v.decisionVersion, status: v.status as OutcomeStatus, notes: v.notes.trim(), observedOn };
+}
+
+function outcomeDigest(auditId: string, auditHash: string, outcome: Omit<Outcome, 'reportHash'>) {
+  return sha256Hex(JSON.stringify(['HUMAN_OUTCOME_V1', auditId, auditHash, outcome.id, outcome.decisionVersion,
+    outcome.decisionHash, outcome.actorId, outcome.status, outcome.notes, outcome.observedOn, outcome.reportedAt, outcome.source]));
+}
+
+async function readOutcomes(db: Db, auditId: string, actor: string) {
+  const { results } = await db.prepare(`SELECT id, decision_version AS decisionVersion, decision_hash AS decisionHash,
+    actor_id AS actorId, outcome_status AS status, notes, observed_on AS observedOn, reported_at AS reportedAt,
+    report_hash AS reportHash, 'USER_REPORTED' AS source FROM human_decision_outcomes
+    WHERE audit_id = ? AND actor_id = ? ORDER BY reported_at ASC, id ASC`).bind(auditId, actor).all<Outcome>();
+  return results || [];
+}
+
+async function outcomesIntegrity(auditId: string, auditHash: string, history: Review[], outcomes: Outcome[]) {
+  for (const item of outcomes) {
+    const decision = history.find(d => d.version === item.decisionVersion);
+    if (!decision || !['ACCEPTED','CONDITIONAL'].includes(decision.status) ||
+        decision.decisionHash !== item.decisionHash || decision.actorId !== item.actorId ||
+        await outcomeDigest(auditId, auditHash, item) !== item.reportHash) return 'MISMATCH';
+  }
+  return 'MATCH';
+}
+
+// Dashboard returns owned, unexpired decision records only (including current
+// version and prior revisions). Never labels a mismatched receipt as approved.
+humanDecisionRoutes.get('/api/human-decisions', requireUserOrGuest, async c => {
+  const actor = c.get('authUser')!.userId;
+  const offset = Number(c.req.query('offset') || '0');
+  if (!Number.isInteger(offset) || offset < 0 || offset > 10000) return c.json({ error: 'INVALID_PAGE' }, 400);
+  const { results } = await c.env.DB.prepare(`SELECT a.id, a.execution_id, a.integrity_hash, a.prev_hash, a.created_at, a.payload_json
+    FROM pca_audit_logs a WHERE a.user_id = ? AND (a.expires_at IS NULL OR a.expires_at > ?)
+    AND EXISTS (SELECT 1 FROM human_decisions d WHERE d.audit_id = a.id AND d.actor_id = a.user_id)
+    ORDER BY a.created_at DESC, a.id DESC LIMIT 11 OFFSET ?`).bind(actor, new Date().toISOString(), offset)
+    .all<Audit & { execution_id: string; integrity_hash: string }>();
+  // Fetch only the requested page, bounded to at most 10 records.
+  const rows = results || [];
+  const records = await Promise.all(rows.slice(0,10).map(async a => {
+    const ref = { executionId: a.execution_id, auditHash: a.integrity_hash };
+    if (!await auditMatches(a, actor, a.integrity_hash)) return { ...ref, integrity: 'MISMATCH', history: [], outcomes: [] };
+    const payload = JSON.parse(a.payload_json);
+    const responseHash = payload?.published_response_sha256;
+    if (typeof responseHash !== 'string' || !HASH.test(responseHash)) return { ...ref, integrity: 'MISMATCH', history: [], outcomes: [] };
+    const history = await readHistory(c.env.DB, a.id, actor);
+    const integrity = await integrityStatus(a.id, a.integrity_hash, history, responseHash);
+    if (integrity === 'MISMATCH' || !integrity) return { ...ref, integrity: 'MISMATCH', history: [], outcomes: [] };
+    const outcomes = await readOutcomes(c.env.DB, a.id, actor);
+    const outcomeIntegrity = await outcomesIntegrity(a.id, a.integrity_hash, history, outcomes);
+    return { ...ref, responseHash, question: typeof payload.question === 'string' ? payload.question : '', createdAt: a.created_at,
+      integrity, history, outcomeIntegrity, followup: payload?.human_decision_followup ?? null, outcomes: outcomeIntegrity === 'MATCH' ? outcomes : [] };
+  }));
+  return c.json({ records, nextOffset: rows.length > 10 && offset < 10000 ? offset + 10 : null, canReport: !c.get('authUser')!.isGuest });
+});
+
+humanDecisionRoutes.post('/api/audit/:executionId/human-decision/outcomes', requireAuth, async c => {
+  if (!c.req.header('content-type')?.toLowerCase().startsWith('application/json')) return c.json({ error: 'JSON_REQUIRED' }, 415);
+  const input = parseOutcome(await c.req.json().catch(() => null));
+  if (!input) return c.json({ error: 'INVALID_OUTCOME' }, 400);
+  const actor = c.get('authUser')!.userId;
+  const executionId = c.req.param('executionId');
+  const now = new Date().toISOString();
+  const audit = await findAudit(c.env.DB, actor, executionId, input.auditHash, input.responseHash, now);
+  if (!audit) return c.json({ error: 'AUDIT_NOT_FOUND' }, 404);
+  if (!await auditMatches(audit, actor, input.auditHash)) return c.json({ error: 'AUDIT_INTEGRITY_MISMATCH' }, 409);
+  const history = await readHistory(c.env.DB, audit.id, actor);
+  if (await integrityStatus(audit.id, input.auditHash, history, input.responseHash) !== 'MATCH') return c.json({ error: 'DECISION_INTEGRITY_NOT_CONFIRMED' }, 409);
+  const decision = history.find(d => d.version === input.decisionVersion);
+  if (!decision || decision.decisionHash !== input.decisionHash || !['ACCEPTED','CONDITIONAL'].includes(decision.status)) {
+    return c.json({ error: 'APPROVAL_VERSION_REQUIRED' }, 400);
+  }
+  const existing = await readOutcomes(c.env.DB, audit.id, actor);
+  if (await outcomesIntegrity(audit.id, input.auditHash, history, existing) !== 'MATCH') return c.json({ error: 'OUTCOME_INTEGRITY_MISMATCH' }, 409);
+  const newReport: Omit<Outcome,'reportHash'> = { id: input.id, decisionVersion: input.decisionVersion, decisionHash: input.decisionHash,
+    actorId: actor, status: input.status, notes: input.notes, observedOn: input.observedOn, reportedAt: now, source: 'USER_REPORTED' };
+  const reportHash = await outcomeDigest(audit.id, input.auditHash, newReport);
+  // A report can describe historical outcomes even if approval was later revoked;
+  // the exact version is bound and no approval status is updated.
+  await c.env.DB.prepare(`INSERT INTO human_decision_outcomes
+    (id,audit_id,decision_version,decision_hash,actor_id,outcome_status,notes,observed_on,reported_at,report_hash)
+    SELECT ?,a.id,?,?,a.user_id,?,?,?,?,? FROM pca_audit_logs a
+    WHERE a.id = ? AND a.user_id = ? AND a.execution_id = ? AND a.integrity_hash = ?
+    AND (a.expires_at IS NULL OR a.expires_at > ?) AND a.payload_json = ?
+    AND EXISTS (SELECT 1 FROM human_decisions d WHERE d.audit_id = a.id AND d.actor_id = a.user_id
+      AND d.version = ? AND d.decision_hash = ? AND d.status IN ('ACCEPTED','CONDITIONAL'))
+    AND (SELECT COUNT(*) FROM human_decision_outcomes o WHERE o.audit_id = a.id) < ?
+    ON CONFLICT(id) DO NOTHING`)
+    .bind(input.id,input.decisionVersion,input.decisionHash,input.status,input.notes,input.observedOn,now,reportHash,
+      audit.id,actor,executionId,input.auditHash,now,audit.payload_json,input.decisionVersion,input.decisionHash,OUTCOME_LIMIT).run();
+  const outcomes = await readOutcomes(c.env.DB, audit.id, actor);
+  if (await outcomesIntegrity(audit.id, input.auditHash, history, outcomes) !== 'MATCH') return c.json({ error: 'OUTCOME_INTEGRITY_MISMATCH' }, 409);
+  const report = outcomes.find(o => o.id === input.id);
+  if (!report || report.decisionVersion !== input.decisionVersion || report.decisionHash !== input.decisionHash ||
+      report.status !== input.status || report.notes !== input.notes || report.observedOn !== input.observedOn) return c.json({ error: 'OUTCOME_CONFLICT_OR_LIMIT' }, 409);
+  return c.json({ report, outcomes, outcomeIntegrity: 'MATCH' });
 });
