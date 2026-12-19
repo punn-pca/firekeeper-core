@@ -265,7 +265,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            <span>Behavior & Cognitive</span>
+            <span>รูปแบบการตอบและวิเคราะห์</span>
           </button>
         </div>
 
@@ -566,7 +566,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
               {/* 1. Behavior Section */}
               <div className="space-y-1.5">
                 <div className={`text-[10.5px] font-mono font-bold uppercase tracking-wider px-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Cognitive Persona & Tone
+                  โทนและแนวทางการตอบ
                 </div>
                 
                 <p className="text-xs px-1 text-slate-400">โทนและรูปแบบเป็นคำแนะนำให้โมเดลสำหรับคำตอบถัดไป ไม่ใช่การเปิดกลไกคำนวณแยก และจะกลับค่าเริ่มต้นเมื่อโหลดหน้าใหม่</p>
@@ -575,18 +575,18 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                 <div className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-3 min-h-[52px] ${
                   isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0E1526]/80 border-slate-800/80'
                 }`}>
-                  <span className="text-xs font-mono font-semibold">Tone Mode</span>
+                  <span className="text-xs font-mono font-semibold">โทนคำตอบ</span>
                   <select
-                    aria-label="Tone Mode"
+                    aria-label="โทนคำตอบ"
                     value={tone}
                     onChange={(e) => setTone(e.target.value as ToneMode)}
                     className={`py-1.5 px-2.5 rounded-lg border text-xs font-mono outline-none text-right transition-all max-w-[200px] sm:max-w-[250px] cursor-pointer ${
                       isLight ? 'bg-white border-slate-300 text-slate-800' : 'bg-[#060A16] border-white/10 text-slate-200'
                     }`}
                   >
-                    <option value="Formal Architect" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Formal Architect</option>
-                    <option value="Direct Expert" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Direct Expert</option>
-                    <option value="Empathetic Guide" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Empathetic Guide</option>
+                    <option value="Formal Architect" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">เป็นทางการและมีโครงสร้าง</option>
+                    <option value="Direct Expert" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">ตรงประเด็นเชิงเทคนิค</option>
+                    <option value="Empathetic Guide" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">เป็นกันเองและเข้าใจง่าย</option>
                   </select>
                 </div>
 
@@ -594,24 +594,24 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                 <div className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-3 min-h-[52px] ${
                   isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0E1526]/80 border-slate-800/80'
                 }`}>
-                  <span className="text-xs font-mono font-semibold">Reasoning Profile</span>
+                  <span className="text-xs font-mono font-semibold">รูปแบบการวิเคราะห์</span>
                   <select
-                    aria-label="Reasoning Profile"
+                    aria-label="รูปแบบการวิเคราะห์"
                     value={reasoningProfile}
                     onChange={(e) => setReasoningProfile(e.target.value as ReasoningProfile)}
                     className={`py-1.5 px-2.5 rounded-lg border text-xs font-mono outline-none text-right transition-all max-w-[200px] sm:max-w-[250px] cursor-pointer ${
                       isLight ? 'bg-white border-slate-300 text-slate-800' : 'bg-[#060A16] border-white/10 text-slate-200'
                     }`}
                   >
-                    <option value="Auto" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Auto</option>
-                    <option value="Chain-of-Thought" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Step-by-step Explanation</option>
-                    <option value="First Principles" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">First Principles</option>
-                    <option value="Monte Carlo Risk" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Risk &amp; Scenarios</option>
-                    <option value="Investigation" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Investigation (Competing Hypotheses)</option>
-                    <option value="Business" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Business & Strategy</option>
-                    <option value="Engineering" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Engineering & Systems</option>
-                    <option value="Legal" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Legal & Policy Review</option>
-                    <option value="Medical" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">Medical & Clinical Caution</option>
+                    <option value="Auto" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">ปรับตามโจทย์อัตโนมัติ</option>
+                    <option value="Chain-of-Thought" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">อธิบายเป็นขั้นตอน</option>
+                    <option value="First Principles" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">วิเคราะห์จากหลักพื้นฐาน</option>
+                    <option value="Monte Carlo Risk" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">ความเสี่ยงและสถานการณ์</option>
+                    <option value="Investigation" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">เปรียบเทียบสมมติฐาน</option>
+                    <option value="Business" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">ธุรกิจและกลยุทธ์</option>
+                    <option value="Engineering" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">วิศวกรรมและระบบ</option>
+                    <option value="Legal" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">กฎหมายและนโยบาย</option>
+                    <option value="Medical" className="bg-white dark:bg-[#060A16] text-slate-800 dark:text-slate-100">การแพทย์และข้อควรระวัง</option>
                   </select>
                 </div>
               </div>
@@ -629,7 +629,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                 >
                   <div className="flex items-center gap-2 font-mono text-xs font-bold">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Advanced Cognitive Controls</span>
+                    <span>การตั้งค่าเพิ่มเติม</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400">
                     <span>{isAdvancedOpen ? 'ซ่อน' : 'แสดงรายละเอียด'}</span>
@@ -645,16 +645,16 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                     }`}>
                       <div className="flex items-center gap-2">
                         <BrainCircuit className="w-4 h-4 text-amber-400" />
-                        <span className="text-xs font-mono font-semibold">Deep Analysis {!canUseAdvancedReasoning && <span className="text-[10px] text-amber-400">(Professional+)</span>}</span>
+                        <span className="text-xs font-mono font-semibold">วิเคราะห์เชิงลึก {!canUseAdvancedReasoning && <span className="text-[10px] text-amber-400">(ปรับได้ตั้งแต่ Professional)</span>}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[11px] font-bold text-slate-400">
-                          {deepReasoning ? 'ON' : 'OFF'}
+                          {deepReasoning ? 'เปิด' : 'ปิด'}
                         </span>
                         <label className="relative inline-flex items-center cursor-pointer">
                           <input
                             type="checkbox"
-                            aria-label="Deep Analysis"
+                            aria-label="วิเคราะห์เชิงลึก"
                             checked={deepReasoning}
                             disabled={!canUseAdvancedReasoning}
                             onChange={(e) => setDeepReasoning(e.target.checked)}
@@ -673,16 +673,16 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                     }`}>
                       <div className="flex items-center gap-2">
                         <Globe className="w-4 h-4 text-sky-400" />
-                        <span className="text-xs font-mono font-semibold">Live Web Search {!canUseWebSearch && <span className="text-[10px] text-amber-400">(Starter+)</span>}</span>
+                        <span className="text-xs font-mono font-semibold">ค้นเว็บ {!canUseWebSearch && <span className="text-[10px] text-amber-400">(ตั้งแต่ Starter)</span>}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-[11px] font-bold text-slate-400">
-                          {!canUseWebSearch ? 'STARTER+' : webSearch ? 'ON' : 'OFF'}
+                          {!canUseWebSearch ? 'ยังไม่รองรับในแพ็กเกจนี้' : webSearch ? 'เปิด' : 'ปิด'}
                         </span>
                         <label className="relative inline-flex items-center cursor-pointer">
                           <input
                             type="checkbox"
-                            aria-label="Live Web Search"
+                            aria-label="ค้นเว็บ"
                             checked={canUseWebSearch && webSearch}
                             disabled={!canUseWebSearch}
                             onChange={(e) => setWebSearch(e.target.checked)}

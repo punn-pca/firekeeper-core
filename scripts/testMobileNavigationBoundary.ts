@@ -26,7 +26,11 @@ assert.ok(overlayLayer > workspaceLayer && overlayLayer > navLayer, 'Model setti
 console.log('Model settings overlay boundary passed.');
 
 assert.doesNotMatch(settings, /12-Stage Verification|Document & File Reasoning|Monte Carlo Risk & Scenarios/);
-assert.match(settings, /aria-label="Deep Analysis"[\s\S]*setDeepReasoning\(e.target.checked\)/);
+assert.match(settings, /aria-label="วิเคราะห์เชิงลึก"[\s\S]*setDeepReasoning\(e.target.checked\)/);
 assert.match(settings, /checked=\{canUseWebSearch && webSearch\}[\s\S]*disabled=\{!canUseWebSearch\}/);
 assert.match(app, /<Chatตั้งค่าModal[\s\S]*canUseWebSearch=\{canUseWebSearch\}/);
 console.log('Model settings only advertise interactive behavior supported by the app.');
+
+assert.match(settings, />รูปแบบการตอบและวิเคราะห์<\/span>/);
+assert.match(settings, /value="Monte Carlo Risk"[^>]*>ความเสี่ยงและสถานการณ์<\/option>/);
+assert.match(settings, /value="Direct Expert"[^>]*>ตรงประเด็นเชิงเทคนิค<\/option>/);
