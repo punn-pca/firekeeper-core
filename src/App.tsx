@@ -119,7 +119,7 @@ function getInitialTabFromLocation(): AppTabType {
     if (pathname === '/memory' || hash === '#memory') {
       return 'memory';
     }
-    if (pathname === '/privacy' || pathname === '/terms' || pathname === '/security' || hash === '#privacy' || hash === '#terms') {
+    if (pathname === '/privacy-terms' || pathname === '/privacy' || pathname === '/terms' || pathname === '/security' || hash === '#privacy' || hash === '#terms') {
       return 'privacy-terms';
     }
     if (pathname === '/home' || hash === '#home') {

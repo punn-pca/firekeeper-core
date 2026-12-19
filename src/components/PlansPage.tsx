@@ -1,12 +1,13 @@
 import { BusinessAdminPanel } from './BusinessAdminPanel';
 import { BillingPortalButton } from './BillingPortalButton';
+import { PROCUREMENT_PILOT_LINK } from './ProcurementDemo';
 import { TeamWorkspacePanel } from './TeamWorkspacePanel';
 import React from 'react';
 import { useTheme } from '../context/ThemeContext';
 
 const plans = [
   { id: 'free', name: 'Free', price: 'ฟรี', description: 'Explore AI และเริ่มสร้าง Governance ส่วนตัว', features: ['DeepSeek ระบบ', '20 analyses/วัน', 'Fact / Hypothesis / Risk', 'Audit Log 7 วัน'] },
-  { id: 'byok', name: 'Starter', price: '490 บาท/เดือน', description: 'Personal Governance พร้อมใช้โมเดลของคุณเอง', features: ['เชื่อม OpenAI, Claude, Gemini และอื่น ๆ', 'Governance Pipeline + Trace', 'ไม่คิดค่า Token เพิ่ม', 'Export พื้นฐาน'] },
+  { id: 'byok', name: 'Starter', price: '490 บาท/เดือน', description: 'Personal Governance พร้อมใช้โมเดลของคุณเอง', features: ['เชื่อม OpenAI, Claude, Gemini และอื่น ๆ', 'Governance Pipeline + Trace', 'ค่า API คิดตามผู้ให้บริการโมเดล', 'ส่งออกผลวิเคราะห์ตามแพ็กเกจ'] },
   { id: 'professional', name: 'Professional', price: '990 บาท/เดือน', description: 'Decision Intelligence สำหรับนักวิเคราะห์และที่ปรึกษา', features: ['วิเคราะห์ตาม Fair Use', 'ประวัติระยะยาว', 'Export PDF / HTML / JSON', 'Decision Report และ Template'], featured: true },
   { id: 'team', name: 'Team', price: '4,900 บาท/เดือน', description: 'สำหรับทีมสูงสุด 5 คน', features: ['Shared Workspace', 'Role และ Review', 'Human Approval Workflow', 'Audit Log 90 วัน'] },
   { id: 'business', name: 'Business', price: '19,000 บาท/เดือน', description: 'สำหรับองค์กรขนาดกลาง', features: ['ผู้ใช้ 20 คน', 'Admin Policy', 'Audit Log 365 วัน', 'Governance Dashboard'] },
@@ -32,6 +33,11 @@ export const PlansPage: React.FC<{ onBack?: () => void; onCheckout?: (planId: st
         </article>)}
       </div>
       {!isAdmin && <BillingPortalButton />}
+      <section className={`mt-8 rounded-2xl border p-5 sm:p-6 ${isLight ? 'border-orange-200 bg-orange-50 text-slate-900' : 'border-orange-500/30 bg-orange-500/[0.06] text-white'}`}>
+        <h2 className="text-xl font-bold">เริ่มทดลองกับงานจัดซื้อหนึ่งชุด</h2>
+        <p className={`mt-2 max-w-2xl text-sm leading-6 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>คุยเรื่องทดลอง 14 วันกับใบเสนอราคาสูงสุด 3 เคส แล้ววัดเวลาทำสรุปและดูว่าผู้อนุมัติย้อนตรวจหลักฐานได้เองไหม ตกลงขอบเขตและค่าใช้จ่ายก่อนเริ่ม</p>
+        <a href={PROCUREMENT_PILOT_LINK} className={`mt-4 inline-flex min-h-11 items-center rounded-xl border border-orange-500/40 px-4 py-2 text-sm font-bold ${isLight ? 'text-orange-900' : 'text-orange-200'}`}>คุยเรื่องทดลองใช้กับทีม</a>
+      </section>
       <section className="mt-10 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-6 sm:p-8">
         <p className="text-xs font-mono tracking-widest text-amber-400">FIREKEEPER GOVERNANCE VALIDATION PROGRAM</p>
         <h2 className="mt-2 text-2xl font-bold">Pilot สำหรับพิสูจน์การใช้งานจริง</h2>
