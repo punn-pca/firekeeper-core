@@ -24,3 +24,9 @@ const workspaceLayer = Number(app.match(/sticky top-0 z-\[(\d+)\] isolate/)?.[1]
 const navLayer = Number(topNav.match(/sticky top-0 z-\[(\d+)\]/)?.[1]);
 assert.ok(overlayLayer > workspaceLayer && overlayLayer > navLayer, 'Model settings must cover the workspace and navbar');
 console.log('Model settings overlay boundary passed.');
+
+assert.doesNotMatch(settings, /12-Stage Verification|Document & File Reasoning|Monte Carlo Risk & Scenarios/);
+assert.match(settings, /aria-label="Deep Analysis"[\s\S]*setDeepReasoning\(e.target.checked\)/);
+assert.match(settings, /checked=\{canUseWebSearch && webSearch\}[\s\S]*disabled=\{!canUseWebSearch\}/);
+assert.match(app, /<Chatตั้งค่าModal[\s\S]*canUseWebSearch=\{canUseWebSearch\}/);
+console.log('Model settings only advertise interactive behavior supported by the app.');
