@@ -1,3 +1,4 @@
+import "./testFirekeeperPodcast";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseMarkdownSections } from '../src/components/FirekeeperPublicationPage';
