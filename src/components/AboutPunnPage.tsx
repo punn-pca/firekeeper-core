@@ -1,3 +1,4 @@
+import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import React, { useState } from 'react';
 import { 
   Flame, 
@@ -104,7 +105,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
       handle: 'punn-pca/punn-cognitive-architecture',
       url: 'https://github.com/punn-pca/punn-cognitive-architecture',
       category: 'Reference Prototype & Cognitive DNA',
-      description: 'พื้นที่ประวัติศาสตร์และต้นแบบระยะแรกของ PUNN Cognitive Architecture บันทึก 12-Stage Cognitive DNA และ Firekeeper Supervision',
+      description: 'พื้นที่ประวัติศาสตร์และต้นแบบระยะแรกของ PUNN Predictive Cognitive Architecture (PCA) บันทึก 12-Stage Cognitive DNA และ Firekeeper Supervision',
       badge: 'Historical Reference',
       color: 'from-slate-500/20 to-sky-500/20 border-sky-500/40 text-sky-400'
     },
@@ -131,7 +132,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
       handle: 'firekeeper.site',
       url: 'https://firekeeper.site',
       category: 'Enterprise Decision Intelligence',
-      description: 'แพลตฟอร์มการตัดสินใจสำหรับผู้บริหารระดับองค์กรที่ขับเคลื่อนด้วย PUNN Predictive Cognitive Architecture (PCA v3.0)',
+      description: 'แพลตฟอร์มการตัดสินใจสำหรับผู้บริหารระดับองค์กรที่ขับเคลื่อนด้วย PUNN Predictive Cognitive Architecture (PCA) v3.0',
       badge: 'Live Platform',
       color: 'from-amber-500/30 to-amber-700/30 border-amber-500/50 text-[#FF8A00]'
     }
@@ -327,7 +328,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={onNavigatePca} className="min-h-11 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs font-mono font-bold text-amber-400 hover:bg-amber-500/20">
-                PUNN PCA Specification
+                {FIREKEEPER_ARCHITECTURE_NAME} Specification
               </button>
             </div>
           </div>
@@ -352,7 +353,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
             </p>
 
             <p className={isLight ? 'text-slate-800' : 'text-slate-200'}>
-              เพื่อแก้ปัญหานี้ เกรียงไกร คำแผ่น จึงได้คิดค้นและสถาปนา <strong>PUNN Predictive Cognitive Architecture (PCA v3.0)</strong> ขึ้น โดยกำหนดให้การให้เหตุผลของ AI ต้องแบ่งออกเป็น 12 ขั้นตอนเชิงญาณวิทยา (12-Stage Epistemic State Machine):
+              เพื่อแก้ปัญหานี้ เกรียงไกร คำแผ่น จึงได้คิดค้นและสถาปนา <strong>PUNN Predictive Cognitive Architecture (PCA) v3.0</strong> ขึ้น โดยกำหนดให้การให้เหตุผลของ AI ต้องแบ่งออกเป็น 12 ขั้นตอนเชิงญาณวิทยา (12-Stage Epistemic State Machine):
             </p>
 
             <ul className="space-y-2.5 list-none pl-0 text-xs sm:text-sm">
@@ -385,7 +386,7 @@ export const AboutPunnPage: React.FC<AboutPunnPageProps> = ({
                   }`}
                 >
                   <BookOpen className="w-4 h-4" />
-                  <span className="hidden sm:inline">อ่านเอกสารสถาปัตยกรรมฉบับเต็ม (PUNN Predictive Cognitive Architecture (PCA v3.0) Spec)</span>
+                  <span className="hidden sm:inline">อ่านเอกสารสถาปัตยกรรมฉบับเต็ม (PUNN Predictive Cognitive Architecture (PCA) v3.0 Spec)</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}

@@ -18,7 +18,7 @@ export interface WhitepaperSection {
 
 export const WHITEPAPER_METADATA = {
   version: '3.2',
-  title: 'FIRE KEEPER & PUNN PREDICTIVE COGNITIVE ARCHITECTURE (PCA)',
+  title: 'FIRE KEEPER & PUNN Predictive Cognitive Architecture (PCA)',
   subtitle: 'Enterprise Whitepaper v3.2: Product Boundary, Decision Quality Controls, Evidence Governance, and Auditability',
   lastUpdated: 'September 30, 2026',
   classification: 'Enterprise Public Technical Specification & Governance Standard',

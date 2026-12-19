@@ -2,7 +2,7 @@
 export const APP_CONFIG = {
   APP_NAME: 'FIRE KEEPER',
   VERSION: '',
-  SUBTITLE: 'PUNN Cognitive Architecture (FIRE Engine)',
+  SUBTITLE: 'PUNN Predictive Cognitive Architecture (PCA)',
   API_BASE_URL: '/api',
   DEFAULT_LANGUAGE: 'th' as const,
   TOKEN_KEY: 'fire_keeper_auth_token',

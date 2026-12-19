@@ -10,7 +10,7 @@
 
 ## What is FIRE KEEPER?
 
-FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture. It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
+FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture (PCA). It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
 
 The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
 

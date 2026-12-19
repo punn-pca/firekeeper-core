@@ -1,3 +1,4 @@
+import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import React, { useState } from 'react';
 import { 
   ShieldCheck, 
@@ -229,7 +230,7 @@ export const PunnPcaCanonicalPage: React.FC<PunnPcaCanonicalPageProps> = ({
 
           <div className="space-y-3">
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight font-sans leading-tight">
-              PUNN Predictive Cognitive Architecture (PCA)
+              {FIREKEEPER_ARCHITECTURE_NAME}
             </h1>
             <p className="text-lg sm:text-xl font-medium text-[#FF8A00]">
               Project architecture history &amp; conceptual governance model

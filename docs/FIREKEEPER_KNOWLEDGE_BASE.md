@@ -21,9 +21,9 @@ FIREKEEPER ไม่ใช่ระบบที่ตัดสินใจแท
 - **Governance principle:** Recommendation != Approval
 - **Epistemic principle:** Unknown ไม่ใช่ Fact
 
-## 3. PUNN Predictive Cognitive Architecture
+## 3. PUNN Predictive Cognitive Architecture (PCA)
 
-PUNN Predictive Cognitive Architecture (**PCA v3.0**) เป็น cognitive/reasoning architecture ของ FIREKEEPER
+PUNN Predictive Cognitive Architecture (PCA) v3.0 เป็น cognitive/reasoning architecture ของ FIREKEEPER
 
 PCA มี **12 stages**:
 

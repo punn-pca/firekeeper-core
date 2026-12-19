@@ -450,7 +450,7 @@ export async function buildNormalizedModel(
     metadata: {
       title,
       systemName: 'FIRE KEEPER',
-      version: 'PUNN Predictive Cognitive Architecture (PCA v3.0)',
+      version: 'PUNN Predictive Cognitive Architecture (PCA) v3.0',
       reportCategory: category,
       timestamp: reportDate,
       exportedAtIso: new Date().toISOString(),
@@ -3040,7 +3040,7 @@ ${JSON.stringify({
 
     <!-- Footer -->
     <div style="margin-top: 10px; text-align: center; font-size: 11px; color: var(--text-secondary);">
-      FIRE KEEPER · PUNN Predictive Cognitive Architecture (PCA v3.0) Dedicated Report (${category.toUpperCase()})
+      FIRE KEEPER · PUNN Predictive Cognitive Architecture (PCA) v3.0 Dedicated Report (${category.toUpperCase()})
     </div>
   </div>
 

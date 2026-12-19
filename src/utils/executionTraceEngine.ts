@@ -589,12 +589,12 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         context_count: Array.isArray(pcaState?.memories) ? pcaState.memories.length : 0,
       }),
       outputPayloadGen: () => ({
-        framework: 'PUNN Predictive Cognitive Architecture (PCA v3.0)',
+        framework: 'PUNN Predictive Cognitive Architecture (PCA) v3.0',
         answer_argument_audit: 'DEFERRED_TO_STAGE_11',
       }),
       dataGen: () => ({
         title: 'Relationship Modeling Context',
-        framework: 'PUNN Predictive Cognitive Architecture (PCA v3.0)',
+        framework: 'PUNN Predictive Cognitive Architecture (PCA) v3.0',
       }),
     },
 
