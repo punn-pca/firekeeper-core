@@ -1,3 +1,4 @@
+import { FirekeeperPodcast } from './FirekeeperPodcast';
 import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -280,6 +281,7 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
               </div>
             ))}
           </div>
+          <FirekeeperPodcast isLight={isLight} />
         </main>
       </div>
     );
