@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { load } from 'cheerio';
+import { LiveDecisionDemo } from '../src/components/LiveDecisionDemo';
+
+const html = renderToStaticMarkup(<LiveDecisionDemo surface="" muted="" />);
+const $ = load(html);
+assert.equal($('#firekeeper-case').length, 1);
+assert.match($('#case-title').text(), /Cloudflare Free/);
+assert.match($('#firekeeper-case').text(), /ใช้ Free ต่อก่อน/);
+assert.equal($('.fk-case-details').length, 2);
+assert.equal($('a[href^="https://developers.cloudflare.com/"]').length, 3);
+assert.match($('#firekeeper-case').text(), /CPU หรือหน่วยความจำ/);
+assert.match($('#firekeeper-case').text(), /ไม่ใช่การอนุมัติหรือเปลี่ยนแพ็กเกจ/);
+assert.doesNotMatch(html, /\b(?:823|3,406|687|3,066)\b/);
+const source = readFileSync(new URL('../src/components/LandingPage.tsx', import.meta.url), 'utf8');
+assert.ok(source.indexOf('<LiveDecisionDemo ') < source.indexOf('<ProcurementDemo '));
+assert.match(source, /href="#firekeeper-case"/);
+assert.match(source, /href="\/plans"/);
+assert.match(source, /details\.open = true/);
+const demo = readFileSync(new URL('../src/components/LiveDecisionDemo.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(source + demo, /\bfetch\s*\(|\bXMLHttpRequest\b/);
+console.log('Live decision landing: sourced limits, no raw account metrics, no API calls, legacy demos still reachable.');
