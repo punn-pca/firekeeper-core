@@ -715,6 +715,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
     <div
       id={turnElementId}
       data-fire-keeper-turn="true"
+      data-message-role={isUser ? 'user' : 'assistant'}
       className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} my-3 sm:my-4 w-full max-w-full sm:max-w-4xl mx-auto`}
     >
       {/* File Lightbox / Preview Modal */}
@@ -780,13 +781,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
           className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
             isUser
               ? isLight ? 'bg-slate-200 text-slate-700 border border-slate-300' : 'bg-slate-700 text-slate-200 border border-slate-600'
-              : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-red-600 text-white shadow-md shadow-orange-950/50'
+              : 'bg-amber-500/10 text-amber-500 border border-amber-500/25'
           }`}
         >
           {isUser ? <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-200" />}
         </div>
         <span className={`text-[11px] sm:text-xs font-semibold ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-          {isUser ? 'คุณ (User)' : 'FIRE KEEPER (PCA System)'}
+          {isUser ? 'คุณ' : 'FIRE KEEPER'}
         </span>
 
         {!isUser && (
@@ -796,7 +797,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
             className={`ml-auto px-2 py-0.5 text-[9px] sm:text-[10px] font-mono rounded border transition-colors ${isLight ? 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200' : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'}`}
             title="แสดงหรือซ่อน Epistemic Tags โดยไม่เปลี่ยนเนื้อหาคำตอบ"
           >
-            Tags: {showEpistemicTags ? 'แสดง' : 'ซ่อน'}
+            {showEpistemicTags ? 'ซ่อนป้ายกำกับ' : 'แสดงป้ายกำกับ'}
           </button>
         )}
 
@@ -890,10 +891,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
 
       {/* Message Bubble Body */}
       <div
-        className={`fk-answer-surface relative max-w-full sm:max-w-3xl rounded-2xl p-2.5 sm:p-6 shadow-xl border text-xs sm:text-base leading-relaxed overflow-hidden break-words w-full ${
+        className={`fk-answer-surface relative max-w-full sm:max-w-3xl fk-clean-bubble rounded-2xl px-3.5 py-3 sm:px-5 sm:py-4 border text-sm sm:text-base leading-relaxed overflow-hidden break-words w-full ${
           isUser
-            ? isLight ? 'bg-slate-100 text-slate-900 border-slate-300 rounded-tr-none shadow-sm' : 'bg-slate-800 text-slate-100 border-slate-600 rounded-tr-none'
-            : isLight ? 'bg-white text-slate-900 border-slate-200 rounded-tl-none shadow-md' : 'bg-slate-900 text-slate-100 border-slate-700/90 rounded-tl-none shadow-xl'
+            ? isLight ? 'bg-slate-100 text-slate-900 border-slate-200' : 'bg-[#20242b] text-slate-100 border-white/10'
+            : isLight ? 'bg-transparent text-slate-900 border-transparent' : 'bg-transparent text-slate-100 border-transparent'
         }`}
       >
         {/* Render Attached Files if Present */}

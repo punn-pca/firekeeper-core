@@ -20,9 +20,9 @@ const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const topNav = readFileSync(new URL('../src/components/Navbar.tsx', import.meta.url), 'utf8');
 assert.match(settings, /return createPortal\([\s\S]*document\.body,\s*\)/);
 const overlayLayer = Number(settings.match(/fixed inset-0 z-\[(\d+)\]/)?.[1]);
-const workspaceLayer = Number(app.match(/sticky top-0 z-\[(\d+)\] isolate/)?.[1]);
+assert.doesNotMatch(app, /FIRE KEEPER WORKSPACE/); // The duplicate sticky banner was removed.
 const navLayer = Number(topNav.match(/sticky top-0 z-\[(\d+)\]/)?.[1]);
-assert.ok(overlayLayer > workspaceLayer && overlayLayer > navLayer, 'Model settings must cover the workspace and navbar');
+assert.ok(overlayLayer > navLayer, 'Model settings must cover the workspace and navbar');
 console.log('Model settings overlay boundary passed.');
 
 assert.doesNotMatch(settings, /12-Stage Verification|Document & File Reasoning|Monte Carlo Risk & Scenarios/);
@@ -50,3 +50,17 @@ for (const route of ['home', 'chat', 'resources', 'memory', 'publication', 'punn
   assert.ok(drawer.includes("id: '" + route + "'"), 'Missing drawer destination: ' + route);
 }
 console.log('Chat navigation: four visible shortcuts with secondary destinations preserved in an accessible drawer.');
+
+const chrome = readFileSync(new URL('../src/components/CleanChatChrome.tsx', import.meta.url), 'utf8');
+const mobileChat = readFileSync(new URL('../src/components/MobileChatLayout.tsx', import.meta.url), 'utf8');
+const bubble = readFileSync(new URL('../src/components/MessageBubble.tsx', import.meta.url), 'utf8');
+assert.match(app, /<CleanChatSessionBar/);
+assert.match(mobileChat, /<CleanChatSessionBar/);
+assert.match(chrome, /onClick=\{\(\) => onExample\(prompt\)\}/);
+assert.doesNotMatch(chrome, /onSend|fetch\(/);
+assert.match(app, /exampleRevision=\{exampleRevision\}/);
+assert.match(mobileChat, /exampleRevision=\{exampleRevision\}/);
+assert.match(bubble, /<HumanDecisionGate/);
+assert.match(bubble, /ที่มาและสถานะหลักฐาน/);
+assert.match(bubble, /เปิดดู Execution Trace/);
+console.log('Clean chat preserves the input, evidence, Trace and Human Decision Gate.');
