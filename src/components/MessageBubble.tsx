@@ -538,6 +538,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
 
   const isUser = turn.role === 'user';
   const reviewReference = turn.pcaState as (typeof turn.pcaState & { execution_id?: string; integrity_hash?: string; published_response_sha256?: string; human_decision_followup?: { execution_id: string; version: number; decision_hash: string } });
+  const paneId = React.useId();
+  const [answerPane, setAnswerPane] = useState<'answer' | 'evidence' | 'trace'>('answer');
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false);
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
@@ -954,6 +956,50 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
           <ExecutiveAnalysisPanel pcaState={turn.pcaState} isLight={isLight} />
         )}
 
+        {!isUser && (
+          <div role="group" aria-label="มุมมองผลวิเคราะห์" data-export-ignore="true" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-current/15 p-1">
+            {([
+              ['answer', 'คำตอบ', Flame], ['evidence', 'ที่มาและหลักฐาน', Globe2], ['trace', 'Trace', Activity],
+            ] as const).map(([pane, label, Icon]) => (
+              <button key={pane} type="button" aria-pressed={answerPane === pane} aria-controls={paneId + '-' + pane}
+                onClick={() => setAnswerPane(pane)} className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1 text-xs font-semibold sm:text-sm ${answerPane === pane ? 'border-orange-500/45 bg-orange-500/15' : 'border-transparent hover:bg-current/5'}`}>
+                <Icon aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-orange-500 sm:block" />{label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div id={paneId + '-answer'} data-answer-pane="true" hidden={!isUser && answerPane !== 'answer'}>
+        {/* Full Answer (Displayed Directly) */}
+        <div className={`markdown-body ${isLight ? 'light' : 'dark'} max-w-full overflow-x-auto overflow-y-visible break-words w-full`}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm, remarkMath]}
+            rehypePlugins={[rehypeSlug, rehypeAutolinkHeadings, rehypeKatex]}
+            components={markdownComponents}
+          >
+            {preprocessMarkdown(displayContent)}
+          </ReactMarkdown>
+        </div>
+
+        {!isUser && reviewReference?.human_decision_followup && (
+          <div className="mt-4 rounded-lg border border-amber-500/30 px-3 py-2 text-xs">
+            <p className="font-semibold">การวิเคราะห์ต่อจากคำขอข้อมูลเพิ่มเติม</p>
+            <p className="break-all">ต้นทาง: {reviewReference.human_decision_followup.execution_id} · เวอร์ชัน {reviewReference.human_decision_followup.version}</p>
+            <details><summary className="cursor-pointer">Parent Decision Hash</summary><p className="font-mono break-all">{reviewReference.human_decision_followup.decision_hash}</p></details>
+          </div>
+        )}
+
+        {!isUser && reviewActorId && reviewReference?.execution_id && reviewReference.integrity_hash && reviewReference.published_response_sha256 && (
+          <HumanDecisionGate key={reviewActorId + ':' + reviewReference.integrity_hash} executionId={reviewReference.execution_id}
+            auditHash={reviewReference.integrity_hash} responseHash={reviewReference.published_response_sha256}
+            content={turn.content} isLight={isLight} onInvestigate={onInvestigate} />
+        )}
+
+        </div>
+
+        {!isUser && <div id={paneId + '-evidence'} data-answer-pane="true" hidden={answerPane !== 'evidence'}>
+          <h3 className="font-bold">ที่มาและสถานะหลักฐาน</h3>
+          <p className="mt-1 text-xs opacity-75">การมีลิงก์ไม่เท่ากับการยืนยันข้ออ้าง ให้ดูสถานะของแต่ละข้อประกอบ</p>
+          {traceableProvenanceItems.length === 0 && <p className="mt-3 rounded-xl border border-current/15 p-3 text-sm">คำตอบนี้ไม่มีข้อมูลที่ผูกข้ออ้างกับหลักฐานให้แสดง</p>}
         {!isUser && Array.isArray((turn.pcaState as any)?.external_evidence) && (turn.pcaState as any).external_evidence.length > 0 && (
           <section className={`mt-4 rounded-xl border overflow-hidden ${isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-950/50'}`}>
             <div className={`px-3.5 py-3 flex items-center gap-2 border-b ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
@@ -1021,45 +1067,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
           </section>
         )}
 
-        {/* Full Answer (Displayed Directly) */}
-        <div className={`markdown-body ${isLight ? 'light' : 'dark'} max-w-full overflow-x-auto overflow-y-visible break-words w-full`}>
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkMath]}
-            rehypePlugins={[rehypeSlug, rehypeAutolinkHeadings, rehypeKatex]}
-            components={markdownComponents}
-          >
-            {preprocessMarkdown(displayContent)}
-          </ReactMarkdown>
-        </div>
-
-        {!isUser && reviewReference?.human_decision_followup && (
-          <div className="mt-4 rounded-lg border border-amber-500/30 px-3 py-2 text-xs">
-            <p className="font-semibold">การวิเคราะห์ต่อจากคำขอข้อมูลเพิ่มเติม</p>
-            <p className="break-all">ต้นทาง: {reviewReference.human_decision_followup.execution_id} · เวอร์ชัน {reviewReference.human_decision_followup.version}</p>
-            <details><summary className="cursor-pointer">Parent Decision Hash</summary><p className="font-mono break-all">{reviewReference.human_decision_followup.decision_hash}</p></details>
-          </div>
-        )}
-
-        {!isUser && reviewActorId && reviewReference?.execution_id && reviewReference.integrity_hash && reviewReference.published_response_sha256 && (
-          <HumanDecisionGate key={reviewActorId + ':' + reviewReference.integrity_hash} executionId={reviewReference.execution_id}
-            auditHash={reviewReference.integrity_hash} responseHash={reviewReference.published_response_sha256}
-            content={turn.content} isLight={isLight} onInvestigate={onInvestigate} />
-        )}
-
         {/* Claim-level provenance: rendered from the same canonical lineage stored in the audit trace. */}
         {!isUser && traceableProvenanceItems.length > 0 && (
-          <details className={`mt-4 rounded-xl border overflow-hidden ${
+          <section className={`mt-4 rounded-xl border overflow-hidden ${
             isLight ? 'border-slate-200 bg-slate-50' : 'border-slate-800 bg-slate-950/50'
           }`}>
-            <summary className={`cursor-pointer select-none px-3.5 py-3 text-xs sm:text-sm font-semibold flex items-center gap-2 ${
+            <div className={`px-3.5 py-3 text-xs sm:text-sm font-semibold flex items-center gap-2 ${
               isLight ? 'text-slate-800 hover:bg-slate-100' : 'text-slate-200 hover:bg-slate-900'
             }`}>
               <Globe2 className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>ที่มาและสถานะหลักฐาน</span>
+              <span>ข้ออ้างที่ตรวจย้อนกลับได้</span>
               <span className={`ml-auto text-[10px] font-mono ${
                 isLight ? 'text-slate-500' : 'text-slate-400'
               }`}>{provenanceItems.length} ข้ออ้าง</span>
-            </summary>
+            </div>
             <div className={`border-t divide-y ${
               isLight ? 'border-slate-200 divide-slate-200' : 'border-slate-800 divide-slate-800'
             }`}>
@@ -1137,11 +1158,27 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
                 </div>
               ))}
             </div>
-          </details>
+          </section>
         )}
 
-        {/* Verification status is rendered by ความมั่นใจCard only.
-            Execution Trace remains available from the audit/trace action below. */}
+        </div>}
+
+        {!isUser && <div id={paneId + '-trace'} data-answer-pane="true" hidden={answerPane !== 'trace'}>
+          <h3 className="font-bold">Execution Trace</h3>
+          {turn.pcaState?.execution_trace?.runtime_stages?.length ? (
+            <ul className="mt-3 space-y-2 text-sm">
+              {turn.pcaState.execution_trace.runtime_stages.map((stage, i) => (
+                <li key={i} className="flex flex-wrap justify-between gap-2 rounded-lg border border-current/15 px-3 py-2">
+                  <span>{stage.name} · {stage.status}</span><span>{Number.isFinite(stage.duration_ms) && stage.duration_ms >= 0 ? `${stage.duration_ms} ms` : 'N/A'}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-2 text-sm opacity-75">ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N/A</p>}
+          {executionTrace && <button type="button" onClick={() => setIsTraceModalOpen(true)} title="เปิดดู Execution Trace"
+            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 text-sm font-semibold hover:bg-amber-500/20">
+            <Activity className="h-4 w-4 text-amber-500" aria-hidden="true" /> เปิด Trace ฉบับเต็ม
+          </button>}
+        </div>}
 
         {/* Assistant Footer & Human Agency ตรวจสอบย้อนหลัง Indicator */}
         {!isUser && (
@@ -1163,21 +1200,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
             </div>
 
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto" data-export-ignore="true">
-              <button
-                type="button"
-                data-export-ignore="true"
-                onClick={() => setIsTraceModalOpen(true)}
-                title="เปิดดู Execution Trace"
-                className={`flex items-center justify-center space-x-1.5 px-3 py-2 rounded-lg border transition-all text-xs cursor-pointer font-medium min-h-[40px] whitespace-nowrap ${
-                  isLight 
-                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300' 
-                    : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40'
-                }`}
-              >
-                <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
-                <span className="whitespace-nowrap">Trace</span>
-              </button>
-
               <button
                 type="button"
                 data-export-ignore="true"
