@@ -68,6 +68,12 @@ async function main() {
   assert.equal((await request('formal', 'owner-token', 'POST')).status, 403);
   db.prepare('INSERT INTO account_policies VALUES (?, ?, ?)').run('owner', JSON.stringify({ approvalRequired: true }), now);
   assert.equal((await request('current-policy', 'owner-token', 'POST')).status, 403);
+  // A corrupt persisted policy must never turn an approval into a personal acceptance.
+  db.prepare('UPDATE account_policies SET policy_json = ? WHERE user_id = ?').run('{', 'owner');
+  assert.equal((await request('current-policy', 'owner-token', 'POST')).status, 503);
+  const unavailable = await (await request('current-policy', 'owner-token')).json() as any;
+  assert.equal(unavailable.permission.canAccept, false);
+  assert.equal(unavailable.permission.reason, 'POLICY_STORAGE_UNAVAILABLE');
   db.prepare('DELETE FROM account_policies WHERE user_id = ?').run('owner');
   const traceFixture = {
     trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS',

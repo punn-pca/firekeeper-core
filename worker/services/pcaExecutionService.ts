@@ -78,7 +78,12 @@ export async function executePcaAnalysis(input: {
   if (!normalizedQuestion) throw new PcaExecutionError('Question is required.', 400, 'QUESTION_REQUIRED');
 
   const providerConfig = resolveProviderConfig(env, {});
-  const accountPolicy = await loadPcaAccountPolicy(env.DB, principal.userId);
+  let accountPolicy;
+  try {
+    accountPolicy = await loadPcaAccountPolicy(env.DB, principal.userId);
+  } catch {
+    throw new PcaExecutionError('Account policy could not be loaded.', 503, 'POLICY_STORAGE_UNAVAILABLE');
+  }
   const policyDecision = evaluatePcaAccountPolicy({
     policy: accountPolicy,
     provider: providerConfig,

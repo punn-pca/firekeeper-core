@@ -24,6 +24,13 @@ export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<P
   if (!row) return { ...DEFAULT_PCA_ACCOUNT_POLICY };
   try {
     const parsed = JSON.parse(row.policy_json);
+    // Previous releases persisted approval-only policy records. Preserve their
+    // explicit requirement without allowing custom endpoints or an approval bypass.
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+        parsed.approvalRequired === true &&
+        Object.keys(parsed).every(key => ['approvalRequired', 'updatedAt', 'updatedBy'].includes(key))) {
+      return { ...DEFAULT_PCA_ACCOUNT_POLICY, approvalRequired: true, updatedAt: row.updated_at };
+    }
     if (!parsed || !Array.isArray(parsed.allowedProviders) || typeof parsed.approvalRequired !== 'boolean' ||
         !Array.isArray(parsed.restrictedTopics) ||
         parsed.allowedProviders.some((value: unknown) => typeof value !== 'string') ||
@@ -31,9 +38,9 @@ export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<P
       throw new Error('INVALID_STORED_ACCOUNT_POLICY');
     }
     return {
-      allowedProviders: Array.isArray(parsed.allowedProviders) ? parsed.allowedProviders : DEFAULT_PCA_ACCOUNT_POLICY.allowedProviders,
-      approvalRequired: Boolean(parsed.approvalRequired),
-      restrictedTopics: Array.isArray(parsed.restrictedTopics) ? parsed.restrictedTopics : [],
+      allowedProviders: parsed.allowedProviders,
+      approvalRequired: parsed.approvalRequired,
+      restrictedTopics: parsed.restrictedTopics,
       updatedAt: row.updated_at,
     };
   } catch {

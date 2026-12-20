@@ -174,7 +174,12 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     return c.json({ error: 'INVALID_PROVIDER_CONFIG', message: err instanceof Error ? err.message : 'Invalid provider config' }, 400);
   }
 
-  const accountPolicy = await loadPcaAccountPolicy(c.env.DB, user.userId);
+  let accountPolicy;
+  try {
+    accountPolicy = await loadPcaAccountPolicy(c.env.DB, user.userId);
+  } catch {
+    return c.json({ error: 'POLICY_STORAGE_UNAVAILABLE' }, 503);
+  }
   const policyDecision = evaluatePcaAccountPolicy({
     policy: accountPolicy,
     provider: providerConfig,
