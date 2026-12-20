@@ -252,13 +252,21 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
       const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
       const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
 
-      if (!userId || !planId || !prices[planId] || !customerId || !subscriptionId) {
+      if (session.mode !== 'subscription' || session.payment_status !== 'paid' || !userId || !planId || !prices[planId] || !customerId || !subscriptionId || !session.id) {
         return c.text('Invalid checkout session', 400);
       }
 
-      const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subscriptionId)}`);
-      const actualPriceId = sub.items?.data?.[0]?.price?.id;
-      if (actualPriceId !== prices[planId]) {
+      const [sub, lineItems] = await Promise.all([
+        stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subscriptionId)}`),
+        stripeGet(secretKey, `/checkout/sessions/${encodeURIComponent(session.id)}/line_items?limit=100`),
+      ]);
+      const items = sub.items?.data;
+      const lines = lineItems.data;
+      const subCustomer = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+      if (sub.id !== subscriptionId || subCustomer !== customerId ||
+          sub.metadata?.userId !== userId || sub.metadata?.planId !== planId ||
+          items?.length !== 1 || sub.items?.has_more || items[0].quantity !== 1 || items[0].price?.id !== prices[planId] ||
+          lines?.length !== 1 || lineItems.has_more || lines[0].quantity !== 1 || lines[0].price?.id !== prices[planId]) {
         return c.text('Subscription price does not match checkout plan', 400);
       }
       if (sub.status === 'active' || sub.status === 'trialing') {
