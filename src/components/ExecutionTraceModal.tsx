@@ -83,6 +83,68 @@ const STAGE_COLORS: Record<ExecutionStepStageKey, { bg: string; text: string; bo
 
 type ActiveSubTab = 'step_detail' | 'evidence_lineage' | 'claim_evidence_matrix' | 'bayesian_proof' | 'decision_lineage' | 'version_manifest' | 'crypto_ledger';
 
+// Audit records are persisted JSON, including historic and non-applicable records.
+export function BayesianProofPanel({ proof, isLight }: { proof: unknown; isLight: boolean }) {
+  const data = proof && typeof proof === 'object' ? proof as Record<string, unknown> : {};
+  const status = data.probability_status;
+  const basis = status === 'SOURCE_BACKED' ? 'อ้างอิงข้อมูลจากแหล่งหลักฐาน'
+    : status === 'CALIBRATED_MODEL' ? 'อ้างอิงแบบจำลองที่ปรับเทียบแล้ว'
+    : status === 'EXPERT_ELICITED' ? 'อ้างอิงการประเมินของผู้เชี่ยวชาญ ไม่ใช่ค่าสถิติจากการวัด'
+    : status === 'SCENARIO_ONLY' ? 'ตัวเลขสำหรับสถานการณ์สมมติเท่านั้น'
+    : null;
+  const warnings = data.provenance_warnings;
+  const canDisplay = basis !== null && (warnings === undefined || (Array.isArray(warnings) && warnings.length === 0));
+  const probability = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+  const prior = data.prior;
+  const likelihood = data.likelihood_h ?? data.likelihood;
+  const counterLikelihood = data.likelihood_not_h;
+  const marginal = data.denominator ?? data.marginal_likelihood;
+  const posterior = data.posterior;
+  const complete = canDisplay && probability(prior) && probability(likelihood) &&
+    probability(counterLikelihood) && probability(marginal) && marginal > 0 && probability(posterior);
+  const card = isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800';
+  const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+  return (
+    <div className="space-y-4">
+      <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
+        <Calculator className="w-4 h-4 text-indigo-500" />
+        Bayesian Proof (การคำนวณเบย์เซียน)
+      </h3>
+      {!complete ? (
+        <p role="status" className={`p-4 rounded-xl border text-sm ${card}`}>
+          N/A · ไม่มีข้อมูลหรือฐานการวัดเพียงพอสำหรับแสดงผลการคำนวณเบย์เซียน
+        </p>
+      ) : (
+        <>
+          <p className="text-xs opacity-80">{basis}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: 'Prior P(H)', value: prior, color: 'text-blue-500' },
+              { label: 'Likelihood P(E|H)', value: likelihood, color: 'text-cyan-500' },
+              { label: 'Marginal P(E)', value: marginal, color: 'text-purple-500' },
+              { label: 'Posterior P(H|E)', value: posterior, color: 'text-emerald-500' },
+            ].map(({ label, value, color }) => (
+              <div key={label} className={`p-3.5 rounded-xl border font-mono ${card}`}>
+                <span className="text-[11px] text-slate-400 block">{label}</span>
+                <span className={`text-lg font-bold ${color}`}>{percent(value)}</span>
+              </div>
+            ))}
+          </div>
+          <div className={`p-4 rounded-xl border space-y-1 font-mono text-xs break-words ${card}`}>
+            <div>P(E|¬H) = {counterLikelihood.toFixed(4)}</div>
+            <div>สูตรเบย์เซียน: P(H|E) = [P(E|H) × P(H)] / P(E)</div>
+            <div>ค่าหลังปรับที่บันทึกไว้: {posterior.toFixed(4)}</div>
+            <div>Bayes Factor (K): {typeof data.bayes_factor === 'number' && Number.isFinite(data.bayes_factor) && data.bayes_factor >= 0
+              ? data.bayes_factor.toFixed(2) : 'N/A'}</div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export const ExecutionTraceModal: React.FC<ExecutionTraceModalProps> = ({ isOpen, onClose, trace }) => {
   useEffect(() => {
     if (!isOpen || !trace) return;
@@ -821,8 +883,8 @@ function TraceExplorer({ trace, inline = false, onClose }: {
                               </div>
                               <div className={`p-2 rounded-lg border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/60 border-slate-800'}`}>
                                 <span className="text-[10px] text-slate-500 block">Content Hash (SHA-256)</span>
-                                <span className="font-semibold truncate block mt-0.5 text-amber-500" title={ev.content_hash}>
-                                  {ev.content_hash.slice(0, 16)}...
+                                <span className="font-semibold block mt-0.5 break-all text-amber-500">
+                                  {ev.content_hash || 'N/A'}
                                 </span>
                               </div>
                             </div>
@@ -992,69 +1054,7 @@ function TraceExplorer({ trace, inline = false, onClose }: {
 
                 {/* ── SUB-TAB: BAYESIAN PROOF ─────────────────────────────── */}
                 {activeTab === 'bayesian_proof' && (
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
-                          <Calculator className="w-4 h-4 text-indigo-500" />
-                          <span>Exact Mathematical Bayesian Proof (การพิสูจน์ความน่าจะเป็นเบย์เซียน)</span>
-                        </h3>
-                        <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                          คำนวณความน่าจะเป็นเชิงอนุมานด้วยสมการเบย์เซียนแบบ Deterministic โดยไม่พึ่งพาค่าสุ่มของโมเดล
-                        </p>
-                      </div>
-                      <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30">
-                        Formula: P(H|E) = [P(E|H) × P(H)] / P(E)
-                      </span>
-                    </div>
-
-                    {trace.bayesian_proof ? (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Prior P(H)</span>
-                            <span className="text-lg font-bold text-blue-500">{(trace.bayesian_proof.prior * 100).toFixed(1)}%</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">ความน่าจะเป็นก่อนพบหลักฐาน</span>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Likelihood P(E|H)</span>
-                            <span className="text-lg font-bold text-cyan-500">{(trace.bayesian_proof.likelihood * 100).toFixed(1)}%</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">โอกาสพบหลักฐานเมื่อสมมติฐานจริง</span>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Marginal P(E)</span>
-                            <span className="text-lg font-bold text-purple-500">{(trace.bayesian_proof.marginal_likelihood * 100).toFixed(1)}%</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">ความน่าจะเป็นรวมของหลักฐาน</span>
-                          </div>
-
-                          <div className={`p-3.5 rounded-xl border font-mono ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                            <span className="text-[11px] text-slate-400 block">Posterior P(H|E)</span>
-                            <span className="text-lg font-bold text-emerald-500">{typeof trace.bayesian_proof.posterior === 'number' ? `${(trace.bayesian_proof.posterior * 100).toFixed(1)}%` : 'N/A'}</span>
-                            <span className="text-[10px] text-slate-500 block mt-0.5">ความน่าจะเป็นหลังปรับปรุง</span>
-                          </div>
-                        </div>
-
-                        {/* MATHEMATICAL STEPS */}
-                        <div className={`p-4 rounded-xl border space-y-2 font-mono text-xs ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                          <span className="font-bold text-slate-400 uppercase text-[11px]">Step-by-Step Bayesian Audit Calculation:</span>
-                          <div className="space-y-1 text-slate-300">
-                            <div>1. Prior Probability: <code>P(H) = {trace.bayesian_proof.prior}</code></div>
-                            <div>2. Likelihood given H: <code>P(E|H) = {trace.bayesian_proof.likelihood}</code></div>
-                            <div>3. Likelihood given ¬H: <code>P(E|¬H) = {trace.bayesian_proof.likelihood_not_h}</code></div>
-                            <div>4. Marginal Likelihood: <code>P(E) = P(E|H)×P(H) + P(E|¬H)×P(¬H) = {trace.bayesian_proof.marginal_likelihood.toFixed(4)}</code></div>
-                            <div>5. Posterior Probability: <code>{typeof trace.bayesian_proof.posterior === 'number' ? `P(H|E) = ${trace.bayesian_proof.posterior.toFixed(4)}` : 'N/A — posterior was not computed'}</code></div>
-                            <div>6. Bayes Factor (K): <code>{trace.bayesian_proof.bayes_factor?.toFixed(2) || 'N/A'}</code> ({trace.bayesian_proof.bayes_factor_interpretation || 'Substantial'})</div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className={`p-8 text-center rounded-xl border text-xs text-slate-500 ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                        ไม่มีข้อมูลการคำนวณเบย์เซียนใน Trace นี้
-                      </div>
-                    )}
-                  </div>
+                  <BayesianProofPanel proof={trace.bayesian_proof} isLight={isLight} />
                 )}
 
                 {/* ── SUB-TAB 3: DECISION LINEAGE TREE ────────────────────── */}
@@ -1262,7 +1262,7 @@ function TraceExplorer({ trace, inline = false, onClose }: {
                 {/* ── SUB-TAB 5: CRYPTOGRAPHIC TRACE ──────────────────────── */}
                 {activeTab === 'crypto_ledger' && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
                           <Lock className="w-4 h-4 text-teal-500" />
@@ -1299,32 +1299,33 @@ function TraceExplorer({ trace, inline = false, onClose }: {
                     {/* EVENT CHAIN BLOCKS */}
                     <div className="space-y-2">
                       <span className="text-xs font-mono font-bold text-slate-500 uppercase block">
-                        Sequential Cryptographic Block Chain (10 Stages):
+                        Sequential Cryptographic Block Chain ({steps.length} Stages):
                       </span>
                       <div className="space-y-2">
                         {steps.map((s, idx) => (
                           <div
                             key={s.event_id || idx}
-                            className={`p-3 rounded-xl border font-mono text-[11px] flex flex-col md:flex-row items-start md:items-center justify-between gap-2 ${
+                            className={`min-w-0 p-3 rounded-xl border font-mono text-[11px] space-y-2 ${
                               isLight ? 'bg-white border-slate-200' : 'bg-slate-900/90 border-slate-800'
                             }`}
                           >
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 break-words">
                               <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 font-bold border border-amber-500/20">
                                 #{s.step_number} {s.event_id}
                               </span>
                               <span className="font-semibold text-slate-300">{s.stage_label_en}</span>
                             </div>
 
-                            <div className="flex items-center gap-3 text-[10.5px] text-slate-400">
-                              <span title={`Previous Hash: ${s.previous_event_hash}`}>
-                                Prev: <strong className="text-slate-500">{s.previous_event_hash.slice(0, 10)}...</strong>
-                              </span>
-                              <span>→</span>
-                              <span title={`Event Hash: ${s.event_hash}`}>
-                                Hash: <strong className="text-emerald-500">{s.event_hash.slice(0, 10)}...</strong>
-                              </span>
-                            </div>
+                            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 text-[10.5px] text-slate-400">
+                              <div className="min-w-0">
+                                <dt>Prev:</dt>
+                                <dd className="break-all font-semibold">{s.previous_event_hash || 'N/A'}</dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt>Hash:</dt>
+                                <dd className="break-all font-semibold text-emerald-500">{s.event_hash || 'N/A'}</dd>
+                              </div>
+                            </dl>
                           </div>
                         ))}
                       </div>
