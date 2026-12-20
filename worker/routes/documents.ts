@@ -145,6 +145,7 @@ documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
 
   const rawBase64 = att?.base64 || body.dataBase64;
   let extractedText = String(att?.textContent || body.textContent || body.content || '').trim();
+  const extractionSource = extractedText ? 'CLIENT_SUPPLIED' : 'SERVER_EXTRACTED';
   let sizeBytes = 0;
   let originalBytes: Uint8Array;
 
@@ -175,6 +176,8 @@ documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
     kind,
     category: kind,
     authorityScore,
+    extractionSource,
+    verificationStatus: 'UNVERIFIED',
     storage: c.env.BUCKET ? 'cloudflare-r2' : 'cloudflare-d1',
   });
 
@@ -206,6 +209,8 @@ documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
         chunkCount: chunks.length,
         kind,
         authorityScore,
+        extractionSource,
+        verificationStatus: 'UNVERIFIED',
         createdAt: now,
         updatedAt: now,
       },
