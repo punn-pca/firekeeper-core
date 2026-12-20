@@ -13,6 +13,8 @@ interface DocumentResource {
   kind: DocumentKind;
   authorityScore: number;
   chunkCount: number;
+  extractionSource?: 'CLIENT_SUPPLIED' | 'SERVER_EXTRACTED';
+  verificationStatus?: 'UNVERIFIED';
   createdAt: string;
 }
 
@@ -174,7 +176,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
             {resources.map((resource) => (
               <div key={resource.id} className={`rounded-xl border p-4 flex items-center gap-3 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
                 <FileText className="w-5 h-5 text-amber-500 shrink-0" />
-                <div className="min-w-0 flex-1"><div className="font-semibold text-sm truncate">{resource.filename}</div><div className="text-[10px] text-slate-500 mt-1">{KIND_LABELS[resource.kind] || resource.kind} · คะแนนที่ระบุ {Math.round(resource.authorityScore * 100)}% · {resource.chunkCount > 0 ? `${resource.chunkCount} chunks` : 'ยังไม่มีข้อความสำหรับวิเคราะห์'} · {new Date(resource.createdAt).toLocaleDateString('th-TH')}</div></div>
+                <div className="min-w-0 flex-1"><div className="font-semibold text-sm truncate">{resource.filename}</div><div className="text-[10px] text-slate-500 mt-1">{KIND_LABELS[resource.kind] || resource.kind} · คะแนนที่ระบุ {Math.round(resource.authorityScore * 100)}% · {resource.chunkCount > 0 ? `${resource.chunkCount} chunks` : 'ยังไม่มีข้อความสำหรับวิเคราะห์'} · {new Date(resource.createdAt).toLocaleDateString('th-TH')}</div><div className="text-[11px] text-slate-500 mt-1">{resource.extractionSource === 'CLIENT_SUPPLIED' ? 'ข้อความจาก Client' : resource.extractionSource === 'SERVER_EXTRACTED' ? 'ข้อความสกัดโดย Worker' : 'ไม่ทราบแหล่งการสกัด'} · {resource.verificationStatus === 'UNVERIFIED' ? 'ยังไม่ผ่านการตรวจสอบ' : 'ไม่ทราบสถานะการตรวจสอบ'}</div></div>
                 <button onClick={() => void remove(resource)} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10" title="ลบเอกสาร"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
