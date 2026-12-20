@@ -20,7 +20,9 @@ import {
   resolveProviderConfig,
   type LlmMessage,
 } from '../lib/llm';
-import { requireUserOrGuest } from '../middleware/auth';
+import { requireAuth, requireUserOrGuest } from '../middleware/auth';
+import { getPlan, hasPlanFeature } from '../../src/config/plans';
+import { resolveContextualSearch, type HistoryTurn, type ContextualSearchResolution } from '../../src/shared/governance/contextualSearchResolver';
 import type { WorkerAppEnv } from '../types';
 import { formatPublicWebEvidence, retrieveWorkerExternalEvidence } from '../lib/webEvidence';
 import { formatClaimCitationGuide } from '../lib/webClaimCitations';
@@ -115,6 +117,52 @@ async function extractAttachmentContext(attachments: IncomingAttachment[]): Prom
 function formatSse(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
+
+// Contextual search intentionally uses only recent user-authored text. It never
+// sends full history, model output, private memory or attachments to a search provider.
+function normalizeSearchHistory(value: unknown): HistoryTurn[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-12)
+    .filter(turn => turn?.role === 'user' && typeof (turn.content ?? turn.text) === 'string')
+    .map(turn => ({ role: 'user', content: String(turn.content ?? turn.text).slice(0, 12_000) }));
+}
+
+function resolveWorkerSearch(question: string, history: unknown): ContextualSearchResolution {
+  // Common editing/analysis requests refer to supplied work, not a public
+  // entity. Do not bind "this document/proposal" to an unrelated company.
+  const workReference = /(?:\b(?:this|that)\s+(?:document|proposal|plan|file|code|answer|response|paragraph|analysis|report)\b|เอกสารนี้|ไฟล์นี้|ข้อเสนอนี้|แผนนี้|คำตอบนี้|โค้ดนี้|รายงานนี้)/i.test(question);
+  if (workReference && !/(?:ค้นเว็บ|ค้นหา|ข่าว|ล่าสุด|ปัจจุบัน|\b(?:search|latest|current|news|today)\b)/i.test(question)) {
+    return { user_query: question, resolved_query: question, search_required: false, context_used: ['อ้างถึงงานหรือเอกสารที่กำลังสนทนา ไม่ใช่เอนทิตีสำหรับค้นหาเว็บ'], search_query: '', ambiguity: false };
+  }
+  return resolveContextualSearch(question, normalizeSearchHistory(history));
+}
+
+// Compatibility endpoint. Preserve the legacy member + BYOK entitlement.
+// Resolution is deterministic on Worker: no provider API key or network call.
+pcaStreamRoutes.post('/api/contextual-search/resolve', requireAuth, async (c) => {
+  const user = c.get('authUser')!;
+  const plan = getPlan(user.role === 'admin' ? 'enterprise' : user.planId);
+  if (!hasPlanFeature(plan.id, 'byok')) {
+    return c.json({ error: 'PLAN_FEATURE_REQUIRED', feature: 'byok', plan: plan.id, upgradeRequired: true }, 403);
+  }
+  const body = await c.req.json<any>().catch(() => null);
+  if (!body || typeof body.question !== 'string' || !body.question.trim() || body.question.length > 12_000
+      || (body.history !== undefined && !Array.isArray(body.history))) {
+    return c.json({ error: 'INVALID_REQUEST_BODY' }, 400);
+  }
+  const history = normalizeSearchHistory(body.history);
+  let policy;
+  try { policy = await loadPcaAccountPolicy(c.env.DB, user.userId); }
+  catch { return c.json({ error: 'POLICY_STORAGE_UNAVAILABLE' }, 503); }
+  if (evaluatePcaTopicPolicy(policy, [body.question, ...history.map(turn => turn.content || '')]).allowed === false) {
+    return c.json({ error: 'POLICY_TOPIC_RESTRICTED' }, 403);
+  }
+  const resolution = resolveWorkerSearch(body.question, history);
+  if (evaluatePcaTopicPolicy(policy, [resolution.resolved_query, resolution.search_query, ...resolution.context_used]).allowed === false) {
+    return c.json({ error: 'POLICY_TOPIC_RESTRICTED' }, 403);
+  }
+  return c.json(resolution);
+});
 
 pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
@@ -224,6 +272,29 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
   ]);
   if (inputPolicy.allowed === false) return c.json({ error: inputPolicy.error }, inputPolicy.status);
 
+  const searchResolution = webSearchMode !== 'off' && question
+    ? resolveWorkerSearch(question, history) : null;
+  if (searchResolution && evaluatePcaTopicPolicy(accountPolicy, [
+    searchResolution.resolved_query, searchResolution.search_query, ...searchResolution.context_used,
+  ]).allowed === false) return c.json({ error: 'POLICY_TOPIC_RESTRICTED' }, 403);
+
+  // An ambiguous web follow-up is not an analysis. Ask for clarification before
+  // reserving quota, retrieving external sources or calling the model. For
+  // attachment turns, continue without external search: the file may supply context.
+  if (searchResolution?.ambiguity && attachments.length === 0) {
+    const clarification = 'คำถามนี้อาจอ้างถึงหลายเรื่อง หรือยังไม่ระบุหัวข้อชัดเจน กรุณาระบุชื่อบุคคล บริษัท หรือหัวข้อที่ต้องการค้นหาก่อนครับ';
+    return new Response([
+      formatSse('contextual_search_resolution', searchResolution),
+      formatSse('contextual_search_ambiguity', { status: 'CLARIFICATION_REQUIRED', user_query: question, context_used: searchResolution.context_used }),
+      formatSse('token', { token: clarification }),
+      formatSse('complete', { response: clarification, fullResponse: clarification, status: 'CLARIFICATION_REQUIRED', ambiguity: true }),
+      formatSse('done', { done: true }),
+      'data: [DONE]\n\n',
+    ].join(''), { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate', 'X-Content-Type-Options': 'nosniff' } });
+  }
+  const searchQuery = searchResolution?.search_required && !searchResolution.ambiguity ? searchResolution.search_query : '';
+  const effectiveSearchMode = searchQuery ? webSearchMode : 'off';
+
   const quotaDecision = await checkPcaDailyQuota(c.env.DB, user as PcaQuotaUser, providerConfig.usesByok);
   if (!quotaDecision.allowed) {
     return c.json({ error: quotaDecision.error, message: quotaDecision.message }, quotaDecision.status);
@@ -270,6 +341,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         }),
       );
 
+      if (searchResolution) await writeRaw(formatSse('contextual_search_resolution', searchResolution));
+
       const [memories, docChunks] = await Promise.all([
         listUserMemories(c.env.DB, user.userId),
         retrieveRelevantDocumentChunks(c.env.DB, user.userId, question),
@@ -289,7 +362,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       }
 
       // Both external sources honor the toggle and the entitlement check above.
-      const { x: xResult, web: webResult } = await retrieveWorkerExternalEvidence(c.env, question, webSearchMode);
+      const { x: xResult, web: webResult } = await retrieveWorkerExternalEvidence(c.env, searchQuery, effectiveSearchMode);
       const xEvidenceText = xResult.evidence.length
         ? [
             '[External X Posts — UNVERIFIED; retrieval does not establish truth]',
@@ -300,7 +373,13 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         : xResult.error
           ? `[X search unavailable: ${xResult.error}; do not imply that X was searched successfully]`
           : '';
-      const combinedDocsText = [docsText, formatPublicWebEvidence(webResult), xEvidenceText].filter(Boolean).join('\n\n');
+      const searchNote = searchResolution
+        ? searchResolution.ambiguity
+          ? '[Web retrieval not performed: ambiguous contextual reference. Do not claim a search occurred.]'
+          : searchQuery ? '[Search query resolution — inferred context, not external evidence]\n' + JSON.stringify(searchResolution)
+            : '[Web retrieval not performed: the resolver determined the current request does not require a web search.]'
+        : '';
+      const combinedDocsText = [docsText, searchNote, formatPublicWebEvidence(webResult), xEvidenceText].filter(Boolean).join('\n\n');
 
       if (evaluatePcaTopicPolicy(accountPolicy, [combinedDocsText]).allowed === false) {
         throw new Error('POLICY_TOPIC_RESTRICTED');
@@ -458,7 +537,8 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         external_evidence: xResult.evidence,
         web_evidence: webResult.evidence,
         web_search_status: webResult.status,
-        web_search_scope: webSearchMode,
+        web_search_scope: effectiveSearchMode,
+        ...(searchResolution ? { contextual_search_resolution: searchResolution, requested_web_search_scope: webSearchMode } : {}),
         web_search_sources: webResult.sources,
         ...publication.auditFields,
         input_summary: {

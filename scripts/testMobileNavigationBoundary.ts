@@ -5,17 +5,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isTrustedNavigation } from '../mobile/src/screens/trustedNavigation';
 
-assert.equal(isTrustedNavigation('file:///android_asset/web/index.html'), true);
-assert.equal(isTrustedNavigation('file:///android_asset/web/assets/index.js'), true);
+assert.equal(isTrustedNavigation('file:///android_asset/web/index.html'), false);
+assert.equal(isTrustedNavigation('file:///android_asset/web/assets/index.js'), false);
 assert.equal(isTrustedNavigation('file:///android_asset/web/../../etc/passwd'), false);
 assert.equal(isTrustedNavigation('file:///android_asset/web/%2e%2e/%2e%2e/etc/passwd'), false);
 assert.equal(isTrustedNavigation('https://firekeeper.site/home'), true);
-assert.equal(isTrustedNavigation('https://accounts.google.com/o/oauth2/auth'), true);
-assert.equal(isTrustedNavigation('https://firekeeper-pca.firebaseapp.com/__/auth/handler'), true);
+assert.equal(isTrustedNavigation('https://accounts.google.com/o/oauth2/auth'), false);
+assert.equal(isTrustedNavigation('https://firekeeper-pca.firebaseapp.com/__/auth/handler'), false);
 assert.equal(isTrustedNavigation('https://firekeeper.site.evil.example/'), false);
 assert.equal(isTrustedNavigation('https://attacker.firebaseapp.com/'), false);
 assert.equal(isTrustedNavigation('javascript:alert(1)'), false);
-console.log('Mobile navigation boundary passed.');
+assert.equal(isTrustedNavigation('https://firekeeper.site:444/'), false);
+assert.equal(isTrustedNavigation('https://firekeeper.site@evil.example/'), false);
+const mobileEntry = readFileSync(new URL('../mobile/App.tsx', import.meta.url), 'utf8');
+const mobileWebView = readFileSync(new URL('../mobile/src/screens/WebFirekeeperScreen.tsx', import.meta.url), 'utf8');
+assert.match(mobileEntry, /<WebFirekeeperScreen\s*\/>/);
+assert.match(mobileWebView, /source=\{\{ uri: WEB_URL \}\}/);
+assert.match(mobileWebView, /allowUniversalAccessFromFileURLs=\{false\}/);
+assert.doesNotMatch(mobileWebView, /LOCAL_ASSET_URL|firebaseapp\.com|allowFileAccess=\{true\}/);
+console.log('Mobile hosted-only navigation boundary passed.');
 
 // Settings must be rooted outside the workspace and cover its sticky header.
 const settings = readFileSync(new URL('../src/components/Chatตั้งค่าModal.tsx', import.meta.url), 'utf8');

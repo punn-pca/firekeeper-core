@@ -1,13 +1,12 @@
+import { isTrustedNavigation } from './trustedNavigation';
+
 const HTML_MIME = 'text/html';
 const EXPORT_TYPE = 'FIREKEEPER_EXPORT_HTML_V1';
 export const MAX_ANDROID_REPORT_MESSAGE_CHARS = 16 * 1024 * 1024;
 const MAX_HTML_CHARS = 8 * 1024 * 1024;
 
 export function isAndroidReportExportPage(rawUrl: string): boolean {
-  // React Native's URL implementation does not expose a useful file: pathname.
-  // Accept only the canonical bundled document or the production web origin.
-  return /^file:\/\/\/android_asset\/web\/index\.html(?:[?#]|$)/.test(rawUrl)
-    || /^https:\/\/firekeeper\.site(?:[/?#]|$)/.test(rawUrl);
+  return isTrustedNavigation(rawUrl);
 }
 
 export function parseAndroidReportExport(sourceUrl: string, value: unknown) {

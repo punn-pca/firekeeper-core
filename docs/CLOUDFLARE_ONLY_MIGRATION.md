@@ -41,7 +41,7 @@ deployment until the owner has approved the release.
    gates until retirement. Neither the dry run nor local test deploys.
    P1 governance extraction: claim verification and normalized restricted-topic matching now live in runtime-neutral `src/shared/governance`. Worker HTTP and Gemini/A2A reject prohibited text before model execution and before publication; context compression enforces the same topic/provider/entitlement controls. Local smoke tests cover prohibited question/history/summary/attachment and compression; mock-transport tests cover rejected model output. Hydrated prohibited context fails closed rather than silently dropping it. Lexical matching is not semantic detection or OCR; image content is not independently checked by this rule. Legacy exports remain for compatibility.
 
-5. Check mobile native client auth compatibility and documentation against D1.
+5. Android active entry point now uses the hosted Cloudflare web app exclusively; disable file-origin navigation and native report export from legacy bundled pages. The hosted path uses D1 email/guest identity. A regenerated APK and device acceptance (sign-in, session isolation, attachments, report export and external links) are still required before removing old generated assets and native Firebase code.
 
 ### Legacy-only route inventory
 
@@ -49,13 +49,13 @@ deployment until the owner has approved the release.
 |---|---|---|
 | Express test auth | Development test only | Replace by local D1 fixtures |
 | n8n governance gateway | No Worker route counterpart | Port if still required; otherwise explicitly retire |
-| Flood AI API | Specialized legacy endpoints | Separate or explicitly retire; do not claim Worker support |
-| Contextual search resolver API | Express-only endpoint | Confirm callers and port contract if needed |
-| Firebase native mobile auth | Legacy compatibility remains | Confirm Android D1 login and session isolation |
+| Flood AI API | Five specialized Express routes; `FloodAiLab` is still referenced by `src/App.tsx` | Port only after validating live-data providers, policy and quota; or explicitly retire the UI and API |
+| Contextual search resolver API | Worker compatibility endpoint and web-stream integration use shared deterministic resolver | Preserve existing member/BYOK gate for direct API; test ambiguity, external search scope, policy and web-off |
+| Firebase native mobile auth | Active WebView now hosted-only; legacy files, Firebase dependencies and checked-in APK assets remain | Rebuild APK, confirm D1 login/session and native export on device before removing old files |
 | Cloud Run build configuration | Legacy deployment path retained | Disable old triggers before deleting configuration |
 
 The table is an engineering inventory, not evidence those capabilities are
-active in production. The owner chooses retirement for optional integrations.
+active in production. Worker contextual search uses recent user-authored entity hints only, does not send whole conversation history to retrieval providers, and does not use the legacy optional LLM resolver. Ambiguous external follow-ups clarify without model calls or quota reservation; attachment turns continue without external search. This is heuristic reference resolution, not verified entity identification or a guarantee of date-filtered search results. The owner chooses retirement for optional integrations.
 
 ## P2: Retirement gate
 

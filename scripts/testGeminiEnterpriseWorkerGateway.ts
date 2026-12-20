@@ -395,6 +395,51 @@ async function main() {
   assert.equal(restrictedCalls, 2, 'no second provider call for prohibited output');
   assert.equal(sharedDb.auditRows.length, 2);
 
+  // Contextual search: capture the actual search transport query, not only resolver metadata.
+  sharedDb.policy = null;
+  const searchUrls: URL[] = [];
+  let contextualProviderCalls = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const dest = new URL(String(input));
+    if (dest.hostname === 'api.x.com' || dest.hostname.endsWith('.wikipedia.org') || dest.hostname === 'news.google.com') {
+      searchUrls.push(dest);
+      if (dest.hostname === 'api.x.com') return Response.json({ data: [] });
+      if (dest.hostname === 'news.google.com') return new Response('<rss></rss>');
+      return Response.json({ query: { search: [] } });
+    }
+    assert.match(dest.href, /^https:\/\/api\.deepseek\.com\//);
+    contextualProviderCalls++;
+    return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] Advisory only.' } }] }) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  }) as typeof fetch;
+  const contextualRequest = (id: string, question: string, history: Array<{ role: string; content: string }>, webSearch = true) =>
+    app.request('/api/pca/stream', {
+      method: 'POST', headers: { Authorization: 'Bearer synthetic-session', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, history, webSearch, analysisRequestId: id }),
+    }, sharedEnv);
+  const ctxEvents = eventsOf(await (await contextualRequest('context-resolved', 'แล้วกำไรของบริษัทนี้ล่าสุดเท่าไหร่', [
+    { role: 'user', content: 'Apple ผลประกอบการ private-history-fixture' },
+    { role: 'assistant', content: 'Microsoft assistant-only-fixture' },
+  ])).text());
+  assert.ok(ctxEvents.some(e => e.type === 'complete'), 'Resolved search completes normally');
+  assert.ok(searchUrls.length > 0);
+  assert.ok(searchUrls.every(url => decodeURIComponent(url.search).includes('Apple')));
+  assert.ok(searchUrls.every(url => !/private-history-fixture|assistant-only-fixture|Microsoft/.test(decodeURIComponent(url.search))));
+  const sent = searchUrls.length;
+  const called = contextualProviderCalls;
+  const ctxAmbiguous = eventsOf(await (await contextualRequest('context-ambiguous', 'ราคาเท่าไหร่',
+    [{ role: 'user', content: 'เปรียบเทียบ Apple และ Microsoft' }])).text());
+  assert.ok(ctxAmbiguous.some(e => e.type === 'complete' && e.data.status === 'CLARIFICATION_REQUIRED'));
+  assert.equal(searchUrls.length, sent, 'Ambiguity must not trigger external retrieval');
+  assert.equal(contextualProviderCalls, called, 'Ambiguity must not invoke the model');
+  const offEvents = eventsOf(await (await contextualRequest('context-off', 'แล้วกำไรของบริษัทนี้ล่าสุดเท่าไหร่',
+    [{ role: 'user', content: 'Apple ผลประกอบการ' }], false)).text());
+  assert.ok(offEvents.some(e => e.type === 'complete'));
+  assert.equal(searchUrls.length, sent, 'Explicit web-off must suppress all external retrieval');
+  const workEvents = eventsOf(await (await contextualRequest('context-work', 'Review this proposal',
+    [{ role: 'user', content: 'Apple' }])).text());
+  assert.ok(workEvents.some(e => e.type === 'complete' && e.data.status !== 'CLARIFICATION_REQUIRED'));
+  assert.equal(searchUrls.length, sent, 'Do not bind editing requests to unrelated history');
+
   globalThis.fetch = originalFetch;
 
   console.log('Gemini Enterprise Worker gateway tests passed');

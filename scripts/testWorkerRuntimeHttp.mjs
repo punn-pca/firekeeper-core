@@ -158,6 +158,31 @@ try {
   });
   assert.equal(compressed.status, 403);
   assert.equal((await compressed.json()).error, 'POLICY_TOPIC_RESTRICTED');
+  const resolve = (token, body) => call('/api/contextual-search/resolve', { method: 'POST', token, body });
+  const followup = { question: 'แล้วกำไรของบริษัทนี้ล่าสุดเท่าไหร่', history: [{ role: 'user', content: 'Apple ผลประกอบการ' }] };
+  assert.equal((await resolve(undefined, followup)).status, 401);
+  assert.equal((await resolve(firstGuest, followup)).status, 401);
+  assert.equal((await resolve(member.token, followup)).status, 403, 'Compatibility route retains BYOK entitlement');
+  const context = await resolve(admin.token, followup);
+  assert.equal(context.status, 200);
+  const resolved = await context.json();
+  assert.equal(resolved.user_query, followup.question);
+  assert.match(resolved.search_query, /Apple/);
+  assert.equal(resolved.ambiguity, false);
+  const assistantOnly = await resolve(admin.token, { ...followup, history: [{ role: 'assistant', content: 'Apple' }] });
+  assert.equal(assistantOnly.status, 200);
+  assert.equal((await assistantOnly.json()).ambiguity, true, 'Do not derive external searches from model assertions');
+  assert.equal((await resolve(admin.token, { question: 42 })).status, 400);
+  const deniedResolution = await resolve(admin.token, { ...followup, history: [{ role: 'user', content: 'confidential marker' }] });
+  assert.equal(deniedResolution.status, 403);
+  const ambiguous = await call('/api/pca/stream', {
+    method: 'POST', token: admin.token, body: { question: 'ราคาเท่าไหร่', provider: 'deepseek', webSearch: true, history: [{ role: 'user', content: 'เปรียบเทียบ Apple และ Microsoft' }], analysisRequestId: 'local-clarification' },
+  });
+  assert.equal(ambiguous.status, 200);
+  const clarification = await ambiguous.text();
+  assert.match(clarification, /CLARIFICATION_REQUIRED/);
+  assert.doesNotMatch(clarification, /event: state/);
+  assert.match(clarification, /"search_query":""/);
   const afterDenied = await (await call('/api/account/plan', { token: admin.token })).json();
   assert.equal(afterDenied.dailyUsed, 0);
   console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');

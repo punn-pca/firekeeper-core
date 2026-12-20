@@ -20,9 +20,7 @@ import { isAndroidReportExportPage, MAX_ANDROID_REPORT_MESSAGE_CHARS, parseAndro
 import { isTrustedNavigation } from './trustedNavigation';
 
 const WEB_URL = 'https://firekeeper.site';
-const LOCAL_ASSET_URL = 'file:///android_asset/web/index.html';
-
-// Desktop/Mobile Chrome User-Agent so Firebase & Google OAuth never block with "disallowed_useragent"
+// Keep a mobile Chrome user agent for consistent hosted UI rendering.
 const CHROME_USER_AGENT =
   'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
 
@@ -62,13 +60,12 @@ true;
 export default function WebFirekeeperScreen() {
   const insets = useSafeAreaInsets();
   const webViewRef = useRef<WebView>(null);
-  const latestUrl = useRef(LOCAL_ASSET_URL);
+  const latestUrl = useRef(WEB_URL);
   const savingExport = useRef(false);
   const [canGoBack, setCanGoBack] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [currentUri, setCurrentUri] = useState(LOCAL_ASSET_URL);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   // Dynamic Keyboard Inset Handling for Android WebView
@@ -114,11 +111,6 @@ export default function WebFirekeeperScreen() {
     latestUrl.current = navState.url;
     setCanGoBack(navState.canGoBack);
 
-    // Auto recover if accidentally redirected to about:blank
-    if (navState.url === 'about:blank') {
-      webViewRef.current?.injectJavaScript(`window.location.href = "${LOCAL_ASSET_URL}"; true;`);
-    }
-
     if (!navState.loading) {
       setIsInitialLoading(false);
     }
@@ -128,18 +120,6 @@ export default function WebFirekeeperScreen() {
     setHasError(false);
     setIsInitialLoading(true);
     webViewRef.current?.reload();
-  };
-
-  const handleUseLocalBundle = () => {
-    setHasError(false);
-    setIsInitialLoading(true);
-    setCurrentUri(LOCAL_ASSET_URL);
-  };
-
-  const handleUseOnline = () => {
-    setHasError(false);
-    setIsInitialLoading(true);
-    setCurrentUri(WEB_URL);
   };
 
   // Status bar handling: iOS uses inset top; Android uses native non-translucent status bar
@@ -157,16 +137,16 @@ export default function WebFirekeeperScreen() {
       {/* Main WebView Rendering firekeeper-core */}
       <WebView
         ref={webViewRef}
-        source={{ uri: currentUri }}
+        source={{ uri: WEB_URL }}
         style={styles.webview}
         containerStyle={styles.webviewContainer}
-        originWhitelist={['file://*', 'https://firekeeper.site', 'https://accounts.google.com', 'https://firekeeper-pca.firebaseapp.com']}
+        originWhitelist={['https://firekeeper.site']}
         userAgent={CHROME_USER_AGENT}
         javaScriptEnabled={true}
         domStorageEnabled={true}
-        allowFileAccess={true}
-        allowFileAccessFromFileURLs={true}
-        allowUniversalAccessFromFileURLs={true}
+        allowFileAccess={false}
+        allowFileAccessFromFileURLs={false}
+        allowUniversalAccessFromFileURLs={false}
         allowsFullscreenVideo={true}
         cacheEnabled={true}
         sharedCookiesEnabled={true}
@@ -179,6 +159,10 @@ export default function WebFirekeeperScreen() {
           if (isTrustedNavigation(request.url)) return true;
           if (/^https:\/\//i.test(request.url)) void Linking.openURL(request.url).catch(() => {});
           return false;
+        }}
+        onOpenWindow={({ nativeEvent: { targetUrl } }) => {
+          // Open evidence/payment links in the system browser, not a second trusted WebView.
+          if (/^https:\/\//i.test(targetUrl)) void Linking.openURL(targetUrl).catch(() => {});
         }}
         onNavigationStateChange={handleNavigationStateChange}
         onLoadStart={() => setHasError(false)}
@@ -263,6 +247,7 @@ export default function WebFirekeeperScreen() {
           <Text style={styles.errorTitle}>ไม่สามารถโหลดหน้าเว็บได้</Text>
           <Text style={styles.errorDesc}>
             {errorMessage || 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคุณ'}
+            {'\n'}FIRE KEEPER ต้องเชื่อมต่อเว็บเพื่อเข้าสู่ระบบและวิเคราะห์ข้อมูล
           </Text>
 
           <View style={styles.buttonRow}>
@@ -270,16 +255,8 @@ export default function WebFirekeeperScreen() {
               <Text style={styles.primaryButtonText}>🔄 ลองใหม่อีกครั้ง</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.secondaryButton} onPress={handleUseLocalBundle}>
-              <Text style={styles.secondaryButtonText}>📦 เปิดไฟล์ในเครื่อง (Local)</Text>
-            </TouchableOpacity>
           </View>
 
-          {currentUri !== WEB_URL && (
-            <TouchableOpacity style={styles.textButton} onPress={handleUseOnline}>
-              <Text style={styles.textButtonText}>🌐 สลับกลับเป็นโหมดออนไลน์</Text>
-            </TouchableOpacity>
-          )}
         </View>
       )}
     </View>

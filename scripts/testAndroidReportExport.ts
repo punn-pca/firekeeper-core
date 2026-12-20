@@ -45,7 +45,8 @@ try {
 }
 
 
-const report = parseAndroidReportExport('file:///android_asset/web/index.html#chat', JSON.parse(posted));
+const report = parseAndroidReportExport('https://firekeeper.site/chat', JSON.parse(posted));
+assert.equal(parseAndroidReportExport('file:///android_asset/web/index.html#chat', message), null);
 assert.deepEqual(report, { baseName: 'FIRE-KEEPER-รายงาน', html });
 assert.deepEqual(parseAndroidReportExport('https://firekeeper.site/chat', message), report);
 assert.equal(parseAndroidReportExport('https://accounts.google.com/', message), null);

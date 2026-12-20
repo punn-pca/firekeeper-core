@@ -5,8 +5,8 @@ Official mobile application for **FIRE KEEPER — Model-Agnostic AI Governance &
 ---
 
 ## Architecture & Features
-- **100% Web Parity:** High-performance Android WebView rendering the full PUNN Predictive Cognitive Architecture (PCA v3.0) frontend.
-- **In-App Native OAuth Dialog:** Custom `onCreateWindow` handler in native Android WebChromeClient supporting Google Sign-In popups in-app without opening external browsers.
+- **Hosted WebView:** Opens `https://firekeeper.site` on launch, using the same deployed frontend and Cloudflare D1 authentication as the web app. No local web bundle fallback or Firebase login is used by the active entry point.
+- **Hosted origin boundary:** External HTTPS links open in the system browser; file-origin access and native export from local documents are disabled. An internet connection is required for login and analysis.
 - **Sticky Menu Navigation:** Header menu (Flame logo, drawer, share, user profile) is pinned at the top under the system clock.
 - **Native Status Bar:** Seamless `#060a16` status bar with safe-area insets keeping phone clock, battery, and 5G indicators clear and unobscured.
 - **Camera & File Uploads:** Full Android permissions for document and image attachments.
@@ -42,7 +42,9 @@ cd mobile
 npm install
 ```
 
-### 2. Export Embedded Bundle
+### 2. Export React Native Bundle
+
+Regenerate the React Native bundle before building the APK; checked-in generated assets may reflect an earlier release. The `web/` assets directory is no longer a runtime selection. Legacy native screens and Firebase dependencies are retained until the retirement gate and actual APK acceptance pass.
 ```bash
 npx expo export:embed --entry-file index.ts --platform android --dev false --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res
 ```
