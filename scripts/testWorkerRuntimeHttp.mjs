@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { readWranglerConfig } from './readWranglerConfig.mjs';
+import { floodFixtureSql, testFloodWorkerRuntime } from './fixtures/floodWorkerFixture.mjs';
 import { N8N_FIXTURE, n8nFixtureSql, testN8nWorkerRuntime } from './fixtures/n8nWorkerFixture.mjs';
 
 // Real local workerd + D1 smoke test. Never use --remote or deploy, and never
@@ -48,7 +49,7 @@ try {
 
   // Seed only the isolated local D1 with synthetic sessions/audits; never production.
   const fixtureFile = join(state,'n8n-fixture.sql');
-  await writeFile(fixtureFile,n8nFixtureSql());
+  await writeFile(fixtureFile,n8nFixtureSql()+'\n'+floodFixtureSql());
   const seeded = spawnSync(process.execPath,[wrangler,'d1','execute','DB','--local','--persist-to',state,'--config','wrangler.jsonc','--file',fixtureFile],
     {env:environment,encoding:'utf8',timeout:120_000});
   assert.equal(seeded.status,0,'Local D1 fixture seed failed: '+(seeded.stdout||'').slice(-2000)+(seeded.stderr||'').slice(-2000));
@@ -56,6 +57,7 @@ try {
   child = spawn(process.execPath, [
     wrangler, 'dev', '--local', '--ip', '127.0.0.1', '--port', port,
     '--persist-to', state, '--config', 'wrangler.jsonc', '--var', 'ADMIN_EMAILS:worker-policy-smoke@example.test',
+    '--var','FLOOD_LAB_ENABLED:true','--var','FLOOD_WEATHER_MODE:disabled',
     '--var','N8N_GATEWAY_ENABLED:true','--var','N8N_SERVICE_TOKEN:'+N8N_FIXTURE.service,
     '--var','N8N_WORKSPACE_ID:'+N8N_FIXTURE.workspace,'--var','N8N_ALLOWED_APPROVER_UIDS:'+N8N_FIXTURE.reviewer+','+N8N_FIXTURE.late,
   ], { env: environment, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
@@ -195,6 +197,7 @@ try {
   assert.match(clarification, /"search_query":""/);
   const afterDenied = await (await call('/api/account/plan', { token: admin.token })).json();
   assert.equal(afterDenied.dailyUsed, 0);
+  await testFloodWorkerRuntime(call, assert, firstGuest, admin.token);
   await testN8nWorkerRuntime(call, assert);
   console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');
 } finally {

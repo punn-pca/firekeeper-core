@@ -39,6 +39,8 @@ jobs:
         run: node --import tsx scripts/testWorkerN8nConfig.ts
       - name: Worker runtime dependency boundary
         run: node scripts/testWorkerRuntimeBoundary.mjs
+      - name: Flood provider fixture contracts
+        run: node --import tsx scripts/testFloodData.ts
       - name: Local workerd HTTP and D1 smoke test
         run: npm run test:worker-http
       - name: Public demo and SEO output

@@ -49,7 +49,7 @@ deployment until the owner has approved the release.
 |---|---|---|
 | Express test auth | Development test only | Replace by local D1 fixtures |
 | n8n governance gateway | Native Worker/D1 gateway, migration 0009, disabled by default | Update n8n workflows for immutable proposal + one-time grant; staging acceptance and explicit activation required |
-| Flood AI API | Five specialized Express routes; `FloodAiLab` is still referenced by `src/App.tsx` | Port only after validating live-data providers, policy and quota; or explicitly retire the UI and API |
+| Flood AI API | All five routes now have native Worker adapters, additive migration 0010, disabled by default | Validate provider agreements, live payload schemas and model output in staging before explicit activation; article publication from Flood Lab is paused pending a dedicated evidence + human approval workflow |
 | Contextual search resolver API | Worker compatibility endpoint and web-stream integration use shared deterministic resolver | Preserve existing member/BYOK gate for direct API; test ambiguity, external search scope, policy and web-off |
 | Firebase native mobile auth | Active WebView now hosted-only; legacy files, Firebase dependencies and checked-in APK assets remain | Rebuild APK, confirm D1 login/session and native export on device before removing old files |
 | Cloud Run build configuration | Legacy deployment path retained | Disable old triggers before deleting configuration |
@@ -61,7 +61,7 @@ active in production. Worker contextual search uses recent user-authored entity 
 
 - [ ] Worker-only development/build/CI and staging pass the equivalent
   regression suite without server.ts, Express or Firebase runtime.
-- [ ] Required legacy API contracts migrated or explicitly retired; n8n implementation now exists but workflow compatibility, retention, staging and activation remain open.
+- [ ] Required legacy API contracts migrated or explicitly retired; n8n and Flood Lab implementations now exist but workflow/provider compatibility, retention, staging and activation remain open.
 - [ ] Existing production D1 data, audit history, sessions, and entitlements
   preserved; backup and rollback documented and tested.
 - [ ] All users of the legacy runtime confirmed retired; owner approves
@@ -71,3 +71,13 @@ active in production. Worker contextual search uses recent user-authored entity 
   diagrams, CI and license/SBOM. Do not delete historical data.
 
 P0 required no D1 migration. P1 n8n adds migration 0009 only; apply to isolated local/staging D1 before acceptance. Production migration and gateway activation require owner approval. The Worker gateway is scoped to a configured D1 workspace; prior Firebase approvers and grants are not carried over. Existing audit records are left unchanged; historical labels must not be mistaken for verified evidence.
+
+### Flood Lab staging acceptance (migration 0010)
+
+- Explicit opt-in: `FLOOD_LAB_ENABLED=true`. For weather configure `FLOOD_WEATHER_MODE=commercial` and the secret `OPEN_METEO_API_KEY` when commercial service is licensed, or `noncommercial` only for an agreed non-commercial test. See https://open-meteo.com/en/pricing and https://open-meteo.com/en/terms. Data licensing is separate from API access terms. No provider keys embedded in URLs returned to users or logs.
+- Apply migration 0010 to isolated D1 only. Snapshot ownership and kind are checked on every hydration; default one-hour validity and ten-minute location selection; expired rows cleaned opportunistically, not guaranteed physical deletion within TTL. Retrieval budget is 30 requests/account/UTC day (engineering guard, not a provider quota). Analyze/follow-up share the regular D1 reservation, account policy, model publication gate and audit/usage.
+- Weather search returns candidate choices for ambiguous Thai locations. Null precipitation remains unknown. Daily totals refer to a specific local calendar date, not the next 24 h. Model forecasts and limited RID samples are not confirmed measurements, and no risk classification is generated from arbitrary rain thresholds.
+- Live web excerpts remain unverified and distinct from static reference links; no satellite image is fetched. RID rows are limited, may be incomplete/unrecognized, and are not matched to the selected watershed. The actual upstream schema, access terms, freshness, units, commercial host, failure behavior and model response must be checked in staging. AI output remains advisory; claim review is not independent hydrological verification.
+- In the Flood UI, publication directly to the public blog is paused (the generic admin article APIs are otherwise unchanged). Restore only after defining approved report provenance, human verification and binding approval to the exact published article.
+- Mock provider fixture tests and isolated workerd D1 auth, ownership, expiry and invalid payload checks do not call real external providers. Before enabling the feature, test successful model/audit/follow-up with real staging credentials, rate limit at rollover, concurrent usage, retention cleanup and browser interactions.
+- Do not enable the public feature or apply staging/production migrations as part of this source change.
