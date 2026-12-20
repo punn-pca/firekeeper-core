@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 
 // Rehearse on committed source only. Never remove anything in the actual checkout,
 // modify its lockfile, use remote D1, or send credentials to the disposable build.
-// Linux CI is the supported environment; npm ci must have populated its cache.
+// Linux CI is the supported environment; prefer the package cache and fetch
+// missing public npm artifacts just as the regular CI install does.
 assert.equal(process.platform,'linux','Run retirement rehearsal in Linux CI');
 const root=resolve(process.cwd());
 const checkout=spawnSync('git',['rev-parse','--show-toplevel'],{cwd:root,encoding:'utf8'});
@@ -41,9 +42,9 @@ try {
     delete manifest.devDependencies?.[name];
   }
   writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
-  // Re-resolve only the disposable lockfile from cache, then perform a fresh
+  // Re-resolve only the disposable lockfile, preferring cache, then perform a fresh
   // install. No node_modules are copied or inherited from the original checkout.
-  run('npm',['install','--package-lock-only','--ignore-scripts','--offline','--no-audit','--no-fund']);
+  run('npm',['install','--package-lock-only','--ignore-scripts','--prefer-offline','--no-audit','--no-fund']);
   const lock=JSON.parse(readFileSync(join(dest,'package-lock.json'),'utf8'));
   for(const pkg of mustBeAbsent) {
     assert.ok(!Object.keys(lock.packages||{}).some(p=>p.endsWith('/node_modules/'+pkg)||p==='node_modules/'+pkg),'Legacy package remains in reduced lockfile: '+pkg);
