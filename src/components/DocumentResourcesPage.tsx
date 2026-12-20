@@ -57,6 +57,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
   const [authorityScore, setAuthorityScore] = useState(0);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState('');
   const [message, setMessage] = useState<string>('');
 
   const load = useCallback(async () => {
@@ -79,16 +80,21 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
   const uploadFile = async (file: File) => {
     if (isGuest) { setMessage('คลังหลักฐานเป็นฟีเจอร์สำหรับสมาชิก กรุณาสมัครสมาชิกเพื่อจัดการเอกสาร'); return; }
     if (!auth.currentUser) { onOpenAuth?.(); return; }
-    const allowed = ['application/pdf', 'text/plain', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'text/plain', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!allowed.includes(file.type) && !/\.(pdf|txt|md|docx)$/i.test(file.name)) {
-      setMessage('รองรับ PDF, DOCX, TXT และ Markdown');
+      setMessage('รองรับ PDF, DOCX, TXT, Markdown และรูปภาพ PNG / JPEG / WebP');
       return;
     }
     setUploading(true);
     setMessage('');
     try {
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-      const textContent = isPdf ? await (await import('../utils/pdfTextExtractor')).extractPdfText(file) : undefined;
+      const isImage = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
+      setUploadStage(isImage ? 'กำลังอ่านภาพด้วย OCR ภาษาไทยและอังกฤษ...' : isPdf ? 'กำลังสกัดข้อความ PDF...' : 'กำลังอ่านเอกสาร...');
+      const textContent = isImage
+        ? await (await import('../utils/imageTextExtractor')).extractImageText(file)
+        : isPdf ? await (await import('../utils/pdfTextExtractor')).extractPdfText(file) : undefined;
+      setUploadStage('กำลังส่งข้อความและจัดทำดัชนี...');
       const base64 = await fileToBase64(file);
       const response = await authFetch('/api/document-resources', {
         method: 'POST',
@@ -108,6 +114,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
       setMessage(error?.message || 'นำเข้าเอกสารไม่สำเร็จ');
     } finally {
       setUploading(false);
+      setUploadStage('');
     }
   };
 
@@ -157,15 +164,15 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
                 <input type="number" min={0} max={100} value={authorityScore} onChange={(e) => setAuthorityScore(Math.max(0, Math.min(100, Number(e.target.value))))} className={`mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm ${isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700'}`} />
               </label>
             </div>
-            <input ref={inputRef} type="file" accept=".pdf,.docx,.txt,.md,application/pdf" className="hidden" onChange={(e) => e.target.files?.[0] && void uploadFile(e.target.files[0])} />
+            <input ref={inputRef} type="file" accept=".pdf,.docx,.txt,.md,application/pdf,image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && void uploadFile(e.target.files[0])} />
             <button disabled={uploading || !auth.currentUser} onClick={() => inputRef.current?.click()} className="w-full min-h-14 rounded-xl border-2 border-dashed border-amber-500/35 bg-amber-500/5 hover:bg-amber-500/10 disabled:opacity-50 flex items-center justify-center gap-2 text-sm font-semibold">
               {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              {uploading ? 'กำลังอ่านและจัดทำดัชนี...' : 'เลือก PDF / DOCX / TXT / MD'}
+              {uploading ? (uploadStage || 'กำลังอ่านและจัดทำดัชนี...') : 'เลือกเอกสารหรือรูปภาพ'}
             </button>
             <p className="mt-3 text-[11px] text-slate-500 flex gap-2"><ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />เอกสารแยกตามบัญชีผู้ใช้ คะแนนที่ระบุไม่ใช่ผลตรวจสอบหลักฐาน เอกสารจะไม่ถูกยกเป็น VERIFIED อัตโนมัติ</p>
           </div>
 
-          <p className="text-xs text-slate-500">PDF ที่มีข้อความจะถูกอ่านในเบราว์เซอร์ก่อนส่งเข้าคลังหลักฐาน ส่วน PDF สแกนและ OCR ยังไม่รองรับ ข้อความที่สกัดยังไม่ผ่านการตรวจสอบหลักฐาน</p>
+          <p className="text-xs text-slate-500">PDF ที่มีข้อความและ OCR รูปภาพภาษาไทย/อังกฤษประมวลผลในเบราว์เซอร์ โดย OCR อาจต้องดาวน์โหลดโมเดลภาษาและไฟล์ runtime จากภายนอก จากนั้นไฟล์และข้อความจะถูกส่งเข้าคลังหลักฐาน PDF สแกนยังไม่รองรับ ข้อความที่สกัดยังไม่ผ่านการตรวจสอบหลักฐาน</p>
 
           {message && <div className="text-xs rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 text-sky-500" />{message}</div>}
 
