@@ -9,8 +9,8 @@ COPY . .
 ARG VITE_ENTERPRISE_OIDC_PROVIDER_ID
 ENV VITE_ENTERPRISE_OIDC_PROVIDER_ID=${VITE_ENTERPRISE_OIDC_PROVIDER_ID}
 RUN npm run lint && npm test && npm run test:publication-rag
-RUN npm run build
-RUN npm run test:production-http
+RUN npm run build:legacy
+RUN npm run test:legacy-http
 RUN npm prune --omit=dev
 
 # --- Runtime stage ---

@@ -33,8 +33,10 @@ jobs:
         run: npm run test:gemini-enterprise
       - name: Shared PCA access services
         run: node --import tsx scripts/testPcaSharedServices.ts
-      - name: Build
+      - name: Build Cloudflare Worker (dry run)
         run: npm run build
+      - name: Local workerd HTTP and D1 smoke test
+        run: npm run test:worker-http
       - name: Public demo and SEO output
         run: |
           node --import tsx scripts/testProcurementDemo.tsx

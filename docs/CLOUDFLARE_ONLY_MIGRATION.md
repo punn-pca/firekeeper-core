@@ -33,7 +33,27 @@ deployment until the owner has approved the release.
    including auth, quota, claim/evidence, billing and approval boundaries.
 4. Make Wrangler development and Worker build the default; retain legacy
    commands under explicit legacy aliases only until the gates pass.
+
+   Implemented in P1: `npm run dev` applies local D1 migrations and starts Wrangler;
+   `npm run build` bundles the Worker in dry-run mode; `npm start` serves the local
+   Worker. CI runs `test:worker-http` on workerd with an isolated disposable D1
+   database. Existing Express HTTP and full regressions remain explicit parity
+   gates until retirement. Neither the dry run nor local test deploys.
 5. Check mobile native client auth compatibility and documentation against D1.
+
+### Legacy-only route inventory
+
+| Surface | Current status | Retirement decision |
+|---|---|---|
+| Express test auth | Development test only | Replace by local D1 fixtures |
+| n8n governance gateway | No Worker route counterpart | Port if still required; otherwise explicitly retire |
+| Flood AI API | Specialized legacy endpoints | Separate or explicitly retire; do not claim Worker support |
+| Contextual search resolver API | Express-only endpoint | Confirm callers and port contract if needed |
+| Firebase native mobile auth | Legacy compatibility remains | Confirm Android D1 login and session isolation |
+| Cloud Run build configuration | Legacy deployment path retained | Disable old triggers before deleting configuration |
+
+The table is an engineering inventory, not evidence those capabilities are
+active in production. The owner chooses retirement for optional integrations.
 
 ## P2: Retirement gate
 

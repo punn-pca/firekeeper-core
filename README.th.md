@@ -194,7 +194,7 @@ Memory ที่ใช้ประกอบ context ต้องผ่านข�
 
 ## Hosted / Edge Runtime และ Data Retention
 
-Production Hosted Runtime ปัจจุบันทำงานบน **Cloudflare Workers (Hono) + Cloudflare D1 (SQLite) + Cloudflare Workers Static Assets** (พร้อมรองรับ **Cloudflare R2** สำหรับออฟโหลดไฟล์แนบและประวัติสนทนาขนาดใหญ่) โดยมีระบบยืนยันตัวตนบน D1 (PBKDF2-SHA256 + HttpOnly Session Cookie), **โหมด Guest (Guest Trial 5 ครั้ง/วัน · อายุเซสชัน 3 วัน)**, การแยกข้อมูลรายบัญชี (`user_id` isolation), Workspaces พร้อมหลัก Separation of Duties (ผู้เสนอกับผู้อนุมัติต้องเป็นคนละบุคคล) และ retention controls (ทั้งนี้ยังคง `server.ts` แบบ Express ไว้สำหรับการพัฒนาในเครื่องและชุดทดสอบ regression)
+Production Hosted Runtime ปัจจุบันทำงานบน **Cloudflare Workers (Hono) + Cloudflare D1 (SQLite) + Cloudflare Workers Static Assets** (พร้อมรองรับ **Cloudflare R2** สำหรับออฟโหลดไฟล์แนบและประวัติสนทนาขนาดใหญ่) โดยมีระบบยืนยันตัวตนบน D1 (PBKDF2-SHA256 + HttpOnly Session Cookie), **โหมด Guest (Guest Trial 5 ครั้ง/วัน · อายุเซสชัน 3 วัน)**, การแยกข้อมูลรายบัญชี (`user_id` isolation), Workspaces พร้อมหลัก Separation of Duties (ผู้เสนอกับผู้อนุมัติต้องเป็นคนละบุคคล) และ retention controls (ทั้งนี้ยังคง `server.ts` แบบ Express ไว้ชั่วคราวเพื่อทดสอบความเข้ากันได้ผ่านคำสั่ง legacy โดยเฉพาะ)
 
 ตัวแปร retention ที่มีใน environment configuration ได้แก่:
 
@@ -227,7 +227,7 @@ firekeeper-core/
 │   ├── lib/               # Web Crypto PBKDF2, D1/R2 queries, multi-provider LLM, X evidence, trace
 │   ├── middleware/        # D1 session & Guest Mode auth middleware
 │   └── routes/            # Auth, Account, Conversations, Memory, Documents, PCA Stream, Workspaces, Admin, Billing
-├── server.ts              # Local Node/Express development & regression test runtime
+├── server.ts              # Temporary legacy Node/Express compatibility runtime
 ├── wrangler.jsonc         # Cloudflare Workers, Static Assets & D1/R2 configuration
 ├── package.json           # Runtime/build/test source of truth
 ├── vite.config.ts         # Vite frontend build configuration (dist/client)
@@ -259,25 +259,23 @@ cd firekeeper-core
 npm install
 
 # รัน D1 migration ในเครื่องและเปิดโหมดพัฒนา Cloudflare Workers
-npm run cf:db:migrate:local
-npm run cf:dev
+npm run dev
 
 # Deploy ขึ้น Cloudflare Workers Production
 npm run cf:deploy
 ```
 
-### Run (Node/Express Local Dev & Regression Runtime)
-
-```bash
-npm run dev
-```
-
-### Build
+### Build และทดสอบ Cloudflare Workers ในเครื่อง
 
 ```bash
 npm run build
+npm run test:worker-http
 npm run start
 ```
+
+คำสั่ง build ใช้ Wrangler dry run ไม่ Deploy และคำสั่งทดสอบใช้ local D1 แบบชั่วคราว ไม่แตะฐานข้อมูล Production ตั้งค่า key สำหรับการพัฒนาใน `.dev.vars` จาก `.dev.vars.example`
+
+Express/Firebase ยังเก็บไว้ชั่วคราวผ่าน `npm run dev:legacy`, `npm run build:legacy`, `npm run start:legacy` เท่านั้น จนกว่าจะผ่าน [เงื่อนไขปลดระวาง Legacy](docs/CLOUDFLARE_ONLY_MIGRATION.md)
 
 ### Type Check / Lint
 

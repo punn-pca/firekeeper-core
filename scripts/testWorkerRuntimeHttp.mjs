@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:net';
+import { readWranglerConfig } from './readWranglerConfig.mjs';
+
+// Real local workerd + D1 smoke test. Never use --remote or deploy, and never
+// reuse the developer's persisted D1 state. No provider or Stripe calls.
+const config = readWranglerConfig('wrangler.jsonc');
+assert.equal(config.main, 'worker/index.ts');
+assert.ok(config.d1_databases.some(db => db.binding === 'DB'));
+assert.ok(config.d1_databases.every(db => db.remote !== true), 'Smoke test must not bind remote D1');
+assert.ok(existsSync('dist/client/index.html'), 'Run npm run build first');
+
+const state = await mkdtemp(join(tmpdir(), 'firekeeper-worker-http-'));
+const wrangler = join(process.cwd(), 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+const environment = { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' };
+const reservation = createServer().listen(0, '127.0.0.1');
+await once(reservation, 'listening');
+const address = reservation.address();
+assert(address && typeof address !== 'string');
+const port = String(address.port);
+await new Promise(resolve => reservation.close(resolve));
+
+let child;
+let closed;
+let output = '';
+function stop(signal) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    if (process.platform !== 'win32') process.kill(-child.pid, signal);
+    else child.kill(signal);
+  } catch {}
+}
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+try {
+  const migration = spawnSync(process.execPath, [
+    wrangler, 'd1', 'migrations', 'apply', 'DB', '--local',
+    '--persist-to', state, '--config', 'wrangler.jsonc',
+  ], { env: environment, encoding: 'utf8', timeout: 120_000 });
+  assert.equal(migration.status, 0, 'Local D1 migration failed: ' +
+    (migration.stdout || '').slice(-2000) + (migration.stderr || '').slice(-2000));
+
+  child = spawn(process.execPath, [
+    wrangler, 'dev', '--local', '--ip', '127.0.0.1', '--port', port,
+    '--persist-to', state, '--config', 'wrangler.jsonc',
+  ], { env: environment, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+  closed = once(child, 'close');
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', data => { output = (output + data.toString()).slice(-6000); });
+  }
+
+  const base = 'http://127.0.0.1:' + port;
+  const call = (path, { method = 'GET', token, body } = {}) => fetch(base + path, {
+    method,
+    headers: {
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(8000),
+  });
+  const deadline = Date.now() + 90_000;
+  while (true) {
+    try {
+      const ping = await fetch(base + '/api/health', { signal: AbortSignal.timeout(750) });
+      if (ping.ok) {
+        const health = await ping.json();
+        assert.equal(health.runtime, 'cloudflare-workers');
+        assert.equal(health.storage.d1, true);
+        break;
+      }
+    } catch {}
+    if (child.exitCode !== null || child.signalCode !== null || Date.now() > deadline) {
+      throw new Error('Local Worker did not become healthy: ' + output);
+    }
+    await pause(200);
+  }
+
+  assert.equal((await call('/healthz')).status, 200);
+  assert.equal((await call('/')).status, 200);
+  const missing = await call('/api/unknown-smoke-endpoint');
+  assert.equal(missing.status, 404);
+  assert.equal((await missing.json()).error, 'NOT_FOUND');
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+  assert.equal((await call('/api/system/diagnostics')).status, 401);
+
+  async function guest() {
+    const response = await call('/api/auth/guest', { method: 'POST', body: {} });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(typeof data.token, 'string');
+    const planResponse = await call('/api/account/plan', { token: data.token });
+    assert.equal(planResponse.status, 200);
+    const plan = await planResponse.json();
+    assert.equal(plan.isGuest, true);
+    assert.equal(plan.dailyLimit, 5);
+    return data.token;
+  }
+  const firstGuest = await guest();
+  const secondGuest = await guest();
+  const id = 'worker-smoke-conversation';
+  const created = await call('/api/conversations', {
+    method: 'POST', token: firstGuest, body: { id, title: 'Local smoke only', turns: [] },
+  });
+  assert.equal(created.status, 200);
+  assert.equal((await call('/api/conversations/' + id, { token: firstGuest })).status, 200);
+  assert.equal((await call('/api/conversations/' + id, { token: secondGuest })).status, 403);
+  const isolated = await call('/api/conversations', { token: secondGuest });
+  assert.equal(isolated.status, 200);
+  assert.equal((await isolated.json()).conversations.length, 0);
+
+  const register = await call('/api/auth/register', {
+    method: 'POST', body: { email: 'worker-smoke@example.test', password: 'fixture-only-password' },
+  });
+  assert.equal(register.status, 201);
+  const member = await register.json();
+  const plan = await (await call('/api/account/plan', { token: member.token })).json();
+  assert.equal(plan.isGuest, false);
+  assert.equal(plan.dailyLimit, 20);
+  assert.equal((await call('/api/audit/decision', { token: member.token, method: 'POST', body: {} })).status, 400);
+  const inspection = await call('/api/governance/verify-integrity', {
+    token: member.token, method: 'POST', body: { content: '[FACT] Unverified smoke fixture' },
+  });
+  assert.equal(inspection.status, 200);
+  const inspected = await inspection.json();
+  assert.equal(inspected.qualityScore.overallScore, null);
+  assert.equal(inspected.compliance.iso42001Compliant, null);
+  assert.equal(inspected.qualityScore.calibrationStatus, 'NOT_CALIBRATED');
+  console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');
+} finally {
+  if (child) {
+    stop('SIGTERM');
+    const timeout = setTimeout(() => stop('SIGKILL'), 8000);
+    await closed;
+    clearTimeout(timeout);
+  }
+  await rm(state, { recursive: true, force: true });
+}
