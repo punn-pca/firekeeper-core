@@ -24,24 +24,9 @@ const WEB_URL = 'https://firekeeper.site';
 const CHROME_USER_AGENT =
   'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
 
-// Injected CSS: Pin ONLY the top header menu, all other content scrolls 100% naturally
-const INJECTED_STICKY_HEADER_ONLY = `
+// Hosted screens own their layout, sticky headers, and light/dark theme.
+const INJECTED_ERROR_BRIDGE = `
 (function() {
-  const style = document.createElement('style');
-  style.id = 'fk-sticky-menu-bar';
-  style.innerHTML = \`
-    header {
-      position: sticky !important;
-      top: 0px !important;
-      z-index: 50 !important;
-      background-color: rgba(6, 10, 22, 0.95) !important;
-      -webkit-backdrop-filter: blur(16px) !important;
-      backdrop-filter: blur(16px) !important;
-    }
-  \`;
-  document.head.appendChild(style);
-
-  // Global error bridge for logging
   window.onerror = function(msg, url, lineNo) {
     if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
       window.ReactNativeWebView.postMessage(JSON.stringify({
@@ -153,7 +138,7 @@ export default function WebFirekeeperScreen() {
         thirdPartyCookiesEnabled={true}
         mediaPlaybackRequiresUserAction={false}
         setSupportMultipleWindows={true}
-        injectedJavaScriptBeforeContentLoaded={INJECTED_STICKY_HEADER_ONLY}
+        injectedJavaScriptBeforeContentLoaded={INJECTED_ERROR_BRIDGE}
         injectedJavaScript={Platform.OS === 'android' ? 'window.__FIREKEEPER_ANDROID_EXPORT_V1__ = true; true;' : undefined}
         onShouldStartLoadWithRequest={(request) => {
           if (isTrustedNavigation(request.url)) return true;

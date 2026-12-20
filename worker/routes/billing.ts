@@ -50,6 +50,40 @@ async function stripeGet(secretKey: string, path: string): Promise<any> {
   return data;
 }
 
+function stripeObjectId(value: unknown): string | undefined {
+  const id = typeof value === 'string'
+    ? value
+    : value && typeof value === 'object' && 'id' in value ? value.id : undefined;
+  return typeof id === 'string' && id ? id : undefined;
+}
+
+async function hasLatestSubscriptionPaymentFailure(
+  secretKey: string,
+  subscription: { id: string; customer: unknown; latest_invoice?: unknown },
+): Promise<boolean> {
+  if (subscription.latest_invoice == null) return false;
+  const invoiceId = stripeObjectId(subscription.latest_invoice);
+  if (!invoiceId) throw new Error('Invalid latest invoice reference');
+
+  // The signed event is a trigger, not the current invoice state.
+  const invoice = await stripeGet(secretKey, `/invoices/${encodeURIComponent(invoiceId)}`);
+  const invoiceSubscription = stripeObjectId(invoice.subscription)
+    ?? stripeObjectId(invoice.parent?.subscription_details?.subscription);
+  const customerId = stripeObjectId(subscription.customer);
+  if (invoice.id !== invoiceId || (invoiceSubscription && invoiceSubscription !== subscription.id) ||
+      (invoice.customer != null && stripeObjectId(invoice.customer) !== customerId) ||
+      !['draft', 'open', 'paid', 'uncollectible', 'void'].includes(invoice.status)) {
+    throw new Error('Invalid latest invoice for subscription');
+  }
+
+  if (invoice.status === 'open' && (typeof invoice.attempted !== 'boolean' ||
+      !Number.isSafeInteger(invoice.amount_due) || invoice.amount_due < 0)) {
+    throw new Error('Incomplete latest invoice payment state');
+  }
+  return invoice.status === 'uncollectible' ||
+    (invoice.status === 'open' && invoice.attempted && invoice.amount_due > 0);
+}
+
 function getStripeKeyLiveMode(secretKey: string): boolean | null {
   if (secretKey.startsWith('sk_live_') || secretKey.startsWith('rk_live_')) return true;
   if (secretKey.startsWith('sk_test_') || secretKey.startsWith('rk_test_')) return false;
@@ -381,22 +415,29 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
       return c.json({ received: true });
     }
 
+    if (typeof subId !== 'string') return c.text('Invalid subscription reference', 400);
     const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subId)}`);
     const userId = sub.metadata?.userId;
-    if (!userId) return c.text('Missing subscription owner', 400);
+    const customerId = stripeObjectId(sub.customer);
+    if (sub.id !== subId || typeof userId !== 'string' || !userId || !customerId) {
+      return c.text('Missing subscription owner', 400);
+    }
 
     const items = sub.items?.data;
     const validSingleItem = Array.isArray(items) && items.length === 1 && !sub.items?.has_more && items[0]?.quantity === 1;
     const priceId = validSingleItem ? items[0]?.price?.id : undefined;
     const matchedPlan = Object.entries(prices).find(([, p]) => p && p === priceId)?.[0] as PlanId | undefined;
-    const isActive = (sub.status === 'active' || sub.status === 'trialing') && Boolean(matchedPlan);
-    const isPastDue = sub.status === 'past_due' || event.type === 'invoice.payment_failed';
+    const latestPaymentFailed = await hasLatestSubscriptionPaymentFailure(secretKey, sub);
+    const isActive = (sub.status === 'active' || sub.status === 'trialing') &&
+      Boolean(matchedPlan) && !latestPaymentFailed;
+    const isPastDue = latestPaymentFailed || sub.status === 'past_due' || sub.status === 'unpaid';
 
     await c.env.DB.prepare(
       `UPDATE users
        SET plan_id = ?, billing_event_created_at = ?, billing_event_id = ?,
            billing_status = ?, billing_past_due = ?, billing_cancel_at_period_end = ?, updated_at = ?
-       WHERE id = ? AND stripe_subscription_id = ? AND billing_event_created_at < ?`,
+       WHERE id = ? AND stripe_subscription_id = ? AND stripe_customer_id = ?
+         AND billing_event_created_at < ?`,
     )
       .bind(
         isActive ? matchedPlan : 'free',
@@ -408,6 +449,7 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
         now,
         userId,
         sub.id,
+        customerId,
         eventIdentity.created,
       )
       .run();

@@ -33,9 +33,10 @@ npx wrangler r2 bucket create firekeeper-core-assets
 ### 3. รัน D1 Migrations และ Generate Types
 ```bash
 npm run cf:db:migrate:local
-npm run cf:db:migrate:remote
+npm run cf:db:pending:remote
 npm run cf:types
 ```
+คำสั่งตรวจ pending ใช้กับฐานที่มี ledger แล้วเท่านั้น ส่วนการ apply ระยะไกลต้องระบุชื่อไฟล์ที่อนุมัติครบทุกไฟล์ และห้ามใช้ bulk apply หากยังมี migration 0002 ที่พักไว้ ดู [แผนย้ายระบบ](../CLOUDFLARE_ONLY_MIGRATION.md#remote-migration-and-acceptance-handoff) ก่อนรันจริง
 
 ### 4. ตั้งค่า Secrets บน Cloudflare (อย่างน้อย 1 LLM Provider)
 ```bash
