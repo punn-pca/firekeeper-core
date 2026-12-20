@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["worker/**/*.ts", "src/**/*", "vite.config.ts"],
+  "exclude": ["src/server", "dist", "node_modules", "mobile", "temp_clone"]
+}

@@ -8,6 +8,7 @@ export interface WorkerEnv {
 
   // Non-secret vars from wrangler.jsonc
   APP_ORIGIN?: string;
+  DEPLOYMENT_ENV?: string;
   CONVERSATION_RETENTION_DAYS?: string;
   MEMORY_RETENTION_DAYS?: string;
   AUDIT_LOG_RETENTION_DAYS?: string;

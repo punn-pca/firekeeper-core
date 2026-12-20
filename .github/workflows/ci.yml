@@ -71,6 +71,14 @@ jobs:
         run: node --import tsx scripts/testHumanDecisionGate.ts
       - name: Cloudflare deploy guard
         run: npm run test:deploy-guard
+      - name: Legacy route registration inventory
+        run: npm run test:route-inventory
+      - name: Staging Worker dry-run and isolated assets
+        run: |
+          npm run build:staging
+          node scripts/testStagingConfig.mjs
+      - name: Worker-only retirement rehearsal (disposable checkout)
+        run: npm run test:retirement-rehearsal
       - name: Core tests
         run: npm run test:core
       - name: Grounding and final-claim regressions

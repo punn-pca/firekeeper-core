@@ -100,6 +100,14 @@ try {
   assert.equal((await missing.json()).error, 'NOT_FOUND');
   assert.equal(missing.headers.get('cache-control'), 'no-store');
   assert.equal((await call('/api/system/diagnostics')).status, 401);
+  const crossOrigin=await fetch(base+'/api/auth/guest',{method:'POST',headers:{Origin:'https://unrelated.workers.dev','Content-Type':'application/json'},body:'{}'});
+  assert.equal(crossOrigin.status,403);
+  assert.equal(crossOrigin.headers.get('access-control-allow-origin'),null);
+  const localPreflight=await fetch(base+'/api/auth/guest',{method:'OPTIONS',headers:{Origin:'http://localhost:5173','Access-Control-Request-Method':'POST'}});
+  assert.equal(localPreflight.status,204);
+  assert.equal(localPreflight.headers.get('access-control-allow-origin'),'http://localhost:5173');
+  assert.equal((await call('/api/test/create-user-token', {method:'POST',body:{}})).status,404,'Legacy test auth is intentionally unavailable in Worker');
+  assert.equal((await call('/api/billing/webhook', {method:'POST',body:{}})).status,400,'Raw webhook without configuration must fail closed');
 
   async function guest() {
     const response = await call('/api/auth/guest', { method: 'POST', body: {} });

@@ -43,12 +43,45 @@ if (stagingBranch && !stagingConfig) {
   console.error('Blocked: staging/* branches may deploy only with wrangler.staging.jsonc.');
   process.exit(1);
 }
+if (stagingConfig && !stagingBranch) {
+  console.error('Blocked: staging config requires a verified staging/* branch.');
+  process.exit(1);
+}
 if (!stagingConfig && !productionConfig) {
   console.error('Blocked: unrecognized Worker name/config combination.');
   process.exit(1);
 }
 if (productionConfig && branch !== 'main') {
   console.error('Blocked: Production requires a verified main branch.');
+  process.exit(1);
+}
+// Guard both Worker identity and the actual database destination. A staging
+// Worker name alone cannot protect production from a copied D1 binding.
+const expectedDb = stagingConfig
+  ? { name: 'firekeeper-core-staging-db', id: 'afb101fe-abe7-4392-9aac-69a4e0724be0' }
+  : { name: 'firekeeper-core-db', id: 'd1b393ec-bfa5-4d04-aaea-78527c8ad668' };
+const db = config.d1_databases;
+if (config.main !== 'worker/index.ts' || !Array.isArray(db) || db.length !== 1 ||
+    db[0].binding !== 'DB' || db[0].database_name !== expectedDb.name ||
+    db[0].database_id !== expectedDb.id || db[0].remote === true ||
+    (db[0].preview_database_id && db[0].preview_database_id !== expectedDb.id) ||
+    db[0].migrations_dir !== 'migrations') {
+  console.error('Blocked: Worker entry point or DB binding does not match the verified environment.');
+  process.exit(1);
+}
+if (stagingConfig && (
+  config.route || (Array.isArray(config.routes) && config.routes.length) ||
+  config.preview_urls !== false || config.workers_dev !== true ||
+  config.assets?.directory !== './dist/staging-client' ||
+  config.vars?.APP_ORIGIN !== 'https://firekeeper-core-staging.kriangkrai-tmlth.workers.dev' ||
+  config.vars?.DEPLOYMENT_ENV !== 'staging' ||
+  config.vars?.N8N_GATEWAY_ENABLED !== 'false' || config.vars?.FLOOD_LAB_ENABLED !== 'false' ||
+  config.env || config.r2_buckets?.length || config.kv_namespaces?.length ||
+  config.durable_objects?.bindings?.length || config.services?.length ||
+  config.hyperdrive?.length || config.queues?.producers?.length || config.queues?.consumers?.length ||
+  config.triggers?.crons?.length
+)) {
+  console.error('Blocked: staging must use its own assets, origin, no production routes or shared storage, and inactive optional gateways.');
   process.exit(1);
 }
 console.log(`Cloudflare deploy guard passed: branch=${branch || '(detached)'} worker=${config.name}`);

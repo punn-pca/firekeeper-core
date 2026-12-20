@@ -20,10 +20,20 @@ function fixture(t) {
   const git = (...args) => execFileSync('git', args, { cwd, env: cleanEnv, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'Fixture');
-  writeFileSync(join(cwd, prod), '{"name":"firekeeper-core"}');
-  writeFileSync(join(cwd, staging), '{"name":"firekeeper-core-staging"}');
+  const production = {
+    name:'firekeeper-core',main:'worker/index.ts',
+    d1_databases:[{binding:'DB',database_name:'firekeeper-core-db',database_id:'d1b393ec-bfa5-4d04-aaea-78527c8ad668',migrations_dir:'migrations'}]
+  };
+  const stage = {
+    name:'firekeeper-core-staging',main:'worker/index.ts',workers_dev:true,preview_urls:false,
+    assets:{directory:'./dist/staging-client'},
+    vars:{APP_ORIGIN:'https://firekeeper-core-staging.kriangkrai-tmlth.workers.dev',DEPLOYMENT_ENV:'staging',N8N_GATEWAY_ENABLED:'false',FLOOD_LAB_ENABLED:'false'},
+    d1_databases:[{binding:'DB',database_name:'firekeeper-core-staging-db',database_id:'afb101fe-abe7-4392-9aac-69a4e0724be0',migrations_dir:'migrations',remote:false}]
+  };
+  const write=(path,value)=>writeFileSync(join(cwd,path),JSON.stringify(value));
+  write(prod,production);write(staging,stage);
   const check = (config, env = {}) => spawnSync(process.execPath, [script, config], { cwd, env: { ...cleanEnv, ...env }, encoding: 'utf8' });
-  return { git, check };
+  return { git, check, write, production, stage };
 }
 
 test('production requires verified main while explicit staging remains available', (t) => {
@@ -34,9 +44,10 @@ test('production requires verified main while explicit staging remains available
   assert.equal(check(staging).status, 0);
   git('switch', '-qc', 'feature/ui');
   assert.notEqual(check(prod).status, 0);
+  assert.notEqual(check(staging).status, 0);
   git('switch', '-q', '--detach');
   assert.notEqual(check(prod).status, 0);
-  assert.equal(check(staging).status, 0);
+  assert.notEqual(check(staging).status, 0);
 });
 
 test('Cloudflare build must supply main and a commit matching the checkout', (t) => {
@@ -50,4 +61,27 @@ test('Cloudflare build must supply main and a commit matching the checkout', (t)
   assert.notEqual(check(prod, { ...build, WORKERS_CI_COMMIT_SHA: '0'.repeat(40) }).status, 0);
   git('switch', '-qc', 'feature/ui');
   assert.notEqual(check(prod, build).status, 0);
+});
+
+test('guard refuses a staging Worker with production D1, routes, or assets',t=>{
+  const {git,check,write,stage,production}=fixture(t);
+  git('switch','-qc','staging/rehearsal');
+  assert.equal(check(staging).status,0);
+  for (const variant of [
+    {...stage,d1_databases:production.d1_databases},
+    {...stage,d1_databases:[{...stage.d1_databases[0],remote:true}]},
+    {...stage,d1_databases:[{...stage.d1_databases[0],preview_database_id:production.d1_databases[0].database_id}]},
+    {...stage,routes:[{pattern:'firekeeper.site',custom_domain:true}]},
+    {...stage,assets:{directory:'./dist/client'}},
+    {...stage,vars:{...stage.vars,FLOOD_LAB_ENABLED:'true'}},
+    {...stage,r2_buckets:[{binding:'BUCKET',bucket_name:'shared-production'}]},
+  ]) {
+    write(staging,variant);assert.notEqual(check(staging).status,0);
+  }
+  write(staging,stage);
+  const sha=git('rev-parse','HEAD');git('switch','-q','--detach');
+  assert.equal(check(staging,{WORKERS_CI:'1',WORKERS_CI_BRANCH:'staging/rehearsal',WORKERS_CI_COMMIT_SHA:sha}).status,0);
+  git('switch','-q','main');
+  write(prod,{...production,d1_databases:stage.d1_databases});
+  assert.notEqual(check(prod).status,0);
 });

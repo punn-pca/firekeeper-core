@@ -12,7 +12,7 @@
 
 FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture (PCA). It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
 
-The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
+The repository contains the complete full-stack application: an interactive React workspace, a Cloudflare Workers (Hono + D1) API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
 
 ---
 
@@ -283,7 +283,7 @@ npm run test:worker-http
 npm run start
 ```
 
-`test:worker-http` runs local workerd/Miniflare with a disposable D1 database. Deployment is a separate, guarded `npm run cf:deploy` command.
+`test:worker-http` runs local workerd/Miniflare with a disposable D1 database. `npm run test:retirement-rehearsal` is a Linux CI-only test on a disposable committed checkout without the selected legacy files and dependencies. `npm run build:staging` is a separate, non-deploying dry run with noindex assets and the isolated staging config. Deployment and remote migrations are separate guarded commands; see the migration checklist before use.
 
 ---
 
