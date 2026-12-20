@@ -215,7 +215,10 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       ? body.analysisRequestId.trim().slice(0, 128)
       : `req-${crypto.randomUUID()}`;
 
-  const reservation = await reservePcaAnalysisRequest(c.env.DB, analysisRequestId, user.userId);
+  const reservation = await reservePcaAnalysisRequest(c.env.DB, analysisRequestId, user.userId, quotaDecision.dailyLimit);
+  if (reservation === 'QUOTA_EXCEEDED') {
+    return c.json({ error: 'DAILY_QUOTA_EXCEEDED', message: 'โควต้ารายวันถูกจองครบแล้ว กรุณารอผลคำขอที่กำลังประมวลผล' }, 429);
+  }
   if (reservation === 'DUPLICATE') {
     return c.json({ error: 'DUPLICATE_ANALYSIS_REQUEST', message: 'คำขอนี้กำลังประมวลผลหรือเสร็จสิ้นแล้ว' }, 409);
   }

@@ -1,0 +1,52 @@
+# Cloudflare-only runtime migration
+
+## Objective
+
+Cloudflare Workers (Hono + D1) is the canonical deployed runtime. Express/Firebase
+is retained temporarily for regression and compatibility work, not an alternative
+production deployment. Do not turn a repository migration into a production
+deployment until the owner has approved the release.
+
+## P0: Correct governance discrepancies
+
+- [x] Both text-inspection endpoints report tag counts only; no compliance,
+  epistemic correctness, calibration or numeric confidence is inferred.
+- [x] Worker decision audit validates the shared Decision Object, enforces the
+  account policy, requires a matching stored approval where required, binds the
+  validated decision hash, and never labels schema validation as evidence verification.
+- [x] Worker reservation admits completed plus in-flight daily usage via a
+  single conditional D1 write, with owner-bound idempotency. Failed requests
+  remain retryable (existing Worker semantics). Count completion before
+  releasing the reservation.
+- [ ] CI and staging acceptance on real D1/Workers; no production deployment
+  implied by this change. Test concurrency and recovery at UTC date rollover.
+
+## P1: Runtime consolidation (after P0 acceptance)
+
+1. Inventory all Express-only routes: n8n integration, Flood AI Lab,
+   contextual search, and test-only auth. Decide explicitly whether each is
+   required, migrated, or retired; don't silently remove a supported workflow.
+2. Port required governance controls from server.ts into Worker services using
+   a shared contract. Verify API response/stream contracts and data isolation
+   before replacing the legacy runtime.
+3. Port Express-specific regression tests to actual Worker/D1 runtime tests,
+   including auth, quota, claim/evidence, billing and approval boundaries.
+4. Make Wrangler development and Worker build the default; retain legacy
+   commands under explicit legacy aliases only until the gates pass.
+5. Check mobile native client auth compatibility and documentation against D1.
+
+## P2: Retirement gate
+
+- [ ] Worker-only development/build/CI and staging pass the equivalent
+  regression suite without server.ts, Express or Firebase runtime.
+- [ ] Required n8n or other legacy API contracts migrated or explicitly retired.
+- [ ] Existing production D1 data, audit history, sessions, and entitlements
+  preserved; backup and rollback documented and tested.
+- [ ] All users of the legacy runtime confirmed retired; owner approves
+  decommission.
+- [ ] Remove server.ts, unused server-only modules, Firebase/Express/Cloud Run
+  dependencies and deployment files only after those gates. Update README,
+  diagrams, CI and license/SBOM. Do not delete historical data.
+
+No new D1 migration is required by this P0 patch. Existing audit records are left
+unchanged; historical labels must not be mistaken for verified evidence.

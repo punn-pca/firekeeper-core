@@ -65,6 +65,8 @@ function fakeDb(plan = 'free') {
             return { meta: { changes: row ? 1 : 0 } };
           }
           if (sql.includes('INSERT INTO analysis_requests')) {
+            const existing = requests.get(String(values[0]));
+            if (existing && (existing.user_id !== values[1] || existing.status !== 'FAILED')) return { meta: { changes: 0 } };
             requests.set(String(values[0]), { id: values[0], user_id: values[1], status: 'PENDING' });
             return { meta: { changes: 1 } };
           }

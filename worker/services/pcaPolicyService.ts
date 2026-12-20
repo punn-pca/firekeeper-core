@@ -24,6 +24,12 @@ export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<P
   if (!row) return { ...DEFAULT_PCA_ACCOUNT_POLICY };
   try {
     const parsed = JSON.parse(row.policy_json);
+    if (!parsed || !Array.isArray(parsed.allowedProviders) || typeof parsed.approvalRequired !== 'boolean' ||
+        !Array.isArray(parsed.restrictedTopics) ||
+        parsed.allowedProviders.some((value: unknown) => typeof value !== 'string') ||
+        parsed.restrictedTopics.some((value: unknown) => typeof value !== 'string' || !value.trim())) {
+      throw new Error('INVALID_STORED_ACCOUNT_POLICY');
+    }
     return {
       allowedProviders: Array.isArray(parsed.allowedProviders) ? parsed.allowedProviders : DEFAULT_PCA_ACCOUNT_POLICY.allowedProviders,
       approvalRequired: Boolean(parsed.approvalRequired),
@@ -31,7 +37,7 @@ export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<P
       updatedAt: row.updated_at,
     };
   } catch {
-    return { ...DEFAULT_PCA_ACCOUNT_POLICY };
+    throw new Error('INVALID_STORED_ACCOUNT_POLICY');
   }
 }
 

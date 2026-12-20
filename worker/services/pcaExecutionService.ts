@@ -105,7 +105,10 @@ export async function executePcaAnalysis(input: {
   }, providerConfig.usesByok);
   if (!quota.allowed) throw new PcaExecutionError(quota.message, 429, quota.error);
 
-  const reservation = await reservePcaAnalysisRequest(env.DB, analysisRequestId, principal.userId);
+  const reservation = await reservePcaAnalysisRequest(env.DB, analysisRequestId, principal.userId, quota.dailyLimit);
+  if (reservation === 'QUOTA_EXCEEDED') {
+    throw new PcaExecutionError('Daily quota is fully reserved.', 429, 'DAILY_QUOTA_EXCEEDED');
+  }
   if (reservation === 'DUPLICATE') {
     throw new PcaExecutionError('This analysis request has already been reserved or completed.', 409, 'DUPLICATE_ANALYSIS_REQUEST');
   }

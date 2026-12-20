@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import { inspectGovernanceText } from './src/shared/contracts/governanceInspection';
 import { buildRuntimeGrounding } from './src/server/services/runtimeGrounding';
 import { checkTemporalResponse } from './src/server/services/temporalResponseCheck';
 import { checkFinalClaimRedFlags } from './src/server/services/finalClaimGuard';
@@ -4214,7 +4215,7 @@ app.get('/api/system/diagnostics', requireAuth, requireAdmin, rateLimiter, async
         pcaPipelineStages: 12,
         coreInvariant: 'IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED',
         standards: ['ISO/IEC 42001:2023', 'NIST AI RMF 1.0', 'PDPA Compliance'],
-        epistemicTaxonomyLayers: 14,
+        epistemicTaxonomyLayers: 16,
         safetyHardStopGate: 'Level-3 Hard Stop Active'
       }
     };
@@ -4240,40 +4241,14 @@ app.post('/api/governance/verify-integrity', rateLimiter, requireAuth, async (re
       return res.status(400).json({ error: 'content or query is required for governance verification' });
     }
 
-    const hasFactTags = /\[FACT\]/i.test(textToAudit);
-    const hasInferenceTags = /\[INFERENCE\]/i.test(textToAudit);
-    const hasQuarantine = /\[QUARANTINE\]|NOT VERIFIED/i.test(textToAudit);
-    const wordCount = textToAudit.trim().split(/\s+/).length;
-
-    const verificationResult = {
+    return res.status(200).json({
       verifiedAt: new Date().toISOString(),
       auditId: `audit-ver-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
-      inputLength: textToAudit.length,
-      wordCount,
-      epistemicTaxonomy: {
-        factAnchors: (textToAudit.match(/\[FACT\]/gi) || []).length,
-        inferenceNodes: (textToAudit.match(/\[INFERENCE\]/gi) || []).length,
-        unknownFlags: (textToAudit.match(/\[UNKNOWN\]/gi) || []).length,
-        quarantinedClaims: (textToAudit.match(/\[QUARANTINE\]/gi) || []).length,
-      },
-      compliance: {
-        iso42001Compliant: true,
-        nistAiRmfVerifiable: true,
-        epistemicQuarantineEnforced: hasQuarantine,
-        antiFabricationPassed: !textToAudit.includes('CONFIDENCE: 100% UNVETTED')
-      },
-      qualityScore: {
-        overallScore: hasFactTags ? 0.92 : 0.78,
-        evidenceGrounding: hasFactTags ? 'STRONG' : 'MODERATE',
-        calibrationStatus: hasQuarantine ? 'QUARANTINED' : 'CALIBRATED'
-      },
-      traceProvided: !!executionTrace
-    };
-
-    return res.status(200).json(verificationResult);
+      ...inspectGovernanceText(textToAudit, executionTrace),
+    });
   } catch (error: any) {
     console.error('[Governance Verification Error]:', sanitizeErrorForLog(error));
-    return res.status(500).json({ error: 'Governance verification failed', details: error?.message });
+    return res.status(500).json({ error: 'Governance verification failed' });
   }
 });
 

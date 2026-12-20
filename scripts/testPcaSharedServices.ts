@@ -49,8 +49,8 @@ const reservationDb: any = {
   prepare(sql: string) {
     return {
       bind() { return this; },
-      async first() { return reservationState ? { id: 'req-1', ...reservationState } : null; },
-      async run() { reservationState = { status: 'PENDING' }; return { meta: { changes: 1 } }; },
+      async first() { return reservationState ? { id: 'req-1', user_id: guest.userId, ...reservationState } : null; },
+      async run() { if (reservationState) return { meta: { changes: 0 } }; reservationState = { status: 'PENDING' }; return { meta: { changes: 1 } }; },
     };
   },
 };
