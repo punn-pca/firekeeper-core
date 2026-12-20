@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { PLAN_DEFINITIONS, type PlanId } from '../../src/config/plans';
 import { bytesToHex, constantTimeEquals } from '../lib/crypto';
 import { findUserById, isoNow } from '../lib/db';
@@ -89,6 +89,18 @@ function getStripeKeyLiveMode(secretKey: string): boolean | null {
   if (secretKey.startsWith('sk_test_') || secretKey.startsWith('rk_test_')) return false;
   return null;
 }
+
+function isStagingBilling(env: WorkerEnv): boolean {
+  return env.DEPLOYMENT_ENV?.trim() === 'staging';
+}
+
+const requireStagingTestStripe: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
+  if (isStagingBilling(c.env) &&
+      getStripeKeyLiveMode(c.env.STRIPE_SECRET_KEY?.trim() ?? '') !== false) {
+    return c.json({ error: 'STRIPE_TEST_MODE_REQUIRED' }, 503);
+  }
+  await next();
+};
 
 async function isValidMonthlyPrice(
   secretKey: string,
@@ -191,7 +203,7 @@ async function recordProcessedBillingEvent(
 
 export const billingRoutes = new Hono<WorkerAppEnv>();
 
-billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c) => {
+billingRoutes.post('/api/billing/create-checkout-session', requireStagingTestStripe, requireAuth, async (c) => {
   const user = c.get('authUser')!;
   if (user.role === 'admin') {
     return c.json({ currentPlan: 'enterprise', isAdmin: true, checkoutRequired: false });
@@ -270,7 +282,7 @@ billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c
   }
 });
 
-billingRoutes.post('/api/billing/create-portal-session', requireAuth, async (c) => {
+billingRoutes.post('/api/billing/create-portal-session', requireStagingTestStripe, requireAuth, async (c) => {
   const user = c.get('authUser')!;
   const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
   if (!secretKey) {
@@ -295,7 +307,7 @@ billingRoutes.post('/api/billing/create-portal-session', requireAuth, async (c) 
   }
 });
 
-billingRoutes.post('/api/billing/webhook', async (c) => {
+billingRoutes.post('/api/billing/webhook', requireStagingTestStripe, async (c) => {
   const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
   const webhookSecret = c.env.STRIPE_WEBHOOK_SECRET?.trim();
   const signature = c.req.header('stripe-signature');
@@ -315,6 +327,10 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
     event = JSON.parse(rawBody);
   } catch {
     return c.text('Invalid webhook payload', 400);
+  }
+
+  if (isStagingBilling(c.env) && event?.livemode !== false) {
+    return c.text('Staging accepts Stripe sandbox events only', 400);
   }
 
   if (!HANDLED_BILLING_EVENTS.has(event?.type)) {
