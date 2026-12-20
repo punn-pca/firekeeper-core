@@ -41,7 +41,7 @@ assert.equal(rows.length,1);assert.equal(rows[0].volume,null);assert.equal(rows[
 assert.equal('untrustedInstruction' in rows[0],false);
 const hydro=await fetchFloodHydrology(async input=>String(input).includes('/dam/')?json({data:[{name:'Test dam',storage:4}]}):new Response(null,{status:503}));
 assert.equal(hydro.sources[0].ok,true);assert.equal(hydro.sources[1].ok,false);
-assert.equal(hydro.coverage,'SAMPLE_ONLY_NOT_MATCHED_TO_AREA');
+assert.equal(hydro.coverage,'SAMPLE_ONLY_NOT_MATCHED_TO_LOCATION');
 const invalid=await fetchFloodHydrology(async()=>json({unexpected:true}));
 assert.equal(invalid.sources.every(s=>!s.ok&&s.dataStatus==='UNRECOGNIZED_OR_EMPTY'),true);
 console.log('Flood provider fixture contracts passed (no live requests).');
