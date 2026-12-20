@@ -36,6 +36,9 @@ export interface WorkerEnv {
   X_API_KEY?: string; // X API Key is not a substitute for the Bearer Token used by v2 search.
   X_EVIDENCE_ENABLED?: string;
   N8N_SERVICE_TOKEN?: string;
+  N8N_GATEWAY_ENABLED?: string;
+  N8N_WORKSPACE_ID?: string;
+  N8N_ALLOWED_APPROVER_UIDS?: string;
   GEMINI_ENTERPRISE_SERVICE_TOKEN?: string;
   GEMINI_ENTERPRISE_WORKSPACE_ID?: string;
   GEMINI_ENTERPRISE_A2A_BASE_URL?: string;

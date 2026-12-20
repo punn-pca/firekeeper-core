@@ -39,6 +39,8 @@ jobs:
       - name: Build Cloudflare Worker (dry run)
         run: npm run build
 
+      - name: n8n gateway explicit activation boundary
+        run: node --import tsx scripts/testWorkerN8nConfig.ts
       - name: Worker runtime dependency boundary
         run: node scripts/testWorkerRuntimeBoundary.mjs
       - name: Local workerd HTTP and D1 smoke test

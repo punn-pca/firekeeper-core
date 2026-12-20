@@ -48,7 +48,7 @@ deployment until the owner has approved the release.
 | Surface | Current status | Retirement decision |
 |---|---|---|
 | Express test auth | Development test only | Replace by local D1 fixtures |
-| n8n governance gateway | No Worker route counterpart | Port if still required; otherwise explicitly retire |
+| n8n governance gateway | Native Worker/D1 gateway, migration 0009, disabled by default | Update n8n workflows for immutable proposal + one-time grant; staging acceptance and explicit activation required |
 | Flood AI API | Five specialized Express routes; `FloodAiLab` is still referenced by `src/App.tsx` | Port only after validating live-data providers, policy and quota; or explicitly retire the UI and API |
 | Contextual search resolver API | Worker compatibility endpoint and web-stream integration use shared deterministic resolver | Preserve existing member/BYOK gate for direct API; test ambiguity, external search scope, policy and web-off |
 | Firebase native mobile auth | Active WebView now hosted-only; legacy files, Firebase dependencies and checked-in APK assets remain | Rebuild APK, confirm D1 login/session and native export on device before removing old files |
@@ -61,7 +61,7 @@ active in production. Worker contextual search uses recent user-authored entity 
 
 - [ ] Worker-only development/build/CI and staging pass the equivalent
   regression suite without server.ts, Express or Firebase runtime.
-- [ ] Required n8n or other legacy API contracts migrated or explicitly retired.
+- [ ] Required legacy API contracts migrated or explicitly retired; n8n implementation now exists but workflow compatibility, retention, staging and activation remain open.
 - [ ] Existing production D1 data, audit history, sessions, and entitlements
   preserved; backup and rollback documented and tested.
 - [ ] All users of the legacy runtime confirmed retired; owner approves
@@ -70,5 +70,4 @@ active in production. Worker contextual search uses recent user-authored entity 
   dependencies and deployment files only after those gates. Update README,
   diagrams, CI and license/SBOM. Do not delete historical data.
 
-No new D1 migration is required by this P0 patch. Existing audit records are left
-unchanged; historical labels must not be mistaken for verified evidence.
+P0 required no D1 migration. P1 n8n adds migration 0009 only; apply to isolated local/staging D1 before acceptance. Production migration and gateway activation require owner approval. The Worker gateway is scoped to a configured D1 workspace; prior Firebase approvers and grants are not carried over. Existing audit records are left unchanged; historical labels must not be mistaken for verified evidence.

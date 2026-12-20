@@ -22,6 +22,11 @@ export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<P
     .prepare('SELECT policy_json, updated_at FROM account_policies WHERE user_id = ? LIMIT 1')
     .bind(userId)
     .first<{ policy_json: string; updated_at: string }>();
+  return parseStoredPcaAccountPolicy(row);
+}
+
+/** Parse the same exact policy snapshot that an atomic D1 write will guard. */
+export function parseStoredPcaAccountPolicy(row: { policy_json: string; updated_at: string } | null): PcaAccountPolicy {
   if (!row) return { ...DEFAULT_PCA_ACCOUNT_POLICY };
   try {
     const parsed = JSON.parse(row.policy_json);
