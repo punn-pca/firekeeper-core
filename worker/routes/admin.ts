@@ -7,7 +7,11 @@ import { appendAuditLog, isoNow, retentionExpiryIso, utcDateKey } from '../lib/d
 import { callLlmOnce, resolveProviderConfig } from '../lib/llm';
 import { isConfiguredAdmin, requireAdmin, requireAuth } from '../middleware/auth';
 import type { AuthUser, WorkerAppEnv } from '../types';
-import { loadPcaAccountPolicy } from '../services/pcaPolicyService';
+import { evaluatePcaTopicPolicy, loadPcaAccountPolicy } from '../services/pcaPolicyService';
+import { inspectGovernanceText } from '../../src/shared/contracts/governanceInspection';
+import { DecisionObjectSchema, validateDecisionObject } from '../../src/shared/contracts/decision';
+import { sanitizeAuditEntryForStorage } from '../../src/utils/auditSanitizer';
+import { hasApprovedDecision, workerDecisionApprovalHash } from '../services/decisionApprovalService';
 
 export const POLICY_PROVIDERS = [
   'deepseek',
@@ -526,7 +530,7 @@ adminRoutes.get('/api/system/diagnostics', requireAuth, requireAdmin, async (c) 
       pcaPipelineStages: 12,
       coreInvariant: 'IMPLEMENTED ≠ VERIFIED ≠ CERTIFIED',
       standards: ['ISO/IEC 42001:2023', 'NIST AI RMF 1.0', 'PDPA Compliance'],
-      epistemicTaxonomyLayers: 14,
+      epistemicTaxonomyLayers: 16,
       safetyHardStopGate: 'Level-3 Hard Stop Active',
     },
   });
@@ -540,54 +544,61 @@ adminRoutes.post('/api/governance/verify-integrity', requireAuth, async (c) => {
     return c.json({ error: 'content or query is required for governance verification' }, 400);
   }
 
-  const hasFactTags = /\[FACT\]/i.test(textToAudit);
-  const hasQuarantine = /\[QUARANTINE\]|NOT VERIFIED/i.test(textToAudit);
-  const wordCount = textToAudit.trim().split(/\s+/).length;
-
   return c.json({
     verifiedAt: isoNow(),
     auditId: `audit-ver-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
-    inputLength: textToAudit.length,
-    wordCount,
-    epistemicTaxonomy: {
-      factAnchors: (textToAudit.match(/\[FACT\]/gi) || []).length,
-      inferenceNodes: (textToAudit.match(/\[INFERENCE\]/gi) || []).length,
-      unknownFlags: (textToAudit.match(/\[UNKNOWN\]/gi) || []).length,
-      quarantinedClaims: (textToAudit.match(/\[QUARANTINE\]/gi) || []).length,
-    },
-    compliance: {
-      iso42001Compliant: true,
-      nistAiRmfVerifiable: true,
-      epistemicQuarantineEnforced: hasQuarantine,
-      antiFabricationPassed: !textToAudit.includes('CONFIDENCE: 100% UNVETTED'),
-    },
-    qualityScore: {
-      overallScore: hasFactTags ? 0.92 : 0.78,
-      evidenceGrounding: hasFactTags ? 'STRONG' : 'MODERATE',
-      calibrationStatus: hasQuarantine ? 'QUARANTINED' : 'CALIBRATED',
-    },
-    traceProvided: Boolean(body.executionTrace),
+    ...inspectGovernanceText(textToAudit, body.executionTrace),
   });
 });
 
 adminRoutes.post('/api/audit/decision', requireAuth, async (c) => {
   const user = c.get('authUser')!;
-  const body: Record<string, unknown> = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, unknown>>().catch(() => null);
+  if (!body || !body.decision) return c.json({ error: 'DECISION_REQUIRED' }, 400);
+  const validation = validateDecisionObject(body.decision);
+  if (validation.status !== 'PASS') {
+    return c.json({ error: 'DECISION_VALIDATION_FAILED', validation }, validation.status === 'ESCALATE' ? 409 : 422);
+  }
+  const { human_decision: _ignored, ...decision } = DecisionObjectSchema.parse(body.decision);
+  let policy;
+  try {
+    policy = await loadPcaAccountPolicy(c.env.DB, user.userId);
+  } catch {
+    return c.json({ error: 'POLICY_STORAGE_UNAVAILABLE' }, 503);
+  }
+  if (evaluatePcaTopicPolicy(policy, [JSON.stringify(decision)]).allowed === false) {
+    return c.json({ error: 'POLICY_TOPIC_RESTRICTED' }, 403);
+  }
+  const { workspaceId, approvalId } = body;
+  if (policy.approvalRequired) {
+    if (typeof workspaceId !== 'string' || typeof approvalId !== 'string' || !workspaceId || !approvalId) {
+      return c.json({ error: 'APPROVAL_REQUIRED' }, 409);
+    }
+    try {
+      if (!await hasApprovedDecision(c.env.DB, user.userId, workspaceId, approvalId, decision)) {
+        return c.json({ error: 'APPROVAL_REQUIRED' }, 409);
+      }
+    } catch {
+      return c.json({ error: 'APPROVAL_STORAGE_UNAVAILABLE' }, 503);
+    }
+  }
   const plan = getPlan(effectivePlanId(user));
   const auditDays = resolveAuditRetentionDays(plan, user.isGuest, c.env.AUDIT_LOG_RETENTION_DAYS);
-  const executionId = String(body.execution_id || body.decisionId || `DEC-${crypto.randomUUID().slice(0, 12)}`);
-
+  const executionId = String(body.execution_id || body.decisionId || `DEC-${crypto.randomUUID().slice(0, 12)}`).slice(0, 128);
+  const status = policy.approvalRequired ? 'HUMAN_APPROVED' : 'STRUCTURE_VALIDATED_ADVISORY';
   const record = await appendAuditLog(c.env.DB, {
     userId: user.userId,
     executionId,
-    traceId: String(body.trace_id || executionId),
-    model: String(body.model || 'human-governed'),
-    governanceStatus: 'VERIFIED',
-    payload: body,
+    traceId: executionId,
+    model: 'human-governed',
+    governanceStatus: status,
+    payload: sanitizeAuditEntryForStorage({
+      decision, validation, decisionUseStatus: status,
+      ...(policy.approvalRequired ? { workspaceId, approvalId, decisionHash: await workerDecisionApprovalHash(decision) } : {}),
+    }),
     expiresAt: retentionExpiryIso(auditDays),
   });
-
-  return c.json({ success: true, id: record.id, integrityHash: record.integrityHash });
+  return c.json({ success: true, id: record.id, auditId: record.id, integrityHash: record.integrityHash, validation, decisionUseStatus: status });
 });
 
 // ── Admin Article Studio & Public Article SSR (/api/admin/articles/*) ───────

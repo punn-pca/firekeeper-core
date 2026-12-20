@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, resolvePcaWebSearchMode } from '../worker/services/pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, evaluatePcaTopicPolicy, resolvePcaWebSearchMode } from '../worker/services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest } from '../worker/services/pcaQuotaReservationService';
 
 const guest = { userId: 'guest-1', role: 'user', planId: 'free', isGuest: true };
@@ -31,6 +31,11 @@ assert.equal(evaluatePcaAccountPolicy({
   question: 'Discuss weapons trafficking controls',
 }).allowed, false);
 
+// Unicode/format normalization at all Worker trust boundaries uses the same helper as legacy.
+assert.equal(evaluatePcaTopicPolicy(allowedPolicy, ['clean query', 'WEAPONS_trafficking']).allowed, false);
+assert.equal(evaluatePcaTopicPolicy(allowedPolicy, ['ＷＥＡＰＯＮＳ trafficking']).allowed, false);
+assert.equal(evaluatePcaTopicPolicy(allowedPolicy, ['clean question', 'clean document']).allowed, true);
+
 const quotaDb: any = {
   prepare() {
     return {
@@ -49,8 +54,8 @@ const reservationDb: any = {
   prepare(sql: string) {
     return {
       bind() { return this; },
-      async first() { return reservationState ? { id: 'req-1', ...reservationState } : null; },
-      async run() { reservationState = { status: 'PENDING' }; return { meta: { changes: 1 } }; },
+      async first() { return reservationState ? { id: 'req-1', user_id: guest.userId, ...reservationState } : null; },
+      async run() { if (reservationState) return { meta: { changes: 0 } }; reservationState = { status: 'PENDING' }; return { meta: { changes: 1 } }; },
     };
   },
 };

@@ -4,6 +4,8 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { Hono } from 'hono';
 import { PLAN_DEFINITIONS, getPlan } from '../src/config/plans';
 import { resolveAuditRetentionDays } from '../worker/lib/auditRetention';
+import { reserveAnalysisRequest, failAnalysisRequest } from '../worker/lib/db';
+import { workerDecisionApprovalHash } from '../worker/services/decisionApprovalService';
 import { accountRoutes } from '../worker/routes/account';
 import { adminRoutes } from '../worker/routes/admin';
 import { pcaStreamRoutes } from '../worker/routes/pcaStream';
@@ -55,8 +57,25 @@ const readPlan = async (token: string) => {
 assert.equal((await readPlan(guest.token)).retention.auditLogs, 3);
 assert.equal((await readPlan(free.token)).retention.auditLogs, 7);
 
-const write = await call('/api/audit/decision', free.token, { execution_id: 'DEC-retention-fixture' });
+const decision = {
+  question: 'Compare two options', context: [], options: [], risks: [], uncertainties: [],
+  consequences: [], evidence: [], assumptions: [],
+  confidence: { score: null, label: 'UNKNOWN', breakdown: {} },
+  applicable_policies: [], policy_conflicts: [], escalation_required: false, controlLevel: 'LOW',
+};
+const inspection = await call('/api/governance/verify-integrity', free.token, { content: '[FACT] Unsupported fixture', executionTrace: {} });
+assert.equal(inspection.status, 200);
+const inspectionResult = await inspection.json() as any;
+assert.equal(inspectionResult.epistemicTaxonomy.factAnchors, 1);
+assert.equal(inspectionResult.qualityScore.overallScore, null);
+assert.equal(inspectionResult.compliance.iso42001Compliant, null);
+assert.equal(inspectionResult.compliance.nistAiRmfVerifiable, null);
+assert.equal(inspectionResult.qualityScore.calibrationStatus, 'NOT_CALIBRATED');
+assert.equal((await call('/api/audit/decision', free.token, { execution_id: 'invalid' })).status, 400);
+assert.equal((await call('/api/audit/decision', free.token, { decision: {} })).status, 422);
+const write = await call('/api/audit/decision', free.token, { execution_id: 'DEC-retention-fixture', decision });
 assert.equal(write.status, 200);
+assert.equal((await write.json() as any).decisionUseStatus, 'STRUCTURE_VALIDATED_ADVISORY');
 const countDays = sql.prepare('SELECT ROUND(julianday(expires_at) - julianday(created_at), 4) AS days FROM pca_audit_logs WHERE execution_id = ?');
 assert.equal(countDays.get('DEC-retention-fixture')?.days, 7);
 const insert = sql.prepare(`INSERT INTO pca_audit_logs
@@ -117,5 +136,31 @@ assert.equal((await lookup.json() as { result: unknown }).result, null);
 const admin = await call('/api/admin/audit', free.token);
 assert.equal(admin.status, 200);
 assert.ok(!JSON.stringify(await admin.json()).includes('DEC-fixture-expired'));
+// Formal approval boundary: an approved decision cannot be replaced by a changed body.
+const now = new Date().toISOString();
+const policyJson = JSON.stringify({ allowedProviders: ['deepseek'], approvalRequired: true, restrictedTopics: [] });
+sql.prepare('INSERT INTO account_policies (user_id, policy_json, updated_at) VALUES (?, ?, ?)').run(free.user.uid, policyJson, now);
+assert.equal((await call('/api/audit/decision', free.token, { decision })).status, 409);
+sql.prepare('INSERT INTO workspaces (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run('approval-workspace', free.user.uid, 'Fixture', now, now);
+const approvedPayload = JSON.stringify({ decision, decisionHash: await workerDecisionApprovalHash(decision) });
+sql.prepare("INSERT INTO workspace_approvals (id, workspace_id, decision_id, requested_by, reviewed_by, status, payload_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'APPROVED', ?, ?, ?)").run('approved-fixture', 'approval-workspace', 'decision-fixture', free.user.uid, free.user.uid, approvedPayload, now, now);
+const approval = { workspaceId: 'approval-workspace', approvalId: 'approved-fixture' };
+assert.equal((await call('/api/audit/decision', free.token, { decision: { ...decision, question: 'Changed decision' }, ...approval })).status, 409);
+const approved = await call('/api/audit/decision', free.token, { decision, ...approval });
+assert.equal(approved.status, 200);
+assert.equal((await approved.json() as any).decisionUseStatus, 'HUMAN_APPROVED');
+sql.prepare("UPDATE account_policies SET policy_json = '{' WHERE user_id = ?").run(free.user.uid);
+assert.equal((await call('/api/audit/decision', free.token, { decision })).status, 503);
+
+// Execute actual SQLite statements behind the same D1 adapter, not string assertions.
+const quotaUser = 'reservation-fixture';
+const reservations = await Promise.all(Array.from({ length: 8 }, (_, i) => reserveAnalysisRequest(env.DB, 'reserv-' + i, quotaUser, 5)));
+assert.equal(reservations.filter(status => status === 'RESERVED').length, 5);
+assert.equal(reservations.filter(status => status === 'QUOTA_EXCEEDED').length, 3);
+assert.equal(await reserveAnalysisRequest(env.DB, 'reserv-0', quotaUser, 5), 'DUPLICATE');
+assert.equal(await reserveAnalysisRequest(env.DB, 'reserv-0', 'different-user', 5), 'DUPLICATE');
+await failAnalysisRequest(env.DB, 'reserv-0', quotaUser, 'fixture');
+assert.equal(await reserveAnalysisRequest(env.DB, 'reserv-0', quotaUser, 5), 'RESERVED');
+assert.equal(await reserveAnalysisRequest(env.DB, 'reserv-8', quotaUser, 5), 'QUOTA_EXCEEDED');
 sql.close();
 console.log('Worker audit windows, D1 persistence, expiry, and isolation passed.');

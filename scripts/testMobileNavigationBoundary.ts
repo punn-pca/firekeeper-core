@@ -3,19 +3,47 @@ import "./testCompactRightDrawer";
 import "./testInlineExecutionTrace";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { isTrustedNavigation } from '../mobile/src/screens/trustedNavigation';
 
-assert.equal(isTrustedNavigation('file:///android_asset/web/index.html'), true);
-assert.equal(isTrustedNavigation('file:///android_asset/web/assets/index.js'), true);
+assert.equal(isTrustedNavigation('file:///android_asset/web/index.html'), false);
+assert.equal(isTrustedNavigation('file:///android_asset/web/assets/index.js'), false);
 assert.equal(isTrustedNavigation('file:///android_asset/web/../../etc/passwd'), false);
 assert.equal(isTrustedNavigation('file:///android_asset/web/%2e%2e/%2e%2e/etc/passwd'), false);
 assert.equal(isTrustedNavigation('https://firekeeper.site/home'), true);
-assert.equal(isTrustedNavigation('https://accounts.google.com/o/oauth2/auth'), true);
-assert.equal(isTrustedNavigation('https://firekeeper-pca.firebaseapp.com/__/auth/handler'), true);
+assert.equal(isTrustedNavigation('https://accounts.google.com/o/oauth2/auth'), false);
+assert.equal(isTrustedNavigation('https://firekeeper-pca.firebaseapp.com/__/auth/handler'), false);
 assert.equal(isTrustedNavigation('https://firekeeper.site.evil.example/'), false);
 assert.equal(isTrustedNavigation('https://attacker.firebaseapp.com/'), false);
 assert.equal(isTrustedNavigation('javascript:alert(1)'), false);
-console.log('Mobile navigation boundary passed.');
+assert.equal(isTrustedNavigation('https://firekeeper.site:444/'), false);
+assert.equal(isTrustedNavigation('https://firekeeper.site@evil.example/'), false);
+const mobileEntry = readFileSync(new URL('../mobile/App.tsx', import.meta.url), 'utf8');
+const mobileWebView = readFileSync(new URL('../mobile/src/screens/WebFirekeeperScreen.tsx', import.meta.url), 'utf8');
+assert.match(mobileEntry, /<WebFirekeeperScreen\s*\/>/);
+assert.match(mobileWebView, /source=\{\{ uri: WEB_URL \}\}/);
+assert.match(mobileWebView, /allowUniversalAccessFromFileURLs=\{false\}/);
+assert.doesNotMatch(mobileWebView, /LOCAL_ASSET_URL|firebaseapp\.com|allowFileAccess=\{true\}/);
+console.log('Mobile hosted-only navigation boundary passed.');
+
+// Android must leave hosted layout and colors alone while reporting JavaScript errors.
+assert.match(mobileWebView, /injectedJavaScriptBeforeContentLoaded=\{INJECTED_ERROR_BRIDGE\}/);
+assert.match(mobileWebView, /__FIREKEEPER_ANDROID_EXPORT_V1__ = true/);
+assert.doesNotMatch(mobileWebView, /fk-sticky-menu-bar|document\.createElement\(['"]style['"]\)/);
+const errorBridge = mobileWebView.match(/const INJECTED_ERROR_BRIDGE = `([^`]+)`;/)?.[1];
+assert.ok(errorBridge);
+const errors: string[] = [];
+const webviewWindow = {
+  ReactNativeWebView: { postMessage: (message: string) => errors.push(message) },
+  onerror: undefined as undefined | ((message: string, url: string, line: number) => boolean),
+};
+// No DOM is provided: the wrapper must not need to inject styles or query page elements.
+assert.equal(runInNewContext(errorBridge, { window: webviewWindow }), true);
+assert.equal(webviewWindow.onerror?.('test error', 'https://firekeeper.site/chat', 42), false);
+assert.deepEqual(errors.map(message => JSON.parse(message)), [
+  { type: 'JS_ERROR', message: 'test error', url: 'https://firekeeper.site/chat', line: 42 },
+]);
+console.log('Android error bridge reports errors without touching hosted page styles.');
 
 // Settings must be rooted outside the workspace and cover its sticky header.
 const settings = readFileSync(new URL('../src/components/Chatตั้งค่าModal.tsx', import.meta.url), 'utf8');

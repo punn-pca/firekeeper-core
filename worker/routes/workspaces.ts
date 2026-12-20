@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { getPlan, hasPlanFeature, type PlanId } from '../../src/config/plans';
 import { sha256Hex } from '../lib/crypto';
+import { DecisionObjectSchema } from '../../src/shared/contracts/decision';
+import { workerDecisionApprovalHash } from '../services/decisionApprovalService';
 import { isoNow } from '../lib/db';
 import { requireAuth } from '../middleware/auth';
 import type { AuthUser, WorkerAppEnv } from '../types';
@@ -280,7 +282,10 @@ workspaceRoutes.post('/api/workspaces/:workspaceId/approvals', requireAuth, asyn
       return c.json({ error: 'INVALID_APPROVAL_DECISION' }, 422);
     }
     const { human_decision: _ignored, ...decisionContent } = body.decision as Record<string, unknown>;
-    decisionHash = await sha256Hex(canonicalJson(decisionContent));
+    // Legacy summary-only requests remain visible but cannot satisfy a formal Decision gate.
+    decisionHash = DecisionObjectSchema.safeParse(body.decision).success
+      ? await workerDecisionApprovalHash(body.decision)
+      : await sha256Hex(canonicalJson(decisionContent));
   }
 
   const id = `appr_${crypto.randomUUID().replace(/-/g, '')}`;

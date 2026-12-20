@@ -1,4 +1,4 @@
-import { type GovernedVerificationStatus } from './claimVerificationGovernance';
+import { type GovernedVerificationStatus } from '../../shared/governance/claimVerificationGovernance';
 import { assessClaimEvidence } from './evidenceGovernanceCore';
 import { buildDecisionQualityExtensions, type DecisionQualityExtensions } from './decisionQualityExtensions';
 import { auditResponseIntegrity, type ResponseIntegrityAudit } from './responseIntegrityAudit';

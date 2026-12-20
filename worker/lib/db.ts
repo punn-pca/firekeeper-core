@@ -245,30 +245,31 @@ export async function incrementDailyUsage(
     .run();
 }
 
+/** Atomic admission: a single D1 write checks completed + in-flight usage and reserves an ID. */
 export async function reserveAnalysisRequest(
   db: D1Database,
   requestId: string,
   userId: string,
-): Promise<'RESERVED' | 'DUPLICATE'> {
+  dailyLimit: number | null = null,
+): Promise<'RESERVED' | 'DUPLICATE' | 'QUOTA_EXCEEDED'> {
   const now = isoNow();
-  const existing = await db
-    .prepare('SELECT id, status FROM analysis_requests WHERE id = ? AND user_id = ? LIMIT 1')
-    .bind(requestId, userId)
-    .first<{ id: string; status: string }>();
-
-  if (existing && (existing.status === 'PENDING' || existing.status === 'COMPLETED')) {
-    return 'DUPLICATE';
-  }
-
-  await db
-    .prepare(
-      `INSERT INTO analysis_requests (id, user_id, status, error_code, created_at, updated_at)
-       VALUES (?, ?, 'PENDING', NULL, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET status = 'PENDING', error_code = NULL, updated_at = excluded.updated_at`,
-    )
-    .bind(requestId, userId, now, now)
-    .run();
-  return 'RESERVED';
+  const day = utcDateKey();
+  const dayStart = `${day}T00:00:00.000Z`;
+  const result = await db.prepare(
+    `INSERT INTO analysis_requests (id, user_id, status, error_code, created_at, updated_at)
+     SELECT ?, ?, 'PENDING', NULL, ?, ?
+     WHERE ? IS NULL OR (
+       COALESCE((SELECT analysis_count FROM daily_usage WHERE user_id = ? AND usage_date = ?), 0) +
+       (SELECT COUNT(*) FROM analysis_requests WHERE user_id = ? AND status = 'PENDING' AND updated_at >= ?)
+     ) < ?
+     ON CONFLICT(id) DO UPDATE SET status = 'PENDING', error_code = NULL, updated_at = excluded.updated_at
+     WHERE analysis_requests.user_id = excluded.user_id AND analysis_requests.status = 'FAILED'`
+  ).bind(requestId, userId, now, now, dailyLimit, userId, day, userId, dayStart, dailyLimit).run();
+  if ((result.meta?.changes ?? 0) === 1) return 'RESERVED';
+  const existing = await db.prepare('SELECT id, status, user_id FROM analysis_requests WHERE id = ? LIMIT 1')
+    .bind(requestId).first<{ id: string; status: string; user_id: string }>();
+  if (existing && (existing.user_id !== userId || existing.status !== 'FAILED')) return 'DUPLICATE';
+  return 'QUOTA_EXCEEDED';
 }
 
 export async function completeAnalysisRequest(

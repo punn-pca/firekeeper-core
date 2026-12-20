@@ -36,7 +36,7 @@ assert(serverSource.includes('RUNTIME SOURCE CAPABILITY STATUS'),
 assert(serverSource.includes('xSearchStatus.status'),
   'The model runtime context must distinguish X provider outcomes.');
 
-const governedPromptSource = fs.readFileSync(new URL('../src/server/services/governedPrompt.ts', import.meta.url), 'utf8');
+const governedPromptSource = fs.readFileSync(new URL('../src/shared/governance/governedPrompt.ts', import.meta.url), 'utf8');
 assert(governedPromptSource.includes('[USER_PROVIDED]') && governedPromptSource.includes('[RETRIEVED]'),
   'Governed prompt must distinguish user-provided and retrieved material from verified facts.');
 

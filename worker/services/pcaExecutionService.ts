@@ -6,7 +6,7 @@ import { preparePcaPublication } from './pcaPublicationService';
 import { formatClaimCitationGuide } from '../lib/webClaimCitations';
 import { searchXEvidence } from '../lib/xEvidence';
 import { createWorkerTraceEntry } from '../lib/trace';
-import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccountPolicy } from './pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, evaluatePcaTopicPolicy, loadPcaAccountPolicy } from './pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest } from './pcaQuotaReservationService';
 import { executePcaModel } from './pcaModelExecutionService';
 import { persistPcaAuditAndUsage } from './pcaAuditService';
@@ -78,7 +78,12 @@ export async function executePcaAnalysis(input: {
   if (!normalizedQuestion) throw new PcaExecutionError('Question is required.', 400, 'QUESTION_REQUIRED');
 
   const providerConfig = resolveProviderConfig(env, {});
-  const accountPolicy = await loadPcaAccountPolicy(env.DB, principal.userId);
+  let accountPolicy;
+  try {
+    accountPolicy = await loadPcaAccountPolicy(env.DB, principal.userId);
+  } catch {
+    throw new PcaExecutionError('Account policy could not be loaded.', 503, 'POLICY_STORAGE_UNAVAILABLE');
+  }
   const policyDecision = evaluatePcaAccountPolicy({
     policy: accountPolicy,
     provider: providerConfig,
@@ -105,7 +110,10 @@ export async function executePcaAnalysis(input: {
   }, providerConfig.usesByok);
   if (!quota.allowed) throw new PcaExecutionError(quota.message, 429, quota.error);
 
-  const reservation = await reservePcaAnalysisRequest(env.DB, analysisRequestId, principal.userId);
+  const reservation = await reservePcaAnalysisRequest(env.DB, analysisRequestId, principal.userId, quota.dailyLimit);
+  if (reservation === 'QUOTA_EXCEEDED') {
+    throw new PcaExecutionError('Daily quota is fully reserved.', 429, 'DAILY_QUOTA_EXCEEDED');
+  }
   if (reservation === 'DUPLICATE') {
     throw new PcaExecutionError('This analysis request has already been reserved or completed.', 409, 'DUPLICATE_ANALYSIS_REQUEST');
   }
@@ -121,18 +129,25 @@ export async function executePcaAnalysis(input: {
   try {
     activeStage = 'context_hydration';
     activeStageStartedAt = Date.now();
-    const [memories, docs, xResult] = await Promise.all([
+    const [memories, docs] = await Promise.all([
       listUserMemories(env.DB, principal.userId),
       retrieveRelevantDocumentChunks(env.DB, principal.userId, normalizedQuestion),
-      searchXEvidence(env, normalizedQuestion),
     ]);
     const memoriesText = memories.slice(0, 12).map((m) => JSON.stringify({layer: m.layer, content: m.content})).join('\n');
+    const localDocsText = docs.map((d) => `Source (${d.docName}):\n${d.content}`).join('\n\n');
+    if (evaluatePcaTopicPolicy(accountPolicy, [memoriesText, localDocsText]).allowed === false) {
+      throw new PcaExecutionError('POLICY_TOPIC_RESTRICTED', 403, 'POLICY_TOPIC_RESTRICTED');
+    }
+    const xResult = await searchXEvidence(env, normalizedQuestion);
     const docsText = [
-      docs.map((d) => `Source (${d.docName}):\n${d.content}`).join('\n\n'),
+      localDocsText,
       xResult.evidence.length
         ? ['[External X Posts — UNVERIFIED; retrieval does not establish truth]', ...xResult.evidence.map((item) => `[UNVERIFIED] ${item.source} (${item.publishedAt || 'date unavailable'})\n${item.content}\nSource: ${item.sourceUrl}`)].join('\n\n')
         : xResult.error ? `[X search unavailable: ${xResult.error}; do not imply that X was searched successfully]` : '',
     ].filter(Boolean).join('\n\n');
+    if (evaluatePcaTopicPolicy(accountPolicy, [docsText]).allowed === false) {
+      throw new PcaExecutionError('POLICY_TOPIC_RESTRICTED', 403, 'POLICY_TOPIC_RESTRICTED');
+    }
     trace.push(createWorkerTraceEntry({
       stage: 'context_hydration',
       startedAtMs: activeStageStartedAt,
@@ -171,10 +186,16 @@ export async function executePcaAnalysis(input: {
 
     activeStage = 'epistemic_standardization';
     activeStageStartedAt = Date.now();
+    if (evaluatePcaTopicPolicy(accountPolicy, [model.rawText]).allowed === false) {
+      throw new PcaExecutionError('POLICY_TOPIC_RESTRICTED', 403, 'POLICY_TOPIC_RESTRICTED');
+    }
     const publication = await preparePcaPublication({
       providerConfig, rawText: model.rawText, question: normalizedQuestion, reasoningCharacters: model.reasoningCharacters,
       modelTokens: model.totalTokens, sources: xResult.evidence,
     });
+    if (evaluatePcaTopicPolicy(accountPolicy, [publication.text]).allowed === false) {
+      throw new PcaExecutionError('POLICY_TOPIC_RESTRICTED', 403, 'POLICY_TOPIC_RESTRICTED');
+    }
     trace.push(createWorkerTraceEntry({
       stage: 'epistemic_standardization',
       startedAtMs: activeStageStartedAt,

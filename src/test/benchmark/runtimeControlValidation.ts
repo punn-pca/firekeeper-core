@@ -6,7 +6,7 @@ import {
   resolveRuleConflict,
   validateModelOutput,
   RuleConstraint
-} from '../../server/services/pcaRuntimeController.js';
+} from '../../shared/governance/pcaRuntimeController.js';
 
 console.log('══════════════════════════════════════════════════════════════════════════════');
 console.log('🧪 PCA v3.0 RUNTIME CONTROL & ORCHESTRATION ARCHITECTURE TEST SUITE');

@@ -8,6 +8,7 @@ export interface WorkerEnv {
 
   // Non-secret vars from wrangler.jsonc
   APP_ORIGIN?: string;
+  DEPLOYMENT_ENV?: string;
   CONVERSATION_RETENTION_DAYS?: string;
   MEMORY_RETENTION_DAYS?: string;
   AUDIT_LOG_RETENTION_DAYS?: string;
@@ -35,7 +36,16 @@ export interface WorkerEnv {
   X_BEARER_TOKEN?: string;
   X_API_KEY?: string; // X API Key is not a substitute for the Bearer Token used by v2 search.
   X_EVIDENCE_ENABLED?: string;
+  // Flood Lab is opt-in; provider agreement/key must be configured separately.
+  FLOOD_LAB_ENABLED?: string;
+  FLOOD_WEATHER_MODE?: string;
+  OPEN_METEO_API_KEY?: string;
+  FIREKEEPER_FLOOD_PROVIDER?: string;
+  FIREKEEPER_FLOOD_MODEL?: string;
   N8N_SERVICE_TOKEN?: string;
+  N8N_GATEWAY_ENABLED?: string;
+  N8N_WORKSPACE_ID?: string;
+  N8N_ALLOWED_APPROVER_UIDS?: string;
   GEMINI_ENTERPRISE_SERVICE_TOKEN?: string;
   GEMINI_ENTERPRISE_WORKSPACE_ID?: string;
   GEMINI_ENTERPRISE_A2A_BASE_URL?: string;

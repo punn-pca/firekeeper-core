@@ -12,7 +12,7 @@
 
 FIRE KEEPER is the implementation layer for the governance concepts defined by PUNN Predictive Cognitive Architecture (PCA). It is engineered to make AI-assisted reasoning **structured, inspectable, evidence-aware, and accountable** rather than treating a large language model's raw generation as an unquestioned conclusion.
 
-The repository contains the complete full-stack application: an interactive React workspace, an Express API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
+The repository contains the complete full-stack application: an interactive React workspace, a Cloudflare Workers (Hono + D1) API runtime, governance state machines, cryptographic audit logging, evidence and governance controls, and regression test suites. Some reasoning and calibration modules remain experimental or deferred; see the v1.0 scope.
 
 ---
 
@@ -179,7 +179,7 @@ firekeeper-core/
 │   ├── lib/                     # Web Crypto PBKDF2, D1/R2 queries, multi-provider LLM, X evidence, trace
 │   ├── middleware/              # D1 session & isolated Guest Mode auth middleware
 │   └── routes/                  # Auth, Account, Conversations, Memory, Documents, PCA Stream, Workspaces, Admin, Billing
-├── server.ts                    # Local Node/Express development & regression test runtime
+├── server.ts                    # Temporary legacy Node/Express compatibility and regression runtime
 ├── wrangler.jsonc               # Cloudflare Workers, Static Assets & D1/R2 configuration
 ├── package.json                 # Project dependencies, scripts, and build pipeline
 ├── vite.config.ts               # Vite configuration with Tailwind CSS v4
@@ -206,9 +206,8 @@ git clone https://github.com/punn-pca/firekeeper-core.git
 cd firekeeper-core
 npm install
 
-# Apply local D1 SQLite migrations and start Cloudflare Workers local dev
-npm run cf:db:migrate:local
-npm run cf:dev
+# Apply migrations to the local D1 database and start Wrangler
+npm run dev
 
 # Deploy Worker & Static Assets to Cloudflare Production
 npm run cf:deploy
@@ -216,31 +215,33 @@ npm run cf:deploy
 
 ### 2. Environment Configuration
 
-Copy `.env.example` to `.env` and provide your configuration:
+For local Workers development, copy `.dev.vars.example` to `.dev.vars` and supply local/test provider keys. Never commit secrets.
 
 ```bash
-cp .env.example .env
+cp .dev.vars.example .dev.vars
 ```
+
+The older `.env.example` is only for the temporary Express compatibility runtime.
 
 Key environment variables:
 
 | Variable | Description |
 | --- | --- |
 | `DEEPSEEK_API_KEY` | DeepSeek API key for `deepseek-chat` and `deepseek-reasoner` models |
-| `APP_URL` | Base URL of the hosted application (for callbacks and origins) |
-| `FIREKEEPER_ADMIN_PASSWORD` | Optional admin password for administrative diagnostics |
-| `ADMIN_UID` | Optional Firebase UID with elevated administrative privileges |
-| `SERVICE_SECRET` | Secret token for authorized background worker routines |
+| `APP_ORIGIN` | Worker allowed application origin (configured in Wrangler) |
+| `ADMIN_EMAILS` / `ADMIN_UID` | Optional configured D1 administrator identities |
 
 ### 3. Development Server
 
-Starts the Vite frontend and Express server concurrently in full development mode:
+The default development command builds the Vite frontend, applies local D1 migrations, and starts Cloudflare Workers through Wrangler:
 
 ```bash
 npm run dev
 ```
 
-The application will be available at `http://localhost:5173` (or the port specified in terminal output).
+The application uses the local Wrangler address printed in the terminal (normally `http://localhost:8787`). It does not deploy or apply remote D1 migrations.
+
+Express/Firebase is temporarily available only through explicit compatibility commands (`npm run dev:legacy`, `npm run build:legacy`, `npm run start:legacy`); see [Cloudflare-only migration gates](docs/CLOUDFLARE_ONLY_MIGRATION.md).
 
 ### 4. Running the Test Suite
 
@@ -274,12 +275,15 @@ npm run lint
 
 ### 6. Production Build
 
-Builds the optimized frontend bundle via Vite and the backend server bundle via esbuild:
+Builds the optimized frontend and validates the real Worker bundle with Wrangler's dry run. This does not upload a Worker or change production data.
 
 ```bash
 npm run build
+npm run test:worker-http
 npm run start
 ```
+
+`test:worker-http` runs local workerd/Miniflare with a disposable D1 database. `npm run test:retirement-rehearsal` is a Linux CI-only test on a disposable committed checkout without the selected legacy files and dependencies. `npm run build:staging` is a separate, non-deploying dry run with noindex assets and the isolated staging config. Deployment and remote migrations are separate guarded commands; see the migration checklist before use.
 
 ---
 

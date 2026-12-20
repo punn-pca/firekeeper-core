@@ -13,11 +13,11 @@ const shortcuts = '[role="group"][aria-label="ทางลัด"]';
 assert.match(member(shortcuts).attr('class') || '', /grid-cols-4/);
 assert.deepEqual(member(shortcuts + ' button').map((_, el) => member(el).attr('data-destination')).get(), ['home', 'chat', 'resources', 'plans']);
 assert.equal(member('[aria-current="page"]').attr('data-destination'), 'chat');
-assert.equal(member('nav details').length, 2);
+assert.equal(member('nav details').length, 3);
 assert.equal(member('nav details[open]').length, 0);
 assert.equal(new Set(member('nav details').map((_, el) => member(el).attr('name')).get()).size, 1);
-assert.deepEqual(member('nav details > summary').map((_, el) => member(el).text()).get(), ['คู่มือและเอกสาร', 'เครื่องมือเพิ่มเติม']);
-const destinations = ['home', 'chat', 'resources', 'plans', 'guide', 'docs', 'publication', 'punn-pca', 'whitepaper', 'about', 'settings', 'privacy-terms', 'memory', 'ai-passport', 'download-apk'];
+assert.deepEqual(member('nav details > summary').map((_, el) => member(el).text()).get(), ['คู่มือและเอกสาร', 'เครื่องมือและห้องทดลอง', 'สำหรับนักพัฒนา']);
+const destinations = ['home', 'chat', 'resources', 'plans', 'guide', 'docs', 'publication', 'punn-pca', 'whitepaper', 'about', 'settings', 'privacy-terms', 'memory', 'ai-passport', 'flood-ai', 'developers', 'download-apk'];
 for (const id of destinations) assert.equal(member(`[data-destination="${id}"]`).length, 1, id);
 assert.equal(member('[data-destination="admin"]').length, 0);
 const direct = 'nav [role="group"][aria-label="บัญชีและเครื่องมือหลัก"]';
@@ -32,6 +32,13 @@ assert.equal(member(shortcuts + ' [data-destination="resources"]').attr('aria-la
 const drawer = readFileSync(new URL('../src/components/NavigationDrawer.tsx', import.meta.url), 'utf8');
 assert.doesNotMatch(drawer, />FIRE KEEPER<\/p>/);
 assert.match(drawer, /footer className="shrink-0[^"]*safe-area-inset-bottom/);
+
+for (const id of ['flood-ai', 'developers']) {
+  const page = render(false, id);
+  assert.equal(page('[aria-current="page"]').attr('data-destination'), id);
+  assert.match(page(`nav details:has([data-destination="${id}"]) > summary`).text(), /หน้าปัจจุบัน/);
+  assert.equal(page('[data-destination="admin"]').length, 0);
+}
 
 const admin = render(true, 'whitepaper', true);
 assert.equal(admin(direct + ' [data-destination="admin"]').length, 1);

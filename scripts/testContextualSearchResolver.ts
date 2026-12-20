@@ -2,7 +2,7 @@ import assert from 'assert';
 import {
   resolveContextualSearch,
   ContextualSearchResolution
-} from '../src/server/services/contextualSearchResolver';
+} from '../src/shared/governance/contextualSearchResolver';
 
 console.log('Starting Contextual Search Resolver Test Suite...');
 
@@ -115,6 +115,10 @@ const ambiguousFollowup = resolveContextualSearch('ราคาเท่าไ�
   { role: 'user', content: 'เปรียบเทียบ Apple และ Microsoft' }
 ]);
 assert.strictEqual(ambiguousFollowup.ambiguity, true, 'Multiple competing subjects must not silently select one');
+assert.equal(ambiguousFollowup.search_query, '', 'Ambiguous phrases must never be executable search queries');
+const mismatchedType = resolveContextualSearch('บริษัทนี้ล่าสุดเป็นอย่างไร', [{ role: 'user', content: 'ทักษิณ' }]);
+assert.equal(mismatchedType.ambiguity, true);
+assert.equal(mismatchedType.search_query, '');
 const standaloneNamedQuery = resolveContextualSearch('ราคาหุ้น Apple วันนี้', [
   { role: 'user', content: 'Microsoft ผลประกอบการล่าสุด' }
 ]);

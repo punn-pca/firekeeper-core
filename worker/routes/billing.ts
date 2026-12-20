@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { PLAN_DEFINITIONS, type PlanId } from '../../src/config/plans';
 import { bytesToHex, constantTimeEquals } from '../lib/crypto';
 import { findUserById, isoNow } from '../lib/db';
@@ -50,11 +50,57 @@ async function stripeGet(secretKey: string, path: string): Promise<any> {
   return data;
 }
 
+function stripeObjectId(value: unknown): string | undefined {
+  const id = typeof value === 'string'
+    ? value
+    : value && typeof value === 'object' && 'id' in value ? value.id : undefined;
+  return typeof id === 'string' && id ? id : undefined;
+}
+
+async function hasLatestSubscriptionPaymentFailure(
+  secretKey: string,
+  subscription: { id: string; customer: unknown; latest_invoice?: unknown },
+): Promise<boolean> {
+  if (subscription.latest_invoice == null) return false;
+  const invoiceId = stripeObjectId(subscription.latest_invoice);
+  if (!invoiceId) throw new Error('Invalid latest invoice reference');
+
+  // The signed event is a trigger, not the current invoice state.
+  const invoice = await stripeGet(secretKey, `/invoices/${encodeURIComponent(invoiceId)}`);
+  const invoiceSubscription = stripeObjectId(invoice.subscription)
+    ?? stripeObjectId(invoice.parent?.subscription_details?.subscription);
+  const customerId = stripeObjectId(subscription.customer);
+  if (invoice.id !== invoiceId || (invoiceSubscription && invoiceSubscription !== subscription.id) ||
+      (invoice.customer != null && stripeObjectId(invoice.customer) !== customerId) ||
+      !['draft', 'open', 'paid', 'uncollectible', 'void'].includes(invoice.status)) {
+    throw new Error('Invalid latest invoice for subscription');
+  }
+
+  if (invoice.status === 'open' && (typeof invoice.attempted !== 'boolean' ||
+      !Number.isSafeInteger(invoice.amount_due) || invoice.amount_due < 0)) {
+    throw new Error('Incomplete latest invoice payment state');
+  }
+  return invoice.status === 'uncollectible' ||
+    (invoice.status === 'open' && invoice.attempted && invoice.amount_due > 0);
+}
+
 function getStripeKeyLiveMode(secretKey: string): boolean | null {
   if (secretKey.startsWith('sk_live_') || secretKey.startsWith('rk_live_')) return true;
   if (secretKey.startsWith('sk_test_') || secretKey.startsWith('rk_test_')) return false;
   return null;
 }
+
+function isStagingBilling(env: WorkerEnv): boolean {
+  return env.DEPLOYMENT_ENV?.trim() === 'staging';
+}
+
+const requireStagingTestStripe: MiddlewareHandler<WorkerAppEnv> = async (c, next) => {
+  if (isStagingBilling(c.env) &&
+      getStripeKeyLiveMode(c.env.STRIPE_SECRET_KEY?.trim() ?? '') !== false) {
+    return c.json({ error: 'STRIPE_TEST_MODE_REQUIRED' }, 503);
+  }
+  await next();
+};
 
 async function isValidMonthlyPrice(
   secretKey: string,
@@ -113,9 +159,51 @@ async function verifyStripeWebhookSignature(
   return false;
 }
 
+const HANDLED_BILLING_EVENTS = new Set([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'customer.subscription.updated',
+  'customer.subscription.paused',
+  'customer.subscription.resumed',
+  'customer.subscription.deleted',
+  'invoice.paid',
+  'invoice.payment_failed',
+]);
+
+type BillingEventIdentity = { id: string; type: string; created: number };
+
+function getBillingEventIdentity(event: any): BillingEventIdentity | null {
+  if (!event || typeof event.id !== 'string' || !event.id.startsWith('evt_')) return null;
+  if (typeof event.type !== 'string' || !HANDLED_BILLING_EVENTS.has(event.type)) return null;
+  if (!Number.isInteger(event.created) || event.created <= 0) return null;
+  return { id: event.id, type: event.type, created: event.created };
+}
+
+async function hasProcessedBillingEvent(db: WorkerEnv['DB'], eventId: string): Promise<boolean> {
+  const row = await db.prepare('SELECT event_id FROM stripe_webhook_events WHERE event_id = ? LIMIT 1')
+    .bind(eventId)
+    .first<{ event_id: string }>();
+  return Boolean(row?.event_id);
+}
+
+async function recordProcessedBillingEvent(
+  db: WorkerEnv['DB'],
+  event: BillingEventIdentity,
+  processedAt: string,
+  userId?: string | null,
+): Promise<void> {
+  await db.prepare(
+    `INSERT OR IGNORE INTO stripe_webhook_events
+       (event_id, event_type, event_created_at, user_id, processed_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  )
+    .bind(event.id, event.type, event.created, userId ?? null, processedAt)
+    .run();
+}
+
 export const billingRoutes = new Hono<WorkerAppEnv>();
 
-billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c) => {
+billingRoutes.post('/api/billing/create-checkout-session', requireStagingTestStripe, requireAuth, async (c) => {
   const user = c.get('authUser')!;
   if (user.role === 'admin') {
     return c.json({ currentPlan: 'enterprise', isAdmin: true, checkoutRequired: false });
@@ -194,7 +282,7 @@ billingRoutes.post('/api/billing/create-checkout-session', requireAuth, async (c
   }
 });
 
-billingRoutes.post('/api/billing/create-portal-session', requireAuth, async (c) => {
+billingRoutes.post('/api/billing/create-portal-session', requireStagingTestStripe, requireAuth, async (c) => {
   const user = c.get('authUser')!;
   const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
   if (!secretKey) {
@@ -219,7 +307,7 @@ billingRoutes.post('/api/billing/create-portal-session', requireAuth, async (c) 
   }
 });
 
-billingRoutes.post('/api/billing/webhook', async (c) => {
+billingRoutes.post('/api/billing/webhook', requireStagingTestStripe, async (c) => {
   const secretKey = c.env.STRIPE_SECRET_KEY?.trim();
   const webhookSecret = c.env.STRIPE_WEBHOOK_SECRET?.trim();
   const signature = c.req.header('stripe-signature');
@@ -241,10 +329,27 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
     return c.text('Invalid webhook payload', 400);
   }
 
+  if (isStagingBilling(c.env) && event?.livemode !== false) {
+    return c.text('Staging accepts Stripe sandbox events only', 400);
+  }
+
+  if (!HANDLED_BILLING_EVENTS.has(event?.type)) {
+    return c.json({ received: true });
+  }
+
+  const eventIdentity = getBillingEventIdentity(event);
+  if (!eventIdentity) {
+    return c.text('Invalid billing event identity', 400);
+  }
+
   const prices = getPriceMap(c.env);
   const now = isoNow();
 
   try {
+    if (await hasProcessedBillingEvent(c.env.DB, eventIdentity.id)) {
+      return c.json({ received: true, duplicate: true });
+    }
+
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data?.object || {};
       const userId = session.metadata?.userId || session.client_reference_id;
@@ -252,72 +357,120 @@ billingRoutes.post('/api/billing/webhook', async (c) => {
       const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
       const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
 
-      if (!userId || !planId || !prices[planId] || !customerId || !subscriptionId) {
+      if (session.mode !== 'subscription' || session.payment_status !== 'paid' || !userId || !planId || !prices[planId] || !customerId || !subscriptionId || !session.id) {
         return c.text('Invalid checkout session', 400);
       }
 
-      const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subscriptionId)}`);
-      const actualPriceId = sub.items?.data?.[0]?.price?.id;
-      if (actualPriceId !== prices[planId]) {
+      const [sub, lineItems] = await Promise.all([
+        stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subscriptionId)}`),
+        stripeGet(secretKey, `/checkout/sessions/${encodeURIComponent(session.id)}/line_items?limit=100`),
+      ]);
+      const items = sub.items?.data;
+      const lines = lineItems.data;
+      const subCustomer = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+      if (sub.id !== subscriptionId || subCustomer !== customerId ||
+          sub.metadata?.userId !== userId || sub.metadata?.planId !== planId ||
+          items?.length !== 1 || sub.items?.has_more || items[0].quantity !== 1 || items[0].price?.id !== prices[planId] ||
+          lines?.length !== 1 || lineItems.has_more || lines[0].quantity !== 1 || lines[0].price?.id !== prices[planId]) {
         return c.text('Subscription price does not match checkout plan', 400);
       }
+
       if (sub.status === 'active' || sub.status === 'trialing') {
         await c.env.DB.prepare(
-          'UPDATE users SET plan_id = ?, stripe_customer_id = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?',
+          `UPDATE users
+           SET plan_id = ?, stripe_customer_id = ?, stripe_subscription_id = ?,
+               billing_event_created_at = ?, billing_event_id = ?, billing_status = ?,
+               billing_past_due = 0, billing_cancel_at_period_end = ?, updated_at = ?
+           WHERE id = ? AND billing_event_created_at < ?`,
         )
-          .bind(planId, customerId, subscriptionId, now, userId)
+          .bind(
+            planId,
+            customerId,
+            subscriptionId,
+            eventIdentity.created,
+            eventIdentity.id,
+            sub.status,
+            sub.cancel_at_period_end ? 1 : 0,
+            now,
+            userId,
+            eventIdentity.created,
+          )
           .run();
       }
+      await recordProcessedBillingEvent(c.env.DB, eventIdentity, now, userId);
       return c.json({ received: true });
     }
 
     if (event.type === 'customer.subscription.deleted') {
       const sub = event.data?.object || {};
       const userId = sub.metadata?.userId;
-      if (!userId) return c.text('Missing subscription owner', 400);
+      if (!userId || typeof sub.id !== 'string') return c.text('Missing subscription owner', 400);
 
       await c.env.DB.prepare(
-        "UPDATE users SET plan_id = 'free', stripe_subscription_id = NULL, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?",
+        `UPDATE users
+         SET plan_id = 'free', stripe_subscription_id = NULL,
+             billing_event_created_at = ?, billing_event_id = ?, billing_status = 'canceled',
+             billing_past_due = 0, billing_cancel_at_period_end = 0, updated_at = ?
+         WHERE id = ? AND stripe_subscription_id = ? AND billing_event_created_at < ?`,
       )
-        .bind(now, userId, sub.id)
+        .bind(eventIdentity.created, eventIdentity.id, now, userId, sub.id, eventIdentity.created)
         .run();
+      await recordProcessedBillingEvent(c.env.DB, eventIdentity, now, userId);
       return c.json({ received: true });
     }
 
-    if (
-      [
-        'customer.subscription.updated',
-        'customer.subscription.paused',
-        'customer.subscription.resumed',
-        'invoice.paid',
-        'invoice.payment_failed',
-      ].includes(event.type)
-    ) {
-      const obj = event.data?.object || {};
-      const subId = event.type.startsWith('invoice.')
-        ? typeof obj.subscription === 'string'
-          ? obj.subscription
-          : obj.parent?.subscription_details?.subscription
-        : obj.id;
+    const obj = event.data?.object || {};
+    const subId = event.type.startsWith('invoice.')
+      ? typeof obj.subscription === 'string'
+        ? obj.subscription
+        : obj.parent?.subscription_details?.subscription
+      : obj.id;
 
-      if (!subId) return c.json({ received: true });
-
-      const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subId)}`);
-      const userId = sub.metadata?.userId;
-      if (!userId) return c.text('Missing subscription owner', 400);
-
-      const priceId = sub.items?.data?.[0]?.price?.id;
-      const matchedPlan = (Object.entries(prices).find(([, p]) => p && p === priceId)?.[0] || 'free') as PlanId;
-      const isActive = sub.status === 'active' || sub.status === 'trialing';
-
-      await c.env.DB.prepare(
-        'UPDATE users SET plan_id = ?, updated_at = ? WHERE id = ? AND stripe_subscription_id = ?',
-      )
-        .bind(isActive ? matchedPlan : 'free', now, userId, sub.id)
-        .run();
+    if (!subId) {
+      await recordProcessedBillingEvent(c.env.DB, eventIdentity, now);
       return c.json({ received: true });
     }
 
+    if (typeof subId !== 'string') return c.text('Invalid subscription reference', 400);
+    const sub = await stripeGet(secretKey, `/subscriptions/${encodeURIComponent(subId)}`);
+    const userId = sub.metadata?.userId;
+    const customerId = stripeObjectId(sub.customer);
+    if (sub.id !== subId || typeof userId !== 'string' || !userId || !customerId) {
+      return c.text('Missing subscription owner', 400);
+    }
+
+    const items = sub.items?.data;
+    const validSingleItem = Array.isArray(items) && items.length === 1 && !sub.items?.has_more && items[0]?.quantity === 1;
+    const priceId = validSingleItem ? items[0]?.price?.id : undefined;
+    const matchedPlan = Object.entries(prices).find(([, p]) => p && p === priceId)?.[0] as PlanId | undefined;
+    const latestPaymentFailed = await hasLatestSubscriptionPaymentFailure(secretKey, sub);
+    const isActive = (sub.status === 'active' || sub.status === 'trialing') &&
+      Boolean(matchedPlan) && !latestPaymentFailed;
+    const isPastDue = latestPaymentFailed || sub.status === 'past_due' || sub.status === 'unpaid';
+
+    await c.env.DB.prepare(
+      `UPDATE users
+       SET plan_id = ?, billing_event_created_at = ?, billing_event_id = ?,
+           billing_status = ?, billing_past_due = ?, billing_cancel_at_period_end = ?, updated_at = ?
+       WHERE id = ? AND stripe_subscription_id = ? AND stripe_customer_id = ?
+         AND billing_event_created_at < ?`,
+    )
+      .bind(
+        isActive ? matchedPlan : 'free',
+        eventIdentity.created,
+        eventIdentity.id,
+        String(sub.status || 'inactive'),
+        isPastDue ? 1 : 0,
+        sub.cancel_at_period_end ? 1 : 0,
+        now,
+        userId,
+        sub.id,
+        customerId,
+        eventIdentity.created,
+      )
+      .run();
+
+    await recordProcessedBillingEvent(c.env.DB, eventIdentity, now, userId);
     return c.json({ received: true });
   } catch (err) {
     console.error(JSON.stringify({ message: 'stripe webhook error', error: err instanceof Error ? err.message : String(err) }));

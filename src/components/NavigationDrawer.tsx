@@ -19,6 +19,8 @@ import {
   Sliders,
   Smartphone,
   CreditCard,
+  Waves,
+  Code2,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
@@ -49,10 +51,15 @@ const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuIt
     ],
   },
   {
-    id: 'extras', label: 'เครื่องมือเพิ่มเติม', icon: Sparkles,
+    id: 'extras', label: 'เครื่องมือและห้องทดลอง', icon: Sparkles,
     links: [
       { id: 'ai-passport', label: 'AI Passport Companion', icon: Sparkles },
+      { id: 'flood-ai', label: 'Flood AI Lab — วิเคราะห์น้ำท่วม (ทดลอง)', icon: Waves },
     ],
+  },
+  {
+    id: 'developer-tools', label: 'สำหรับนักพัฒนา', icon: Code2,
+    links: [{ id: 'developers', label: 'Developer Center', icon: Code2 }],
   },
 ];
 const adminItem: MenuItem = { id: 'admin', label: 'บริหารระบบ', icon: BarChart3 };

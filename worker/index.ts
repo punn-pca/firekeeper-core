@@ -8,8 +8,10 @@ import { conversationRoutes } from './routes/conversations';
 import { documentRoutes } from './routes/documents';
 import { geminiEnterpriseRoutes } from './routes/geminiEnterprise';
 import { geminiEnterpriseA2aRoutes } from './routes/geminiEnterpriseA2a';
+import { floodRoutes } from './routes/flood';
 import { humanDecisionRoutes } from './routes/humanDecisions';
 import { memoryRoutes } from './routes/memory';
+import { n8nRoutes } from './routes/n8n';
 import { pcaStreamRoutes } from './routes/pcaStream';
 import { workspaceRoutes } from './routes/workspaces';
 import type { WorkerAppEnv, WorkerEnv } from './types';
@@ -34,6 +36,7 @@ app.use('*', async (c, next) => {
 
   c.header('X-Request-Id', requestId);
   c.header('X-Content-Type-Options', 'nosniff');
+  if (c.env.DEPLOYMENT_ENV === 'staging') c.header('X-Robots-Tag', 'noindex, nofollow');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (c.req.path.startsWith('/api')) {
     c.header('Cache-Control', 'no-store');
@@ -51,18 +54,27 @@ app.use('*', async (c, next) => {
   );
 });
 
-// Strict CORS policy matching APP_ORIGIN + local wrangler/vite dev
+// Exact configured or actual same-origin requests. Local Vite development is
+// allowed only against a loopback Worker; arbitrary workers.dev origins are
+// not trusted (including another application's staging/preview Worker).
+const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+function allowedApiOrigin(origin: string, requestUrl: string, configured?: string): boolean {
+  if (!origin) return true;
+  const target = new URL(requestUrl).origin;
+  if (origin === target || origin === configured?.trim().replace(/\/$/, '')) return true;
+  return localOrigin.test(target) && localOrigin.test(origin);
+}
+app.use('/api/*', async (c,next) => {
+  const origin=c.req.header('origin') || '';
+  if (!allowedApiOrigin(origin,c.req.url,c.env.APP_ORIGIN)) {
+    return c.json({ error:'ORIGIN_NOT_ALLOWED',requestId:c.get('requestId') },403);
+  }
+  await next();
+});
 app.use(
   '/api/*',
   cors({
-    origin: (origin, c) => {
-      if (!origin) return origin;
-      const configured = c.env.APP_ORIGIN?.trim().replace(/\/$/, '');
-      if (configured && origin === configured) return origin;
-      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
-      if (/^https:\/\/.*\.workers\.dev$/.test(origin)) return origin;
-      return '';
-    },
+    origin: (origin, c) => allowedApiOrigin(origin,c.req.url,c.env.APP_ORIGIN) ? origin : '',
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Refresh-Token'],
@@ -75,6 +87,8 @@ app.route('/', humanDecisionRoutes);
 app.route('/', authRoutes);
 app.route('/', conversationRoutes);
 app.route('/', memoryRoutes);
+app.route('/', n8nRoutes);
+app.route('/', floodRoutes);
 app.route('/', documentRoutes);
 app.route('/', geminiEnterpriseRoutes);
 app.route('/', geminiEnterpriseA2aRoutes);

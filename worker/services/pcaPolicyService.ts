@@ -1,3 +1,4 @@
+import { findRestrictedTopic } from '../../src/shared/governance/restrictedTopics';
 import { getPlan, hasPlanFeature } from '../../src/config/plans';
 import type { WorkerAppEnv } from '../types';
 type PcaDb = WorkerAppEnv['Bindings']['DB'];
@@ -21,17 +22,35 @@ export async function loadPcaAccountPolicy(db: PcaDb, userId: string): Promise<P
     .prepare('SELECT policy_json, updated_at FROM account_policies WHERE user_id = ? LIMIT 1')
     .bind(userId)
     .first<{ policy_json: string; updated_at: string }>();
+  return parseStoredPcaAccountPolicy(row);
+}
+
+/** Parse the same exact policy snapshot that an atomic D1 write will guard. */
+export function parseStoredPcaAccountPolicy(row: { policy_json: string; updated_at: string } | null): PcaAccountPolicy {
   if (!row) return { ...DEFAULT_PCA_ACCOUNT_POLICY };
   try {
     const parsed = JSON.parse(row.policy_json);
+    // Previous releases persisted approval-only policy records. Preserve their
+    // explicit requirement without allowing custom endpoints or an approval bypass.
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+        parsed.approvalRequired === true &&
+        Object.keys(parsed).every(key => ['approvalRequired', 'updatedAt', 'updatedBy'].includes(key))) {
+      return { ...DEFAULT_PCA_ACCOUNT_POLICY, approvalRequired: true, updatedAt: row.updated_at };
+    }
+    if (!parsed || !Array.isArray(parsed.allowedProviders) || typeof parsed.approvalRequired !== 'boolean' ||
+        !Array.isArray(parsed.restrictedTopics) ||
+        parsed.allowedProviders.some((value: unknown) => typeof value !== 'string') ||
+        parsed.restrictedTopics.some((value: unknown) => typeof value !== 'string' || !value.trim())) {
+      throw new Error('INVALID_STORED_ACCOUNT_POLICY');
+    }
     return {
-      allowedProviders: Array.isArray(parsed.allowedProviders) ? parsed.allowedProviders : DEFAULT_PCA_ACCOUNT_POLICY.allowedProviders,
-      approvalRequired: Boolean(parsed.approvalRequired),
-      restrictedTopics: Array.isArray(parsed.restrictedTopics) ? parsed.restrictedTopics : [],
+      allowedProviders: parsed.allowedProviders,
+      approvalRequired: parsed.approvalRequired,
+      restrictedTopics: parsed.restrictedTopics,
       updatedAt: row.updated_at,
     };
   } catch {
-    return { ...DEFAULT_PCA_ACCOUNT_POLICY };
+    throw new Error('INVALID_STORED_ACCOUNT_POLICY');
   }
 }
 
@@ -105,12 +124,13 @@ export function evaluatePcaAccountPolicy(input: {
   ) {
     return { allowed: false, status: 403, error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' };
   }
-  if (policy.restrictedTopics.length > 0) {
-    const norm = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
-    const haystack = norm(question);
-    if (policy.restrictedTopics.some((topic) => haystack.includes(norm(topic)))) {
-      return { allowed: false, status: 403, error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' };
-    }
+  return evaluatePcaTopicPolicy(policy, [question]);
+}
+
+/** Use on every trust boundary, including hydrated text and publication. */
+export function evaluatePcaTopicPolicy(policy: PcaAccountPolicy, texts: readonly string[]): PcaPolicyDecision {
+  if (findRestrictedTopic(policy, texts)) {
+    return { allowed: false, status: 403, error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' };
   }
   return { allowed: true };
 }

@@ -31,11 +31,11 @@ export async function persistPcaAuditAndUsage(input: {
     expiresAt: retentionExpiryIso(input.auditRetentionDays),
   });
 
-  await Promise.all([
-    incrementDailyUsage(input.db, input.userId, input.hasPdf),
-    completeAnalysisRequest(input.db, input.analysisRequestId, input.userId),
-    touchUserActivity(input.db, input.userId),
-  ]);
+  // Count completion before releasing the in-flight reservation. The temporary
+  // overlap is conservative; completing first could admit requests over quota.
+  await incrementDailyUsage(input.db, input.userId, input.hasPdf);
+  await completeAnalysisRequest(input.db, input.analysisRequestId, input.userId);
+  await touchUserActivity(input.db, input.userId);
 
   return { integrityHash: auditRecord.integrityHash, prevHash: auditRecord.prevHash };
 }

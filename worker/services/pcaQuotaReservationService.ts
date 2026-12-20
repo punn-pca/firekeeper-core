@@ -24,9 +24,9 @@ export async function checkPcaDailyQuota(db: PcaDb, user: PcaQuotaUser, usesByok
       };
     }
   }
-  return { allowed: true as const, plan, dailyLimit };
+  return { allowed: true as const, plan, dailyLimit: user.isGuest || !usesByok ? dailyLimit : null };
 }
 
-export async function reservePcaAnalysisRequest(db: PcaDb, requestId: string, userId: string) {
-  return reserveAnalysisRequest(db, requestId, userId);
+export async function reservePcaAnalysisRequest(db: PcaDb, requestId: string, userId: string, dailyLimit: number | null = null) {
+  return reserveAnalysisRequest(db, requestId, userId, dailyLimit);
 }

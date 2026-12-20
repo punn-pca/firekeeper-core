@@ -1,3 +1,4 @@
+import { findRestrictedTopic } from '../../shared/governance/restrictedTopics';
 import crypto from 'node:crypto';
 import { DecisionObjectSchema } from '../../shared/contracts/decision';
 
@@ -47,10 +48,7 @@ export function requiresCustomEndpointOptIn(provider: string, baseUrl: string | 
 
 // Restricted topics are literal phrases, not a claim of semantic classification.
 export function restrictedTopic(policy: AccountPolicy | null, texts: string[]): string | null {
-  if (!policy) return null;
-  const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
-  const corpus = texts.map(normalize).join('\n');
-  return policy.restrictedTopics.find(topic => corpus.includes(normalize(topic))) || null;
+  return findRestrictedTopic(policy, texts);
 }
 
 function canonical(value: any): string {

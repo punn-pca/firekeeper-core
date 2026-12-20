@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { assessClaimEvidence } from '../src/server/services/evidenceGovernanceCore';
+import { assessClaimEvidence } from '../src/shared/governance/evidenceGovernanceCore';
 import { buildDecisionAlternatives } from '../src/server/services/evidenceGovernanceLegacy';
 import { detectConflicts } from '../src/server/services/pcaEpistemicAnalysis';
 
@@ -48,7 +48,7 @@ assert.equal(weakEvidenceOptions[1].evidence_strength, 'WEAK');
 assert.deepEqual(weakEvidenceOptions[1].unknowns, ['independent verification']);
 
 const pcaSource = fs.readFileSync(new URL('../src/server/services/pcaEngine.ts', import.meta.url), 'utf8');
-const passportSource = fs.readFileSync(new URL('../src/server/services/aiPassportVerification.ts', import.meta.url), 'utf8');
+const passportSource = fs.readFileSync(new URL('../src/shared/governance/aiPassportVerification.ts', import.meta.url), 'utf8');
 const legacyGovernanceSource = fs.readFileSync(new URL('../src/server/services/evidenceGovernanceLegacy.ts', import.meta.url), 'utf8');
 assert(pcaSource.includes('assessClaimEvidence('), 'Production retrieval must use the shared evidence governance primitive.');
 assert(passportSource.includes('assessClaimEvidence('), 'AI Passport adapter must use the shared evidence governance primitive.');

@@ -60,7 +60,12 @@ async function approvalPermission(db: Db, auth: AuthUser, audit: Audit) {
   if (auth.isGuest) return { canAccept: false, reason: 'ACCOUNT_REQUIRED' as const };
   // This record is personal; never substitute it for an account/workspace policy approval.
   const payload = JSON.parse(audit.payload_json);
-  const policy = await loadPcaAccountPolicy(db, auth.userId);
+  let policy;
+  try {
+    policy = await loadPcaAccountPolicy(db, auth.userId);
+  } catch {
+    return { canAccept: false, reason: 'POLICY_STORAGE_UNAVAILABLE' as const };
+  }
   if (payload?.human_agency_audit?.approval_required === true || policy.approvalRequired) {
     return { canAccept: false, reason: 'FORMAL_APPROVAL_REQUIRED' as const };
   }
@@ -187,7 +192,7 @@ humanDecisionRoutes.post('/api/audit/:executionId/human-decision', requireUserOr
   const permission = await approvalPermission(c.env.DB, auth, audit);
   const isApproval = input.status === 'ACCEPTED' || input.status === 'CONDITIONAL';
   if (isApproval) {
-    if (!permission.canAccept) return c.json({ error: permission.reason }, 403);
+    if (!permission.canAccept) return c.json({ error: permission.reason }, permission.reason === 'POLICY_STORAGE_UNAVAILABLE' ? 503 : 403);
     if (!input.publishedResponse || await sha256Hex(input.publishedResponse) !== input.responseHash) {
       return c.json({ error: 'RESPONSE_HASH_MISMATCH' }, 409);
     }

@@ -21,7 +21,7 @@ export default defineConfig(() => {
       },
     },
     build: {
-      outDir: path.resolve(__dirname, 'dist/client'),
+      outDir: path.resolve(__dirname, process.env.FIREKEEPER_STAGING_BUILD === '1' ? 'dist/staging-client' : 'dist/client'),
       rollupOptions: {
         output: {
           // Keep large, stable third-party libraries out of the application chunk.
