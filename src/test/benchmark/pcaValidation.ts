@@ -1,6 +1,6 @@
-import { PCA_CORE_INVARIANTS, PCA_PRIORITY_HIERARCHY, PCA_PRESENTATION_POLICY } from '../../server/services/pcaGovernance.js';
-import { calculateRuntimeResponseDepth } from '../../server/services/pcaRuntimeController.js';
-import { cleanAiResponseStyle } from '../../server/services/promptOptimizer.js';
+import { PCA_CORE_INVARIANTS, PCA_PRIORITY_HIERARCHY, PCA_PRESENTATION_POLICY } from '../../shared/governance/pcaGovernance.js';
+import { calculateRuntimeResponseDepth } from '../../shared/governance/pcaRuntimeController.js';
+import { cleanAiResponseStyle } from '../../shared/governance/promptOptimizer.js';
 
 interface TestCase {
   id: string;
