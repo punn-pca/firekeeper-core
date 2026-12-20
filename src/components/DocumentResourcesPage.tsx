@@ -85,18 +85,20 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
     setUploading(true);
     setMessage('');
     try {
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      const textContent = isPdf ? await (await import('../utils/pdfTextExtractor')).extractPdfText(file) : undefined;
       const base64 = await fileToBase64(file);
       const response = await authFetch('/api/document-resources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          attachment: { name: file.name, type: file.type || 'application/octet-stream', size: file.size, base64 },
+          attachment: { name: file.name, type: file.type || 'application/octet-stream', size: file.size, base64, textContent },
           kind,
           authorityScore: authorityScore / 100,
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data?.error || 'นำเข้าเอกสารไม่สำเร็จ');
+      if (!response.ok) throw new Error(data?.message || data?.error || 'นำเข้าเอกสารไม่สำเร็จ');
       setMessage(`เพิ่ม “${file.name}” เข้าคลังหลักฐานแล้ว`);
       if (inputRef.current) inputRef.current.value = '';
       await load();
@@ -161,7 +163,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
             <p className="mt-3 text-[11px] text-slate-500 flex gap-2"><ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />เอกสารแยกตามบัญชีผู้ใช้ คะแนนที่ระบุไม่ใช่ผลตรวจสอบหลักฐาน เอกสารจะไม่ถูกยกเป็น VERIFIED อัตโนมัติ</p>
           </div>
 
-          <p className="text-xs text-slate-500">การสกัดข้อความ PDF และ OCR บน Worker ยังไม่รองรับในหน้านี้ ควรใช้ DOCX, TXT หรือ Markdown สำหรับการวิเคราะห์ข้อความ</p>
+          <p className="text-xs text-slate-500">PDF ที่มีข้อความจะถูกอ่านในเบราว์เซอร์ก่อนส่งเข้าคลังหลักฐาน ส่วน PDF สแกนและ OCR ยังไม่รองรับ ข้อความที่สกัดยังไม่ผ่านการตรวจสอบหลักฐาน</p>
 
           {message && <div className="text-xs rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 text-sky-500" />{message}</div>}
 
