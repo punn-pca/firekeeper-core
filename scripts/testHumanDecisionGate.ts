@@ -169,6 +169,46 @@ async function main() {
   assert.ok(ownerPage.records.some((r:any)=>r.executionId==='exec-1'));
   assert.ok(!ownerPage.records.some((r:any)=>r.executionId==='exec-3'||r.executionId==='expired'));
   assert.deepEqual((await (await dashboard('other-token')).json() as any).records, []);
+  // The receipt does not copy source text, even when a matching audit exists.
+  await seed('source-one', 'owner', future, false, { ...traceFixture,
+    question: 'Archived question for turn one',
+    web_evidence: [{ content: 'fixture raw web input' }],
+    human_decision_followup: { execution_id: 'original-parent', decision_hash: 'private-reference', version: 1 },
+  });
+  await seed('source-two', 'owner', future, false, { question: 'Distinct question for turn two' });
+  assert.equal((await request('source-one', 'owner-token', 'POST')).status, 200);
+  assert.equal((await request('source-two', 'owner-token', 'POST')).status, 200);
+  const privateList = await dashboard('owner-token');
+  assert.equal(privateList.headers.get('cache-control'), 'private, no-store');
+  const listData = await privateList.json() as any;
+  const listed = listData.records.find((r: any) => r.executionId === 'source-one');
+  assert.equal(listed.auditHash, hashes['source-one']);
+  assert.equal(listed.responseHash, responseHash);
+  for (const key of ['question','followup','trace','publication_sources','claim_evidence_matrix','context']) assert.ok(!(key in listed), key);
+  async function sourceRequest(id: string, token: string, ref = hashes[id], response = responseHash) {
+    return humanDecisionRoutes.request('/api/audit/'+id+'/human-decision/source?'+new URLSearchParams({auditHash:ref,responseHash:response}),
+      { headers: { authorization: 'Bearer '+token } }, env);
+  }
+  assert.equal((await sourceRequest('source-one','invalid')).status,401);
+  assert.equal((await sourceRequest('source-one','other-token')).status,404);
+  assert.equal((await sourceRequest('source-one','owner-token',hashes['source-two'])).status,404);
+  assert.equal((await sourceRequest('source-one','owner-token',hashes['source-one'],'b'.repeat(64))).status,404);
+  assert.equal((await sourceRequest('trace','owner-token')).status,404, 'A source without a decision is not a decision source');
+  const writesBeforeSourceReads = db.prepare('SELECT total_changes() AS count').get()?.count;
+  const source = await sourceRequest('source-one','owner-token');
+  assert.equal(source.status,200);
+  assert.equal(source.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await source.json(),{
+    sourceCount:1, claimCount:1,
+    trace:[{stage:'model_reasoning',status:'COMPLETED',durationMs:200}],
+  });
+  assert.deepEqual(await (await sourceRequest('source-two','owner-token')).json(),{
+    sourceCount:null, claimCount:null, trace:null,
+  });
+  assert.equal(db.prepare('SELECT total_changes() AS count').get()?.count, writesBeforeSourceReads);
+  db.prepare("UPDATE pca_audit_logs SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = 'source-one'").run();
+  assert.equal((await sourceRequest('source-one','owner-token')).status,404);
+  assert.equal((await sourceRequest('source-two','owner-token')).status,200);
   const outcomeInput = { id:'outcome-test-00000001',auditHash:hashes['conditional'],responseHash,
     decisionVersion:1, decisionHash:conditional.decisionHash,status:'MIXED',notes:'Observed result',observedOn:'2026-12-18' };
   const postOutcome = (token: string, overrides:Record<string,unknown>={}) => humanDecisionRoutes.request('/api/audit/conditional/human-decision/outcomes',{
@@ -207,14 +247,16 @@ async function main() {
   db.exec('DROP TRIGGER human_decisions_no_update');
   db.prepare("UPDATE human_decisions SET notes = 'tampered' WHERE audit_id = 'exec-1'").run();
   assert.equal((await request('exec-1', 'owner-token')).status, 409);
+  assert.equal((await sourceRequest('exec-1','owner-token')).status,409);
   db.prepare("UPDATE pca_audit_logs SET payload_json = json_set(payload_json, '$.extra', 'tampered') WHERE id = 'tamper'").run();
   assert.equal((await request('tamper', 'owner-token', 'POST')).status, 409);
   db.prepare("INSERT INTO human_decisions (audit_id,version,actor_id,status,notes,created_at,response_hash,hash_version) VALUES ('legacy',1,'owner','ACCEPTED','',?,?,1)").run(now,responseHash);
   assert.equal((await (await request('legacy','owner-token')).json() as any).integrity, 'NOT_RECORDED');
+  assert.equal((await sourceRequest('legacy','owner-token')).status,404, 'Do not reconstruct source for an unverified legacy receipt');
   db.prepare("DELETE FROM pca_audit_logs WHERE id = 'exec-1'").run();
   assert.equal(db.prepare("SELECT * FROM human_decisions WHERE audit_id = 'exec-1'").get(), undefined);
   db.close();
-  console.log('Human decision gate: exact option, policy, integrity, conditional approval, revocation, append-only versions, stale conflict and follow-up linkage passed.');
+  console.log('Human decision gate: exact option, policy, integrity, conditional approval, revocation, append-only versions, stale conflict, follow-up linkage, and private source-on-demand passed.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
