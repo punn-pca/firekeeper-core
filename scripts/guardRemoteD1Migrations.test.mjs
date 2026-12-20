@@ -75,3 +75,12 @@ test('duplicate prefixes, unknown ledger names and malformed results fail closed
   assert.throws(() => runMigrations(['staging', '--apply', ...approved], wrong.io));
   assert.equal(wrong.calls.length, 2);
 });
+
+test('automatic Worker deploy cannot precede schema, and never requires deferred 0002', () => {
+  const blocked = fixture(production);
+  assert.throws(() => runMigrations(['production', '--verify-deploy'], blocked.io), /Worker deploy blocked/);
+  assert.equal(blocked.calls.length, 2);
+  const ready = fixture(files.filter((file) => file !== deferred));
+  assert.deepEqual(runMigrations(['production', '--verify-deploy'], ready.io), { environment: 'production', pending: [] });
+  assert.equal(ready.calls.length, 2, 'deploy validation can only SELECT');
+});

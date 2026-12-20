@@ -57,10 +57,10 @@ export function parseLedger(stdout) {
 
 export function runMigrations(args, io) {
   const [environment, mode, ...approved] = args;
-  if (!Object.hasOwn(targets, environment) || !['--list', '--apply'].includes(mode) ||
-      (mode === '--list' && approved.length !== 0) ||
+  if (!Object.hasOwn(targets, environment) || !['--list', '--apply', '--verify-deploy'].includes(mode) ||
+      (mode !== '--apply' && approved.length !== 0) ||
       (mode === '--apply' && approved.length === 0)) {
-    throw new Error('Usage: guardRemoteD1Migrations.mjs <production|staging> --list OR --apply <approved-file.sql> [approved-file.sql ...]');
+    throw new Error('Usage: guardRemoteD1Migrations.mjs <production|staging> --list OR --verify-deploy OR --apply <approved-file.sql> [approved-file.sql ...]');
   }
   assertUniqueNames(approved, 'explicit approval');
   const { config, database } = targets[environment];
@@ -72,6 +72,13 @@ export function runMigrations(args, io) {
     ['d1', 'execute', database, ...remote, '--json', '--command', ledgerQuery], { capture: true },
   ));
   const ledger = readLedger();
+  if (mode === '--verify-deploy') {
+    // 0002 is deliberately deferred; never make it a prerequisite for Web.
+    // Everything else in this release must exist before the Worker is replaced.
+    const missing = pendingMigrations(files, ledger).filter((name) => !deferred.test(name));
+    if (missing.length) throw new Error(`Worker deploy blocked: schema migrations are missing: ${missing.join(', ')}.`);
+    return { environment, pending: [] };
+  }
   const pending = mode === '--list' ? pendingMigrations(files, ledger) : approvedPendingMigrations(files, ledger, approved);
   if (mode === '--apply') {
     io.wrangler(['d1', 'migrations', 'apply', database, ...remote], { capture: false });
@@ -123,7 +130,9 @@ function runtimeIO() {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const result = runMigrations(process.argv.slice(2), runtimeIO());
-    console.log(`${result.environment} ${process.argv[3] === '--list' ? 'pending' : 'applied'} migration files: ${result.pending.join(', ') || '(none)'}`);
+    if (process.argv[3] === '--verify-deploy') {
+      console.log(`Verified ${result.environment} D1 migration prerequisites for the Worker.`);
+    } else console.log(`${result.environment} ${process.argv[3] === '--list' ? 'pending' : 'applied'} migration files: ${result.pending.join(', ') || '(none)'}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
