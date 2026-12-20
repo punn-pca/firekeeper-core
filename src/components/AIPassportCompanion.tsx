@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Clipboard, Check, ShieldCheck, ExternalLink, ArrowLeft, RotateCcw, AlertTriangle } from 'lucide-react';
-import { buildAIPassportCompanionPackage, AIPassportProvider } from '../server/services/aiPassportCompanion';
-import { verifyAIPassportResponse, AIPassportVerificationResult } from '../server/services/aiPassportVerification';
+import { buildAIPassportCompanionPackage, AIPassportProvider } from '../shared/governance/aiPassportCompanion';
+import { verifyAIPassportResponse, AIPassportVerificationResult } from '../shared/governance/aiPassportVerification';
 
 type Props = { onBack?: () => void; isLight?: boolean };
 
