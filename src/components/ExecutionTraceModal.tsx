@@ -134,7 +134,8 @@ export function BayesianProofPanel({ proof, isLight }: { proof: unknown; isLight
           </div>
           <div className={`p-4 rounded-xl border space-y-1 font-mono text-xs break-words ${card}`}>
             <div>P(E|¬H) = {counterLikelihood.toFixed(4)}</div>
-            <div>P(H|E) = [P(E|H) × P(H)] / P(E) = {posterior.toFixed(4)}</div>
+            <div>สูตรเบย์เซียน: P(H|E) = [P(E|H) × P(H)] / P(E)</div>
+            <div>ค่าหลังปรับที่บันทึกไว้: {posterior.toFixed(4)}</div>
             <div>Bayes Factor (K): {typeof data.bayes_factor === 'number' && Number.isFinite(data.bayes_factor) && data.bayes_factor >= 0
               ? data.bayes_factor.toFixed(2) : 'N/A'}</div>
           </div>

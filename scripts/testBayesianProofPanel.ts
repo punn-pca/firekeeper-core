@@ -20,6 +20,15 @@ assert.match(html, /Marginal P\(E\).*50\.0%/);
 assert.match(html, /Posterior P\(H\|E\).*80\.0%/);
 assert.match(html, /Bayes Factor \(K\): 4\.00/);
 
+// The engine bounds the posterior before storing it; the raw formula is not
+// an exact equality with the stored value at the bounds.
+const bounded = calculateExactBayesianPosterior(0.9, 0.99, 0.01, empirical.provenance);
+assert.equal((0.9 * 0.99 / (0.9 * 0.99 + 0.1 * 0.01)).toFixed(4), '0.9989');
+assert.equal(bounded.posterior, 0.99);
+const boundedHtml = render(bounded);
+assert.match(boundedHtml, /P\(H\|E\) = \[P\(E\|H\) × P\(H\)\] \/ P\(E\)<\/div>/);
+assert.match(boundedHtml, /ค่าหลังปรับที่บันทึกไว้: 0\.9900/);
+
 for (const missing of [
   undefined, null, {}, noHypothesis.bayesian_proof,
   calculateExactBayesianPosterior(0.4, 0.8, 0.2),
