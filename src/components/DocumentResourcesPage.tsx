@@ -58,6 +58,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadStage, setUploadStage] = useState('');
+  const [enablePdfOcr, setEnablePdfOcr] = useState(false);
   const [message, setMessage] = useState<string>('');
 
   const load = useCallback(async () => {
@@ -90,10 +91,10 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
     try {
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       const isImage = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
-      setUploadStage(isImage ? 'กำลังอ่านภาพด้วย OCR ภาษาไทยและอังกฤษ...' : isPdf ? 'กำลังสกัดข้อความ PDF...' : 'กำลังอ่านเอกสาร...');
+      setUploadStage(isImage ? 'กำลังอ่านภาพด้วย OCR ภาษาไทยและอังกฤษ...' : isPdf ? (enablePdfOcr ? 'กำลังสกัดข้อความและ OCR หน้า PDF ที่ไม่มีข้อความ...' : 'กำลังสกัดข้อความ PDF...') : 'กำลังอ่านเอกสาร...');
       const textContent = isImage
         ? await (await import('../utils/imageTextExtractor')).extractImageText(file)
-        : isPdf ? await (await import('../utils/pdfTextExtractor')).extractPdfText(file) : undefined;
+        : isPdf ? await (await import('../utils/pdfTextExtractor')).extractPdfText(file, enablePdfOcr) : undefined;
       setUploadStage('กำลังส่งข้อความและจัดทำดัชนี...');
       const base64 = await fileToBase64(file);
       const response = await authFetch('/api/document-resources', {
@@ -164,6 +165,10 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
                 <input type="number" min={0} max={100} value={authorityScore} onChange={(e) => setAuthorityScore(Math.max(0, Math.min(100, Number(e.target.value))))} className={`mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm ${isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700'}`} />
               </label>
             </div>
+            <label className="mb-3 flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={enablePdfOcr} disabled={uploading} onChange={e => setEnablePdfOcr(e.target.checked)} />
+              <span>เปิด OCR สำหรับ PDF สแกน (ไทย / อังกฤษ สูงสุด 10 หน้า อาจใช้เวลานาน)</span>
+            </label>
             <input ref={inputRef} type="file" accept=".pdf,.docx,.txt,.md,application/pdf,image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && void uploadFile(e.target.files[0])} />
             <button disabled={uploading || !auth.currentUser} onClick={() => inputRef.current?.click()} className="w-full min-h-14 rounded-xl border-2 border-dashed border-amber-500/35 bg-amber-500/5 hover:bg-amber-500/10 disabled:opacity-50 flex items-center justify-center gap-2 text-sm font-semibold">
               {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
@@ -172,7 +177,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
             <p className="mt-3 text-[11px] text-slate-500 flex gap-2"><ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />เอกสารแยกตามบัญชีผู้ใช้ คะแนนที่ระบุไม่ใช่ผลตรวจสอบหลักฐาน เอกสารจะไม่ถูกยกเป็น VERIFIED อัตโนมัติ</p>
           </div>
 
-          <p className="text-xs text-slate-500">PDF ที่มีข้อความและ OCR รูปภาพภาษาไทย/อังกฤษประมวลผลในเบราว์เซอร์ โดย OCR อาจต้องดาวน์โหลดโมเดลภาษาและไฟล์ runtime จากภายนอก จากนั้นไฟล์และข้อความจะถูกส่งเข้าคลังหลักฐาน PDF สแกนยังไม่รองรับ ข้อความที่สกัดยังไม่ผ่านการตรวจสอบหลักฐาน</p>
+          <p className="text-xs text-slate-500">PDF ที่มีข้อความและ OCR รูปภาพภาษาไทย/อังกฤษประมวลผลในเบราว์เซอร์ โดย OCR อาจต้องดาวน์โหลดโมเดลภาษาและไฟล์ runtime จากภายนอก จากนั้นไฟล์และข้อความจะถูกส่งเข้าคลังหลักฐาน PDF สแกนต้องเปิดตัวเลือก OCR ก่อนเลือกไฟล์ ข้อความที่สกัดยังไม่ผ่านการตรวจสอบหลักฐาน</p>
 
           {message && <div className="text-xs rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 text-sky-500" />{message}</div>}
 
