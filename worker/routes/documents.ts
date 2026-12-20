@@ -146,31 +146,31 @@ documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
   const rawBase64 = att?.base64 || body.dataBase64;
   let extractedText = String(att?.textContent || body.textContent || body.content || '').trim();
   let sizeBytes = 0;
+  let originalBytes: Uint8Array;
 
   if (rawBase64 && typeof rawBase64 === 'string') {
     const bytes = decodeBase64ToBytes(rawBase64);
     sizeBytes = bytes.byteLength;
-    if (c.env.BUCKET) {
-      await c.env.BUCKET.put(r2Key, bytes, {
-        httpMetadata: { contentType: mimeType },
-        customMetadata: { userId: user.userId, name, kind },
-      });
-    }
+    originalBytes = bytes;
     if (!extractedText) {
       extractedText = await extractTextFromBytes(bytes, mimeType, name);
     }
   } else {
     const encoded = new TextEncoder().encode(extractedText);
     sizeBytes = encoded.byteLength;
-    if (c.env.BUCKET) {
-      await c.env.BUCKET.put(r2Key, encoded, {
-        httpMetadata: { contentType: mimeType },
-        customMetadata: { userId: user.userId, name, kind },
-      });
-    }
+    originalBytes = encoded;
   }
 
   const chunks = splitTextIntoChunks(extractedText);
+  if (chunks.length === 0) {
+    return c.json({ error: 'DOCUMENT_TEXT_UNAVAILABLE', message: 'ไม่พบข้อความที่สามารถจัดทำดัชนีได้ กรุณาใช้ DOCX, TXT หรือ Markdown ที่มีข้อความ' }, 422);
+  }
+  if (c.env.BUCKET) {
+    await c.env.BUCKET.put(r2Key, originalBytes, {
+      httpMetadata: { contentType: mimeType },
+      customMetadata: { userId: user.userId, name, kind },
+    });
+  }
   const metadataJson = JSON.stringify({
     kind,
     category: kind,
