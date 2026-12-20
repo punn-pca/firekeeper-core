@@ -52,7 +52,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
   const inputRef = useRef<HTMLInputElement>(null);
   const [resources, setResources] = useState<DocumentResource[]>([]);
   const [kind, setKind] = useState<DocumentKind>('MANUAL');
-  const [authorityScore, setAuthorityScore] = useState(80);
+  const [authorityScore, setAuthorityScore] = useState(0);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<string>('');
@@ -92,7 +92,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
         body: JSON.stringify({
           attachment: { name: file.name, type: file.type || 'application/octet-stream', size: file.size, base64 },
           kind,
-          authorityScore,
+          authorityScore: authorityScore / 100,
         }),
       });
       const data = await response.json();
@@ -125,7 +125,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
         <div className="p-5 sm:p-7 border-b border-slate-500/15">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center"><FileText className="w-5 h-5 text-amber-500" /></div>
-            <div><h1 className="text-xl sm:text-2xl font-bold">Document Resources</h1><p className="text-xs sm:text-sm text-slate-500 mt-1">คลังเอกสารภายในสำหรับใช้เป็นหลักฐานในการวิเคราะห์</p></div>
+            <div><h1 className="text-xl sm:text-2xl font-bold">Document Intelligence · คลังหลักฐาน</h1><p className="text-xs sm:text-sm text-slate-500 mt-1">คลังเอกสารภายในสำหรับใช้เป็นหลักฐานในการวิเคราะห์</p></div>
           </div>
         </div>
 
@@ -149,7 +149,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
                   {Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
-              <label className="text-xs font-semibold">Authority Score
+              <label className="text-xs font-semibold">คะแนนความน่าเชื่อถือที่ผู้ใช้ระบุ (0–100)
                 <input type="number" min={0} max={100} value={authorityScore} onChange={(e) => setAuthorityScore(Math.max(0, Math.min(100, Number(e.target.value))))} className={`mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm ${isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700'}`} />
               </label>
             </div>
@@ -158,8 +158,10 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
               {uploading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
               {uploading ? 'กำลังอ่านและจัดทำดัชนี...' : 'เลือก PDF / DOCX / TXT / MD'}
             </button>
-            <p className="mt-3 text-[11px] text-slate-500 flex gap-2"><ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />เอกสารแยกตามบัญชีผู้ใช้ และจะถูกใช้เป็น Evidence candidate ไม่ถูกยกเป็น VERIFIED อัตโนมัติ</p>
+            <p className="mt-3 text-[11px] text-slate-500 flex gap-2"><ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />เอกสารแยกตามบัญชีผู้ใช้ คะแนนที่ระบุไม่ใช่ผลตรวจสอบหลักฐาน เอกสารจะไม่ถูกยกเป็น VERIFIED อัตโนมัติ</p>
           </div>
+
+          <p className="text-xs text-slate-500">การสกัดข้อความ PDF และ OCR บน Worker ยังไม่รองรับในหน้านี้ ควรใช้ DOCX, TXT หรือ Markdown สำหรับการวิเคราะห์ข้อความ</p>
 
           {message && <div className="text-xs rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 text-sky-500" />{message}</div>}
 
@@ -170,7 +172,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
             {resources.map((resource) => (
               <div key={resource.id} className={`rounded-xl border p-4 flex items-center gap-3 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
                 <FileText className="w-5 h-5 text-amber-500 shrink-0" />
-                <div className="min-w-0 flex-1"><div className="font-semibold text-sm truncate">{resource.filename}</div><div className="text-[10px] text-slate-500 mt-1">{KIND_LABELS[resource.kind] || resource.kind} · Authority {resource.authorityScore} · {resource.chunkCount} chunks · {new Date(resource.createdAt).toLocaleDateString('th-TH')}</div></div>
+                <div className="min-w-0 flex-1"><div className="font-semibold text-sm truncate">{resource.filename}</div><div className="text-[10px] text-slate-500 mt-1">{KIND_LABELS[resource.kind] || resource.kind} · คะแนนที่ระบุ {Math.round(resource.authorityScore * 100)}% · {resource.chunkCount > 0 ? `${resource.chunkCount} chunks` : 'ยังไม่มีข้อความสำหรับวิเคราะห์'} · {new Date(resource.createdAt).toLocaleDateString('th-TH')}</div></div>
                 <button onClick={() => void remove(resource)} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10" title="ลบเอกสาร"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
