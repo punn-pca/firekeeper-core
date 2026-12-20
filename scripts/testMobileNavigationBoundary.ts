@@ -69,6 +69,13 @@ assert.match(settings, /value="Direct Expert"[^>]*>ตรงประเด็�
 const header = readFileSync(new URL('../src/components/MinimalHeader.tsx', import.meta.url), 'utf8');
 const drawer = readFileSync(new URL('../src/components/NavigationDrawer.tsx', import.meta.url), 'utf8');
 assert.match(header, /aria-label="เมนูหลัก FIRE KEEPER"[^>]*grid-cols-4/);
+assert.match(header, /<div className="flex min-w-0 flex-col items-start leading-none">\s*<span data-firekeeper-wordmark[^>]*>\s*FIRE KEEPER\s*<\/span>/,
+  'the global mobile wordmark is unconditional, including Overview');
+assert.doesNotMatch(header, /showMobileChatBrand|hidden min-\[420px\]:flex/);
+assert.match(readFileSync('src/components/AIPassportCompanion.tsx','utf8'), /data-firekeeper-wordmark>FIRE KEEPER<\/span>/,
+  'standalone AI Passport keeps the exact brand even without the shared header');
+assert.match(readFileSync('src/components/FirekeeperPublicationPage.tsx','utf8'), /FIRE KEEPER PUBLICATION/);
+
 assert.doesNotMatch(header, /เลื่อนเมนูไปทาง|overflow-x-auto/);
 for (const label of ['ประวัติแชท', 'ตั้งค่าโมเดล', 'เมนูทั้งหมด']) {
   assert.ok(header.includes('aria-label="' + label + '"'));

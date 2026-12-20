@@ -42,7 +42,7 @@ export function AIPassportCompanion({ onBack, isLight = false }: Props) {
     <section className="max-w-6xl mx-auto w-full px-3 sm:px-5 py-4 space-y-4">
       <div className={`rounded-2xl border p-5 ${panel}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><div className="flex items-center gap-2 text-amber-400 font-mono text-xs font-bold uppercase tracking-wider"><ShieldCheck className="w-4 h-4" /> Firekeeper AI Passport Companion</div><h1 className="text-xl sm:text-2xl font-bold mt-2">AI Governance Layer</h1><p className={`text-sm mt-1 max-w-3xl ${muted}`}>สร้าง governed prompt → ใช้ AI ผ่าน AiPASS หรือ provider โดยตรง → นำคำตอบกลับมาตรวจสอบใน Firekeeper</p></div>
+          <div><div className="flex items-center gap-2 text-amber-400 font-mono text-xs font-bold uppercase tracking-wider"><ShieldCheck className="w-4 h-4" /> <span data-firekeeper-wordmark>FIRE KEEPER</span></div><h1 className="text-xl sm:text-2xl font-bold mt-2">AI Passport Companion</h1><p className={`text-sm mt-1 max-w-3xl ${muted}`}>สร้าง governed prompt → ใช้ AI ผ่าน AiPASS หรือ provider โดยตรง → นำคำตอบกลับมาตรวจสอบใน Firekeeper</p></div>
           {onBack && <button onClick={onBack} className="px-3 py-2 rounded-xl border border-white/10 text-xs font-semibold flex items-center gap-2"><ArrowLeft className="w-4 h-4" /> Back</button>}
         </div>
       </div>
