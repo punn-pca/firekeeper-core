@@ -158,8 +158,9 @@ async function analyze(c:Ctx,followup:boolean) {
     prior=(await loadSnapshot<Report>(db,user.userId,b.analysisId,'report')).data;
   }
   const weatherSnapshotId=prior?prior.weatherSnapshotId:b.weatherSnapshotId;
-  const hydroSnapshotId=prior?prior.hydrologySnapshotId:(b.hydrologySnapshotId??null);
-  if(!isId(weatherSnapshotId)|| (hydroSnapshotId!==null&&!isId(hydroSnapshotId))) throw new FloodError(400,'INVALID_SNAPSHOT_ID');
+  const hydroInput=prior?prior.hydrologySnapshotId:(b.hydrologySnapshotId??null);
+  const hydroSnapshotId:string|null=isId(hydroInput)?hydroInput:null;
+  if(!isId(weatherSnapshotId)|| (hydroInput!==null&&hydroSnapshotId===null)) throw new FloodError(400,'INVALID_SNAPSHOT_ID');
   const weather=await loadSnapshot<Weather>(db,user.userId,weatherSnapshotId,'weather');
   const hydro=hydroSnapshotId===null?null:await loadSnapshot<Hydrology>(db,user.userId,hydroSnapshotId,'hydrology');
   const expiry=Math.min(weather.expiry,hydro?.expiry??weather.expiry);
