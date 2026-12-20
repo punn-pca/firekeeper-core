@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { readWranglerConfig } from './readWranglerConfig.mjs';
 
 const script = fileURLToPath(new URL('./guardCloudflareDeploy.mjs', import.meta.url));
 const prod = 'wrangler.jsonc';
@@ -33,7 +34,7 @@ function fixture(t) {
   const write=(path,value)=>writeFileSync(join(cwd,path),JSON.stringify(value));
   write(prod,production);write(staging,stage);
   const check = (config, env = {}) => spawnSync(process.execPath, [script, config], { cwd, env: { ...cleanEnv, ...env }, encoding: 'utf8' });
-  return { git, check, write, production, stage };
+  return { cwd, git, check, write, production, stage };
 }
 
 test('production requires verified main while explicit staging remains available', (t) => {
@@ -84,4 +85,39 @@ test('guard refuses a staging Worker with production D1, routes, or assets',t=>{
   git('switch','-q','main');
   write(prod,{...production,d1_databases:stage.d1_databases});
   assert.notEqual(check(prod).status,0);
+});
+
+
+test('actual staging config admits only the exact opt-in trash schedule; production remains unchanged', (t) => {
+  const { cwd, git, check, write, stage } = fixture(t);
+  for (const config of [prod, staging]) {
+    writeFileSync(join(cwd, config), readFileSync(new URL('../' + config, import.meta.url), 'utf8'));
+  }
+  assert.equal(check(prod).status, 0);
+  assert.notEqual(check(staging).status, 0);
+  git('switch', '-qc', 'staging/trash-acceptance');
+  const accepted = check(staging);
+  assert.equal(accepted.status, 0, accepted.stderr);
+  const actual = readWranglerConfig(join(cwd, staging));
+  for (const triggers of [
+    undefined,
+    { crons: [] },
+    { crons: ['* * * * *'] },
+    { crons: ['15 * * * *', '45 * * * *'] },
+    { crons: ['15 * * * *', '15 * * * *'] },
+    { crons: '15 * * * *' },
+    { crons: ['15 * * * *'], extra: true },
+  ]) {
+    write(staging, { ...actual, triggers });
+    assert.match(check(staging).stderr, /exactly the hourly trash cleanup cron/);
+  }
+  for (const flag of [undefined, 'false', 'TRUE', true]) {
+    write(staging, { ...actual, vars: { ...actual.vars, CONVERSATION_TRASH_ENABLED: flag } });
+    assert.match(check(staging).stderr, /otherwise no crons/);
+  }
+  write(staging, { ...stage, triggers: { crons: [] } });
+  assert.equal(check(staging).status, 0);
+  assert.notEqual(check(prod).status, 0);
+  git('switch', '-q', 'main');
+  assert.equal(check(prod).status, 0);
 });
