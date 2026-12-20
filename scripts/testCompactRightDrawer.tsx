@@ -17,7 +17,7 @@ assert.equal(member('nav details').length, 3);
 assert.equal(member('nav details[open]').length, 0);
 assert.equal(new Set(member('nav details').map((_, el) => member(el).attr('name')).get()).size, 1);
 assert.deepEqual(member('nav details > summary').map((_, el) => member(el).text()).get(), ['คู่มือและเอกสาร', 'เครื่องมือและห้องทดลอง', 'สำหรับนักพัฒนา']);
-const destinations = ['home', 'chat', 'resources', 'plans', 'guide', 'docs', 'publication', 'punn-pca', 'whitepaper', 'about', 'settings', 'privacy-terms', 'memory', 'ai-passport', 'flood-ai', 'developers', 'download-apk'];
+const destinations = ['home', 'chat', 'resources', 'plans', 'guide', 'docs', 'publication', 'punn-pca', 'whitepaper', 'about', 'settings', 'privacy-terms', 'memory', 'ai-passport', 'developers', 'download-apk'];
 for (const id of destinations) assert.equal(member(`[data-destination="${id}"]`).length, 1, id);
 assert.equal(member('[data-destination="admin"]').length, 0);
 const direct = 'nav [role="group"][aria-label="บัญชีและเครื่องมือหลัก"]';
@@ -33,7 +33,12 @@ const drawer = readFileSync(new URL('../src/components/NavigationDrawer.tsx', im
 assert.doesNotMatch(drawer, />FIRE KEEPER<\/p>/);
 assert.match(drawer, /footer className="shrink-0[^"]*safe-area-inset-bottom/);
 
-for (const id of ['flood-ai', 'developers']) {
+assert.equal(member('[data-destination="flood-ai"]').length, 0);
+assert.equal(render(false, 'flood-ai')('[aria-current="page"]').length, 0);
+const floodAdmin = render(true, 'flood-ai');
+assert.equal(floodAdmin('[aria-current="page"]').attr('data-destination'), 'flood-ai');
+assert.match(floodAdmin('nav details:has([data-destination="flood-ai"]) > summary').text(), /หน้าปัจจุบัน/);
+for (const id of ['developers']) {
   const page = render(false, id);
   assert.equal(page('[aria-current="page"]').attr('data-destination'), id);
   assert.match(page(`nav details:has([data-destination="${id}"]) > summary`).text(), /หน้าปัจจุบัน/);

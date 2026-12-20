@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
-type MenuItem = { id: string; label: string; compactLabel?: string; icon: typeof Flame };
+type MenuItem = { id: string; label: string; compactLabel?: string; adminOnly?: boolean; icon: typeof Flame };
 const shortcuts: MenuItem[] = [
   { id: 'home', label: 'ภาพรวม', icon: Flame },
   { id: 'chat', label: 'แชท', icon: MessageSquare },
@@ -54,7 +54,7 @@ const menuGroups: { id: string; label: string; icon: typeof Flame; links: MenuIt
     id: 'extras', label: 'เครื่องมือและห้องทดลอง', icon: Sparkles,
     links: [
       { id: 'ai-passport', label: 'AI Passport Companion', icon: Sparkles },
-      { id: 'flood-ai', label: 'Flood AI Lab — วิเคราะห์น้ำท่วม (ทดลอง)', icon: Waves },
+      { id: 'flood-ai', label: 'Flood AI Lab — วิเคราะห์น้ำท่วม (ทดลอง)', icon: Waves, adminOnly: true },
     ],
   },
   {
@@ -96,7 +96,8 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
       </div>
       <div className="mt-2 space-y-2">
         {menuGroups.map(({ id, label, icon: Icon, links }) => {
-          const containsCurrentPage = links.some(item => item.id === activeTab);
+          const visibleLinks = links.filter(item => !item.adminOnly || isAdmin);
+          const containsCurrentPage = visibleLinks.some(item => item.id === activeTab);
           return (
             <details key={id} name="firekeeper-drawer-sections" className={`group rounded-xl border ${panel}`}>
               <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden ${neutral} ${visibleFocus}`}>
@@ -106,7 +107,7 @@ export function NavigationDrawerMenu({ activeTab, isAdmin, isLight, navigate }: 
                 <ChevronDown className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <div className="space-y-0.5 border-t border-current/10 p-1.5">
-                {links.map(item => renderItem(item))}
+                {visibleLinks.map(item => renderItem(item))}
               </div>
             </details>
           );

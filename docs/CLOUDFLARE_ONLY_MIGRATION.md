@@ -74,6 +74,8 @@ P0 required no D1 migration. P1 n8n adds migration 0009 only; apply to isolated 
 
 ### Flood Lab staging acceptance (migration 0010)
 
+- Flood Lab is restricted to authenticated FIRE KEEPER site administrators. Workspace membership and paid plans do not grant access. Both the menu/direct page and every Worker API route enforce this boundary.
+
 - Explicit opt-in: `FLOOD_LAB_ENABLED=true`. For weather configure `FLOOD_WEATHER_MODE=commercial` and the secret `OPEN_METEO_API_KEY` when commercial service is licensed, or `noncommercial` only for an agreed non-commercial test. See https://open-meteo.com/en/pricing and https://open-meteo.com/en/terms. Data licensing is separate from API access terms. No provider keys embedded in URLs returned to users or logs.
 - Apply migration 0010 to isolated D1 only. Snapshot ownership and kind are checked on every hydration; default one-hour validity and ten-minute location selection; expired rows cleaned opportunistically, not guaranteed physical deletion within TTL. Retrieval budget is 30 requests/account/UTC day (engineering guard, not a provider quota). Analyze/follow-up share the regular D1 reservation, account policy, model publication gate and audit/usage.
 - Weather search returns candidate choices for ambiguous Thai locations. Null precipitation remains unknown. Daily totals refer to a specific local calendar date, not the next 24 h. Model forecasts and limited RID samples are not confirmed measurements, and no risk classification is generated from arbitrary rain thresholds.

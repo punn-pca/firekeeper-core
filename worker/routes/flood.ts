@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { WorkerAppEnv } from '../types';
-import { requireAuth } from '../middleware/auth';
+import { requireAdmin, requireAuth } from '../middleware/auth';
 import { FLOOD_NOTICE, OFFICIAL_FLOOD_LINKS, fetchFloodHydrology, fetchFloodWeather, searchFloodPlaces, weatherConfigured, type FloodPlace } from '../lib/floodData';
 import { searchPublicWeb } from '../lib/webEvidence';
 import { failAnalysisRequest } from '../lib/db';
@@ -71,7 +71,7 @@ async function reserveFetch(c:Ctx) {
 }
 const router=new Hono<WorkerAppEnv>();
 export const floodRoutes=router;
-router.use('/api/flood/*',requireAuth,async(c,next)=>{
+router.use('/api/flood/*',requireAuth,requireAdmin,async(c,next)=>{
   if(c.env.FLOOD_LAB_ENABLED!=='true') return c.json({error:'FLOOD_LAB_DISABLED',message:'Flood Lab ยังไม่ได้เปิดใช้งาน'},503);
   await next();
 },bodyLimit({maxSize:16*1024,onError:c=>c.json({error:'REQUEST_TOO_LARGE'},413)}));

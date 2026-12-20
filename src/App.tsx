@@ -1283,11 +1283,19 @@ function MainWorkspace() {
         )}
 
         {activeTab === 'flood-ai' && (
-          <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล Flood AI Lab">
-            <Suspense fallback={<SuspenseFallback text="กำลังโหลด Flood AI Lab..." />}>
-              <FloodAiLab onBack={() => navigateToTab('home')} />
-            </Suspense>
-          </ErrorBoundary>
+          currentUser && !currentUser.isGuest && isAdmin ? (
+            <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล Flood AI Lab">
+              <Suspense fallback={<SuspenseFallback text="กำลังโหลด Flood AI Lab..." />}>
+                <FloodAiLab onBack={() => navigateToTab('home')} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : (
+            <section className="mx-auto max-w-xl px-4 py-16 text-center">
+              <h1 className="text-2xl font-bold">Flood AI Lab</h1>
+              <p className="mt-3">ห้องทดลองนี้สำหรับผู้ดูแลระบบเท่านั้น</p>
+              <button type="button" className="mt-4 rounded-lg border px-4 py-2" onClick={() => navigateToTab('home')}>กลับหน้าภาพรวม</button>
+            </section>
+          )
         )}
 
         {/* TAB: Firekeeper Publication */}
