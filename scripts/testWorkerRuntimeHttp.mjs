@@ -47,7 +47,7 @@ try {
 
   child = spawn(process.execPath, [
     wrangler, 'dev', '--local', '--ip', '127.0.0.1', '--port', port,
-    '--persist-to', state, '--config', 'wrangler.jsonc',
+    '--persist-to', state, '--config', 'wrangler.jsonc', '--var', 'ADMIN_EMAILS:worker-policy-smoke@example.test',
   ], { env: environment, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
   closed = once(child, 'close');
   for (const stream of [child.stdout, child.stderr]) {
@@ -131,6 +131,35 @@ try {
   assert.equal(inspected.qualityScore.overallScore, null);
   assert.equal(inspected.compliance.iso42001Compliant, null);
   assert.equal(inspected.qualityScore.calibrationStatus, 'NOT_CALIBRATED');
+  // Only the isolated test Worker recognizes this synthetic admin email.
+  const adminRegister = await call('/api/auth/register', {
+    method: 'POST', body: { email: 'worker-policy-smoke@example.test', password: 'fixture-only-password' },
+  });
+  assert.equal(adminRegister.status, 201);
+  const admin = await adminRegister.json();
+  const savedPolicy = await call('/api/admin/policy', {
+    method: 'PUT', token: admin.token, body: { allowedProviders: ['deepseek'], restrictedTopics: ['confidential-marker'], approvalRequired: false },
+  });
+  assert.equal(savedPolicy.status, 200);
+  for (const extra of [
+    { question: 'CONFIDENTIAL marker' },
+    { history: [{ role: 'assistant', content: 'CONFIDENTIAL_marker' }] },
+    { compressedContext: { summary: 'confidential marker' } },
+    { attachments: [{ name: 'fixture.txt', type: 'text/plain', textContent: 'confidential-marker' }] },
+  ]) {
+    const blocked = await call('/api/pca/stream', {
+      method: 'POST', token: admin.token, body: { question: 'Review this proposal', provider: 'deepseek', ...extra },
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal((await blocked.json()).error, 'POLICY_TOPIC_RESTRICTED');
+  }
+  const compressed = await call('/api/compress-context', {
+    method: 'POST', token: admin.token, body: { history: [{ role: 'user', content: 'confidential marker' }], provider: 'deepseek' },
+  });
+  assert.equal(compressed.status, 403);
+  assert.equal((await compressed.json()).error, 'POLICY_TOPIC_RESTRICTED');
+  const afterDenied = await (await call('/api/account/plan', { token: admin.token })).json();
+  assert.equal(afterDenied.dailyUsed, 0);
   console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');
 } finally {
   if (child) {

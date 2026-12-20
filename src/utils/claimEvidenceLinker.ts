@@ -1,4 +1,4 @@
-import { ClaimEvidenceLink } from '../server/services/claimVerificationGovernance';
+import { ClaimEvidenceLink } from '../shared/governance/claimVerificationGovernance';
 export type { ClaimEvidenceLink };
 
 export interface LinkableEvidence {

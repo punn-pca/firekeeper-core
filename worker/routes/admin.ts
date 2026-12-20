@@ -7,7 +7,7 @@ import { appendAuditLog, isoNow, retentionExpiryIso, utcDateKey } from '../lib/d
 import { callLlmOnce, resolveProviderConfig } from '../lib/llm';
 import { isConfiguredAdmin, requireAdmin, requireAuth } from '../middleware/auth';
 import type { AuthUser, WorkerAppEnv } from '../types';
-import { loadPcaAccountPolicy } from '../services/pcaPolicyService';
+import { evaluatePcaTopicPolicy, loadPcaAccountPolicy } from '../services/pcaPolicyService';
 import { inspectGovernanceText } from '../../src/shared/contracts/governanceInspection';
 import { DecisionObjectSchema, validateDecisionObject } from '../../src/shared/contracts/decision';
 import { sanitizeAuditEntryForStorage } from '../../src/utils/auditSanitizer';
@@ -566,9 +566,7 @@ adminRoutes.post('/api/audit/decision', requireAuth, async (c) => {
   } catch {
     return c.json({ error: 'POLICY_STORAGE_UNAVAILABLE' }, 503);
   }
-  const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
-  const text = normalize(JSON.stringify(decision));
-  if (policy.restrictedTopics.some(topic => text.includes(normalize(topic)))) {
+  if (evaluatePcaTopicPolicy(policy, [JSON.stringify(decision)]).allowed === false) {
     return c.json({ error: 'POLICY_TOPIC_RESTRICTED' }, 403);
   }
   const { workspaceId, approvalId } = body;

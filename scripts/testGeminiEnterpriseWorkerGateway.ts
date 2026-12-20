@@ -15,6 +15,7 @@ function fakeDb(plan = 'free') {
   const db: any = {
     auditRows: [] as Array<{ status: string; payload: any }>,
     failAudit: false,
+    policy: null as null | { allowedProviders: string[]; restrictedTopics: string[]; approvalRequired: boolean },
     prepare(sql: string) {
       let values: unknown[] = [];
       return {
@@ -24,7 +25,7 @@ function fakeDb(plan = 'free') {
           if (sql.includes('FROM workspaces')) return workspaces.get(String(values[0])) || null;
           if (sql.includes('FROM users')) return users.get(String(values[0])) || null;
           if (sql.includes('FROM gemini_enterprise_analyses')) return rows.get(String(values[0])) || null;
-          if (sql.includes('FROM account_policies')) return null;
+          if (sql.includes('FROM account_policies')) return db.policy ? { policy_json: JSON.stringify(db.policy), updated_at: 'fixture' } : null;
           if (sql.includes('FROM daily_usage')) return { analysis_count: 0 };
           if (sql.includes('FROM analysis_requests')) return requests.get(String(values[0])) || null;
           if (sql.includes('FROM pca_audit_logs')) return null;
@@ -368,6 +369,30 @@ async function main() {
   const failedA2a = await a2aRequest('p1-a2a-failed-audit');
   assert.equal(failedA2a.status, 503);
   assert.doesNotMatch(await failedA2a.text(), /\[FACT\]|DEMO-A listed price/);
+  assert.equal(sharedDb.auditRows.length, 2);
+
+  // A prohibited generated phrase must never appear in either adapter output or durable success audit.
+  sharedDb.failAudit = false;
+  sharedDb.policy = { allowedProviders: ['deepseek'], restrictedTopics: ['confidential-marker'], approvalRequired: false };
+  let restrictedCalls = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith('https://oauth2.googleapis.com/tokeninfo')) return Response.json(tokenInfo);
+    if (url.startsWith('https://api.x.com/2/tweets/search/recent')) return Response.json({ data: [] });
+    if (/wikipedia\.org\/w\/api\.php/.test(url)) return Response.json({ query: { search: [] } });
+    if (url.startsWith('https://news.google.com/rss/search')) return new Response('<rss></rss>');
+    assert.match(url, /^https:\/\/api\.deepseek\.com\//);
+    restrictedCalls++;
+    return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: '[INFERENCE] CONFIDENTIAL_marker' } }] }) + '\n\ndata: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  }) as typeof fetch;
+  const blockedWeb = eventsOf(await (await webRequest('p1-web-restricted-output')).text());
+  assert.ok(blockedWeb.some(e => e.type === 'error' && e.data.code === 'POLICY_TOPIC_RESTRICTED'));
+  assert.ok(!blockedWeb.some(e => e.type === 'token' || e.type === 'complete' || e.type === 'state'));
+  assert.doesNotMatch(JSON.stringify(blockedWeb), /CONFIDENTIAL_marker/);
+  const blockedA2a = await a2aRequest('p1-a2a-restricted-output');
+  assert.equal(blockedA2a.status, 403);
+  assert.doesNotMatch(await blockedA2a.text(), /CONFIDENTIAL_marker/);
+  assert.equal(restrictedCalls, 2, 'no second provider call for prohibited output');
   assert.equal(sharedDb.auditRows.length, 2);
 
   globalThis.fetch = originalFetch;

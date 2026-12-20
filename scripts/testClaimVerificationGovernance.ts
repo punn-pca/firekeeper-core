@@ -1,4 +1,4 @@
-import { governClaimVerification } from '../src/server/services/claimVerificationGovernance';
+import { governClaimVerification } from '../src/shared/governance/claimVerificationGovernance';
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(`ASSERTION FAILED: ${message}`);

@@ -1,4 +1,4 @@
-import { GovernedVerificationStatus, VerificationMethod } from './claimVerificationGovernance';
+import { GovernedVerificationStatus, VerificationMethod } from '../../shared/governance/claimVerificationGovernance';
 import { ClaimEvidenceLink } from '../../utils/claimEvidenceLinker';
 import { assessClaimEvidence } from './evidenceGovernanceCore';
 

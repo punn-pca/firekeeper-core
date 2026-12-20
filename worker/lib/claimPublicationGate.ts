@@ -1,6 +1,6 @@
 import { resolveWebClaimCitations } from './webClaimCitations';
 import { ADVERSARIAL_VERIFIER_SYSTEM_PROMPT, parseAdversarialVerifierResult, adversarialResultToRelations } from '../../src/utils/adversarialVerifierContract';
-import { governClaimVerification } from '../../src/server/services/claimVerificationGovernance';
+import { governClaimVerification } from '../../src/shared/governance/claimVerificationGovernance';
 import type { ClaimEvidenceItem } from '../../src/utils/claimEvidenceMatrix';
 
 type Source = Parameters<typeof resolveWebClaimCitations>[1][number];

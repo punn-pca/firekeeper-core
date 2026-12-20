@@ -7,7 +7,7 @@ import {
   isoNow,
   listUserMemories,
 } from '../lib/db';
-import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, loadPcaAccountPolicy, resolvePcaWebSearchMode } from '../services/pcaPolicyService';
+import { evaluatePcaAccountPolicy, evaluatePcaFeatureEntitlement, evaluatePcaTopicPolicy, loadPcaAccountPolicy, resolvePcaWebSearchMode } from '../services/pcaPolicyService';
 import { checkPcaDailyQuota, reservePcaAnalysisRequest, type PcaQuotaUser } from '../services/pcaQuotaReservationService';
 import { executePcaModel } from '../services/pcaModelExecutionService';
 import { buildPcaSystemPrompt, standardizeModelResponse } from '../services/pcaPromptService';
@@ -48,6 +48,7 @@ async function extractAttachmentContext(attachments: IncomingAttachment[]): Prom
   let hasPdf = false;
 
   for (const att of attachments.slice(0, 6)) {
+    if (!att || typeof att !== 'object') continue;
     const name = String(att?.name || 'attachment').slice(0, 120);
     const mime = String(att?.type || '').toLowerCase();
     const lowerName = name.toLowerCase();
@@ -56,7 +57,7 @@ async function extractAttachmentContext(attachments: IncomingAttachment[]): Prom
       hasPdf = true;
     }
 
-    if (att.textContent && att.textContent.trim()) {
+    if (typeof att?.textContent === 'string' && att.textContent.trim()) {
       textBlocks.push(`### Attachment: ${name}\n${att.textContent.trim().slice(0, 16_000)}`);
       continue;
     }
@@ -208,6 +209,21 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
     }, byokDecision.status);
   }
 
+  // Validate the actual context that will be placed into provider messages before reserving quota.
+  const history = (Array.isArray(body.history) ? body.history.slice(-12) : [])
+    .filter((turn: any) => (turn?.role === 'user' || turn?.role === 'assistant') && typeof turn.content === 'string' && turn.content.trim())
+    .map((turn: any) => ({ role: turn.role as 'user' | 'assistant', content: turn.content.slice(0, 12_000) as string }));
+  const rawSummary = typeof body.compressedContext === 'string'
+    ? body.compressedContext : body.compressedContext?.summary || body.compressedContext?.executiveSummary || '';
+  const compressedSummary = typeof rawSummary === 'string' ? rawSummary : '';
+  const attachmentCtx = await extractAttachmentContext(attachments).catch(() => null);
+  if (!attachmentCtx) return c.json({ error: 'ATTACHMENT_PARSING_FAILURE' }, 400);
+  const inputPolicy = evaluatePcaTopicPolicy(accountPolicy, [
+    ...history.map((turn: { content: string }) => turn.content), compressedSummary,
+    JSON.stringify(body.compressedContext ?? null), String(body.reasoningProfile || ''), ...attachmentCtx.textBlocks,
+  ]);
+  if (inputPolicy.allowed === false) return c.json({ error: inputPolicy.error }, inputPolicy.status);
+
   const quotaDecision = await checkPcaDailyQuota(c.env.DB, user as PcaQuotaUser, providerConfig.usesByok);
   if (!quotaDecision.allowed) {
     return c.json({ error: quotaDecision.error, message: quotaDecision.message }, quotaDecision.status);
@@ -254,10 +270,9 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         }),
       );
 
-      const [memories, docChunks, attachmentCtx] = await Promise.all([
+      const [memories, docChunks] = await Promise.all([
         listUserMemories(c.env.DB, user.userId),
         retrieveRelevantDocumentChunks(c.env.DB, user.userId, question),
-        extractAttachmentContext(attachments),
       ]);
 
       const memoriesText = memories
@@ -268,6 +283,10 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       const docsText = docChunks
         .map((d) => `Source (${d.docName}):\n${d.content}`)
         .join('\n\n');
+
+      if (evaluatePcaTopicPolicy(accountPolicy, [memoriesText, docsText]).allowed === false) {
+        throw new Error('POLICY_TOPIC_RESTRICTED');
+      }
 
       // Both external sources honor the toggle and the entitlement check above.
       const { x: xResult, web: webResult } = await retrieveWorkerExternalEvidence(c.env, question, webSearchMode);
@@ -283,10 +302,9 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           : '';
       const combinedDocsText = [docsText, formatPublicWebEvidence(webResult), xEvidenceText].filter(Boolean).join('\n\n');
 
-      const compressedSummary =
-        typeof body.compressedContext === 'string'
-          ? body.compressedContext
-          : body.compressedContext?.summary || body.compressedContext?.executiveSummary || '';
+      if (evaluatePcaTopicPolicy(accountPolicy, [combinedDocsText]).allowed === false) {
+        throw new Error('POLICY_TOPIC_RESTRICTED');
+      }
 
       const retrievedSources = [...webResult.evidence, ...xResult.evidence];
       const systemPrompt = buildPcaSystemPrompt({
@@ -302,12 +320,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 
       const messages: LlmMessage[] = [{ role: 'system', content: systemPrompt }];
 
-      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
-      for (const turn of history) {
-        if ((turn?.role === 'user' || turn?.role === 'assistant') && typeof turn.content === 'string' && turn.content.trim()) {
-          messages.push({ role: turn.role, content: turn.content.slice(0, 12_000) });
-        }
-      }
+      messages.push(...history);
 
       const combinedUserText = [question, ...attachmentCtx.textBlocks].filter(Boolean).join('\n\n');
       if (attachmentCtx.images.length > 0) {
@@ -378,10 +391,16 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 
       // Stage 3: Post-generation Epistemic & Taxonomy Standardization across all models
       activeStage = { stage: 'epistemic_standardization', startedAtMs: Date.now() };
+      if (evaluatePcaTopicPolicy(accountPolicy, [rawGeneratedText]).allowed === false) {
+        throw new Error('POLICY_TOPIC_RESTRICTED');
+      }
       const publication = await preparePcaPublication({
         providerConfig, rawText: rawGeneratedText, question: question, reasoningCharacters: capturedReasoningChars,
         modelTokens: totalTokens, sources: retrievedSources,
       });
+      if (evaluatePcaTopicPolicy(accountPolicy, [publication.text]).allowed === false) {
+        throw new Error('POLICY_TOPIC_RESTRICTED');
+      }
       const finalGeneratedText = publication.text;
       totalTokens = publication.totalTokens;
 
@@ -529,7 +548,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
       }
       console.error(JSON.stringify({ message: 'pca stream failed', executionId, error: message }));
       await failAnalysisRequest(c.env.DB, analysisRequestId, user.userId, message).catch(() => {});
-      await writeRaw(formatSse('error', { message, trace_contract_version: '1.0.0', trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS', trace: workerTrace })).catch(() => {});
+      await writeRaw(formatSse('error', { message, ...(message === 'POLICY_TOPIC_RESTRICTED' ? { code: message } : {}), trace_contract_version: '1.0.0', trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS', trace: workerTrace })).catch(() => {});
     } finally {
       await writer.close().catch(() => {});
     }
@@ -552,6 +571,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 });
 
 pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
+  const user = c.get('authUser')!;
   const body: {
     history?: Array<{ role: string; content: string }>;
     existingCompressed?: any;
@@ -562,7 +582,15 @@ pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
     customBaseUrl?: string;
     ollamaBaseUrl?: string;
   } = await c.req.json().catch(() => ({}));
-  const history = Array.isArray(body.history) ? body.history : [];
+  const history = (Array.isArray(body.history) ? body.history : [])
+    .filter(t => (t?.role === 'user' || t?.role === 'assistant') && typeof t.content === 'string');
+  let policy;
+  try { policy = await loadPcaAccountPolicy(c.env.DB, user.userId); }
+  catch { return c.json({ error: 'POLICY_STORAGE_UNAVAILABLE' }, 503); }
+  const inputDecision = evaluatePcaTopicPolicy(policy, [
+    ...history.slice(-20).map(t => t.content.slice(0, 1200)), JSON.stringify(body.existingCompressed ?? null),
+  ]);
+  if (inputDecision.allowed === false) return c.json({ error: inputDecision.error }, inputDecision.status);
   if (history.length === 0) {
     return c.json({ compressedContext: body.existingCompressed || null });
   }
@@ -576,6 +604,10 @@ pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
       customBaseUrl: body.customBaseUrl,
       ollamaBaseUrl: body.ollamaBaseUrl,
     });
+    const policyDecision = evaluatePcaAccountPolicy({ policy, provider: config, question: '' });
+    if (policyDecision.allowed === false) return c.json({ error: policyDecision.error }, policyDecision.status);
+    const entitlement = evaluatePcaFeatureEntitlement({ user, webSearch: false, usesByok: config.usesByok });
+    if (entitlement.allowed === false) return c.json({ error: entitlement.error }, entitlement.status);
     const transcript = history
       .slice(-20)
       .map((t) => `${t.role.toUpperCase()}: ${String(t.content || '').slice(0, 1200)}`)
@@ -594,6 +626,8 @@ pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
       { temperature: 0.2, maxTokens: 800 },
     );
 
+    const outputDecision = evaluatePcaTopicPolicy(policy, [text]);
+    if (outputDecision.allowed === false) return c.json({ error: outputDecision.error }, outputDecision.status);
     return c.json({
       compressedContext: {
         summary: text.trim(),
@@ -608,13 +642,15 @@ pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
       .slice(-6)
       .map((t) => `${t.role}: ${String(t.content || '').slice(0, 180)}`)
       .join('\n');
+    const fallbackDecision = evaluatePcaTopicPolicy(policy, [fallback]);
+    if (fallbackDecision.allowed === false) return c.json({ error: fallbackDecision.error }, fallbackDecision.status);
     return c.json({
       compressedContext: {
         summary: fallback,
         turnCount: history.length,
         updatedAt: isoNow(),
         fallback: true,
-        notice: err instanceof Error ? err.message : undefined,
+        notice: 'MODEL_COMPRESSION_UNAVAILABLE',
       },
     });
   }

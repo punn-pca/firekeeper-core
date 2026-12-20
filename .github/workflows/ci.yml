@@ -35,6 +35,8 @@ jobs:
         run: node --import tsx scripts/testPcaSharedServices.ts
       - name: Build Cloudflare Worker (dry run)
         run: npm run build
+      - name: Worker runtime dependency boundary
+        run: node scripts/testWorkerRuntimeBoundary.mjs
       - name: Local workerd HTTP and D1 smoke test
         run: npm run test:worker-http
       - name: Public demo and SEO output

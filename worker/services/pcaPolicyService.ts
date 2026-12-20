@@ -1,3 +1,4 @@
+import { findRestrictedTopic } from '../../src/shared/governance/restrictedTopics';
 import { getPlan, hasPlanFeature } from '../../src/config/plans';
 import type { WorkerAppEnv } from '../types';
 type PcaDb = WorkerAppEnv['Bindings']['DB'];
@@ -118,12 +119,13 @@ export function evaluatePcaAccountPolicy(input: {
   ) {
     return { allowed: false, status: 403, error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' };
   }
-  if (policy.restrictedTopics.length > 0) {
-    const norm = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[-_\s]+/g, ' ');
-    const haystack = norm(question);
-    if (policy.restrictedTopics.some((topic) => haystack.includes(norm(topic)))) {
-      return { allowed: false, status: 403, error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' };
-    }
+  return evaluatePcaTopicPolicy(policy, [question]);
+}
+
+/** Use on every trust boundary, including hydrated text and publication. */
+export function evaluatePcaTopicPolicy(policy: PcaAccountPolicy, texts: readonly string[]): PcaPolicyDecision {
+  if (findRestrictedTopic(policy, texts)) {
+    return { allowed: false, status: 403, error: 'POLICY_TOPIC_RESTRICTED', message: 'POLICY_TOPIC_RESTRICTED' };
   }
   return { allowed: true };
 }

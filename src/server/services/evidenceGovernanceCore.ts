@@ -1,4 +1,4 @@
-import { governClaimVerification, GovernedVerificationStatus, VerificationMethod } from './claimVerificationGovernance';
+import { governClaimVerification, GovernedVerificationStatus, VerificationMethod } from '../../shared/governance/claimVerificationGovernance';
 import { linkClaimEvidence, ClaimEvidenceLink } from '../../utils/claimEvidenceLinker';
 
 export interface GovernableEvidence {

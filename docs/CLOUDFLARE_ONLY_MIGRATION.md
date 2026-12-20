@@ -39,6 +39,8 @@ deployment until the owner has approved the release.
    Worker. CI runs `test:worker-http` on workerd with an isolated disposable D1
    database. Existing Express HTTP and full regressions remain explicit parity
    gates until retirement. Neither the dry run nor local test deploys.
+   P1 governance extraction: claim verification and normalized restricted-topic matching now live in runtime-neutral `src/shared/governance`. Worker HTTP and Gemini/A2A reject prohibited text before model execution and before publication; context compression enforces the same topic/provider/entitlement controls. Local smoke tests cover prohibited question/history/summary/attachment and compression; mock-transport tests cover rejected model output. Hydrated prohibited context fails closed rather than silently dropping it. Lexical matching is not semantic detection or OCR; image content is not independently checked by this rule. Legacy exports remain for compatibility.
+
 5. Check mobile native client auth compatibility and documentation against D1.
 
 ### Legacy-only route inventory
