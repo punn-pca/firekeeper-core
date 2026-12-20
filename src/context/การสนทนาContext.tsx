@@ -12,6 +12,12 @@ try {
   purgeLegacyUnscopedStorage();
 } catch {}
 
+export interface TrashedConversation {
+  id: string;
+  title: string;
+  recoverUntil: string;
+}
+
 interface ConversationContextType {
   conversations: ConversationSession[];
   การสนทนาs: ConversationSession[];
@@ -23,6 +29,11 @@ interface ConversationContextType {
   selectConversation: (id: string) => void;
   เลือกการสนทนา: (id: string) => void;
   deleteConversation: (id: string) => Promise<void>;
+  canUseTrash: boolean;
+  historyPolicyLoaded: boolean;
+  loadTrash: () => Promise<TrashedConversation[]>;
+  restoreConversation: (id: string) => Promise<void>;
+  purgeConversation: (id: string) => Promise<'deleted' | 'pending'>;
   deleteการสนทนา: (id: string) => Promise<void>;
   addTurnToActive: (
     userContent: string,
@@ -157,7 +168,8 @@ export const loadLocalConversationsForUser = (userId: string | null = null): Con
       }
     }
 
-    return localSessions.filter(s => s && s.id && s.userId === expectedUserId);
+    return localSessions.filter(s => s && s.id && s.userId === expectedUserId
+      && (!s.expires_at || Date.parse(s.expires_at) > Date.now()));
   } catch (e) {
     console.warn('[ConversationContext] Failed to read local cache for user', e);
   }
@@ -207,6 +219,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return selectOwnedConversationId(initial, currentUserId, lastSavedId);
   });
 
+  const [trashEnabled, setTrashEnabled] = useState<boolean | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<'history' | 'strategy'>('history');
   const [isCompressingActive, setIsCompressingActive] = useState<boolean>(false);
@@ -253,6 +266,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const storedConversationId = safeLocalStorage.getItem(getCurrentConversationKey(nextUid));
       currentUserIdRef.current = nextUid;
       setCurrentUserId(nextUid);
+      setTrashEnabled(null);
 
       if (nextUid) {
         // 1. Instant local cache paint
@@ -276,6 +290,8 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             if (isCancelled || authGenerationRef.current !== authGeneration || currentUserIdRef.current !== nextUid) {
               return;
             }
+
+            setTrashEnabled(body?.trashEnabled === true);
 
             const remoteSessions: ConversationSession[] = Array.isArray(body?.conversations)
               ? body.conversations.filter((s: any) => s && s.id && s.userId === nextUid)
@@ -358,6 +374,18 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [currentConversationId, currentUserId]);
 
+  useEffect(() => {
+    if (!currentUserId) return;
+    const syncLocalHistory = (event: StorageEvent) => {
+      if (event.key !== getConversationsStorageKey(currentUserId) || currentUserIdRef.current !== currentUserId) return;
+      const own = loadLocalConversationsForUser(currentUserId);
+      setConversations(own);
+      setCurrentConversationId(previous => selectOwnedConversationId(own, currentUserId, previous));
+    };
+    window.addEventListener('storage', syncLocalHistory);
+    return () => window.removeEventListener('storage', syncLocalHistory);
+  }, [currentUserId]);
+
   const createNewConversation = (title = 'การวิเคราะห์ PCA ใหม่'): string => {
     const userId = currentUserIdRef.current || 'guest';
     const newSession: ConversationSession = {
@@ -393,45 +421,70 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setIsDrawerOpen(false);
   };
 
-  const deleteConversation = async (id: string): Promise<void> => {
-    const userId = currentUserIdRef.current || 'guest';
-
+  const removeLocalConversation = (userId: string, id: string) => {
+    if ((currentUserIdRef.current || 'guest') !== userId) return;
     setConversations((prev) => {
-      const filtered = prev.filter((c) => c.id !== id && c.userId === userId);
-      let nextSessions = filtered;
-
-      if (filtered.length === 0) {
-        const freshId = 'session-' + crypto.randomUUID();
-        const freshSession: ConversationSession = {
-          id: freshId,
-          userId,
-          title: 'เซสชันการวิเคราะห์เริ่มต้น',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          turns: [],
-        };
-        if (userId !== 'guest') {
-          persistNewSession(freshSession, 'freshSessionCreationOnDeleteAll');
-        }
-        setCurrentConversationId(freshId);
-        nextSessions = [freshSession];
-      } else if (currentConversationId === id) {
-        setCurrentConversationId(filtered[0].id);
-      }
-
-      persistLocalSessions(userId, nextSessions);
-      return nextSessions;
+      const remaining = prev.filter(session => session.userId === userId && session.id !== id);
+      persistLocalSessions(userId, remaining);
+      setCurrentConversationId(previous => previous === id ? remaining[0]?.id ?? null : previous);
+      return remaining;
     });
+  };
 
-    if (userId !== 'guest') {
-      try {
-        await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-        });
-      } catch (err) {
-        console.warn('[ConversationContext] Delete failed:', err);
-      }
+  const loadTrash = async (): Promise<TrashedConversation[]> => {
+    const userId = currentUserIdRef.current;
+    const generation = authGenerationRef.current;
+    if (!userId) return [];
+    const response = await fetchWithAuthorization('/api/conversations/trash');
+    if (!response.ok) throw new Error('TRASH_LOAD_FAILED');
+    const result = await response.json();
+    if (currentUserIdRef.current !== userId || authGenerationRef.current !== generation) return [];
+    return Array.isArray(result.items) ? result.items : [];
+  };
+
+  const deleteConversation = async (id: string): Promise<void> => {
+    const userId = currentUserIdRef.current;
+    if (!userId) {
+      removeLocalConversation('guest', id);
+      return;
     }
+    await pendingSessionCreationRef.current.get(id);
+    if (currentUserIdRef.current !== userId) throw new Error('SESSION_CHANGED');
+    const response = await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(id)}/trash`, { method: 'POST' });
+    // A different client may already have removed it. Require successful storage before removing a local draft.
+    if (!response.ok) throw new Error('TRASH_MOVE_FAILED');
+    removeLocalConversation(userId, id);
+  };
+
+  const restoreConversation = async (id: string): Promise<void> => {
+    const userId = currentUserIdRef.current;
+    const generation = authGenerationRef.current;
+    if (!userId) return;
+    const response = await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+    if (!response.ok) throw new Error(response.status === 404 ? 'TRASH_EXPIRED' : 'TRASH_RESTORE_FAILED');
+    const { conversation } = await response.json();
+    if (authGenerationRef.current !== generation || currentUserIdRef.current !== userId) return;
+    if (!conversation || conversation.id !== id || conversation.userId !== userId) throw new Error('TRASH_RESTORE_FAILED');
+    setConversations((prev) => {
+      const next = [conversation, ...prev.filter((session) => session.id !== id && session.userId === userId)];
+      persistLocalSessions(userId, next);
+      return next;
+    });
+    setCurrentConversationId(previous => previous ?? id);
+  };
+
+  const purgeConversation = async (id: string): Promise<'deleted' | 'pending'> => {
+    const userId = currentUserIdRef.current;
+    if (!userId) {
+      removeLocalConversation('guest', id);
+      return 'deleted';
+    }
+    await pendingSessionCreationRef.current.get(id);
+    if (currentUserIdRef.current !== userId) throw new Error('SESSION_CHANGED');
+    const response = await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(response.status === 404 ? 'TRASH_EXPIRED' : 'TRASH_PURGE_FAILED');
+    removeLocalConversation(userId, id);
+    return response.status === 202 ? 'pending' : 'deleted';
   };
 
   const updateCompressedContext = (sessionId: string, compressedContext: CompressedContextSummary) => {
@@ -529,8 +582,9 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (userId !== 'guest') {
       void (async () => {
         await pendingSessionCreationRef.current.get(targetId);
+        if ((currentUserIdRef.current || 'guest') !== userId) return;
         const cleanPair = sanitizeSession({ turns: [userTurn, assistantTurn] } as ConversationSession).turns;
-        const patchRes = await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(targetId)}`, {
+        const patch = () => fetchWithAuthorization(`/api/conversations/${encodeURIComponent(targetId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -542,22 +596,21 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               : {}),
           }),
         });
-        // If session did not exist on D1 yet (e.g., created offline), upsert full session
-        if (patchRes.status === 404) {
-          await fetchWithAuthorization('/api/conversations', {
+        let patchRes = await patch();
+        const localNew = conversations.find(session => session.id === targetId && session.userId === userId && session.turns.length === 0);
+        if (patchRes.status === 404 && trashEnabled === true && localNew && !localNew.expires_at && Date.now() - Date.parse(localNew.created_at) < 10 * 60_000) {
+          // Retry only a recent local empty creation, never POST a full transcript.
+          // The Worker fences trashed/deleted IDs and rejects delayed empty retries.
+          const created = await fetchWithAuthorization('/api/conversations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              id: targetId,
-              userId,
-              title: displayTitle,
-              turns: cleanPair,
-              compressedContext,
-              created_at: userIso,
-              updated_at: nowIso,
-            }),
+            body: JSON.stringify(sanitizeSession(localNew)),
           });
+          if (created.ok) patchRes = await patch();
         }
+        // A missing row can mean another device deleted it. Never recreate it from autosave.
+        if (patchRes.status === 404) removeLocalConversation(userId, targetId);
+        else if (!patchRes.ok) throw new Error(`Conversation save failed: ${patchRes.status}`);
       })().catch((err) => console.warn('[ConversationContext] addTurnToActive persist failed:', err));
     }
 
@@ -630,6 +683,11 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         selectConversation,
         เลือกการสนทนา: selectConversation,
         deleteConversation,
+        canUseTrash: Boolean(currentUserId) && trashEnabled === true,
+        historyPolicyLoaded: !currentUserId || trashEnabled !== null,
+        loadTrash,
+        restoreConversation,
+        purgeConversation,
         deleteการสนทนา: deleteConversation,
         addTurnToActive,
         addTurnToActiveการสนทนา: addTurnToActive,

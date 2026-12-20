@@ -10,6 +10,7 @@ export interface WorkerEnv {
   APP_ORIGIN?: string;
   DEPLOYMENT_ENV?: string;
   CONVERSATION_RETENTION_DAYS?: string;
+  CONVERSATION_TRASH_ENABLED?: string;
   MEMORY_RETENTION_DAYS?: string;
   AUDIT_LOG_RETENTION_DAYS?: string;
 

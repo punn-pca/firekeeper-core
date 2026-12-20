@@ -6,14 +6,16 @@ type Status = 'ACCEPTED' | 'CONDITIONAL' | 'REJECTED' | 'REQUEST_MORE_EVIDENCE' 
 type OutcomeStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'ACHIEVED' | 'NOT_ACHIEVED' | 'MIXED' | 'UNKNOWN';
 type Review = { version: number; status: Status; actorId: string; actorDisplayName: string | null; actorKind: string | null; authorityScope: string | null; notes: string; selectedOption: string | null; conditions: string | null; timestamp: string; previousDecisionHash: string | null; decisionHash: string | null; responseHash: string; hashVersion: number };
 type Outcome = { id: string; decisionVersion: number; decisionHash: string; actorId: string; status: OutcomeStatus; notes: string; observedOn: string | null; reportedAt: string; reportHash: string; source: 'USER_REPORTED' };
-type RecordItem = { executionId: string; auditHash: string; responseHash?: string; question?: string; createdAt?: string; integrity: 'MATCH' | 'NOT_RECORDED' | 'MISMATCH'; history: Review[]; outcomes: Outcome[]; outcomeIntegrity?: 'MATCH' | 'MISMATCH'; followup?: { execution_id: string; decision_hash: string; version: number } | null };
+type RecordItem = { executionId: string; auditHash: string; responseHash?: string; createdAt?: string; integrity: 'MATCH' | 'NOT_RECORDED' | 'MISMATCH'; history: Review[]; outcomes: Outcome[]; outcomeIntegrity?: 'MATCH' | 'MISMATCH' };
 const labels: Record<Status,string> = { ACCEPTED:'อนุมัติ', CONDITIONAL:'อนุมัติแบบมีเงื่อนไข', REJECTED:'ปฏิเสธ', REQUEST_MORE_EVIDENCE:'ขอข้อมูลเพิ่มเติม', REVOKED:'ถอนการอนุมัติ' };
 const outcomeLabels: Record<OutcomeStatus,string> = { NOT_STARTED:'ยังไม่เริ่ม', IN_PROGRESS:'กำลังดำเนินการ', ACHIEVED:'บรรลุผลตามที่รายงาน', NOT_ACHIEVED:'ไม่บรรลุผล', MIXED:'ผลลัพธ์ผสม', UNKNOWN:'ยังไม่ทราบ' };
 const time = (value?: string) => value ? new Date(value).toLocaleString('th-TH') : 'ไม่ระบุ';
 
 function exportPayload(record: RecordItem) {
   return { schema: 'FIREKEEPER_HUMAN_DECISION_RECORD_V2', exportedAt: new Date().toISOString(),
-    scope: 'PERSONAL_DECISION_ONLY', verification: 'HASH_CHECK_NOT_SIGNATURE', outcomeSource: 'USER_REPORTED_NOT_INDEPENDENTLY_VERIFIED', ...record };
+    scope: 'PERSONAL_DECISION_ONLY', verification: 'HASH_CHECK_NOT_SIGNATURE', outcomeSource: 'USER_REPORTED_NOT_INDEPENDENTLY_VERIFIED', executionId: record.executionId,
+    auditHash: record.auditHash, responseHash: record.responseHash, createdAt: record.createdAt, integrity: record.integrity,
+    history: record.history, outcomes: record.outcomes, outcomeIntegrity: record.outcomeIntegrity };
 }
 function downloadJson(record: RecordItem) {
   const link = document.createElement('a');
@@ -36,8 +38,7 @@ function printRecord(record: RecordItem) {
   add(body,'h1','FIRE KEEPER · Human Decision Record');
   add(body,'p','Personal decision only • ผลลัพธ์เป็นข้อมูลที่ผู้ใช้รายงาน ไม่ใช่การตรวจสอบหลักฐานหรืออนุมัติแทนองค์กร');
   add(body,'p','Execution ID: '+record.executionId+'\nAudit Hash: '+record.auditHash+'\nResponse Hash: '+(record.responseHash || 'ไม่ระบุ')+'\nDecision Integrity: '+record.integrity+'\nOutcome Integrity: '+(record.outcomeIntegrity || 'ไม่ระบุ')+'\nExported: '+new Date().toISOString());
-  add(body,'p','คำถาม: '+(record.question || 'ไม่ระบุ'));
-  if(record.followup) add(body,'p','การวิเคราะห์ต่อจาก '+record.followup.execution_id+' v'+record.followup.version+'\nParent Decision Hash: '+record.followup.decision_hash);
+  add(body,'p','เอกสารนี้ไม่รวมสำเนาแชท หลักฐาน หรือ Trace');
   for (const review of [...record.history].reverse()) {
     const section=doc.createElement('section'); body.appendChild(section);
     add(section,'h2','v'+review.version+' · '+labels[review.status]+(review.version!==record.history[record.history.length-1]?.version?' (ถูกแทนที่)':''));
@@ -75,23 +76,24 @@ export function DecisionHistoryDashboard({ isLight }: { isLight: boolean }) {
       <ShieldCheck className="w-6 h-6 text-amber-500"/><h2 className="text-lg font-bold">ประวัติการตัดสินใจ</h2>
       <button type="button" className="ml-auto inline-flex items-center gap-1 text-xs border border-slate-500/50 rounded-lg p-2" onClick={()=>setRefresh(n=>n+1)}><RefreshCw className="w-4 h-4"/> รีเฟรช</button>
     </div>
-    <p className={'text-xs '+muted}>บันทึกส่วนบุคคลที่ยังอยู่ในระยะเก็บข้อมูล แยกจากการอนุมัติองค์กรและความถูกต้องของหลักฐาน</p>
+    <p className={'text-xs '+muted}>บันทึกส่วนบุคคลที่ยังอยู่ในระยะเก็บข้อมูล ไม่ใช่การอนุมัติแทนองค์กร การบันทึกการตัดสินใจไม่ทำสำเนาแชทเพิ่ม</p>
     {loading && <p role="status" className={'text-sm '+muted}>กำลังโหลดประวัติ…</p>}
     {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
     {!loading && !error && !records.length && <p className={'text-sm '+muted}>ยังไม่มีการตัดสินใจที่บันทึกไว้ในช่วงเก็บข้อมูล</p>}
     {records.map(record=>{
       const latest=record.history[record.history.length-1];
-      const open=expanded===record.executionId;
+      const recordKey=JSON.stringify([record.executionId,record.auditHash]);
+      const open=expanded===recordKey;
       const exportable=record.integrity==='MATCH' && record.outcomeIntegrity==='MATCH';
-      return <article key={record.executionId+record.auditHash} className="rounded-xl border border-slate-500/30 p-3 space-y-3 min-w-0">
-        <button type="button" className="w-full text-left space-y-1" aria-expanded={open} onClick={()=>setExpanded(open?null:record.executionId)}>
+      return <article key={recordKey} className="rounded-xl border border-slate-500/30 p-3 space-y-3 min-w-0">
+        <button type="button" className="w-full text-left space-y-1" aria-expanded={open} onClick={()=>setExpanded(open?null:recordKey)}>
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm font-bold">{record.integrity==='MISMATCH'?'บันทึกไม่ผ่านการตรวจ Hash':latest?labels[latest.status]+' · v'+latest.version:'ไม่ทราบสถานะ'}</span>
             <span className={'text-xs '+muted}>{time(latest?.timestamp || record.createdAt)}</span></div>
-          <p className="text-sm break-words">{record.question || record.executionId}</p>
           <p className={'text-xs break-all '+muted}>{record.executionId} · {record.history.length} เวอร์ชัน · {record.outcomes.length} รายงานผล</p>
         </button>
         {open && <>
-          {record.followup && <p className="text-xs break-all">วิเคราะห์ต่อจาก {record.followup.execution_id} · v{record.followup.version}</p>}
+          {record.integrity==='MATCH' && record.responseHash && <DecisionSource record={record} />}
+          {record.integrity==='NOT_RECORDED' && <p className={'text-xs '+muted}>บันทึกเก่านี้ไม่มีข้อมูลเพียงพอให้ยืนยันต้นทาง</p>}
           {record.integrity!=='MATCH' && <p className="text-sm text-amber-600">บันทึกนี้ยังยืนยันความสมบูรณ์ไม่ได้ ไม่สามารถส่งออกเป็นบันทึกที่ตรวจ Hash แล้ว</p>}
           {record.outcomeIntegrity==='MISMATCH' && <p className="text-sm text-rose-500">รายงานผลไม่ตรงกับ Hash จึงไม่แสดงข้อมูลที่เสียหาย</p>}
           {record.history.map(review=><div key={review.version} className="rounded border border-slate-500/30 p-3 text-xs space-y-1">
@@ -120,6 +122,69 @@ export function DecisionHistoryDashboard({ isLight }: { isLight: boolean }) {
       <button type="button" disabled={next===null||loading} onClick={()=>{if(next!==null)setOffset(next)}} className="rounded border border-slate-500/40 px-3 py-2 text-xs disabled:opacity-40">ถัดไป</button>
     </div>
   </section>;
+}
+
+const stageLabels = {
+  context_hydration: 'เตรียมบริบท',
+  model_reasoning: 'สร้างคำตอบ',
+  epistemic_standardization: 'ตรวจรูปแบบคำตอบ',
+};
+
+type DecisionSourceData = {
+  sourceCount: number | null;
+  claimCount: number | null;
+  trace: Array<{ stage: keyof typeof stageLabels; status: 'COMPLETED' | 'FAILED'; durationMs: number | null }> | null;
+};
+type DecisionSourceState =
+  | { kind: 'loading' | 'unavailable' | 'mismatch' | 'error' }
+  | { kind: 'ready'; data: DecisionSourceData };
+
+function DecisionSource({record}: {record: RecordItem}) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<DecisionSourceState | null>(null);
+  const { executionId, auditHash, responseHash } = record;
+  useEffect(() => {
+    if (!attempt || !responseHash) return;
+    const controller = new AbortController();
+    setState({ kind: 'loading' });
+    const query = new URLSearchParams({ auditHash, responseHash });
+    fetchWithAuthorization('/api/audit/'+encodeURIComponent(executionId)+'/human-decision/source?'+query,{signal:controller.signal})
+      .then(async response => {
+        const result: DecisionSourceState = response.ok
+          ? { kind: 'ready', data: await response.json() }
+          : { kind: response.status === 404 ? 'unavailable' : response.status === 409 ? 'mismatch' : 'error' };
+        if (!controller.signal.aborted) setState(result);
+      })
+      .catch(() => { if (!controller.signal.aborted) setState({ kind: 'error' }); });
+    return () => controller.abort();
+  }, [attempt, executionId, auditHash, responseHash]);
+
+  function toggle() {
+    if (attempt) { setAttempt(0); setState(null); }
+    else { setState({ kind: 'loading' }); setAttempt(1); }
+  }
+
+  return <div className="rounded border border-slate-500/30 p-3 text-xs space-y-2">
+    <button type="button" aria-expanded={attempt>0} onClick={toggle} className="font-semibold underline underline-offset-2">
+      {attempt ? 'ซ่อนต้นทางการตัดสินใจ' : 'ดูต้นทางการตัดสินใจ'}
+    </button>
+    {state?.kind==='loading' && <p role="status">กำลังตรวจบันทึกต้นทาง…</p>}
+    {state?.kind==='unavailable' && <p role="status">ไม่พบบันทึกต้นทาง หรือพ้นระยะเก็บข้อมูลแล้ว ระบบไม่ใช้แชทอื่นมาทดแทน</p>}
+    {state?.kind==='mismatch' && <p role="status">บันทึกต้นทางไม่ผ่านการตรวจความสมบูรณ์ จึงไม่แสดงข้อมูล</p>}
+    {state?.kind==='error' && <p role="status">เปิดบันทึกต้นทางไม่สำเร็จ กรุณาซ่อนแล้วเปิดใหม่</p>}
+    {state?.kind==='ready' && <>
+      <p>แหล่งหลักฐานที่บันทึก: {state.data.sourceCount ?? 'N/A'} · ข้ออ้างในการวิเคราะห์: {state.data.claimCount ?? 'N/A'}</p>
+      <p className="opacity-80">จำนวนแหล่งข้อมูลไม่ใช่การยืนยันว่าข้ออ้างถูกต้อง</p>
+      {state.data.trace
+        ? <ul aria-label="Trace ต้นทาง" className="list-disc pl-4 space-y-1">
+          {state.data.trace.map((step,i)=><li key={step.stage+i}>
+            {stageLabels[step.stage]} · {step.status==='COMPLETED'?'เสร็จแล้ว':'ไม่สำเร็จ'} · {step.durationMs===null?'N/A':step.durationMs+' ms'}
+          </li>)}
+        </ul>
+        : <p>ไม่พบบันทึก Trace สำหรับคำตอบนี้</p>}
+      <p className="opacity-80">ดูคำถามและคำตอบได้ในแชทเดิมหากยังอยู่ หน้านี้ไม่เพิ่มอายุเก็บข้อมูลต้นทาง</p>
+    </>}
+  </div>;
 }
 
 function OutcomeForm({record,isLight,onSaved}:{record:RecordItem;isLight:boolean;onSaved:(outcomes:Outcome[])=>void}) {

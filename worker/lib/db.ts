@@ -4,7 +4,7 @@ import type { PlanId } from '../../src/config/plans';
 import { sha256Hex } from './crypto';
 
 // Offload conversation JSON to R2 when serialized turns exceed 400 KB to stay safely under D1's 1 MB row limit.
-const CONVERSATION_R2_THRESHOLD_BYTES = 400_000;
+export const CONVERSATION_R2_THRESHOLD_BYTES = 400_000;
 
 export interface DbUserRow {
   id: string;
@@ -297,7 +297,7 @@ export async function failAnalysisRequest(
 
 // ── Conversations (D1 + R2 offload for large threads) ───────────────────────
 
-interface DbConversationRow {
+export interface DbConversationRow {
   id: string;
   user_id: string;
   title: string;
@@ -309,15 +309,18 @@ interface DbConversationRow {
   expires_at: string | null;
 }
 
-async function hydrateConversationRow(
+export async function hydrateConversationRow(
   row: DbConversationRow,
   bucket?: R2Bucket,
+  requireOffloadedContent = false,
 ): Promise<StoredConversation> {
   let turns: any[] = [];
   if (row.r2_key && bucket) {
     const obj = await bucket.get(row.r2_key);
     if (obj) {
       turns = JSON.parse(await obj.text());
+    } else if (requireOffloadedContent) {
+      throw new Error('Conversation content is unavailable');
     }
   } else {
     try {
@@ -352,12 +355,14 @@ export async function listUserConversations(
   db: D1Database,
   bucket: R2Bucket | undefined,
   userId: string,
+  excludeTrashed = false,
 ): Promise<StoredConversation[]> {
   const now = isoNow();
   const { results } = await db
     .prepare(
       `SELECT * FROM conversations
        WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?)
+       ${excludeTrashed ? "AND trash_expires_at IS NULL" : ""}
        ORDER BY updated_at DESC
        LIMIT 100`,
     )
