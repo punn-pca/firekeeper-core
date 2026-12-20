@@ -84,3 +84,18 @@ test('automatic Worker deploy cannot precede schema, and never requires deferred
   assert.deepEqual(runMigrations(['production', '--verify-deploy'], ready.io), { environment: 'production', pending: [] });
   assert.equal(ready.calls.length, 2, 'deploy validation can only SELECT');
 });
+
+
+test('trash migration is not required while off, and requires both schema and cron when on', () => {
+  const ledger = files.filter(name => name !== deferred);
+  const { io } = fixture(ledger);
+  io.files = () => [...files, '0013_conversation_trash.sql'];
+  io.config = () => ({});
+  assert.doesNotThrow(() => runMigrations(['production', '--verify-deploy'], io));
+  io.config = () => ({ vars: { CONVERSATION_TRASH_ENABLED: 'true' } });
+  assert.throws(() => runMigrations(['staging', '--verify-deploy'], io), /requires its cleanup schedule/);
+  io.config = () => ({ vars: { CONVERSATION_TRASH_ENABLED: 'true' }, triggers: { crons: ['15 * * * *'] } });
+  assert.throws(() => runMigrations(['staging', '--verify-deploy'], io), /0013_conversation_trash.sql/);
+  ledger.push('0013_conversation_trash.sql');
+  assert.doesNotThrow(() => runMigrations(['staging', '--verify-deploy'], io));
+});

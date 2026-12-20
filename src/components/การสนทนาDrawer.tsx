@@ -1,9 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquare, Plus, Trash2, X, Clock, Sliders, Brain, Compass, Sparkles, DollarSign, Award, Zap, CheckCircle2 } from 'lucide-react';
-import { useConversation } from '../context/การสนทนาContext';
-import { ToneMode, ReasoningProfile } from '../types';
-import { ReasoningProfileSelector } from './ReasoningProfileSelector';
+import { Plus, Trash2, X, Clock, CheckCircle2 } from 'lucide-react';
+import { useConversation, type TrashedConversation } from '../context/การสนทนาContext';
 import { useTheme } from '../context/ThemeContext';
 
 interface ConversationDrawerProps {
@@ -19,17 +17,83 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
     createNewConversation,
     isDrawerOpen,
     closeDrawer,
-    drawerTab,
-    setDrawerTab,
+    canUseTrash,
+    historyPolicyLoaded,
+    activeConversation,
+    loadTrash,
+    restoreConversation,
+    purgeConversation,
   } = useConversation();
 
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
-  const [searchTerm, setSearchTerm] = React.useState('');
-  const filteredConversations = conversations.filter(session => 
-    session.title?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const [showTrash, setShowTrash] = React.useState(false);
+  const [trash, setTrash] = React.useState<TrashedConversation[]>([]);
+  const [busy, setBusy] = React.useState(false);
+  const [status, setStatus] = React.useState('');
+  const [deletePrompt, setDeletePrompt] = React.useState<{ id: string; permanent: boolean } | null>(null);
+  const isTrash = canUseTrash && showTrash;
+
+  React.useEffect(() => {
+    if (!isDrawerOpen) {
+      setShowTrash(false);
+      setTrash([]);
+      setDeletePrompt(null);
+      setStatus('');
+    }
+  }, [isDrawerOpen]);
+  React.useEffect(() => {
+    setTrash([]);
+    setShowTrash(false);
+    setDeletePrompt(null);
+  }, [canUseTrash, activeConversation?.userId]);
+
+  const openTrash = async () => {
+    setStatus('');
+    setShowTrash(true);
+    setBusy(true);
+    try { setTrash(await loadTrash()); }
+    catch { setStatus('โหลดถังขยะไม่ได้ กรุณาลองใหม่'); }
+    finally { setBusy(false); }
+  };
+  const restore = async (id: string) => {
+    setStatus('');
+    setBusy(true);
+    try {
+      await restoreConversation(id);
+      setTrash((previous) => previous.filter(item => item.id !== id));
+      setStatus('คืนแชทไปยังประวัติแล้ว วันหมดอายุเดิมไม่เปลี่ยน');
+    } catch (error) {
+      if (error instanceof Error && error.message === 'TRASH_EXPIRED') {
+        setTrash((previous) => previous.filter(item => item.id !== id));
+        setStatus('แชทนี้หมดเวลากู้คืนหรือถูกลบไปแล้ว');
+      } else setStatus('กู้คืนไม่สำเร็จ กรุณาลองใหม่');
+    } finally { setBusy(false); }
+  };
+  const confirmDelete = async () => {
+    if (!deletePrompt) return;
+    const { id, permanent } = deletePrompt;
+    setStatus('');
+    setBusy(true);
+    try {
+      if (permanent) {
+        const result = await purgeConversation(id);
+        setTrash((previous) => previous.filter(item => item.id !== id));
+        setStatus(result === 'pending' ? 'นำแชทออกแล้ว แต่ระบบยังล้างสำเนาในที่จัดเก็บไม่เสร็จ' : 'ลบแชทจากพื้นที่ใช้งานแล้ว');
+      } else {
+        await deleteConversation(id);
+        setStatus('ย้ายไปถังขยะแล้ว ดูกำหนดกู้คืนได้ในถังขยะ');
+      }
+      setDeletePrompt(null);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'TRASH_EXPIRED') {
+        setTrash(previous => previous.filter(item => item.id !== id));
+        setDeletePrompt(null);
+        setStatus('ไม่พบแชทนี้แล้ว');
+      } else setStatus('ดำเนินการไม่สำเร็จ กรุณาลองใหม่');
+    } finally { setBusy(false); }
+  };
 
   if (!isDrawerOpen) return null;
 
@@ -62,7 +126,40 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
           </button>
         </div>
 
-        {/* Tab 1: Chat History */}
+        {canUseTrash && (
+          <div className="flex gap-2 px-3 pt-3 text-xs">
+            <button type="button" aria-pressed={!isTrash} disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => { setShowTrash(false); setStatus(''); setDeletePrompt(null); }}>ประวัติ</button>
+            <button type="button" aria-pressed={isTrash} disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => { setDeletePrompt(null); void openTrash(); }}>ถังขยะ</button>
+          </div>
+        )}
+        {status && <p role="status" className="px-3 pt-2 text-sm">{status}</p>}
+        {deletePrompt && (
+          <div role="group" aria-label="ยืนยันการลบแชท" className="mx-3 mt-3 space-y-2 rounded-lg border p-3 text-xs">
+            <p>{!activeConversation?.userId && !canUseTrash ? 'ลบแชทจากอุปกรณ์นี้และกู้คืนไม่ได้' : deletePrompt.permanent ? 'ลบแชทจากพื้นที่ใช้งานและกู้คืนไม่ได้ ประวัติการตัดสินใจอาจยังอยู่แยกต่างหาก การลบนี้ไม่ยืนยันว่าสำเนาสำรองหรือข้อมูลที่ผู้ให้บริการภายนอกเก็บถูกลบแล้ว โปรดใช้ช่องทางในนโยบายความเป็นส่วนตัวสำหรับคำขอลบข้อมูลเพิ่มเติม' : 'ย้ายแชทไปถังขยะ กู้คืนได้ไม่เกิน 30 วันหรือถึงวันหมดอายุเดิม แล้วแต่ว่าวันไหนมาก่อน ประวัติการตัดสินใจอาจยังอยู่แยกต่างหาก'}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy} className="rounded-lg border border-rose-500 px-3 py-2" onClick={() => void confirmDelete()}>{deletePrompt.permanent ? 'ยืนยันลบถาวร' : 'ยืนยันย้าย'}</button>
+              {!deletePrompt.permanent && <button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => setDeletePrompt({ ...deletePrompt, permanent: true })}>ลบถาวรแทน</button>}
+              <button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => setDeletePrompt(null)}>ยกเลิก</button>
+            </div>
+          </div>
+        )}
+
+        {isTrash ? (
+          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+            <p>กู้คืนได้ก่อนกำหนดด้านล่างเท่านั้น ไม่ต่ออายุแชทเดิม แชทที่ลบถาวรไปก่อนมีถังขยะจะไม่ปรากฏที่นี่</p>
+            {!busy && trash.length === 0 && <p className="py-3 text-center">ไม่มีแชทที่กู้คืนได้</p>}
+            {trash.map(item => (
+              <div key={item.id} className="space-y-2 rounded-lg border p-3">
+                <p className="break-words font-semibold">{item.title || 'แชท'}</p>
+                <p>กู้คืนก่อน {new Date(item.recoverUntil).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} className="rounded-lg border px-3 py-2" onClick={() => void restore(item.id)}>กู้คืน</button>
+                  <button type="button" disabled={busy} className="rounded-lg border border-rose-500 px-3 py-2" onClick={() => setDeletePrompt({ id: item.id, permanent: true })}>ลบถาวร</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="flex-1 flex flex-col min-h-0">
             {/* New Chat Button */}
             <div className="p-3">
@@ -81,10 +178,10 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
 
             {/* Sessions List */}
             <div className="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
-              {filteredConversations.length === 0 ? (
+              {conversations.length === 0 ? (
                 <div className="text-center py-8 text-slate-500">ไม่พบประวัติการสนทนา</div>
               ) : (
-                filteredConversations.map((session) => {
+                conversations.map((session) => {
                   const isActive = session.id === currentConversationId;
                   const turnCount = session.turns.filter((t) => t.role === 'user').length;
 
@@ -116,13 +213,15 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          deleteConversation(session.id);
+                          setStatus('');
+                          setDeletePrompt({ id: session.id, permanent: !canUseTrash });
                         }}
-                        title="ลบเซสชันการสนทนานี้"
+                        disabled={busy || !historyPolicyLoaded}
+                        title={canUseTrash ? "ย้ายไปถังขยะ" : "ลบแชท"}
                         className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition-all shrink-0 cursor-pointer flex items-center gap-1 shadow-sm"
                       >
                         <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                        <span className="text-[10px] font-bold">ลบ</span>
+                        <span className="text-[10px] font-bold">{canUseTrash ? "ถังขยะ" : "ลบ"}</span>
                       </button>
                     </div>
                   );
@@ -131,6 +230,7 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
             </div>
           </div>
         
+        )}
         {/* Footer */}
         <div className={`p-3 border-t flex items-center justify-between text-xs ${
           isLight ? 'bg-slate-50 border-slate-200 text-slate-500' : 'bg-slate-900 border-slate-800 text-slate-400'

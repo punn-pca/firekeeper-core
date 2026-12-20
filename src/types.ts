@@ -429,6 +429,7 @@ export interface ConversationSession {
   title: string;
   created_at: string;
   updated_at: string;
+  expires_at?: string | null;
   turns: ConversationTurn[];
   compressedContext?: CompressedContextSummary;
 }
