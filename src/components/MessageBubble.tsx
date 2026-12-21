@@ -15,6 +15,7 @@ import { markdownToPlainText } from '../utils/markdownToPlainText';
 import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } from '../utils/tokenUtils';
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
+import { loadRecordedTurnTrace } from '../utils/offlineTurnTrace';
 import { generateการตัดสินใจExecutionTrace, sha256 } from '../utils/executionTraceEngine';
 import { InlineExecutionTrace } from './ExecutionTraceModal';
 import { useTheme } from '../context/ThemeContext';
@@ -555,14 +556,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   useEffect(() => {
     if (!needsRestore || !publishedMatches || !showRecordedPanels || restoreResult?.state || !executionId || !auditHash || !publishedHash) return;
     const controller = new AbortController();
-    const query = new URLSearchParams({ auditHash, responseHash: publishedHash });
     async function restore() {
       try {
-        const response = await fetchWithAuthorization('/api/audit/' + encodeURIComponent(executionId!) + '/turn-trace?' + query, { signal: controller.signal });
-        if (!response.ok) throw new Error('AUDIT_UNAVAILABLE');
-        const state = await response.json();
-        if (state?.trace_scope !== 'CLOUDFLARE_WORKER_EXECUTED_STEPS' || !Array.isArray(state.trace)
-          || !Array.isArray(state.publication_sources) || !Array.isArray(state.claim_evidence_matrix)) throw new Error('TRACE_UNAVAILABLE');
+        const state = await loadRecordedTurnTrace(turn, fetchWithAuthorization, controller.signal);
+        if (!state) throw new Error('TRACE_UNAVAILABLE');
         if (!controller.signal.aborted) setRestoredTrace({ key: traceKey, state });
       } catch {
         if (!controller.signal.aborted) setRestoredTrace({ key: traceKey, missing: true });
@@ -644,7 +641,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
   const isEstimated = turn.isTokenEstimated ?? false;
 
   const analysisSeqNum = typeof turnIndex === 'number' ? Math.floor(turnIndex / 2) + 1 : ((turn.pcaState as any)?.cycle_count || 1);
-  const turnElementId = `turn-container-${turn.timestamp || (typeof turnIndex === 'number' ? `idx-${turnIndex}` : 'current')}`;
+  const turnElementId = `turn-container-${typeof turnIndex === 'number' ? `idx-${turnIndex}` : turn.timestamp || 'current'}`;
 
   const turnTime = turn.timestamp || (turn.pcaState as any)?.end_time || (turn.pcaState as any)?.start_time;
   const displayTime = formatDisplayTime(turnTime);
@@ -766,7 +763,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
     >
       {/* File Lightbox / Preview Modal */}
       {activePreviewFile && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+        <div data-export-ignore="true" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
           <div className={`border rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden ${
             isLight ? 'bg-white border-slate-300' : 'bg-slate-900 border-slate-700'
           }`}>
@@ -1012,7 +1009,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
             ))}
           </div>
         )}
-        <div id={paneId + '-answer'} data-answer-pane="true" hidden={!isUser && answerPane !== 'answer'}>
+        <div id={paneId + '-answer'} data-answer-pane="true" data-answer-content="true" hidden={!isUser && answerPane !== 'answer'}>
         {/* Full Answer (Displayed Directly) */}
         <div className={`markdown-body ${isLight ? 'light' : 'dark'} max-w-full overflow-x-auto overflow-y-visible break-words w-full`}>
           <ReactMarkdown
@@ -1248,14 +1245,24 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
                 type="button"
                 data-export-ignore="true"
                 onClick={async () => {
+                  const precedingQuestion = previousTurn?.role === 'user' ? previousTurn : undefined;
+                  const snapshot = precedingQuestion ? [precedingQuestion, turn] : [turn];
                   await exportToHtmlReport(
-                    [turn],
+                    snapshot,
                     turn.pcaState || null,
                     [],
-                    undefined,
+                    {
+                      includeConversation: true,
+                      includePcaState: true,
+                      includeMemories: false,
+                      includeTrace: true,
+                      offlineChat: {
+                        startIndex: turnIndex === undefined ? undefined : turnIndex - (precedingQuestion ? 1 : 0),
+                        fetchRecordedTrace: reviewActorId ? fetchWithAuthorization : undefined,
+                      },
+                    },
                     `FIRE-KEEPER-Turn-${turn.timestamp || Date.now()}`,
                     analysisSeqNum,
-                    turnElementId
                   );
                 }}
                 title="ส่งออกข้อความนี้"

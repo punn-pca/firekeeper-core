@@ -1,3 +1,4 @@
+import { fetchWithAuthorization } from './config/authFetch';
 import { DecisionHistoryDashboard } from './components/DecisionHistoryDashboard';
 import type { HumanDecisionFollowupReference } from './shared/contracts/humanDecisionFollowup';
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
@@ -1142,7 +1143,7 @@ function MainWorkspace() {
               <CleanChatSessionBar title={activeการสนทนา?.title} isLight={isLight} onNew={() => createNewการสนทนา()}>
                 {currentTurns.length > 0 && <button type="button" onClick={() => exportToHtmlReport(
                   currentTurns, latestPcaState, [],
-                  { includeการสนทนา: true, includePcaState: true, includeMemories: false, includeTrace: false, reportCategory: 'full_combined' },
+                  { includeการสนทนา: true, includePcaState: true, includeMemories: false, includeTrace: true, reportCategory: 'full_combined', offlineChat: { startIndex: 0, fetchRecordedTrace: currentUser?.uid ? fetchWithAuthorization : undefined } },
                   `FIRE-KEEPER-Transcript-${new Date().toISOString().slice(0, 10)}`, undefined, 'conversation-turns-container'
                 )} className="min-h-11 rounded-lg px-2 text-left text-xs hover:bg-slate-500/10">ส่งออก HTML</button>}
                 <button type="button" onClick={event => {
@@ -1283,11 +1284,19 @@ function MainWorkspace() {
         )}
 
         {activeTab === 'flood-ai' && (
-          <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล Flood AI Lab">
-            <Suspense fallback={<SuspenseFallback text="กำลังโหลด Flood AI Lab..." />}>
-              <FloodAiLab onBack={() => navigateToTab('home')} />
-            </Suspense>
-          </ErrorBoundary>
+          currentUser && !currentUser.isGuest && isAdmin ? (
+            <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล Flood AI Lab">
+              <Suspense fallback={<SuspenseFallback text="กำลังโหลด Flood AI Lab..." />}>
+                <FloodAiLab onBack={() => navigateToTab('home')} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : (
+            <section className="mx-auto max-w-xl px-4 py-16 text-center">
+              <h1 className="text-2xl font-bold">Flood AI Lab</h1>
+              <p className="mt-3">ห้องทดลองนี้สำหรับผู้ดูแลระบบเท่านั้น</p>
+              <button type="button" className="mt-4 rounded-lg border px-4 py-2" onClick={() => navigateToTab('home')}>กลับหน้าภาพรวม</button>
+            </section>
+          )
         )}
 
         {/* TAB: Firekeeper Publication */}

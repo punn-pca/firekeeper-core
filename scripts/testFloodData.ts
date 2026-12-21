@@ -45,3 +45,23 @@ assert.equal(hydro.coverage,'SAMPLE_ONLY_NOT_MATCHED_TO_LOCATION');
 const invalid=await fetchFloodHydrology(async()=>json({unexpected:true}));
 assert.equal(invalid.sources.every(s=>!s.ok&&s.dataStatus==='UNRECOGNIZED_OR_EMPTY'),true);
 console.log('Flood provider fixture contracts passed (no live requests).');
+
+// Exercise HTTP middleware with local session fixtures; no external providers.
+const { floodRoutes } = await import('../worker/routes/flood');
+const protectedPaths=['weather','hydrology','live-data','analyze','follow-up'];
+for (const route of protectedPaths) {
+  for (const [role, guest, expected] of [['user',0,403],['admin',1,401],['admin',0,503]] as const) {
+    const db={
+      prepare(sql:string) {
+        assert.match(sql,/FROM sessions s/,'Blocked requests must not reach data or provider handlers');
+        return {bind:()=>({first:async()=>({user_id:'fixture',email:'fixture@example.test',display_name:'Fixture',is_guest:guest,user_role:role,user_plan_id:'enterprise',expires_at:Date.now()+60000})})};
+      },
+    };
+    const r=await floodRoutes.request('/api/flood/'+route,{method:'POST',headers:{authorization:'Bearer fixture-session','Content-Type':'application/json'},body:'{}'},{DB:db as unknown as WorkerEnv['DB'],FLOOD_LAB_ENABLED:'false'});
+    assert.equal(r.status,expected,route+': '+role);
+    if(role==='admin'&&!guest) assert.equal((await r.json() as {error:string}).error,'FLOOD_LAB_DISABLED');
+  }
+  const anon=await floodRoutes.request('/api/flood/'+route,{method:'POST'},{DB:{} as WorkerEnv['DB'],FLOOD_LAB_ENABLED:'false'});
+  assert.equal(anon.status,401);
+}
+console.log('Flood routes require a site-admin session and remain off by default.');
