@@ -123,11 +123,13 @@ assert.equal(whitepaperContent.match(/\[Developer Docs\]\(\/developers\)/g)?.len
 assert.match(app, /pathname === '\/developers' \|\| pathname === '\/developer'/);
 assert.match(app, /developers: '\/developers'/);
 assert.match(header, /const showPublicHomeLabel = \['home', 'plans', 'docs', 'about'\]/);
-assert.match(header, /<a\s+href="\/"[\s\S]*?หน้าแรก FIRE KEEPER[\s\S]*?data-firekeeper-wordmark[\s\S]*?<\/a>/);
+assert.match(header, /<a\s+href="\/home"[\s\S]*?onNavigateTab\('home'\)[\s\S]*?ภาพรวม FIRE KEEPER[\s\S]*?data-firekeeper-wordmark[\s\S]*?<\/a>/);
+assert.doesNotMatch(header, /onNavigateLanding|onNavigateTab\('landing'\)/);
+assert.match(app, /home: '\/home'/);
 const plans = readFileSync(new URL('../src/components/PlansPage.tsx', import.meta.url), 'utf8');
 assert.match(plans, /<nav aria-label="ทางลัดหน้าแพ็กเกจ"[^>]*md:hidden/);
 for (const anchor of ['plans-membership','plans-team-trial','plans-pilot']) {
   assert.ok(plans.includes("'#" + anchor + "'"));
   assert.ok(plans.includes('id="' + anchor + '" tabIndex={-1}'));
 }
-console.log('Public landing link, Developer Docs route, mobile plan jumps are present.');
+console.log('Overview brand link, Developer Docs route, mobile plan jumps are present.');
