@@ -14,7 +14,7 @@ Object.defineProperty(globalThis, 'window', { value: browser, configurable: true
 
 const requests: Array<{ url: string; options?: RequestInit; respond: (value: Response) => void; reject: (reason: Error) => void }> = [];
 globalThis.fetch = (url, options) => new Promise<Response>((respond, reject) => requests.push({ url: String(url), options, respond, reject }));
-const { auth, onAuthStateChanged } = await import('../src/lib/firebase');
+const { auth, onAuthStateChanged, signInAsGuest } = await import('../src/lib/firebase');
 const { safeLocalStorage } = await import("../src/utils/safeStorage");
 const Auth = auth.constructor as new () => typeof auth;
 const tick = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -130,4 +130,19 @@ await tick();
 assert.equal(await racing.currentUser?.getIdToken(), 'new', 'late lookup cannot overwrite an explicit sign-in');
 assert.equal(entries.get(tokenKey), 'new');
 assert.deepEqual(requests, []);
+
+auth.setSession({ token: 'current-member', user: cachedUser });
+assert.equal((await signInAsGuest()).user.uid, cachedUser.uid);
+assert.equal(requests.length, 0, 'a landing trial CTA does not create a guest over a member');
+
+auth.setSession(null);
+const guestPending = signInAsGuest();
+await tick();
+const request = requests.shift();
+assert.equal(request?.url, '/api/auth/guest');
+auth.setSession({ token: 'member-during-guest', user: cachedUser });
+request?.respond(Response.json({ token: 'late-guest-token', user: guest }));
+assert.equal((await guestPending).user.uid, cachedUser.uid);
+assert.equal(entries.get(tokenKey), 'member-during-guest', 'a late Guest response cannot replace a member');
+
 console.log('Auth bootstrap: anonymous, expired, member, Guest, cookie, offline/reconnect, temporary outage recovery, and session races passed.');
