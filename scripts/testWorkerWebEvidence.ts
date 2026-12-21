@@ -80,6 +80,25 @@ async function main() {
     assert.deepEqual(primary.sources, { tavily: 'RETRIEVED', wikipedia: 'NOT_USED', google_news: 'NOT_USED' });
     assert.deepEqual(primary.evidence.map(item => item.sourceUrl), ['https://www.eppo.go.th/report']);
     assert.equal(primary.evidence[0].evidenceStatus, 'UNVERIFIED');
+    // A configured search with X explicitly disabled must never reach X,
+    // even when its credentials exist and the question would match X routing.
+    const disabledXCalls: string[] = [];
+    globalThis.fetch = async input => {
+      const host = new URL(String(input)).hostname;
+      disabledXCalls.push(host);
+      assert.equal(host, 'api.tavily.com');
+      return Response.json({ results: [
+        { url: 'https://www.eppo.go.th/report', title: 'Energy policy', content: 'General web evidence' },
+      ] });
+    };
+    const disabledX = await retrieveWorkerExternalEvidence(
+      { X_EVIDENCE_ENABLED: 'false', X_BEARER_TOKEN: 'test-only', TAVILY_API_KEY: 'mock-key' },
+      'ข่าวล่าสุดบน X เรื่องนโยบายพลังงาน', 'configured',
+    );
+    assert.equal(disabledX.x.enabled, false);
+    assert.deepEqual(disabledX.x.evidence, []);
+    assert.equal(disabledX.web.status, 'RETRIEVED');
+    assert.deepEqual(disabledXCalls, ['api.tavily.com']);
     for (const [status, wanted] of [[432, 'QUOTA_EXHAUSTED'], [429, 'HTTP_429'], [302, 'HTTP_302']] as const) {
       const order: string[] = [];
       const result = await searchPublicWeb('นโยบายพลังงาน', async (input, opts) => {
