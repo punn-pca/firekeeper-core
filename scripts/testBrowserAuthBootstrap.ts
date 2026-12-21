@@ -87,6 +87,40 @@ await tick();
 assert.equal(offline.currentUser, null, 'reconnection revalidates the local identity');
 assert.equal(entries.has(tokenKey), false);
 
+const waitForRetry = () => new Promise<void>(resolve => setTimeout(resolve, 850));
+
+seed('recoverable');
+const recovering = new Auth();
+checkBootstrap('recoverable').respond(new Response(null, { status: 503 }));
+await tick();
+assert.equal(recovering.currentUser, null, 'a 503 never authenticates cached identity');
+assert.equal(entries.get(tokenKey), 'recoverable');
+await waitForRetry();
+checkBootstrap('recoverable').respond(Response.json({ authenticated: true, token: 'recoverable', user: cachedUser }));
+await tick();
+assert.equal(recovering.currentUser?.uid, cachedUser.uid, 'a valid session recovers without refresh');
+
+seed('still-unavailable');
+const unavailable = new Auth();
+checkBootstrap('still-unavailable').respond(new Response(null, { status: 503 }));
+await tick();
+await waitForRetry();
+checkBootstrap('still-unavailable').respond(new Response(null, { status: 503 }));
+await tick();
+await waitForRetry();
+assert.deepEqual(requests, [], 'persistent failures get at most one automatic retry');
+assert.equal(unavailable.currentUser, null);
+assert.equal(entries.get(tokenKey), 'still-unavailable');
+
+seed('retry-then-sign-out');
+const signingOut = new Auth();
+checkBootstrap('retry-then-sign-out').respond(new Response(null, { status: 503 }));
+await tick();
+signingOut.setSession(null);
+await waitForRetry();
+assert.deepEqual(requests, [], 'a pending retry cannot outlive explicit sign-out');
+assert.equal(entries.has(tokenKey), false);
+
 seed('old');
 const racing = new Auth();
 const old = checkBootstrap('old');
@@ -96,4 +130,4 @@ await tick();
 assert.equal(await racing.currentUser?.getIdToken(), 'new', 'late lookup cannot overwrite an explicit sign-in');
 assert.equal(entries.get(tokenKey), 'new');
 assert.deepEqual(requests, []);
-console.log('Auth bootstrap: anonymous, expired, member, Guest, cookie, offline/reconnect and login race passed.');
+console.log('Auth bootstrap: anonymous, expired, member, Guest, cookie, offline/reconnect, temporary outage recovery, and session races passed.');

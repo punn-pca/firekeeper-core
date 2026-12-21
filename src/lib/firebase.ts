@@ -136,10 +136,16 @@ class CloudflareD1Auth {
     this.emit();
   }
 
-  private hydrateFromServer(): Promise<void> {
+  private hydrateFromServer(allowRetry = true): Promise<void> {
     if (this.hydration) return this.hydration;
     const revision = this.sessionRevision;
     const cached = readCachedAuth();
+    const retryOnce = () => {
+      if (!allowRetry) return;
+      setTimeout(() => {
+        if (this.sessionRevision === revision) void this.hydrateFromServer(false);
+      }, 750);
+    };
     const request = async (): Promise<void> => {
       try {
         // Let the optional session endpoint validate the cached token before
@@ -148,7 +154,11 @@ class CloudflareD1Auth {
           credentials: 'include',
           headers: cached ? { Authorization: `Bearer ${cached.token}` } : {},
         });
-        if (!res.ok || this.sessionRevision !== revision) return;
+        if (this.sessionRevision !== revision) return;
+        if (!res.ok) {
+          if (res.status >= 500) retryOnce();
+          return;
+        }
         const data = await res.json();
         if (this.sessionRevision !== revision) return;
         if (data?.authenticated && data?.user?.uid && data?.token) {
@@ -170,6 +180,8 @@ class CloudflareD1Auth {
             this.currentUser = createAuthUser(cached);
             this.emit();
           }
+        } else {
+          retryOnce();
         }
       } finally {
         this.hydrated = true;
