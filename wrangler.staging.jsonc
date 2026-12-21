@@ -42,6 +42,9 @@
   ],
   "vars": {
     "APP_ORIGIN": "https://firekeeper-core-staging.kriangkrai-tmlth.workers.dev",
+    "X_EVIDENCE_ENABLED": "false",
+    "X_POST_QUEUE_ENABLED": "false",
+    "X_POST_LIVE_ENABLED": "false",
     "CONVERSATION_RETENTION_DAYS": "30",
     "CONVERSATION_TRASH_ENABLED": "true",
     "MEMORY_RETENTION_DAYS": "90",
