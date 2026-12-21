@@ -3,6 +3,7 @@ import { BusinessAdminPanel } from './BusinessAdminPanel';
 import { TeamWorkspacePanel } from './TeamWorkspacePanel';
 import { AdminUsageDashboard } from './AdminUsageDashboard';
 import { useTheme } from '../context/ThemeContext';
+import { AdminXEditorial } from './AdminXEditorial';
 import { AdminArticleStudio } from './AdminArticleStudio';
 
 export const AdminConsolePage: React.FC = () => {
@@ -19,6 +20,7 @@ export const AdminConsolePage: React.FC = () => {
         <div className="mt-8"><TeamWorkspacePanel isAdmin /></div>
         <div className="mt-6"><BusinessAdminPanel isAdmin /></div>
         <AdminArticleStudio />
+        <AdminXEditorial />
       </div>
     </main>
   );

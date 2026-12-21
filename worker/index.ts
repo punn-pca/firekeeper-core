@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { accountRoutes } from './routes/account';
 import { adminRoutes, renderPublicArticleSsrIfPresent } from './routes/admin';
+import { xEditorialRoutes } from './routes/xEditorial';
+import { dispatchXEditorial, X_EDITORIAL_CRON } from './services/xEditorial';
 import { authRoutes } from './routes/auth';
 import { billingRoutes } from './routes/billing';
 import { conversationRoutes } from './routes/conversations';
@@ -97,6 +99,7 @@ app.route('/', pcaStreamRoutes);
 app.route('/', workspaceRoutes);
 app.route('/', billingRoutes);
 app.route('/', adminRoutes);
+app.route('/', xEditorialRoutes);
 
 // Crawler SSR for /publication?article=<slug>; normal browser navigation serves SPA
 app.get('/publication', async (c) => {
@@ -155,6 +158,7 @@ export { app };
 
 export default {
   async scheduled(controller: { cron: string }, env: WorkerEnv): Promise<void> {
+    if (controller.cron === X_EDITORIAL_CRON) await dispatchXEditorial(env);
     if (env.CONVERSATION_TRASH_ENABLED === 'true' && controller.cron === CONVERSATION_TRASH_CRON) await sweepConversationTrash(env.DB, env.BUCKET);
   },
   fetch(request: Request, env: WorkerEnv, ctx?: WorkerExecutionContext): Promise<Response> | Response {
