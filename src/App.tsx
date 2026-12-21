@@ -69,7 +69,7 @@ function SuspenseFallback({ text = '' }: { text?: string }) {
       aria-label={text || 'กำลังโหลด'}
       className="w-full min-h-[120px] flex items-center justify-center px-4 py-8"
     >
-      <div className="w-full max-w-3xl space-y-3 animate-pulse" aria-hidden="true">
+      <div className="w-full max-w-3xl space-y-3 fk-route-loading-art" aria-hidden="true">
         <div className="h-3 w-1/4 rounded bg-slate-300/50 dark:bg-slate-700/60" />
         <div className="h-8 w-2/3 rounded-lg bg-slate-300/50 dark:bg-slate-700/60" />
         <div className="h-3 w-full rounded bg-slate-200/70 dark:bg-slate-800/70" />

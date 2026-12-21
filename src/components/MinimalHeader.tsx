@@ -55,6 +55,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
     : 'text-slate-300 hover:text-white hover:bg-white/[0.08] border-white/[0.08]';
 
   const compactSignedOut = !isAuthenticated && !!onStartGuest;
+  const showPublicHomeLabel = ['home', 'plans', 'docs', 'about'].includes(activeTab ?? '');
   const userShortLabel = userEmail ? userEmail.split('@')[0].slice(0, 14) : 'บัญชีผู้ใช้';
 
   const quickButton = 'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent px-1.5 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 sm:px-3 sm:text-sm';
@@ -73,10 +74,18 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
         {/* Top Row: Brand Identity, Quick Utilities & Auth/Guest Status */}
         <div className="h-14 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => (onNavigateTab ? onNavigateTab('landing') : onNavigateLanding?.())}
-              aria-label="หน้าแนะนำ FIRE KEEPER"
+            <a
+              href="/"
+              onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                if (!onNavigateTab && !onNavigateLanding) return;
+                // Let the URL change natively from legacy /#... aliases so the hash is cleared.
+                if (typeof window !== 'undefined' && window.location.pathname === '/' && window.location.hash) return;
+                event.preventDefault();
+                if (onNavigateTab) onNavigateTab('landing');
+                else onNavigateLanding?.();
+              }}
+              aria-label={showPublicHomeLabel ? 'หน้าแรก FIRE KEEPER' : 'หน้าแนะนำ FIRE KEEPER'}
               className={`group flex min-w-0 min-h-11 items-center gap-2 select-none cursor-pointer shrink md:shrink-0 ${compactSignedOut ? 'max-[359px]:gap-1' : ''}`}
             >
               <span className="relative h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-amber-600/5 border border-amber-500/35 flex items-center justify-center transition-all group-hover:scale-105 group-hover:border-amber-400/70 shadow-[0_0_18px_rgba(255,122,0,0.2)]">
@@ -86,11 +95,16 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
                 <span data-firekeeper-wordmark className={`font-sans font-bold text-start max-md:text-[clamp(1rem,4.6vw,1.375rem)] max-[359px]:text-[14px]! max-md:font-black max-md:[overflow-wrap:anywhere] max-md:leading-[1.02] md:text-[14px] md:tracking-[0.12em] md:whitespace-nowrap ${isLight ? 'max-md:text-[#b54b00]' : 'max-md:text-[#ffb15c]'}`}>
                   FIRE KEEPER
                 </span>
-                <span className={`hidden lg:inline text-[9px] font-mono tracking-[0.14em] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  {FIREKEEPER_ARCHITECTURE_NAME}
-                </span>
+                {showPublicHomeLabel && (
+                  <span className={`mt-0.5 text-[10px] font-semibold leading-tight ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>หน้าแรก</span>
+                )}
+                {!showPublicHomeLabel && (
+                  <span className={`hidden lg:inline text-[9px] font-mono tracking-[0.14em] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                    {FIREKEEPER_ARCHITECTURE_NAME}
+                  </span>
+                )}
               </div>
-            </button>
+            </a>
 
             {planLabel && (
               <span

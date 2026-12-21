@@ -31,7 +31,7 @@ export const FULL_WHITEPAPER_MARKDOWN = `# FIRE KEEPER Enterprise Whitepaper
 
 *Release Version: 3.2 (2026 Edition) · Product/Technical Whitepaper*
 
-> **Documentation boundary:** เอกสารนี้อธิบายว่า FIRE KEEPER คืออะไร ทำอะไรได้ และขอบเขต implementation ปัจจุบันเท่านั้น รายละเอียด PCA 12 stages มีเจ้าของเนื้อหาเพียงแห่งเดียวที่ **PUNN PCA Specification (/punn-pca)**; วิธีใช้งานอยู่ที่ **Getting Started (/guide)**; API และ integration อยู่ที่ **Developer Docs (/developers)**; หนังสือ/บทความอยู่ที่ **Publication (/publication)**.
+> **Documentation boundary:** เอกสารนี้อธิบายว่า FIRE KEEPER คืออะไร ทำอะไรได้ และขอบเขต implementation ปัจจุบันเท่านั้น รายละเอียด PCA 12 stages มีเจ้าของเนื้อหาเพียงแห่งเดียวที่ **PUNN PCA Specification (/punn-pca)**; วิธีใช้งานอยู่ที่ **Getting Started (/guide)**; API และ integration อยู่ที่ [Developer Docs](/developers); หนังสือ/บทความอยู่ที่ **Publication (/publication)**.
 
 ---
 
@@ -92,7 +92,7 @@ Roadmap ไม่ใช่คำรับประกันกำหนดส่
 | เริ่มใช้งาน | **/guide** |
 | PCA architecture, 12 stages, taxonomy, stage gates | **/punn-pca** |
 | Product/technical overview และ implementation boundary | **/whitepaper** (หน้านี้) |
-| API, contracts, integration | **/developers** |
+| API, contracts, integration | [Developer Docs](/developers) |
 | Privacy, security, governance disclosures | **/privacy** |
 | หนังสือ บทความ และงานเผยแพร่ | **/publication** |
 

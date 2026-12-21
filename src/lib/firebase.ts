@@ -104,14 +104,16 @@ class CloudflareD1Auth {
   currentUser: AuthUser | null = null;
   private listeners = new Set<AuthStateListener>();
   private hydrated = false;
+  private hydration: Promise<void> | null = null;
+  private sessionRevision = 0;
+  private retryAfterOffline = false;
 
   constructor() {
-    const cached = readCachedAuth();
-    if (cached) {
-      this.currentUser = createAuthUser(cached);
-    }
     if (typeof window !== 'undefined') {
       void this.hydrateFromServer();
+      window.addEventListener('online', () => {
+        if (this.retryAfterOffline) void this.hydrateFromServer();
+      });
     }
   }
 
@@ -126,39 +128,55 @@ class CloudflareD1Auth {
   }
 
   setSession(payload: StoredAuthPayload | null) {
+    this.sessionRevision += 1;
+    this.retryAfterOffline = false;
     writeCachedAuth(payload);
     this.currentUser = payload ? createAuthUser(payload) : null;
     this.hydrated = true;
     this.emit();
   }
 
-  async hydrateFromServer(): Promise<void> {
-    try {
-      const cached = readCachedAuth();
-      const headers: Record<string, string> = {};
-      if (cached?.token) {
-        headers.Authorization = `Bearer ${cached.token}`;
-      }
-      const res = await fetch(getApiEndpoint('/api/auth/me'), {
-        credentials: 'include',
-        headers,
-      });
-      if (!res.ok) {
+  private hydrateFromServer(): Promise<void> {
+    if (this.hydration) return this.hydration;
+    const revision = this.sessionRevision;
+    const cached = readCachedAuth();
+    const request = async (): Promise<void> => {
+      try {
+        // Let the optional session endpoint validate the cached token before
+        // publishing an account to hooks that load protected records.
+        const res = await fetch(getApiEndpoint('/api/auth/me'), {
+          credentials: 'include',
+          headers: cached ? { Authorization: `Bearer ${cached.token}` } : {},
+        });
+        if (!res.ok || this.sessionRevision !== revision) return;
+        const data = await res.json();
+        if (this.sessionRevision !== revision) return;
+        if (data?.authenticated && data?.user?.uid && data?.token) {
+          this.setSession({ token: data.token, user: data.user });
+        } else if (data?.authenticated === false) {
+          const wasSignedIn = this.currentUser !== null;
+          writeCachedAuth(null);
+          this.retryAfterOffline = false;
+          this.currentUser = null;
+          if (wasSignedIn) this.emit();
+        }
+      } catch {
+        if (this.sessionRevision !== revision) return;
+        // An explicitly offline browser can still open its local history.
+        // A rejected session above is never restored from this fallback.
+        if (window.navigator.onLine === false) {
+          this.retryAfterOffline = true;
+          if (cached && !this.currentUser) {
+            this.currentUser = createAuthUser(cached);
+            this.emit();
+          }
+        }
+      } finally {
         this.hydrated = true;
-        return;
       }
-      const data = await res.json();
-      if (data?.authenticated && data?.user?.uid && data?.token) {
-        this.setSession({ token: data.token, user: data.user });
-      } else if (this.currentUser) {
-        this.setSession(null);
-      } else {
-        this.hydrated = true;
-        this.emit();
-      }
-    } catch {
-      this.hydrated = true;
-    }
+    };
+    this.hydration = request().finally(() => { this.hydration = null; });
+    return this.hydration;
   }
 
   subscribe(listener: AuthStateListener): () => void {
