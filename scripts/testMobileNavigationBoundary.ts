@@ -115,3 +115,20 @@ assert.match(header, /aria-current=\{activeTab === 'chat' \? 'page'/);
 
 assert.match(drawer, /open:flex justify-end/);
 assert.match(drawer, /fk-navigation-drawer-right/);
+
+const whitepaperPage = readFileSync(new URL('../src/components/WhitepaperPage.tsx', import.meta.url), 'utf8');
+const whitepaperContent = readFileSync(new URL('../src/data/whitepaperData.ts', import.meta.url), 'utf8');
+assert.match(whitepaperPage, /href="\/developers"/);
+assert.equal(whitepaperContent.match(/\[Developer Docs\]\(\/developers\)/g)?.length, 2);
+assert.match(app, /pathname === '\/developers' \|\| pathname === '\/developer'/);
+assert.match(app, /developers: '\/developers'/);
+assert.match(header, /const showPublicHomeLabel = \['home', 'plans', 'docs', 'about'\]/);
+assert.match(header, /<a\s+href="\/"[\s\S]*?หน้าแรก FIRE KEEPER[\s\S]*?data-firekeeper-wordmark[\s\S]*?<\/a>/);
+const plans = readFileSync(new URL('../src/components/PlansPage.tsx', import.meta.url), 'utf8');
+assert.match(plans, /<nav aria-label="ทางลัดหน้าแพ็กเกจ"[^>]*md:hidden/);
+for (const anchor of ['plans-membership','plans-team-trial','plans-pilot']) {
+  assert.ok(plans.includes("'#" + anchor + "'"));
+  assert.ok(plans.includes('id="' + anchor + '" tabIndex={-1}'));
+}
+assert.match(plans, /href="\/privacy-terms#billing-terms"/);
+console.log('Public landing link, Developer Docs route, mobile plan jumps and billing help link are present.');
