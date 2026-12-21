@@ -191,6 +191,14 @@ class CloudflareD1Auth {
     return this.hydration;
   }
 
+  async waitForSessionHydration(): Promise<void> {
+    await this.hydration;
+  }
+
+  getSessionRevision(): number {
+    return this.sessionRevision;
+  }
+
   subscribe(listener: AuthStateListener): () => void {
     this.listeners.add(listener);
     // Notify immediately with current user state
@@ -272,13 +280,24 @@ export async function createUserWithEmailAndPassword(
 }
 
 export async function signInAsGuest(): Promise<UserCredential> {
+  // A trial CTA is not a sign-out. Let an existing browser session finish
+  // hydrating before deciding whether a Guest identity is needed at all.
+  await auth.waitForSessionHydration();
+  if (auth.currentUser) return { user: auth.currentUser };
+  const revision = auth.getSessionRevision();
+  const cachedToken = readCachedAuth()?.token;
   const response = await fetch(getApiEndpoint('/api/auth/guest'), {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(cachedToken ? { Authorization: `Bearer ${cachedToken}` } : {}) },
   });
 
   const data = await response.json().catch(() => ({}));
+  // A slower guest response must not replace a member login completed meanwhile.
+  if (auth.getSessionRevision() !== revision) {
+    if (auth.currentUser) return { user: auth.currentUser };
+    throw new CloudflareAuthError('auth/session-changed', 'เซสชันเปลี่ยนแล้ว กรุณาลองใหม่');
+  }
   if (!response.ok || !data?.token) {
     throw new CloudflareAuthError(
       'auth/guest-failed',

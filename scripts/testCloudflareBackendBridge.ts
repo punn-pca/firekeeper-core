@@ -406,6 +406,20 @@ assert.equal(bob.user.role, 'user');
 
 // 8. Guest Mode: isolated 3-day session, 5/day trial quota, blocked from member-only workspaces/admin
 {
+  const memberHeaders: HeadersInit[] = [
+    { Authorization: `Bearer ${bob.token}` },
+    { Cookie: `fk_session=${bob.token}` },
+    { Cookie: `fk_session=${bob.token}`, Authorization: 'Bearer expired-local-token' },
+  ];
+  for (const headers of memberHeaders) {
+    const blocked = await worker.fetch(req('/api/auth/guest', { method: 'POST', headers }), env);
+    assert.equal(blocked.status, 409);
+    assert.equal((await blocked.json() as { error?: string }).error, 'MEMBER_SESSION_ACTIVE');
+    assert.equal(blocked.headers.get('set-cookie'), null, 'Guest cannot overwrite a member cookie');
+  }
+  const member = await worker.fetch(req('/api/auth/me', { headers: { Cookie: `fk_session=${bob.token}` } }), env);
+  assert.equal((await member.json() as { user: { uid: string; isGuest: boolean } }).user.uid, bob.user.uid);
+
   const guestRes = await worker.fetch(req('/api/auth/guest', { method: 'POST' }), env);
   assert.equal(guestRes.status, 200);
   const guest = await guestRes.json();

@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
-import { deleteCookie, setCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
   createSession,
   createUser,
   deleteSessionByRawToken,
   findUserByEmail,
+  getSessionByRawToken,
   touchUserLogin,
 } from '../lib/db';
 import { generateSessionToken, hashPassword, verifyPassword } from '../lib/crypto';
@@ -195,6 +196,16 @@ authRoutes.get('/api/auth/me', async (c) => {
 
 authRoutes.post('/api/auth/guest', async (c) => {
   try {
+    const requestToken = extractRequestToken(c);
+    const cookieToken = getCookie(c, SESSION_COOKIE_NAME)?.trim();
+    // A guest request may carry a cached token as well as a newer member
+    // cookie. Check both rather than overwriting either valid member session.
+    const tokens = [...new Set([requestToken, cookieToken].filter((token): token is string => Boolean(token)))];
+    const sessions = await Promise.all(tokens.map(token => getSessionByRawToken(c.env.DB, token)));
+    if (sessions.some(session => session && session.is_guest !== 1)) {
+      return c.json({ error: 'MEMBER_SESSION_ACTIVE', message: 'มีบัญชีสมาชิกอยู่แล้ว กรุณาใช้งานต่อด้วยบัญชีเดิม' }, 409);
+    }
+
     const guestId = `guest-${crypto.randomUUID().slice(0, 12)}`;
     const guestToken = generateSessionToken();
     const displayName = `Guest Analyst ${guestId.slice(-4).toUpperCase()}`;

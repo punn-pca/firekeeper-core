@@ -19,7 +19,6 @@ interface MinimalHeaderProps {
   onOpenShare?: () => void;
   onOpenแชร์?: () => void;
   userEmail?: string | null;
-  onNavigateLanding?: () => void;
   planLabel?: string;
 }
 
@@ -37,7 +36,6 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
   onOpenShare,
   onOpenแชร์,
   userEmail,
-  onNavigateLanding,
   planLabel,
 }) => {
   const handleOpenShare = onOpenแชร์ || onOpenShare;
@@ -75,17 +73,15 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
         <div className="h-14 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <a
-              href="/"
+              href="/home"
               onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                if (!onNavigateTab && !onNavigateLanding) return;
-                // Let the URL change natively from legacy /#... aliases so the hash is cleared.
-                if (typeof window !== 'undefined' && window.location.pathname === '/' && window.location.hash) return;
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                if (!onNavigateTab) return;
                 event.preventDefault();
-                if (onNavigateTab) onNavigateTab('landing');
-                else onNavigateLanding?.();
+                onNavigateTab('home');
               }}
-              aria-label={showPublicHomeLabel ? 'หน้าแรก FIRE KEEPER' : 'หน้าแนะนำ FIRE KEEPER'}
+              aria-label="ภาพรวม FIRE KEEPER"
+              aria-current={activeTab === 'home' ? 'page' : undefined}
               className={`group flex min-w-0 min-h-11 items-center gap-2 select-none cursor-pointer shrink md:shrink-0 ${compactSignedOut ? 'max-[359px]:gap-1' : ''}`}
             >
               <span className="relative h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-amber-600/5 border border-amber-500/35 flex items-center justify-center transition-all group-hover:scale-105 group-hover:border-amber-400/70 shadow-[0_0_18px_rgba(255,122,0,0.2)]">
@@ -96,7 +92,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
                   FIRE KEEPER
                 </span>
                 {showPublicHomeLabel && (
-                  <span className={`mt-0.5 text-[10px] font-semibold leading-tight ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>หน้าแรก</span>
+                  <span className={`mt-0.5 text-[10px] font-semibold leading-tight ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>ภาพรวม</span>
                 )}
                 {!showPublicHomeLabel && (
                   <span className={`hidden lg:inline text-[9px] font-mono tracking-[0.14em] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>

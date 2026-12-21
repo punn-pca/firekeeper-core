@@ -973,7 +973,6 @@ function MainWorkspace() {
           onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
           onOpenแชร์={() => setIsแชร์ModalOpen(true)}
           userEmail={currentUser?.email}
-          onNavigateLanding={() => navigateToTab('landing')}
           planLabel={accountPlan ? `${accountPlan.name.replace('FIREKEEPER ', '')}${accountPlan.dailyLimit !== null ? ` · ${accountPlan.dailyUsed}/${accountPlan.dailyLimit}` : ''}` : undefined}
         />
       )}
@@ -1518,7 +1517,7 @@ function MainWorkspace() {
       </main>
 
       {/* Global Scroll Controls for all pages */}
-      <ScrollControls isLight={isLight} activeTab={activeTab} />
+      {!(activeTab === 'chat' && isMobileView) && <ScrollControls isLight={isLight} activeTab={activeTab} />}
 
       {/* Chat ตั้งค่า Modal */}
       <Suspense fallback={null}>

@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { CleanChatIntro, CleanChatSessionBar } from './CleanChatChrome';
 import { MessageBubble, StreamingMessageBubble } from './MessageBubble';
 import { MobileComposer } from './MobileComposer';
+import { ScrollControls } from './ScrollControls';
 import { Turn, ToneMode, ReasoningProfile, AttachedFile } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useConversation } from '../context/การสนทนาContext';
@@ -73,6 +74,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   const isLight = theme === 'light';
   const { activeConversation, createNewConversation } = useConversation();
   const messagesScrollRef = useRef<HTMLDivElement>(null);
+  const messagesContentRef = useRef<HTMLDivElement>(null);
   const shouldFollowOutputRef = useRef(true);
   const previousTurnCountRef = useRef(currentTurns.length);
 
@@ -127,45 +129,50 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
       )}
 
       {/* Document-style Chat Container */}
-      <div
-        role="region"
-        aria-label="ข้อความแชท"
-        ref={messagesScrollRef}
-        onScroll={(event) => {
-          const container = event.currentTarget;
-          shouldFollowOutputRef.current =
-            container.scrollHeight - container.scrollTop - container.clientHeight <= 160;
-        }}
-        className="firekeeper-chat-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-4 space-y-4 w-full max-w-3xl mx-auto"
-        style={{ WebkitOverflowScrolling: 'touch' }}
-      >
-        {currentTurns.length === 0 && !isAnalyzing ? (
-          <CleanChatIntro onExample={onPickExample} />
-        ) : (
-          /* Conversation History */
-          <div className="space-y-4">
-            {currentTurns.map((turn, idx) => (
-              <MessageBubble
-                key={turn.id || `turn-${idx}`}
-                turn={turn}
-                turnIndex={idx}
-                previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
-                reviewActorId={reviewActorId}
-                onInvestigate={idx === currentTurns.length - 1 && !isAnalyzing ? (notes, reference) => onSendPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
-              />
-            ))}
+      <div className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+        <div
+          role="region"
+          aria-label="ข้อความแชท"
+          ref={messagesScrollRef}
+          onScroll={(event) => {
+            const container = event.currentTarget;
+            shouldFollowOutputRef.current =
+              container.scrollHeight - container.scrollTop - container.clientHeight <= 160;
+          }}
+          className="firekeeper-chat-scroll min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
+          <div ref={messagesContentRef}>
+            {currentTurns.length === 0 && !isAnalyzing ? (
+              <CleanChatIntro onExample={onPickExample} />
+            ) : (
+              /* Conversation History */
+              <div className="space-y-4">
+                {currentTurns.map((turn, idx) => (
+                  <MessageBubble
+                    key={turn.id || `turn-${idx}`}
+                    turn={turn}
+                    turnIndex={idx}
+                    previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
+                    reviewActorId={reviewActorId}
+                    onInvestigate={idx === currentTurns.length - 1 && !isAnalyzing ? (notes, reference) => onSendPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
+                  />
+                ))}
 
-            {isAnalyzing && (
-              <StreamingMessageBubble
-                streamingStage={streamingStage}
-                streamingText={streamingResponseText}
-                streamingTokens={streamingTokens}
-                isTokenEstimated={isTokenEstimated}
-                onยกเลิก={onCancelAnalysis}
-              />
+                {isAnalyzing && (
+                  <StreamingMessageBubble
+                    streamingStage={streamingStage}
+                    streamingText={streamingResponseText}
+                    streamingTokens={streamingTokens}
+                    isTokenEstimated={isTokenEstimated}
+                    onยกเลิก={onCancelAnalysis}
+                  />
+                )}
+              </div>
             )}
           </div>
-        )}
+        </div>
+        <ScrollControls isLight={isLight} activeTab="chat" scrollContainerRef={messagesScrollRef} scrollContentRef={messagesContentRef} />
       </div>
 
       {/* Docked Mobile Composer */}
