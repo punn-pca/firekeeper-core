@@ -1,6 +1,7 @@
 import { requestAndroidReportExport } from './androidReportExport';
 import { ConversationTurn, MemoryItem, PCAState } from '../types';
 import { formatModelTag } from './modelUtils';
+import { renderOfflineTurnTrace, resolveOfflineTurnTrace } from './offlineTurnTrace';
 
 export type ReportCategory =
   | 'executive_summary'
@@ -22,6 +23,8 @@ export interface ExportOptions {
   includePcaState: boolean;
   includeMemories: boolean;
   includeTrace: boolean;
+  /** Used only for standalone snapshots of chat turns. */
+  offlineChat?: { startIndex?: number; fetchRecordedTrace?: typeof fetch };
   reportCategory?: ReportCategory;
 }
 
@@ -3740,8 +3743,40 @@ export async function generateHtmlChatReport(
 
   let bodyInnerHtml = '';
 
-  // 1. Direct snapshot from the live rendered DOM
-  if (typeof document !== 'undefined') {
+  // Chat export is ordered by the selected messages, not the active pane or
+  // the latest rendered bubble. Each exported Trace is resolved independently.
+  if (_options.offlineChat) {
+    const { startIndex, fetchRecordedTrace } = _options.offlineChat;
+    const fragments = history.map((turn, i) => {
+      const node = typeof document !== 'undefined' && typeof startIndex === 'number'
+        ? document.getElementById(`turn-container-idx-${startIndex + i}`) : null;
+      let html = '';
+      if (node?.getAttribute('data-message-role') === turn.role) {
+        const clone = node.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll(
+          '[data-export-ignore="true"], button, input, select, textarea, [role="toolbar"], [data-answer-pane]:not([data-answer-content])'
+        ).forEach(control => control.remove());
+        clone.querySelectorAll('[data-answer-content][hidden]').forEach(pane => pane.removeAttribute('hidden'));
+        html = clone.outerHTML;
+      }
+      return html || `<section class="fk-export-turn" data-message-role="${turn.role}">
+        <h3>${turn.role === 'user' ? 'คำถามของคุณ' : 'คำตอบของ FIRE KEEPER'}</h3>
+        <div class="markdown-body">${formatMarkdownToChatTranscriptHtml(turn.content)}</div>
+      </section>`;
+    });
+    // Limit audit reads at once for longer historical chats.
+    for (let offset = 0; offset < history.length; offset += 4) {
+      const resolved = await Promise.all(history.slice(offset, offset + 4).map(turn =>
+        _options.includeTrace && turn.role === 'assistant' ? resolveOfflineTurnTrace(turn, fetchRecordedTrace) : null));
+      resolved.forEach((trace, i) => {
+        if (trace) fragments[offset + i] += renderOfflineTurnTrace(trace);
+      });
+    }
+    bodyInnerHtml = fragments.join('\n');
+  }
+
+  // 1. Legacy snapshot from the live rendered DOM for other callers.
+  if (!_options.offlineChat && typeof document !== 'undefined') {
     let targetEl: HTMLElement | null = null;
 
     if (targetElementId) {
@@ -3753,12 +3788,6 @@ export async function generateHtmlChatReport(
       const possibleId = `turn-container-${turn.timestamp || (analysisIndexOverride ? `idx-${analysisIndexOverride}` : 'current')}`;
       targetEl = document.getElementById(possibleId);
 
-      if (!targetEl) {
-        const allTurns = document.querySelectorAll('[data-fire-keeper-turn="true"]');
-        if (allTurns.length > 0) {
-          targetEl = allTurns[allTurns.length - 1] as HTMLElement;
-        }
-      }
     }
 
     if (!targetEl && (targetElementId === 'conversation-turns-container' || history.length > 1)) {
@@ -3888,6 +3917,19 @@ export async function generateHtmlChatReport(
       max-width: 56rem; /* 896px = max-w-4xl */
       margin: 0 auto;
     }
+    .fk-offline-trace, .fk-export-turn {
+      box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere;
+      border: 1px solid var(--border-strong); border-radius: 12px;
+      background: var(--bg-surface); padding: 14px; margin: 12px 0 24px;
+    }
+    .fk-offline-trace summary { cursor: pointer; font-weight: 700; }
+    .fk-offline-trace dt { font-weight: 600; }
+    .fk-offline-trace dd { margin: 0 0 8px; }
+    .fk-offline-trace code { white-space: normal; overflow-wrap: anywhere; }
+    .fk-offline-trace a { color: var(--accent-primary); text-decoration: underline; }
+    .fk-offline-trace ol, .fk-offline-trace ul { padding-inline-start: 1.3em; }
+    .fk-offline-trace ol { list-style: decimal; }
+    .fk-offline-trace ul { list-style: disc; }
     @media print {
       body {
         background: #ffffff !important;

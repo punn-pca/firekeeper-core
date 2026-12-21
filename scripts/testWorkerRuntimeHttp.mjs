@@ -55,10 +55,10 @@ try {
   assert.equal(seeded.status,0,'Local D1 fixture seed failed: '+(seeded.stdout||'').slice(-2000)+(seeded.stderr||'').slice(-2000));
 
   child = spawn(process.execPath, [
-    wrangler, 'dev', '--local', '--ip', '127.0.0.1', '--port', port,
+    wrangler, 'dev', 'scripts/fixtures/workerRuntimeEntry.ts', '--local', '--ip', '127.0.0.1', '--port', port,
     '--persist-to', state, '--config', 'wrangler.jsonc', '--var', 'ADMIN_EMAILS:worker-policy-smoke@example.test',
     '--var','CONVERSATION_TRASH_ENABLED:true',
-    '--var','FLOOD_LAB_ENABLED:true','--var','FLOOD_WEATHER_MODE:disabled',
+    '--var','FLOOD_LAB_ENABLED:true','--var','FLOOD_WEATHER_MODE:noncommercial','--var','DEEPSEEK_API_KEY:synthetic-deepseek-local-only',
     '--var','N8N_GATEWAY_ENABLED:true','--var','N8N_SERVICE_TOKEN:'+N8N_FIXTURE.service,
     '--var','N8N_WORKSPACE_ID:'+N8N_FIXTURE.workspace,'--var','N8N_ALLOWED_APPROVER_UIDS:'+N8N_FIXTURE.reviewer+','+N8N_FIXTURE.late,
   ], { env: environment, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
@@ -233,7 +233,7 @@ try {
   assert.match(clarification, /"search_query":""/);
   const afterDenied = await (await call('/api/account/plan', { token: admin.token })).json();
   assert.equal(afterDenied.dailyUsed, 0);
-  await testFloodWorkerRuntime(call, assert, firstGuest, admin.token);
+  await testFloodWorkerRuntime(call, assert, firstGuest, admin.token, member.token);
   await testN8nWorkerRuntime(call, assert);
   console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');
 } finally {
