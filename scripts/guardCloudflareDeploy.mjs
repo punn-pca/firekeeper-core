@@ -69,6 +69,17 @@ if (config.main !== 'worker/index.ts' || !Array.isArray(db) || db.length !== 1 |
   console.error('Blocked: Worker entry point or DB binding does not match the verified environment.');
   process.exit(1);
 }
+const configuredCrons = config.triggers?.crons;
+const trashEnabled = config.vars?.CONVERSATION_TRASH_ENABLED === 'true';
+const expectedTrashCron = ['15 * * * *'];
+const trashCronValid = trashEnabled
+  ? Array.isArray(configuredCrons) && configuredCrons.length === expectedTrashCron.length &&
+      configuredCrons[0] === expectedTrashCron[0] && Object.keys(config.triggers).every(key => key === 'crons')
+  : configuredCrons === undefined || (Array.isArray(configuredCrons) && configuredCrons.length === 0);
+if ((stagingConfig || trashEnabled) && !trashCronValid) {
+  console.error('Blocked: use exactly the hourly trash cleanup cron if trash is enabled; staging otherwise allows no crons.');
+  process.exit(1);
+}
 if (stagingConfig && (
   config.route || (Array.isArray(config.routes) && config.routes.length) ||
   config.preview_urls !== false || config.workers_dev !== true ||
@@ -78,8 +89,7 @@ if (stagingConfig && (
   config.vars?.N8N_GATEWAY_ENABLED !== 'false' || config.vars?.FLOOD_LAB_ENABLED !== 'false' ||
   config.env || config.r2_buckets?.length || config.kv_namespaces?.length ||
   config.durable_objects?.bindings?.length || config.services?.length ||
-  config.hyperdrive?.length || config.queues?.producers?.length || config.queues?.consumers?.length ||
-  config.triggers?.crons?.length
+  config.hyperdrive?.length || config.queues?.producers?.length || config.queues?.consumers?.length
 )) {
   console.error('Blocked: staging must use its own assets, origin, no production routes or shared storage, and inactive optional gateways.');
   process.exit(1);

@@ -77,3 +77,40 @@ try {
   else g.window = originalWindow;
 }
 console.log('Standalone HTML export preserves question, exact historical Trace, unavailable/mismatch state, and Android delivery.');
+
+const { createRestoredExportFixture } = await import('./fixtures/offlineExportRestoredChat');
+const restoredFixture = await createRestoredExportFixture();
+try {
+  const { expired, retained, chatPath, request, traceReads } = restoredFixture;
+  const restore = await request(chatPath + '/restore', { method: 'POST' });
+  assert.equal(restore.status, 200);
+  const restored = (await restore.json()).conversation;
+  assert.equal(restored.expires_at, restoredFixture.expiresAt, 'restore retains the original chat expiry');
+  const conversation = (await (await request(chatPath)).json()).conversation;
+  assert.deepEqual(conversation.turns, restored.turns);
+
+  const opts: ExportOptions = { ...options, offlineChat: { fetchRecordedTrace: request } };
+  const withoutTrace = await generateHtmlChatReport(conversation.turns.slice(0, 2), null, [], opts);
+  assert.match(withoutTrace, new RegExp(expired.question));
+  assert.match(withoutTrace, new RegExp(expired.answer));
+  assert.match(withoutTrace, /data-offline-trace="unavailable"/);
+  assert.doesNotMatch(withoutTrace, new RegExp([expired.stage, retained.stage, retained.question, retained.answer].join('|')));
+
+  const withTrace = await generateHtmlChatReport(conversation.turns.slice(2), null, [], opts);
+  assert.match(withTrace, new RegExp(retained.question));
+  assert.match(withTrace, new RegExp(retained.answer));
+  assert.match(withTrace, new RegExp(retained.stage + '.*25 ms'));
+  assert.doesNotMatch(withTrace, new RegExp([expired.stage, expired.question, expired.answer, 'NOT-EXPORTED-AUDIT-PAYLOAD'].join('|')));
+  assert.deepEqual(traceReads, [{ id: expired.id, status: 404 }, { id: retained.id, status: 200 }]);
+
+  traceReads.length = 0;
+  const restoredTranscript = await generateHtmlChatReport(conversation.turns, null, [], opts);
+  assert.ok(restoredTranscript.indexOf(expired.answer) < restoredTranscript.indexOf('data-offline-trace="unavailable"'));
+  assert.ok(restoredTranscript.indexOf('data-offline-trace="unavailable"') < restoredTranscript.indexOf(retained.question));
+  assert.ok(restoredTranscript.indexOf(retained.answer) < restoredTranscript.indexOf(retained.stage));
+  assert.doesNotMatch(restoredTranscript, new RegExp(expired.stage));
+  assert.equal(traceReads.length, 2);
+} finally {
+  restoredFixture.close();
+}
+console.log('Restored day-eight Free chat: active conversation, expired same-turn audit shown as N/A, retained sibling Trace and original expiry preserved.');

@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "firekeeper-core-staging",
   "main": "worker/index.ts",
+  "triggers": { "crons": ["15 * * * *"] },
   "compatibility_date": "2026-12-09",
   "compatibility_flags": [
     "nodejs_compat"
@@ -42,6 +43,7 @@
   "vars": {
     "APP_ORIGIN": "https://firekeeper-core-staging.kriangkrai-tmlth.workers.dev",
     "CONVERSATION_RETENTION_DAYS": "30",
+    "CONVERSATION_TRASH_ENABLED": "true",
     "MEMORY_RETENTION_DAYS": "90",
     "AUDIT_LOG_RETENTION_DAYS": "365",
     "DEPLOYMENT_ENV": "staging",

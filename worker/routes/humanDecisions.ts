@@ -307,9 +307,43 @@ async function outcomesIntegrity(auditId: string, auditHash: string, history: Re
   return 'MATCH';
 }
 
+// Read the existing source on demand; no snapshot or independent retention is
+// created. Exact owner, source hashes and decision history are required.
+humanDecisionRoutes.get('/api/audit/:executionId/human-decision/source', requireUserOrGuest, async c => {
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('authUser')!.userId;
+  const auditHash = c.req.query('auditHash') || '';
+  const responseHash = c.req.query('responseHash') || '';
+  if (!HASH.test(auditHash) || !HASH.test(responseHash)) return c.json({ error: 'INVALID_REVIEW_REFERENCE' }, 400);
+  const audit = await findAudit(c.env.DB, actor, c.req.param('executionId'), auditHash, responseHash, new Date().toISOString());
+  if (!audit) return c.json({ error: 'SOURCE_UNAVAILABLE' }, 404);
+  if (!await auditMatches(audit, actor, auditHash)) return c.json({ error: 'SOURCE_INTEGRITY_MISMATCH' }, 409);
+  const history = await readHistory(c.env.DB, audit.id, actor);
+  const integrity = await integrityStatus(audit.id, auditHash, history, responseHash);
+  if (integrity === null || integrity === 'NOT_RECORDED') return c.json({ error: 'SOURCE_UNAVAILABLE' }, 404);
+  if (integrity === 'MISMATCH') return c.json({ error: 'DECISION_INTEGRITY_MISMATCH' }, 409);
+  const payload = JSON.parse(audit.payload_json);
+  const stages =
+    payload.trace_scope === 'CLOUDFLARE_WORKER_EXECUTED_STEPS' && Array.isArray(payload.trace)
+      ? payload.trace.flatMap((row: unknown) => {
+        if (!row || typeof row !== 'object') return [];
+        const { stage, status, duration_ms } = row as Record<string, unknown>;
+        if (stage !== 'context_hydration' && stage !== 'model_reasoning' && stage !== 'epistemic_standardization') return [];
+        if (status !== 'COMPLETED' && status !== 'FAILED') return [];
+        return [{ stage, status, durationMs: typeof duration_ms === 'number' && Number.isFinite(duration_ms) && duration_ms >= 0 ? duration_ms : null }];
+      })
+      : [];
+  return c.json({
+    sourceCount: Array.isArray(payload.publication_sources) ? normalizePublicationSources(payload.publication_sources).length : null,
+    claimCount: Array.isArray(payload.claim_evidence_matrix) ? payload.claim_evidence_matrix.length : null,
+    trace: stages.length ? stages : null,
+  });
+});
+
 // Dashboard returns owned, unexpired decision records only (including current
 // version and prior revisions). Never labels a mismatched receipt as approved.
 humanDecisionRoutes.get('/api/human-decisions', requireUserOrGuest, async c => {
+  c.header('Cache-Control', 'private, no-store');
   const actor = c.get('authUser')!.userId;
   const offset = Number(c.req.query('offset') || '0');
   if (!Number.isInteger(offset) || offset < 0 || offset > 10000) return c.json({ error: 'INVALID_PAGE' }, 400);
@@ -331,8 +365,9 @@ humanDecisionRoutes.get('/api/human-decisions', requireUserOrGuest, async c => {
     if (integrity === 'MISMATCH' || !integrity) return { ...ref, integrity: 'MISMATCH', history: [], outcomes: [] };
     const outcomes = await readOutcomes(c.env.DB, a.id, actor);
     const outcomeIntegrity = await outcomesIntegrity(a.id, a.integrity_hash, history, outcomes);
-    return { ...ref, responseHash, question: typeof payload.question === 'string' ? payload.question : '', createdAt: a.created_at,
-      integrity, history, outcomeIntegrity, followup: payload?.human_decision_followup ?? null, outcomes: outcomeIntegrity === 'MATCH' ? outcomes : [] };
+    // The list and its exports carry the decision receipt, not the source chat.
+    return { ...ref, responseHash, createdAt: a.created_at,
+      integrity, history, outcomeIntegrity, outcomes: outcomeIntegrity === 'MATCH' ? outcomes : [] };
   }));
   return c.json({ records, nextOffset: rows.length > 10 && offset < 10000 ? offset + 10 : null, canReport: !c.get('authUser')!.isGuest });
 });

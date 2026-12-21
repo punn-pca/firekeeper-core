@@ -1,85 +1,66 @@
 import { Hono } from 'hono';
 import { getPlan } from '../../src/config/plans';
+import { isoNow, listUserConversations, retentionExpiryIso } from '../lib/db';
 import {
-  deleteOwnedConversation,
-  getConversationById,
-  isoNow,
-  listUserConversations,
-  logSecurityEvent,
-  retentionExpiryIso,
-  saveOwnedConversation,
-} from '../lib/db';
+  createEmptyOwnedConversation, getActiveOwnedConversation, listOwnedTrash, purgeOwnedConversation,
+  restoreOwnedConversation, trashOwnedConversation, updateOwnedConversation,
+} from '../lib/conversationLifecycle';
 import { requireUserOrGuest } from '../middleware/auth';
-import type { WorkerAppEnv } from '../types';
+import { legacyConversationRoutes } from './conversationsLegacy';
+import type { WorkerAppEnv, WorkerEnv } from '../types';
 
-function safeWaitUntil(c: any, promise: Promise<unknown>): void {
-  try {
-    c.executionCtx.waitUntil(promise);
-  } catch {
-    void promise;
-  }
-}
+const trashEnabled = (env: WorkerEnv) => env.CONVERSATION_TRASH_ENABLED === 'true';
 
 export const conversationRoutes = new Hono<WorkerAppEnv>();
+// Keep production on its existing schema and contract until trash is explicitly enabled.
+conversationRoutes.use('/api/conversations/*', async (c, next) => {
+  if (trashEnabled(c.env)) return next();
+  if (c.req.path === '/api/conversations/trash' || /\/(trash|restore)$/.test(c.req.path)) {
+    return c.json({ error: 'TRASH_NOT_ENABLED' }, 404);
+  }
+  let executionCtx;
+  try { executionCtx = c.executionCtx; } catch { /* no execution context in local Hono tests */ }
+  return legacyConversationRoutes.fetch(c.req.raw, c.env, executionCtx);
+});
+
 
 conversationRoutes.get('/api/conversations', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
-  const conversations = await listUserConversations(c.env.DB, c.env.BUCKET, user.userId);
-  return c.json({ success: true, conversations });
+  const conversations = await listUserConversations(c.env.DB, c.env.BUCKET, user.userId, true);
+  return c.json({ success: true, conversations, trashEnabled: !user.isGuest && trashEnabled(c.env) });
+});
+
+conversationRoutes.get('/api/conversations/trash', requireUserOrGuest, async (c) => {
+  const user = c.get('authUser')!;
+  if (user.isGuest) return c.json({ error: 'MEMBER_REQUIRED' }, 403);
+  if (!trashEnabled(c.env)) return c.json({ error: 'TRASH_NOT_ENABLED' }, 404);
+  return c.json({ success: true, items: await listOwnedTrash(c.env.DB, user.userId) });
 });
 
 conversationRoutes.get('/api/conversations/:id', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
-  const id = c.req.param('id');
-  const found = await getConversationById(c.env.DB, c.env.BUCKET, id);
-
-  if (!found) {
-    return c.json({ error: 'Not Found', message: 'Conversation not found' }, 404);
-  }
-  if (found.row.user_id !== user.userId) {
-    safeWaitUntil(
-      c,
-      logSecurityEvent(c.env.DB, {
-        userId: user.userId,
-        eventType: 'conversation.read.denied',
-        resourceId: id,
-      }).catch(() => {}),
-    );
-    return c.json({ error: 'Forbidden', message: 'FORBIDDEN: You do not have permission to view this conversation' }, 403);
-  }
+  const found = await getActiveOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, c.req.param('id'));
+  if (!found) return c.json({ error: 'CONVERSATION_NOT_FOUND' }, 404);
   return c.json({ success: true, conversation: found.conversation });
 });
 
 conversationRoutes.post('/api/conversations', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const session = await c.req.json<any>().catch(() => null);
-  if (!session || typeof session.id !== 'string' || !session.id.trim() || session.id.includes('/') || session.id.length > 128) {
-    return c.json({ error: 'INVALID_CONVERSATION_ID', message: 'Valid conversation id is required' }, 400);
+  if (!session || typeof session.id !== 'string' || !/^session-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(session.id)
+      || typeof session.created_at !== 'string' || !Array.isArray(session.turns) || session.turns.length !== 0
+      || session.compressedContext != null) {
+    return c.json({ error: 'NEW_EMPTY_CONVERSATION_REQUIRED' }, 400);
   }
 
   const plan = getPlan(user.planId);
   const retentionDays = user.isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
-  const result = await saveOwnedConversation(
-    c.env.DB,
-    c.env.BUCKET,
-    user.userId,
-    session,
-    retentionExpiryIso(retentionDays),
+  const title = typeof session.title === 'string' ? session.title.trim().slice(0, 200) : '';
+  const created = await createEmptyOwnedConversation(
+    c.env.DB, user.userId, session.id, title || 'การวิเคราะห์ PCA ใหม่', session.created_at, retentionExpiryIso(retentionDays),
   );
-
-  if (result.forbidden) {
-    safeWaitUntil(
-      c,
-      logSecurityEvent(c.env.DB, {
-        userId: user.userId,
-        eventType: 'conversation.write.denied',
-        resourceId: session.id,
-      }).catch(() => {}),
-    );
-    return c.json({ error: 'CONVERSATION_FORBIDDEN' }, 403);
-  }
-
-  return c.json({ success: true, conversation: result.conversation });
+  if (!created) return c.json({ error: 'CONVERSATION_CREATION_UNAVAILABLE' }, 409);
+  return c.json({ success: true, conversation: created });
 });
 
 /**
@@ -100,80 +81,70 @@ conversationRoutes.patch('/api/conversations/:id', requireUserOrGuest, async (c)
     return c.json({ error: 'INVALID_REQUEST_BODY' }, 400);
   }
 
-  const found = await getConversationById(c.env.DB, c.env.BUCKET, id);
-  if (!found) {
-    return c.json({ error: 'Not Found', message: 'Conversation not found' }, 404);
-  }
-  if (found.row.user_id !== user.userId) {
-    return c.json({ error: 'CONVERSATION_FORBIDDEN' }, 403);
-  }
-
-  const current = found.conversation;
-  const existingTurnIds = new Set(current.turns.map((t: any) => t?.id).filter(Boolean));
-  const mergedTurns = [...current.turns];
-  if (Array.isArray(patch.appendTurns)) {
-    for (const turn of patch.appendTurns) {
-      if (turn && (!turn.id || !existingTurnIds.has(turn.id))) {
-        mergedTurns.push(turn);
-        if (turn.id) existingTurnIds.add(turn.id);
-      }
+  let generation: number | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const found = await getActiveOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, id);
+    if (!found || (generation !== undefined && generation !== found.row.trash_generation)) {
+      return c.json({ error: 'CONVERSATION_NOT_FOUND' }, 404);
     }
-  }
+    generation = found.row.trash_generation;
+    const current = found.conversation;
+    const existing = new Set(current.turns.map((turn: any) => turn?.id).filter(Boolean));
+    const turns = [...current.turns];
+    for (const turn of Array.isArray(patch.appendTurns) ? patch.appendTurns : []) {
+      if (!turn || (turn.id && existing.has(turn.id))) continue;
+      turns.push(turn);
+      if (turn.id) existing.add(turn.id);
+    }
 
-  const plan = getPlan(user.planId);
-  const retentionDays = user.isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
-  const saved = await saveOwnedConversation(
-    c.env.DB,
-    c.env.BUCKET,
-    user.userId,
-    {
+    const plan = getPlan(user.planId);
+    const retentionDays = user.isGuest ? 3 : (Number(c.env.CONVERSATION_RETENTION_DAYS) || plan.retentionDays || 30);
+    const updated = await updateOwnedConversation(c.env.DB, c.env.BUCKET, found.row, {
       ...current,
-      title: typeof patch.title === 'string' && patch.title.trim() ? patch.title.trim() : current.title,
-      turns: mergedTurns,
-      compressedContext:
-        patch.compressedContext !== undefined ? patch.compressedContext : current.compressedContext,
-      updated_at: patch.updated_at || isoNow(),
-    },
-    retentionExpiryIso(retentionDays),
-  );
-
-  return c.json({ success: true, conversation: saved.conversation });
+      title: typeof patch.title === 'string' && patch.title.trim() ? patch.title.trim().slice(0, 200) : current.title,
+      turns,
+      compressedContext: patch.compressedContext !== undefined ? patch.compressedContext : current.compressedContext,
+    }, turns.length > current.turns.length ? retentionExpiryIso(retentionDays) : found.row.expires_at);
+    if (updated) return c.json({ success: true, conversation: updated });
+  }
+  return c.json({ error: 'CONVERSATION_UPDATE_CONFLICT' }, 409);
 });
 
+conversationRoutes.post('/api/conversations/:id/trash', requireUserOrGuest, async (c) => {
+  const user = c.get('authUser')!;
+  if (user.isGuest) return c.json({ error: 'MEMBER_REQUIRED' }, 403);
+  if (!trashEnabled(c.env)) return c.json({ error: 'TRASH_NOT_ENABLED' }, 404);
+  const item = await trashOwnedConversation(c.env.DB, user.userId, c.req.param('id'));
+  if (!item) return c.json({ error: 'CONVERSATION_NOT_FOUND' }, 404);
+  return c.json({ success: true, item });
+});
+
+conversationRoutes.post('/api/conversations/:id/restore', requireUserOrGuest, async (c) => {
+  const user = c.get('authUser')!;
+  if (user.isGuest) return c.json({ error: 'MEMBER_REQUIRED' }, 403);
+  if (!trashEnabled(c.env)) return c.json({ error: 'TRASH_NOT_ENABLED' }, 404);
+  const restored = await restoreOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, c.req.param('id'));
+  if (!restored) return c.json({ error: 'CONVERSATION_NOT_FOUND_OR_EXPIRED' }, 404);
+  return c.json({ success: true, conversation: restored });
+});
+
+// DELETE stays permanent for older clients and for privacy requests. It never moves data to trash.
 conversationRoutes.delete('/api/conversations/:id', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
-  const id = c.req.param('id');
-  const status = await deleteOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, id);
-
-  if (status === 'FORBIDDEN') {
-    safeWaitUntil(
-      c,
-      logSecurityEvent(c.env.DB, {
-        userId: user.userId,
-        eventType: 'conversation.delete.denied',
-        resourceId: id,
-      }).catch(() => {}),
-    );
-    return c.json({ error: 'CONVERSATION_FORBIDDEN' }, 403);
+  const status = await purgeOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, c.req.param('id'));
+  if (status === 'NOT_FOUND') return c.json({ error: 'CONVERSATION_NOT_FOUND' }, 404);
+  if (status === 'CLEANUP_PENDING') {
+    return c.json({ success: true, cleanupPending: true }, 202);
   }
-  if (status === 'NOT_FOUND') {
-    return c.json({ error: 'Not Found', message: 'Conversation not found' }, 404);
-  }
-  return c.json({ success: true, message: 'Conversation deleted' });
+  return c.json({ success: true, cleanupPending: false });
 });
 
 conversationRoutes.get('/api/conversations/:id/export', requireUserOrGuest, async (c) => {
   const user = c.get('authUser')!;
   const id = c.req.param('id');
   const format = (c.req.query('format') || 'json').toLowerCase();
-  const found = await getConversationById(c.env.DB, c.env.BUCKET, id);
-
-  if (!found) {
-    return c.json({ error: 'Not Found' }, 404);
-  }
-  if (found.row.user_id !== user.userId) {
-    return c.json({ error: 'Forbidden' }, 403);
-  }
+  const found = await getActiveOwnedConversation(c.env.DB, c.env.BUCKET, user.userId, id);
+  if (!found) return c.json({ error: 'CONVERSATION_NOT_FOUND' }, 404);
 
   if (format === 'markdown' || format === 'md') {
     const mdLines = [

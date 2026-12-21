@@ -5,6 +5,7 @@ import { adminRoutes, renderPublicArticleSsrIfPresent } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { billingRoutes } from './routes/billing';
 import { conversationRoutes } from './routes/conversations';
+import { CONVERSATION_TRASH_CRON, sweepConversationTrash } from './lib/conversationLifecycle';
 import { documentRoutes } from './routes/documents';
 import { geminiEnterpriseRoutes } from './routes/geminiEnterprise';
 import { geminiEnterpriseA2aRoutes } from './routes/geminiEnterpriseA2a';
@@ -153,6 +154,9 @@ app.onError((err, c) => {
 export { app };
 
 export default {
+  async scheduled(controller: { cron: string }, env: WorkerEnv): Promise<void> {
+    if (env.CONVERSATION_TRASH_ENABLED === 'true' && controller.cron === CONVERSATION_TRASH_CRON) await sweepConversationTrash(env.DB, env.BUCKET);
+  },
   fetch(request: Request, env: WorkerEnv, ctx?: WorkerExecutionContext): Promise<Response> | Response {
     return app.fetch(request, env, ctx as any);
   },

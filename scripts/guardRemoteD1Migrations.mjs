@@ -11,6 +11,8 @@ const targets = Object.freeze({
 });
 const migrationName = /^[0-9]{4}_[A-Za-z0-9_-]+\.sql$/;
 const deferred = /^0002_/;
+const conversationTrashMigration = '0013_conversation_trash.sql';
+const conversationTrashCron = '15 * * * *';
 const ledgerQuery = 'SELECT name FROM d1_migrations ORDER BY name';
 
 function assertUniqueNames(names, label) {
@@ -74,8 +76,14 @@ export function runMigrations(args, io) {
   const ledger = readLedger();
   if (mode === '--verify-deploy') {
     // 0002 is deliberately deferred; never make it a prerequisite for Web.
-    // Everything else in this release must exist before the Worker is replaced.
-    const missing = pendingMigrations(files, ledger).filter((name) => !deferred.test(name));
+    // 0013 is only a prerequisite where the new trash routes are switched on.
+    const deployConfig = io.config?.(config);
+    const trashEnabled = deployConfig?.vars?.CONVERSATION_TRASH_ENABLED === 'true';
+    if (trashEnabled && !deployConfig?.triggers?.crons?.includes(conversationTrashCron)) {
+      throw new Error('Worker deploy blocked: conversation trash requires its cleanup schedule.');
+    }
+    const missing = pendingMigrations(files, ledger)
+      .filter((name) => !deferred.test(name) && (name !== conversationTrashMigration || trashEnabled));
     if (missing.length) throw new Error(`Worker deploy blocked: schema migrations are missing: ${missing.join(', ')}.`);
     return { environment, pending: [] };
   }
@@ -109,6 +117,7 @@ function runtimeIO() {
   }
   return {
     guard: (config) => runNode([resolve(root, 'scripts/guardCloudflareDeploy.mjs'), config]),
+    config: (configFile) => readWranglerConfig(resolve(root, configFile)),
     files: (configFile) => {
       const config = readWranglerConfig(resolve(root, configFile));
       const binding = config.d1_databases?.[0];
