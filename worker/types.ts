@@ -37,6 +37,10 @@ export interface WorkerEnv {
   X_BEARER_TOKEN?: string;
   X_API_KEY?: string; // X API Key is not a substitute for the Bearer Token used by v2 search.
   X_EVIDENCE_ENABLED?: string;
+  X_POST_QUEUE_ENABLED?: string;
+  X_POST_LIVE_ENABLED?: string;
+  X_POST_ACCOUNT_ID?: string;
+  X_POST_USER_ACCESS_TOKEN?: string;
   // Flood Lab is opt-in; provider agreement/key must be configured separately.
   FLOOD_LAB_ENABLED?: string;
   FLOOD_WEATHER_MODE?: string;

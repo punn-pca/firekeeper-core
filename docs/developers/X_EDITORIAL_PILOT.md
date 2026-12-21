@@ -1,0 +1,11 @@
+# X editorial pilot
+
+Only a system administrator can view, approve and cancel this queue via the Admin Console. The pilot starts with three original Thai posts adapted from *Firekeeper and the Sacred Flame*. Staging and default configurations cannot make X requests. Staging queue entries never acquire live-send permission when the environment flags change.
+
+Shipping the branch does **not** activate anything. Before enabling the queue, apply migration `0014_x_editorial_queue.sql` to the specifically approved database only. Before enabling live delivery, verify the owner's exact X user ID via OAuth 2.0 user context and verify the X Developer Console's billing and current terms. Do not use the evidence-search bearer or paste credentials in chat. The separated configuration uses `X_POST_ACCOUNT_ID`, `X_POST_QUEUE_ENABLED`, `X_POST_LIVE_ENABLED`, and a server-only short-lived `X_POST_USER_ACCESS_TOKEN`. The live route also requires explicit `DEPLOYMENT_ENV=production` and a separately provisioned `*/15 * * * *` Worker schedule. This PR does not change Wrangler configuration or deploy guards. Production activation requires a separate rollout with those settings reviewed.
+
+The current adapter is a bounded pilot, not a permanent OAuth connection. It does not obtain or refresh tokens. A short-lived OAuth token can be used for a controlled canary only; recurring unattended publishing needs secure authorization and refresh handling before it is enabled. Keep the main site and the existing read-only X evidence feature independent of publisher credentials.
+
+Each planned send checks the token's owner against the approved account before sending, then records the returned X post ID. The D1 claim is atomic, and delivery runs only during the approved 15-minute slot. No automatic retries are attempted on ambiguous outcomes or lost responses. A stranded sending row must be reconciled against X before admin intervention. Cancel pending jobs before shutdown, then disable live delivery and revoke the publishing credential if no longer needed.
+
+`node --import tsx scripts/testXEditorialPilot.ts` tests synthetic sessions, SQLite queue storage and mocked X responses. No provider calls or credentials are used.
