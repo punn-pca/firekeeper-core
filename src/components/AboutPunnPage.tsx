@@ -23,7 +23,7 @@ const contacts = [
 
 const creatorLinks = [
   { label: 'Medium', href: 'https://medium.com/@punn.firekeeper' },
-  { label: 'Patreon', href: 'https://www.patreon.com/cw/punnfirekeeper' },
+  { label: 'Patreon', href: 'https://www.patreon.com/punnfirekeeper?utm_campaign=creatorshare_creator' },
   { label: 'Facebook', href: 'https://www.facebook.com/punn.firekeeper' },
 ];
 
