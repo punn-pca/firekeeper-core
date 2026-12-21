@@ -2514,3 +2514,16 @@ button, input, select, textarea { max-width: 100%; }
 @media (prefers-reduced-motion: no-preference) {
   .fk-navigation-drawer-right { animation: fk-navigation-from-right 180ms ease-out both; }
 }
+
+/* Keep quick lazy route changes from flashing a visual skeleton. The status
+   remains available to assistive technology while the new page loads. */
+.fk-route-loading-art {
+  visibility: hidden;
+  animation: fk-route-loading-reveal 0s 180ms forwards, pulse 2s 180ms cubic-bezier(.4, 0, .6, 1) infinite;
+}
+@keyframes fk-route-loading-reveal {
+  to { visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fk-route-loading-art { animation: fk-route-loading-reveal 0s 180ms forwards; }
+}
