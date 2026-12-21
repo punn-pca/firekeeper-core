@@ -1,4 +1,5 @@
 import type { WorkerEnv } from '../types';
+import { refreshXEditorial, xConnection, xIdentity, xOAuthConfigured } from './xEditorialOAuth';
 
 // The first pilot deliberately allows only the three reviewed, text-only posts.
 export const X_EDITORIAL_CRON = '*/15 * * * *';
@@ -11,18 +12,12 @@ const X_ID = /^[0-9]{1,20}$/;
 
 type Draft = typeof X_EDITORIAL_DRAFTS[number];
 type Job = { id: string; body: string; target_user_id: string };
-export function xEditorialTarget(env: WorkerEnv) {
-  const id = env.X_POST_ACCOUNT_ID?.trim() ?? '';
-  return X_ID.test(id) ? id : null;
-}
-
 export function xEditorialLive(env: WorkerEnv) {
-  return env.DEPLOYMENT_ENV === 'production' && env.X_POST_QUEUE_ENABLED === 'true' &&
-    env.X_POST_LIVE_ENABLED === 'true' && Boolean(xEditorialTarget(env) && env.X_POST_USER_ACCESS_TOKEN?.trim());
+  return env.DEPLOYMENT_ENV === 'production' && env.X_POST_LIVE_ENABLED === 'true' && xOAuthConfigured(env);
 }
 
 export async function queueXEditorialDraft(env: WorkerEnv, draft: Draft, runAt: number, actor: string, now = Date.now()) {
-  const target = xEditorialTarget(env);
+  const target = (await xConnection(env))?.user_id;
   if (!target || !Number.isSafeInteger(runAt) || runAt <= now || runAt - now > 14 * 86_400_000) return false;
   const result = await env.DB.prepare(
     "INSERT INTO x_editorial_queue (id, body, source_chapter, run_at, updated_at, approved_by, target_user_id, dispatch_authorized, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued') ON CONFLICT(id) DO UPDATE SET run_at = excluded.run_at, updated_at = excluded.updated_at, approved_by = excluded.approved_by, target_user_id = excluded.target_user_id, dispatch_authorized = excluded.dispatch_authorized, state = 'queued', outcome = NULL WHERE x_editorial_queue.state = 'cancelled' AND NOT EXISTS (SELECT 1 FROM x_editorial_queue slot WHERE slot.run_at = excluded.run_at AND slot.id <> excluded.id) ON CONFLICT DO NOTHING",
@@ -33,9 +28,9 @@ export async function queueXEditorialDraft(env: WorkerEnv, draft: Draft, runAt: 
 export async function dispatchXEditorial(env: WorkerEnv, http = fetch, now = Date.now()) {
   // No outbound request when in dry run, Staging, disabled, or missing credentials.
   if (!xEditorialLive(env)) return;
-  const target = xEditorialTarget(env);
-  const token = env.X_POST_USER_ACCESS_TOKEN?.trim();
-  if (!target || !token) return;
+  const connection = await xConnection(env);
+  if (!connection) return;
+  const target = connection.user_id;
   const job = await env.DB.prepare(
     "UPDATE x_editorial_queue SET state = 'sending', updated_at = ? WHERE id = (SELECT id FROM x_editorial_queue WHERE state = 'queued' AND dispatch_authorized = 1 AND target_user_id = ? AND run_at BETWEEN ? AND ? ORDER BY run_at, id LIMIT 1) AND state = 'queued' RETURNING id, body, target_user_id",
   ).bind(now, target, now - 15 * 60_000 + 1, now).first<Job>();
@@ -47,14 +42,13 @@ export async function dispatchXEditorial(env: WorkerEnv, http = fetch, now = Dat
   let outcome = 'delivery_unconfirmed';
   let remoteId: string | null = null;
   try {
-    const headers = { Authorization: 'Bearer ' + token };
-    const opts = { headers, redirect: 'error' as const, signal: AbortSignal.timeout(8000) };
-    const identity = await http('https://api.x.com/2/users/me', opts);
-    if (!identity.ok) outcome = 'identity_http_' + identity.status;
-    else if ((await identity.json() as { data?: { id?: string } })?.data?.id !== job.target_user_id) outcome = 'account_mismatch';
+    const token = await refreshXEditorial(env, connection, http);
+    const identity = await xIdentity(http, token);
+    if (identity.id !== job.target_user_id || (await xConnection(env))?.generation !== connection.generation) outcome = 'account_mismatch';
     else {
+      const headers = { Authorization: 'Bearer ' + token };
       const result = await http('https://api.x.com/2/tweets', {
-        ...opts, signal: AbortSignal.timeout(8000), method: 'POST',
+        redirect: 'error', signal: AbortSignal.timeout(8000), method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': job.id },
         body: JSON.stringify({ text: job.body }),
       });
@@ -64,7 +58,8 @@ export async function dispatchXEditorial(env: WorkerEnv, http = fetch, now = Dat
         if (typeof id === 'string' && X_ID.test(id)) { remoteId = id; outcome = 'posted'; }
       }
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && /^(account_mismatch|(?:oauth|identity)_http_\d{3}|x_connection_changed)$/.test(err.message)) outcome = err.message;
     // An ambiguous response is never retried automatically. A crash likewise
     // leaves the sending row locked for manual reconciliation, not resent.
   }

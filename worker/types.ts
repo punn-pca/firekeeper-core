@@ -39,8 +39,10 @@ export interface WorkerEnv {
   X_EVIDENCE_ENABLED?: string;
   X_POST_QUEUE_ENABLED?: string;
   X_POST_LIVE_ENABLED?: string;
-  X_POST_ACCOUNT_ID?: string;
-  X_POST_USER_ACCESS_TOKEN?: string;
+  X_CLIENT_ID?: string;
+  X_CLIENT_SECRET?: string;
+  X_POST_OAUTH_REDIRECT_URI?: string;
+  X_POST_TOKEN_KEY_B64?: string;
   // Flood Lab is opt-in; provider agreement/key must be configured separately.
   FLOOD_LAB_ENABLED?: string;
   FLOOD_WEATHER_MODE?: string;
