@@ -61,7 +61,11 @@ export function LandingPage({
     <main className={`fk-observatory fk-landing-compact min-h-screen ${isLight ? 'text-stone-950' : 'text-[#f4f1e8]'}`} data-theme={isLight ? 'light' : 'dark'}>
       <header className={`border-b backdrop-blur-xl ${isLight ? 'border-stone-200 bg-[#fff8f1]/95' : 'border-white/10 bg-[#110d0a]/95'}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <a href="/" className="inline-flex min-h-10 items-center gap-2 self-start whitespace-nowrap text-sm font-bold tracking-widest sm:self-auto"><Flame className="h-5 w-5 text-orange-500" aria-hidden="true" /> FIRE KEEPER</a>
+          <a href="/home" aria-label="ภาพรวม FIRE KEEPER" onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onEnter();
+          }} className="inline-flex min-h-10 items-center gap-2 self-start whitespace-nowrap text-sm font-bold tracking-widest sm:self-auto"><Flame className="h-5 w-5 text-orange-500" aria-hidden="true" /> FIRE KEEPER</a>
           <nav aria-label="เมนูหลัก" className="grid w-full grid-cols-3 gap-2 sm:w-auto">
             <a href="#firekeeper-case" className={`${navButton} border-amber-400 bg-amber-400 text-stone-950 hover:bg-amber-300`}><CirclePlay className="h-4 w-4 shrink-0" aria-hidden="true" /><span>ดูเดโม</span></a>
             <a href="/plans" className={`${navButton} ${navSecondary}`} onClick={onNavigatePlans ? e => { e.preventDefault(); onNavigatePlans(); } : undefined}><Tag className="h-4 w-4 shrink-0" aria-hidden="true" /><span>ราคา</span></a>
