@@ -55,9 +55,10 @@ try {
   assert.equal(seeded.status,0,'Local D1 fixture seed failed: '+(seeded.stdout||'').slice(-2000)+(seeded.stderr||'').slice(-2000));
 
   child = spawn(process.execPath, [
-    wrangler, 'dev', '--local', '--ip', '127.0.0.1', '--port', port,
+    wrangler, 'dev', 'scripts/fixtures/workerRuntimeEntry.ts', '--local', '--ip', '127.0.0.1', '--port', port,
     '--persist-to', state, '--config', 'wrangler.jsonc', '--var', 'ADMIN_EMAILS:worker-policy-smoke@example.test',
-    '--var','FLOOD_LAB_ENABLED:true','--var','FLOOD_WEATHER_MODE:disabled',
+    '--var','CONVERSATION_TRASH_ENABLED:true',
+    '--var','FLOOD_LAB_ENABLED:true','--var','FLOOD_WEATHER_MODE:noncommercial','--var','DEEPSEEK_API_KEY:synthetic-deepseek-local-only',
     '--var','N8N_GATEWAY_ENABLED:true','--var','N8N_SERVICE_TOKEN:'+N8N_FIXTURE.service,
     '--var','N8N_WORKSPACE_ID:'+N8N_FIXTURE.workspace,'--var','N8N_ALLOWED_APPROVER_UIDS:'+N8N_FIXTURE.reviewer+','+N8N_FIXTURE.late,
   ], { env: environment, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
@@ -123,13 +124,13 @@ try {
   }
   const firstGuest = await guest();
   const secondGuest = await guest();
-  const id = 'worker-smoke-conversation';
+  const id = 'session-' + crypto.randomUUID();
   const created = await call('/api/conversations', {
-    method: 'POST', token: firstGuest, body: { id, title: 'Local smoke only', turns: [] },
+    method: 'POST', token: firstGuest, body: { id, title: 'Local smoke only', created_at: new Date().toISOString(), turns: [] },
   });
   assert.equal(created.status, 200);
   assert.equal((await call('/api/conversations/' + id, { token: firstGuest })).status, 200);
-  assert.equal((await call('/api/conversations/' + id, { token: secondGuest })).status, 403);
+  assert.equal((await call('/api/conversations/' + id, { token: secondGuest })).status, 404);
   const isolated = await call('/api/conversations', { token: secondGuest });
   assert.equal(isolated.status, 200);
   assert.equal((await isolated.json()).conversations.length, 0);
@@ -143,6 +144,33 @@ try {
   assert.equal(plan.isGuest, false);
   assert.equal(plan.dailyLimit, 20);
   assert.equal((await call('/api/audit/decision', { token: member.token, method: 'POST', body: {} })).status, 400);
+  const memberId = 'session-' + crypto.randomUUID();
+  const emptyMemberChat = { id: memberId, title: 'Local trash smoke', created_at: new Date().toISOString(), turns: [] };
+  const memberChat = '/api/conversations/' + memberId;
+  assert.equal((await call('/api/conversations/trash', { token: firstGuest })).status, 403);
+  assert.equal((await call('/api/conversations', { method: 'POST', token: member.token, body: emptyMemberChat })).status, 200);
+  const edited = await call(memberChat, { method: 'PATCH', token: member.token, body: {
+    appendTurns: [{ id: 'smoke-turn', role: 'user', content: 'Synthetic test only' }],
+  } });
+  assert.equal(edited.status, 200);
+  const beforeTrash = (await edited.json()).conversation;
+  assert.equal((await call(memberChat + '/trash', { method: 'POST', token: member.token })).status, 200);
+  assert.equal((await call(memberChat, { token: member.token })).status, 404);
+  assert.equal((await call(memberChat + '/export', { token: member.token })).status, 404);
+  assert.equal((await call(memberChat, { method: 'PATCH', token: member.token, body: { title: 'Late autosave' } })).status, 404);
+  const trash = await call('/api/conversations/trash', { token: member.token });
+  const { items } = await trash.json();
+  assert.equal(items.length, 1);
+  assert.equal(items[0].recoverUntil, beforeTrash.expires_at);
+  assert.equal(Object.hasOwn(items[0], 'turns'), false);
+  const restore = await call(memberChat + '/restore', { method: 'POST', token: member.token });
+  assert.equal(restore.status, 200);
+  const afterTrash = (await restore.json()).conversation;
+  assert.equal(afterTrash.expires_at, beforeTrash.expires_at);
+  assert.deepEqual(afterTrash.turns, beforeTrash.turns);
+  assert.equal((await call(memberChat, { method: 'DELETE', token: member.token })).status, 200);
+  assert.equal((await call('/api/conversations', { method: 'POST', token: member.token, body: emptyMemberChat })).status, 409);
+  assert.equal((await call(memberChat + '/restore', { method: 'POST', token: member.token })).status, 404);
   const inspection = await call('/api/governance/verify-integrity', {
     token: member.token, method: 'POST', body: { content: '[FACT] Unverified smoke fixture' },
   });
@@ -205,7 +233,7 @@ try {
   assert.match(clarification, /"search_query":""/);
   const afterDenied = await (await call('/api/account/plan', { token: admin.token })).json();
   assert.equal(afterDenied.dailyUsed, 0);
-  await testFloodWorkerRuntime(call, assert, firstGuest, admin.token);
+  await testFloodWorkerRuntime(call, assert, firstGuest, admin.token, member.token);
   await testN8nWorkerRuntime(call, assert);
   console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');
 } finally {

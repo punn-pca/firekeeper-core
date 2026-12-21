@@ -73,6 +73,9 @@ active in production. Worker contextual search uses recent user-authored entity 
 P0 required no D1 migration. P1 n8n adds migration 0009 only; apply to isolated local/staging D1 before acceptance. Production migration and gateway activation require owner approval. The Worker gateway is scoped to a configured D1 workspace; prior Firebase approvers and grants are not carried over. Existing audit records are left unchanged; historical labels must not be mistaken for verified evidence.
 
 ### Flood Lab staging acceptance (migration 0010)
+ 
+- The local Worker HTTP smoke test uses synthetic geocoding, weather and model responses; all outbound HTTP is fixture-only. It exercises non-admin and cross-admin denial, real local D1 weather/report persistence, citation evidence and follow-up linkage. This does not validate real provider compatibility, station M.7 actual observations, or official warnings. Reports use Open-Meteo model forecasts and optional RID samples; they do not ingest M.7 observed readings or verified official warning feeds. Web-search results and official links are not verified advisories. Site administrators must consult authoritative readings and notices before any real-world decision.
+- Keep production disabled pending separate launch approval, latest migration-ledger verification (0010 on the intended D1), approved commercial weather API access and dedicated model budget/secrets, followed by a scoped staging report/follow-up with licensed providers. Do not reuse a closed non-commercial test window or call the non-commercial API from the monetized production site. 
 
 - Flood Lab is restricted to authenticated FIRE KEEPER site administrators. Workspace membership and paid plans do not grant access. Both the menu/direct page and every Worker API route enforce this boundary.
 
