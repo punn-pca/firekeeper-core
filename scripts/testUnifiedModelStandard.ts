@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_BASE_URLS,
+  DEFAULT_MODELS,
+  SUPPORTED_PROVIDERS,
   UNIFIED_MODEL_STANDARD_ID,
   buildAnthropicMessages,
   buildOpenAiCompatibleRequestBody,
@@ -21,7 +24,40 @@ const mockEnv = {
   GEMINI_API_KEY: 'sk-server-gemini',
 } as unknown as WorkerEnv;
 
+function testEveryRegisteredProviderConfiguration() {
+  assert.ok(SUPPORTED_PROVIDERS.size > 0, 'Provider registry must not be empty');
+
+  for (const provider of SUPPORTED_PROVIDERS) {
+    const expectedModel = DEFAULT_MODELS[provider];
+    const expectedBaseUrl = DEFAULT_BASE_URLS[provider];
+    assert.ok(expectedModel, `Missing default model for registered provider: ${provider}`);
+    assert.ok(expectedBaseUrl, `Missing default base URL for registered provider: ${provider}`);
+
+    const config = resolveProviderConfig(mockEnv, {
+      provider,
+      model: expectedModel,
+    });
+
+    assert.equal(config.provider, provider, `Provider dispatch changed for ${provider}`);
+    assert.equal(config.model, expectedModel, `Default model mismatch for ${provider}`);
+    assert.equal(
+      config.canonicalModelTag,
+      provider === 'ollama' ? `ollama:${expectedModel}` : `${provider}/${expectedModel}`,
+      `Canonical model tag mismatch for ${provider}`,
+    );
+    assert.ok(config.baseUrl.startsWith('https://'), `Expected HTTPS endpoint for ${provider}`);
+  }
+
+  assert.equal(SUPPORTED_PROVIDERS.size, Object.keys(DEFAULT_MODELS).length,
+    'Every registered provider must have exactly one default model entry');
+  assert.equal(SUPPORTED_PROVIDERS.size, Object.keys(DEFAULT_BASE_URLS).length,
+    'Every registered provider must have exactly one default base URL entry');
+}
+
 async function run() {
+  // Registry-driven configuration coverage. This validates routing/config only; it is not a live API conformance test.
+  testEveryRegisteredProviderConfiguration();
+
   // 1. Ollama prefix stripping & official baseUrl normalization
   const ollamaCfg = resolveProviderConfig(mockEnv, {
     provider: 'ollama',
@@ -245,7 +281,7 @@ async function run() {
   assert.equal(stdTrace.executionType, 'RULE_CHECK');
   assert.equal(stdTrace.duration_ms, 15);
 
-  console.log('PASS: All 10 LLM providers & models conform to FIREKEEPER_UNIFIED_STANDARD_V1.');
+  console.log(`PASS: All ${SUPPORTED_PROVIDERS.size} registered provider configurations satisfy unified runtime routing invariants (mock/config test; no live model claim).`);
 }
 
 run().catch((err) => {
