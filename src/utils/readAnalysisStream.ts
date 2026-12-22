@@ -1,3 +1,18 @@
+const interruptedLabel = 'คำตอบไม่สมบูรณ์: การตอบถูกขัดจังหวะ';
+const cancelledLabel = 'หยุดก่อนคำตอบจบ';
+
+export function formatUnfinishedAnswer(text: string, cancelled: boolean) {
+  return `**${cancelled ? cancelledLabel : interruptedLabel}**\n\n${text}`;
+}
+
+export function getUnfinishedAnswer(content: string) {
+  for (const label of [interruptedLabel, cancelledLabel]) {
+    const prefix = `**${label}**\n\n`;
+    if (content.startsWith(prefix)) return { label, text: content.slice(prefix.length) };
+  }
+  return null;
+}
+
 /** Read one response without mistaking a socket EOF for a completed analysis. */
 export async function readAnalysisStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,

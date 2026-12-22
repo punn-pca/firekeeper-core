@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readAnalysisStream } from '../src/utils/readAnalysisStream.ts';
+import { formatUnfinishedAnswer, getUnfinishedAnswer, readAnalysisStream } from '../src/utils/readAnalysisStream.ts';
 
 const encoder = new TextEncoder();
 const token = 'event: token\ndata: {"token":"คำตอบ [DONE] ยังไม่จบ"}\n\n';
@@ -53,5 +53,12 @@ let cancelled = false;
 const pending = new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } });
 assert.equal(await readAnalysisStream(pending.getReader(), abort.signal, () => false), 'cancelled');
 assert.ok(cancelled);
+
+assert.equal(getUnfinishedAnswer('คำตอบสมบูรณ์'), null);
+for (const cancelled of [false, true]) {
+  const preview = getUnfinishedAnswer(formatUnfinishedAnswer('คำตอบบางส่วน', cancelled));
+  assert.equal(preview?.text, 'คำตอบบางส่วน');
+  assert.ok(preview?.label);
+}
 
 console.log('Chat stream regression: complete, fragmented Thai/CRLF, early EOF, reader error and cancellation passed.');

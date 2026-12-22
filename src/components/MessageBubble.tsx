@@ -13,6 +13,7 @@ import { AttachedFile, ConversationTurn, PCAState, ความมั่นใ�
 import { formatFileSize, getFileCategory, copyToClipboard } from '../utils/fileUtils';
 import { markdownToPlainText } from '../utils/markdownToPlainText';
 import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } from '../utils/tokenUtils';
+import { getUnfinishedAnswer } from '../utils/readAnalysisStream';
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
 import { loadRecordedTurnTrace } from '../utils/offlineTurnTrace';
@@ -525,7 +526,19 @@ export const StreamingMessageBubble: React.FC<StreamingMessageBubbleProps> = (pr
   );
 };
 
-export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, turnIndex, previousTurn, isAdmin = false, reviewActorId, onInvestigate }) => {
+export const MessageBubble: React.FC<MessageBubbleProps> = React.memo((props) => {
+  const { turn } = props;
+  const unfinished = turn.role === 'assistant' && !turn.pcaState && getUnfinishedAnswer(turn.content);
+  if (!unfinished) return <RecordedMessageBubble {...props} />;
+  return (
+    <div className="my-4 mx-auto w-full max-w-3xl rounded-2xl border border-amber-500/35 px-4 py-3">
+      <p className="text-sm font-semibold">{unfinished.label}</p>
+      <p data-answer-content="true" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed">{unfinished.text}</p>
+    </div>
+  );
+});
+
+const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, previousTurn, isAdmin = false, reviewActorId, onInvestigate }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const markdownComponents = useMemo(() => createMarkdownComponents(isLight), [isLight]);
@@ -1290,4 +1303,4 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ turn, t
 
     </div>
   );
-});
+};

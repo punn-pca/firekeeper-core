@@ -33,7 +33,7 @@ import { การสนทนาProvider, useการสนทนา } from '.
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ModelProvider, useModel } from './context/ModelContext';
 import { APP_CONFIG, getApiEndpoint } from './config/env';
-import { readAnalysisStream } from './utils/readAnalysisStream';
+import { formatUnfinishedAnswer, readAnalysisStream } from './utils/readAnalysisStream';
 import { estimateTokenCount } from './utils/tokenUtils';
 import { getThemeTokens } from './utils/themeTokens';
 import { useMemoryBank } from './services/useMemoryBank';
@@ -865,7 +865,7 @@ function MainWorkspace() {
           promptText,
           isStreamComplete
             ? accumulatedText
-            : `**${isAbortedByผู้ใช้ ? 'หยุดก่อนคำตอบจบ' : 'คำตอบไม่สมบูรณ์: การตอบถูกขัดจังหวะ'}**\n\n${accumulatedText}`,
+            : formatUnfinishedAnswer(accumulatedText, isAbortedByผู้ใช้),
           finalPcaState || undefined,
           attachments,
           targetSessionId,
