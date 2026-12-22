@@ -109,7 +109,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
         <div className="bg-rose-950/90 border-b border-rose-500/60 p-3 flex items-center justify-between text-rose-100 text-xs shrink-0 z-20">
           <div className="flex items-center space-x-2 min-w-0 pr-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span className="truncate">{errorMessage}</span>
+            <span className="break-words min-w-0" role="alert">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {errorMessage.includes('AUTH') && (

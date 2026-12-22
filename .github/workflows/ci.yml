@@ -52,6 +52,8 @@ jobs:
           node scripts/testSeoOutput.mjs
       - name: Contextual search regression
         run: node --import tsx scripts/testContextualSearchResolver.ts
+      - name: Interrupted chat stream regression
+        run: node --import tsx scripts/testAnalysisStreamRecovery.ts
       - name: Quota and request-state regressions
         run: |
           node --import tsx scripts/testAnalysisQuotaBoundary.ts

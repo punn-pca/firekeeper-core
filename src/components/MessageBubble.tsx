@@ -484,7 +484,6 @@ export const StreamingMessageBubble: React.FC<StreamingMessageBubbleProps> = (pr
   const handleCancel = onยกเลิก || onCancel;
   const { theme } = useTheme();
   const isLight = theme === 'light';
-  const markdownComponents = useMemo(() => createMarkdownComponents(isLight), [isLight]);
   const statusLabel = streamingText ? 'กำลังเขียนคำตอบ…' : 'กำลังวิเคราะห์…';
 
   return (
@@ -517,14 +516,8 @@ export const StreamingMessageBubble: React.FC<StreamingMessageBubbleProps> = (pr
           <div className={`analysis-progress-segment h-full w-1/3 rounded-full ${isLight ? 'bg-amber-500' : 'bg-amber-400'}`} />
         </div>
         {streamingText && (
-          <div className={`markdown-body ${isLight ? 'light' : 'dark'} mt-4 max-w-full overflow-hidden break-words`}>
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm, remarkMath]}
-              rehypePlugins={[rehypeSlug, rehypeAutolinkHeadings, rehypeKatex]}
-              components={markdownComponents}
-            >
-              {preprocessMarkdown(streamingText)}
-            </ReactMarkdown>
+          <div className="mt-4 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed">
+            {streamingText}
           </div>
         )}
       </div>

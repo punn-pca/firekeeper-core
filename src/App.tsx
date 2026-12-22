@@ -33,6 +33,7 @@ import { การสนทนาProvider, useการสนทนา } from '.
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ModelProvider, useModel } from './context/ModelContext';
 import { APP_CONFIG, getApiEndpoint } from './config/env';
+import { readAnalysisStream } from './utils/readAnalysisStream';
 import { estimateTokenCount } from './utils/tokenUtils';
 import { getThemeTokens } from './utils/themeTokens';
 import { useMemoryBank } from './services/useMemoryBank';
@@ -663,11 +664,9 @@ function MainWorkspace() {
       }
 
       const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
       let accumulatedText = '';
       let finalPcaState: PCAState | null = null;
       let finalCompressedContext: any = null;
-      let buffer = '';
       let isStreamComplete = false;
 
       const processEventBlock = (eventStr: string) => {
@@ -685,7 +684,7 @@ function MainWorkspace() {
           }
         }
 
-        if (dataStr === '[DONE]' || dataStr.includes('[DONE]') || eventName === 'done') {
+        if (dataStr === '[DONE]' || eventName === 'done') {
           isStreamComplete = true;
           return;
         }
@@ -750,8 +749,10 @@ function MainWorkspace() {
               setStreamingTokens(apiTokens);
               setIsTokenEstimated(false);
             }
-          } catch (e) {}
-          isStreamComplete = true;
+            isStreamComplete = true;
+          } catch {
+            throw new Error('ข้อมูลปิดท้ายคำตอบไม่สมบูรณ์');
+          }
         } else if (eventName === 'error' && dataStr) {
           let errorMsg = dataStr;
           try {
@@ -784,40 +785,27 @@ function MainWorkspace() {
         }
       };
 
+      let streamError: unknown;
       try {
-        while (!isStreamComplete) {
-          if (abortController.signal.aborted) {
-            isAbortedByผู้ใช้ = true;
-            break;
-          }
-          const { done, value } = await reader.read();
-          if (done) {
-            isStreamComplete = true;
-            break;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split(/(?:\r?\n){2}/);
-          buffer = events.pop() || '';
-
-          for (const eventStr of events) {
-            processEventBlock(eventStr);
-            if (isStreamComplete) break;
-          }
-        }
-
-        if (!isAbortedByผู้ใช้ && !isStreamComplete && buffer.trim()) {
-          processEventBlock(buffer);
+        const outcome = await readAnalysisStream(reader, abortController.signal, frame => {
+          processEventBlock(frame);
+          return isStreamComplete;
+        });
+        isAbortedByผู้ใช้ = outcome === 'cancelled';
+        if (outcome === 'interrupted') {
+          streamError = new Error('การเชื่อมต่อขาดก่อนคำตอบจบ');
         }
       } catch (error) {
         const isAbort = abortController.signal.aborted || (error instanceof Error && error.name === 'AbortError');
-        if (!isAbort) throw error;
-        isAbortedByผู้ใช้ = true;
-      } finally {
-        // ALWAYS abort / cancel reader to release socket immediately
-        try {
-          await reader.cancel();
-        } catch (e) {}
+        if (isAbort) isAbortedByผู้ใช้ = true;
+        else streamError = error;
+      }
+
+      // Do not publish final-state metadata from a response that never finished.
+      if (!isStreamComplete) {
+        finalPcaState = null;
+        finalCompressedContext = null;
+        realTotalTokens = undefined;
       }
 
       // Handle final text resolution
@@ -831,7 +819,7 @@ function MainWorkspace() {
         } else if ((finalPcaState as any)?.text && (finalPcaState as any).text.trim()) {
           accumulatedText = (finalPcaState as any).text;
         } else if (!isAbortedByผู้ใช้) {
-          throw new Error('ไม่ได้รับข้อมูลตอบกลับจากเซิร์ฟเวอร์ (Stream response was empty or disconnected prematurely)');
+          throw streamError ?? new Error('ไม่ได้รับข้อมูลตอบกลับจากเซิร์ฟเวอร์ กรุณาลองใหม่');
         }
       }
 
@@ -853,7 +841,7 @@ function MainWorkspace() {
           timestamp: new Date().toISOString()
         }));
 
-        trackAnalysisCompleted({
+        if (isStreamComplete) trackAnalysisCompleted({
           tone: submitTone,
           deepReasoning: submitDeepReasoning,
           reasoningProfile: submitReasoningProfile,
@@ -875,7 +863,9 @@ function MainWorkspace() {
 
         addTurnToActive(
           promptText,
-          accumulatedText,
+          isStreamComplete
+            ? accumulatedText
+            : `**${isAbortedByผู้ใช้ ? 'หยุดก่อนคำตอบจบ' : 'คำตอบไม่สมบูรณ์: การตอบถูกขัดจังหวะ'}**\n\n${accumulatedText}`,
           finalPcaState || undefined,
           attachments,
           targetSessionId,
@@ -892,9 +882,13 @@ function MainWorkspace() {
           void memoryBank.queueFromChat(promptText, user);
         }
 
+        if (streamError) {
+          setErrorMessage('คำตอบขาดช่วง เก็บส่วนที่ได้รับไว้ในแชทแล้ว คุณส่งคำถามใหม่ได้');
+          trackAnalysisFailed({ errorType: 'stream_interrupted' });
+        }
+
         // Refresh the server-authoritative daily quota after a completed analysis.
-        // This keeps Guest Trial and member plan badges in sync without a reload.
-        await refreshAccountPlan();
+        if (isStreamComplete) await refreshAccountPlan();
       }
     } catch (err: any) {
       const isAbort = err?.name === 'AbortError' || abortController.signal.aborted || isAbortedByผู้ใช้;
@@ -1110,32 +1104,34 @@ function MainWorkspace() {
 
         {/* TAB 2: Chat & Executive Analysis View */}
         {activeTab === 'chat' && isMobileView ? (
-          <MobileChatLayout
-            currentTurns={currentTurns}
-            isAnalyzing={isกำลังวิเคราะห์}
-            streamingStage={streamingStage}
-            streamingResponseText={streamingResponseText}
-            streamingTokens={streamingTokens}
-            isTokenEstimated={isTokenEstimated}
-            onSendPrompt={handleส่งPrompt}
-            onCancelAnalysis={handleยกเลิกAnalysis}
-            onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
-            isAuthenticated={!!currentUser}
-            tone={tone}
-            deepReasoning={deepReasoning}
-            webSearch={webSearch}
-            canUseWebSearch={canUseWebSearch}
-            quotaMessage={quotaMessage}
-            onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
-            reasoningProfile={reasoningProfile}
-            errorMessage={errorMessage}
-            onDismissError={() => setErrorMessage(null)}
-            draftPrompt={draftPrompt}
-            exampleRevision={exampleRevision}
-            onPickExample={prepareExample}
-            reviewActorId={currentUser?.uid}
-          />
+          <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผลแชท">
+            <MobileChatLayout
+              currentTurns={currentTurns}
+              isAnalyzing={isกำลังวิเคราะห์}
+              streamingStage={streamingStage}
+              streamingResponseText={streamingResponseText}
+              streamingTokens={streamingTokens}
+              isTokenEstimated={isTokenEstimated}
+              onSendPrompt={handleส่งPrompt}
+              onCancelAnalysis={handleยกเลิกAnalysis}
+              onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
+              onOpenAuth={() => setIsAuthModalOpen(true)}
+              isAuthenticated={!!currentUser}
+              tone={tone}
+              deepReasoning={deepReasoning}
+              webSearch={webSearch}
+              canUseWebSearch={canUseWebSearch}
+              quotaMessage={quotaMessage}
+              onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
+              reasoningProfile={reasoningProfile}
+              errorMessage={errorMessage}
+              onDismissError={() => setErrorMessage(null)}
+              draftPrompt={draftPrompt}
+              exampleRevision={exampleRevision}
+              onPickExample={prepareExample}
+              reviewActorId={currentUser?.uid}
+            />
+          </ErrorBoundary>
         ) : activeTab === 'chat' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล สนทนา & วิเคราะห์">
             <div className="fk-clean-chat mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col">
