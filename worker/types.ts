@@ -13,6 +13,8 @@ export interface WorkerEnv {
   CONVERSATION_TRASH_ENABLED?: string;
   MEMORY_RETENTION_DAYS?: string;
   AUDIT_LOG_RETENTION_DAYS?: string;
+  /** Exact HTTPS origins approved by the operator for customer provider endpoints. */
+  LLM_CUSTOM_ENDPOINT_ORIGINS?: string;
 
   // Secrets configured via `wrangler secret put`
   DEEPSEEK_API_KEY?: string;

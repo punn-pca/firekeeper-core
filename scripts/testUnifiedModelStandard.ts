@@ -19,6 +19,7 @@ import { executePcaModel } from '../worker/services/pcaModelExecutionService';
 const mockEnv = {
   DEEPSEEK_API_KEY: 'sk-server-deepseek',
   GEMINI_API_KEY: 'sk-server-gemini',
+  LLM_CUSTOM_ENDPOINT_ORIGINS: 'https://my-gateway.example.org',
 } as unknown as WorkerEnv;
 
 async function run() {

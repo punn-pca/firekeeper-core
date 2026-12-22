@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { safeLocalStorage } from '../utils/safeStorage';
+import { auth, onAuthStateChanged } from '../lib/firebase';
+import {
+  CLEAR_PROVIDER_SECRETS_EVENT, clearProviderKeySession, loadProviderKeySession,
+  loadProviderPreferences, saveProviderKeySession, saveProviderPreferences,
+  type ProviderKeys,
+} from '../utils/providerCredentialStorage';
 import { APP_CONFIG } from '../config/env';
 import { fetchWithAuthorization } from '../config/authFetch';
 import { resolveModelDetails, ModelResolution } from '../utils/modelUtils';
@@ -269,12 +275,10 @@ const ModelContext = createContext<ModelContextType | undefined>(undefined);
 
 export const MODEL_STORAGE_KEY = 'fire_keeper_selected_model';
 export const PROVIDER_STORAGE_KEY = 'fire_keeper_active_provider';
-export const PROVIDER_CONFIGS_KEY = 'fire_keeper_provider_configs';
-export const PROVIDER_SECRETS_KEY = 'fire_keeper_provider_secrets_session';
-const CLEAR_PROVIDER_SECRETS_EVENT = 'firekeeper:clear-provider-secrets';
+export { PROVIDER_CONFIGS_KEY, PROVIDER_SECRETS_KEY } from '../utils/providerCredentialStorage';
 
 export function clearProviderSecrets(): void {
-  safeSessionStorage.removeItem(PROVIDER_SECRETS_KEY);
+  clearProviderKeySession();
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLEAR_PROVIDER_SECRETS_EVENT));
 }
 
@@ -287,36 +291,18 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return 'deepseek';
   });
 
-  const [providerConfigs, setProviderConfigs] = useState<Record<string, ProviderUserConfig>>(() => {
-    try {
-      const savedRaw = safeLocalStorage.getItem(PROVIDER_CONFIGS_KEY);
-      if (savedRaw) {
-        const parsed = JSON.parse(savedRaw);
-        const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
-        let migratedSecrets = false;
-        for (const [providerId, config] of Object.entries(parsed as Record<string, ProviderUserConfig>)) {
-          if (!config || typeof config !== 'object') continue;
-          if (config?.apiKey) {
-            secrets[providerId] = config.apiKey;
-            delete config.apiKey;
-            migratedSecrets = true;
-          }
-          if (secrets[providerId]) config.apiKey = secrets[providerId];
+  const [preferences, setPreferences] = useState<Record<string, ProviderUserConfig>>(() => {
+    const parsed = loadProviderPreferences();
+    if (Object.keys(parsed).length > 0) {
+      // Migrate deprecated Gemini models without persisting credentials.
+      if (parsed.gemini) {
+        const m = (parsed.gemini.selectedModel || '').toLowerCase();
+        if (!m || m.includes('2.5') || m.includes('2.0') || m.includes('1.5') || m === 'gemini-pro' || m === 'gemini-flash') {
+          parsed.gemini.selectedModel = m.includes('pro') ? 'gemini-3.1-pro-preview' : 'gemini-3.8-flash';
         }
-        if (migratedSecrets) {
-          safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify(secrets));
-          safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(parsed));
-        }
-        // Auto-migrate any deprecated Gemini models
-        if (parsed.gemini) {
-          const m = (parsed.gemini.selectedModel || '').toLowerCase();
-          if (!m || m.includes('2.5') || m.includes('2.0') || m.includes('1.5') || m === 'gemini-pro' || m === 'gemini-flash') {
-            parsed.gemini.selectedModel = m.includes('pro') ? 'gemini-3.1-pro-preview' : 'gemini-3.8-flash';
-          }
-        }
-        return parsed;
       }
-    } catch (e) {}
+      return parsed;
+    }
     return {
       deepseek: { selectedModel: 'deepseek-chat' },
       ollama: { selectedModel: 'ollama:qwen3:4b', baseUrl: APP_CONFIG.OLLAMA_DEFAULT_URL },
@@ -330,6 +316,17 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       custom: { selectedModel: 'custom-model', baseUrl: 'http://localhost:1234/v1', customProviderName: 'Custom API' },
     };
   });
+
+  const [credentialState, setCredentialState] = useState<{ owner: string | null; keys: ProviderKeys }>({ owner: null, keys: {} });
+  const currentOwner = auth.currentUser?.uid ?? null;
+  const providerConfigs = useMemo<Record<string, ProviderUserConfig>>(() => {
+    if (!currentOwner || credentialState.owner !== currentOwner) return preferences;
+    const merged = { ...preferences };
+    for (const [id, apiKey] of Object.entries(credentialState.keys)) {
+      merged[id] = { ...merged[id], apiKey };
+    }
+    return merged;
+  }, [preferences, credentialState, currentOwner]);
 
   const [selectedModel, setSelectedModelState] = useState<string>(() => {
     try {
@@ -378,25 +375,24 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         ? { ...updates, model: syncedModel, selectedModel: syncedModel }
         : updates;
 
-    setProviderConfigs((prev) => {
-      const existing = prev[providerId] || {};
-      const nextConfig = { ...existing, ...normalizedUpdates };
-      const updated = { ...prev, [providerId]: nextConfig };
-      try {
-        const persistentConfigs = Object.fromEntries(Object.entries(updated).map(([id, config]) => {
-          const { apiKey: _apiKey, ...safeConfig } = config;
-          return [id, safeConfig];
-        }));
-        const secrets = JSON.parse(safeSessionStorage.getItem(PROVIDER_SECRETS_KEY) || '{}');
-        if (Object.prototype.hasOwnProperty.call(normalizedUpdates, 'apiKey')) {
-          if (normalizedUpdates.apiKey) secrets[providerId] = normalizedUpdates.apiKey;
-          else delete secrets[providerId];
-        }
-        safeLocalStorage.setItem(PROVIDER_CONFIGS_KEY, JSON.stringify(persistentConfigs));
-        safeSessionStorage.setItem(PROVIDER_SECRETS_KEY, JSON.stringify(secrets));
-      } catch (e) {}
-      return updated;
-    });
+    const { apiKey, ...preferenceUpdates } = normalizedUpdates;
+    if (Object.keys(preferenceUpdates).length > 0) {
+      setPreferences((prev) => {
+        const updated = { ...prev, [providerId]: { ...prev[providerId], ...preferenceUpdates } };
+        saveProviderPreferences(updated);
+        return updated;
+      });
+    }
+
+    // Keep a single copy of each credential, attributed to the authenticated account.
+    const owner = auth.currentUser?.uid;
+    if (owner && Object.prototype.hasOwnProperty.call(normalizedUpdates, 'apiKey')) {
+      const keys = loadProviderKeySession(owner, false);
+      if (apiKey?.trim()) keys[providerId] = apiKey;
+      else delete keys[providerId];
+      saveProviderKeySession(owner, keys);
+      setCredentialState({ owner, keys });
+    }
 
     // If updating currently active provider's model
     if (providerId === activeProvider && syncedModel) {
@@ -423,14 +419,27 @@ export const ModelProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   useEffect(() => {
-    const clearSecrets = () => {
-      setProviderConfigs((previous) => Object.fromEntries(Object.entries(previous).map(([id, config]) => {
-        const { apiKey: _apiKey, ...safeConfig } = config;
-        return [id, safeConfig];
-      })));
-    };
+    let observedOwner: string | null = null;
+    const unsubscribe = onAuthStateChanged(auth, user => {
+      const owner = user?.uid ?? null;
+      if (owner === observedOwner) return;
+      if (observedOwner) clearProviderKeySession();
+      observedOwner = owner;
+      setCredentialState({ owner, keys: owner ? loadProviderKeySession(owner) : {} });
+    });
+    // The first null notification can precede account verification on refresh.
+    // Clean up an orphaned session once that verification actually finishes.
+    let mounted = true;
+    void auth.waitForSessionHydration().then(() => {
+      if (mounted && !auth.currentUser) clearProviderKeySession();
+    });
+    const clearSecrets = () => setCredentialState({ owner: auth.currentUser?.uid ?? null, keys: {} });
     window.addEventListener(CLEAR_PROVIDER_SECRETS_EVENT, clearSecrets);
-    return () => window.removeEventListener(CLEAR_PROVIDER_SECRETS_EVENT, clearSecrets);
+    return () => {
+      mounted = false;
+      unsubscribe();
+      window.removeEventListener(CLEAR_PROVIDER_SECRETS_EVENT, clearSecrets);
+    };
   }, []);
 
   useEffect(() => {

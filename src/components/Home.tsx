@@ -35,7 +35,8 @@ import { AttachedFile as Attachment, ToneMode, การให้เหตุผ
 import { useRecentDecisions, PcaDecision } from '../hooks/useRecentDecisions';
 import { useModel } from '../context/ModelContext';
 import { useTheme } from '../context/ThemeContext';
-import { auth } from '../lib/firebase';
+import { MAX_ATTACHMENT_SIZE_BYTES, readFileAsAttachedFile } from '../utils/fileUtils';
+import { auth, onAuthStateChanged } from '../lib/firebase';
 
 interface HomeProps {
   onExecute: (prompt: string, attachments: Attachment[], tone?: ToneMode, deep?: boolean, profile?: การให้เหตุผลProfile) => void;
@@ -219,6 +220,22 @@ export const Home: React.FC<HomeProps> = (props) => {
   const PCA_FEATURES = PCA_FEATURE_SETS[sampleSetIndex];
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [attachmentError, setAttachmentError] = useState('');
+  const attachmentBatchRef = useRef<object | null>(null);
+  React.useEffect(() => {
+    let uid = auth.currentUser?.uid ?? null;
+    const unsubscribe = onAuthStateChanged(auth, user => {
+      if ((user?.uid ?? null) === uid) return;
+      uid = user?.uid ?? null;
+      attachmentBatchRef.current = null;
+      setPrompt('');
+      setAttachments([]);
+      setIsUploading(false);
+      setAttachmentError('');
+    });
+    return () => { attachmentBatchRef.current = null; unsubscribe(); };
+  }, []);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -227,18 +244,35 @@ export const Home: React.FC<HomeProps> = (props) => {
     ? 'fk-surface border-black/[0.07] hover:border-black/[0.14] hover:shadow-sm transition-all cursor-pointer'
     : 'fk-surface border-white/[0.08] hover:border-white/[0.18] hover:bg-white/[0.025] transition-all cursor-pointer';
 
-  const processFileList = (files: FileList) => {
-    const newAttachments: Attachment[] = Array.from(files).map(file => ({
-      id: crypto.randomUUID(),
-      name: file.name,
-      size: file.size,
-      type: file.type,
-    }));
-    setAttachments(prev => [...prev, ...newAttachments]);
+  const processFileList = async (files: File[]) => {
+    if (!files.length || attachmentBatchRef.current) return;
+    const batch = {};
+    const uid = auth.currentUser?.uid ?? null;
+    attachmentBatchRef.current = batch;
+    setIsUploading(true);
+    setAttachmentError('');
+    try {
+      if (files.some(file => file.size > MAX_ATTACHMENT_SIZE_BYTES)) {
+        throw new Error('ไฟล์แนบต้องมีขนาดไม่เกิน 20 MB ต่อไฟล์');
+      }
+      const newAttachments = await Promise.all(files.map(readFileAsAttachedFile));
+      if ((auth.currentUser?.uid ?? null) === uid && attachmentBatchRef.current === batch) {
+        setAttachments(prev => [...prev, ...newAttachments]);
+      }
+    } catch (error) {
+      if (attachmentBatchRef.current === batch) {
+        setAttachmentError(error instanceof Error ? error.message : 'อ่านไฟล์แนบไม่ได้ กรุณาลองอีกครั้ง');
+      }
+    } finally {
+      if (attachmentBatchRef.current === batch) {
+        attachmentBatchRef.current = null;
+        setIsUploading(false);
+      }
+    }
   };
 
   const handleSubmit = () => {
-    if (!prompt.trim() && attachments.length === 0) return;
+    if (attachmentBatchRef.current || effectiveIsAnalyzing || (!prompt.trim() && attachments.length === 0)) return;
     onExecute(prompt, attachments, tone, effectiveDeepReasoning, reasoningProfile);
     setPrompt('');
     setAttachments([]);
@@ -401,7 +435,11 @@ export const Home: React.FC<HomeProps> = (props) => {
               type="file"
               multiple
               className="hidden"
-              onChange={(e) => e.target.files && processFileList(e.target.files)}
+              onChange={(e) => {
+                const files = Array.from(e.currentTarget.files ?? []);
+                e.currentTarget.value = '';
+                void processFileList(files);
+              }}
             />
             <div 
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -409,11 +447,16 @@ export const Home: React.FC<HomeProps> = (props) => {
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDragging(false);
-                if (e.dataTransfer.files.length) processFileList(e.dataTransfer.files);
+                void processFileList(Array.from(e.dataTransfer.files));
               }}
               className={`overflow-hidden rounded-2xl sm:rounded-[24px] border transition-all duration-200 fk-surface-elevated shadow-sm focus-within:border-amber-500/50 focus-within:shadow-md ${isDragging ? 'border-amber-500 bg-amber-500/10' : isLight ? 'bg-white border-black/[0.08]' : 'bg-[#19191b] border-white/[0.09]'}`}
             >
               <div className="relative">
+                {(isUploading || attachmentError) && (
+                  <p role={attachmentError ? 'alert' : 'status'} className="px-3 pt-3 text-sm">
+                    {attachmentError || 'กำลังอ่านไฟล์แนบ…'}
+                  </p>
+                )}
                 {attachments.length > 0 && (
                   <div className={`flex max-h-24 flex-wrap gap-2 overflow-y-auto border-b p-3 ${isLight ? 'border-black/[0.06] bg-slate-50' : 'border-white/[0.06] bg-white/[0.025]'}`}>
                     {attachments.map((attachment) => (
@@ -493,7 +536,7 @@ export const Home: React.FC<HomeProps> = (props) => {
                     <button 
                       type="button"
                       onClick={handleSubmit}
-                      disabled={effectiveIsAnalyzing || (!prompt.trim() && attachments.length === 0)}
+                      disabled={isUploading || effectiveIsAnalyzing || (!prompt.trim() && attachments.length === 0)}
                       className="min-h-[38px] px-4 sm:px-5 py-1.5 flex items-center justify-center gap-1.5 rounded-full bg-amber-500 text-xs sm:text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed group cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       <span>เริ่มวิเคราะห์</span>

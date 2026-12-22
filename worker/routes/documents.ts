@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import JSZip from 'jszip';
+import { MAX_DOCUMENT_REQUEST_BYTES, MAX_DOCUMENT_TEXT_BYTES, MAX_DOCUMENT_UPLOAD_BYTES } from '../../src/shared/contracts/documentUpload';
 import { isoNow } from '../lib/db';
 import { requireAuth } from '../middleware/auth';
 import type { WorkerAppEnv } from '../types';
@@ -7,6 +9,16 @@ import type { WorkerAppEnv } from '../types';
 const CHUNK_SIZE = 1600;
 const CHUNK_OVERLAP = 200;
 const MAX_CHUNKS_PER_DOC = 120;
+const MAX_DOCUMENT_XML_BYTES = 4 * MAX_DOCUMENT_TEXT_BYTES;
+
+class DocumentTooLarge extends Error {}
+
+function encodeDocumentText(text: string): Uint8Array {
+  if (text.length > MAX_DOCUMENT_TEXT_BYTES) throw new DocumentTooLarge();
+  const encoded = new TextEncoder().encode(text);
+  if (encoded.byteLength > MAX_DOCUMENT_TEXT_BYTES) throw new DocumentTooLarge();
+  return encoded;
+}
 
 function splitTextIntoChunks(rawText: string): string[] {
   const clean = rawText.replace(/\r\n/g, '\n').trim();
@@ -27,7 +39,17 @@ function estimateTokens(text: string): number {
 }
 
 function decodeBase64ToBytes(raw: string): Uint8Array {
-  const clean = raw.includes(',') ? raw.split(',')[1] : raw;
+  const comma = raw.indexOf(',');
+  if (comma >= 0 && (comma > 1024 || !/^data:[^,]*;base64$/i.test(raw.slice(0, comma)))) {
+    throw new Error('INVALID_DOCUMENT_ENCODING');
+  }
+  const clean = raw.slice(comma + 1);
+  if (!clean || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean) ||
+      (clean.includes('=') ? clean.length % 4 !== 0 : clean.length % 4 === 1)) {
+    throw new Error('INVALID_DOCUMENT_ENCODING');
+  }
+  const unpaddedLength = clean.length - (clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0);
+  if (Math.floor(unpaddedLength * 3 / 4) > MAX_DOCUMENT_UPLOAD_BYTES) throw new DocumentTooLarge();
   const binary = atob(clean);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -39,7 +61,29 @@ async function extractTextFromBytes(bytes: Uint8Array, mimeType: string, filenam
   if (mimeType.includes('wordprocessingml') || lower.endsWith('.docx')) {
     try {
       const zip = await JSZip.loadAsync(bytes);
-      const xml = await zip.file('word/document.xml')?.async('string');
+      const document = zip.file('word/document.xml');
+      const xml = document && await new Promise<string>((resolve, reject) => {
+        const decoder = new TextDecoder();
+        // The file-level stream exists at runtime but is omitted from the
+        // installed JSZip declaration; use its public StreamHelper interface.
+        const stream = (document as typeof document & {
+          internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array>;
+        }).internalStream('uint8array');
+        let length = 0;
+        let text = '';
+        stream.on('data', (chunk: Uint8Array) => {
+          length += chunk.byteLength;
+          if (length > MAX_DOCUMENT_XML_BYTES) {
+            stream.pause();
+            reject(new DocumentTooLarge());
+            return;
+          }
+          text += decoder.decode(chunk, { stream: true });
+        });
+        stream.on('error', reject);
+        stream.on('end', () => resolve(text + decoder.decode()));
+        stream.resume();
+      });
       if (xml) {
         return xml
           .replace(/<w:p[^>]*>/g, '\n')
@@ -47,7 +91,9 @@ async function extractTextFromBytes(bytes: Uint8Array, mimeType: string, filenam
           .replace(/\s+/g, ' ')
           .trim();
       }
-    } catch {}
+    } catch (error) {
+      if (error instanceof DocumentTooLarge) throw error;
+    }
     return '';
   }
 
@@ -65,6 +111,11 @@ async function extractTextFromBytes(bytes: Uint8Array, mimeType: string, filenam
 }
 
 export const documentRoutes = new Hono<WorkerAppEnv>();
+
+const documentTooLarge = {
+  error: 'DOCUMENT_PAYLOAD_TOO_LARGE',
+  message: 'เอกสารเกินขนาดที่รองรับ (ไฟล์สูงสุด 10 MB และข้อความสูงสุด 1 MB)',
+};
 
 documentRoutes.get('/api/document-resources', requireAuth, async (c) => {
   const user = c.get('authUser')!;
@@ -105,7 +156,10 @@ documentRoutes.get('/api/document-resources', requireAuth, async (c) => {
   return c.json({ resources });
 });
 
-documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
+documentRoutes.post('/api/document-resources', requireAuth, bodyLimit({
+  maxSize: MAX_DOCUMENT_REQUEST_BYTES,
+  onError: (c) => c.json(documentTooLarge, 413),
+}), async (c) => {
   const user = c.get('authUser')!;
   const body = await c.req.json<{
     attachment?: { name?: string; type?: string; size?: number; base64?: string; textContent?: string };
@@ -122,7 +176,8 @@ documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
     authorityScore?: number;
   }>().catch(() => null);
 
-  if (!body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      (body.attachment != null && (typeof body.attachment !== 'object' || Array.isArray(body.attachment)))) {
     return c.json({ error: 'INVALID_REQUEST_BODY' }, 400);
   }
 
@@ -143,23 +198,30 @@ documentRoutes.post('/api/document-resources', requireAuth, async (c) => {
   const r2Key = `uploads/${user.userId}/${docId}`;
   const now = isoNow();
 
-  const rawBase64 = att?.base64 || body.dataBase64;
-  let extractedText = String(att?.textContent || body.textContent || body.content || '').trim();
+  const rawBase64 = att?.base64 ?? body.dataBase64;
+  const submittedText = att?.textContent || body.textContent || body.content || '';
+  if (typeof submittedText !== 'string' || (rawBase64 != null && typeof rawBase64 !== 'string')) {
+    return c.json({ error: 'INVALID_REQUEST_BODY' }, 400);
+  }
+  let extractedText = submittedText.trim();
   const extractionSource = extractedText ? 'CLIENT_SUPPLIED' : 'SERVER_EXTRACTED';
   let sizeBytes = 0;
   let originalBytes: Uint8Array;
 
-  if (rawBase64 && typeof rawBase64 === 'string') {
-    const bytes = decodeBase64ToBytes(rawBase64);
-    sizeBytes = bytes.byteLength;
-    originalBytes = bytes;
-    if (!extractedText) {
-      extractedText = await extractTextFromBytes(bytes, mimeType, name);
+  try {
+    const encoded = encodeDocumentText(extractedText);
+    originalBytes = rawBase64 == null ? encoded : decodeBase64ToBytes(rawBase64);
+    sizeBytes = originalBytes.byteLength;
+    if (rawBase64 != null && !extractedText) {
+      extractedText = await extractTextFromBytes(originalBytes, mimeType, name);
+      encodeDocumentText(extractedText);
     }
-  } else {
-    const encoded = new TextEncoder().encode(extractedText);
-    sizeBytes = encoded.byteLength;
-    originalBytes = encoded;
+  } catch (error) {
+    if (error instanceof DocumentTooLarge) return c.json(documentTooLarge, 413);
+    if (rawBase64 != null) {
+      return c.json({ error: 'INVALID_DOCUMENT_ENCODING', message: 'ไม่สามารถอ่านรูปแบบข้อมูลไฟล์ที่ส่งมา' }, 400);
+    }
+    throw error;
   }
 
   const chunks = splitTextIntoChunks(extractedText);

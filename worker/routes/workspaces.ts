@@ -166,7 +166,8 @@ workspaceRoutes.post('/api/workspaces/:workspaceId/members', requireAuth, async 
   }
 
   const workspaceId = c.req.param('workspaceId');
-  const workspace = await loadWorkspaceWithMembers(c.env.DB, workspaceId);
+  const workspace = await c.env.DB.prepare('SELECT owner_id AS ownerId FROM workspaces WHERE id = ?')
+    .bind(workspaceId).first<{ ownerId: string }>();
   if (!workspace) {
     return c.json({ error: 'WORKSPACE_NOT_FOUND' }, 404);
   }
@@ -184,20 +185,36 @@ workspaceRoutes.post('/api/workspaces/:workspaceId/members', requireAuth, async 
   if (!['reviewer', 'analyst', 'viewer'].includes(role)) {
     return c.json({ error: 'INVALID_MEMBER_ROLE' }, 400);
   }
-  if (workspace.members.some((m) => m.userId === memberId)) {
-    return c.json({ error: 'WORKSPACE_MEMBER_EXISTS' }, 409);
-  }
-  if (workspace.members.length >= plan.maxMembers) {
+  const now = isoNow();
+  // Count and insert in the same write statement. The owner occupies a seat,
+  // even in legacy workspaces that have no owner entry in workspace_members.
+  const [inserted, , latest] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO workspace_members (workspace_id, user_id, role, added_at)
+       SELECT w.id, ?, ?, ?
+       FROM workspaces w
+       WHERE w.id = ? AND w.owner_id = ? AND w.owner_id <> ?
+         AND 1 + (SELECT COUNT(*) FROM workspace_members wm
+                  WHERE wm.workspace_id = w.id AND wm.user_id <> w.owner_id) < ?
+       ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+    ).bind(memberId, role, now, workspaceId, user.userId, memberId, plan.maxMembers),
+    c.env.DB.prepare(
+      `UPDATE workspaces SET updated_at = ?
+       WHERE id = ? AND updated_at < ? AND changes() > 0`,
+    ).bind(now, workspaceId, now),
+    c.env.DB.prepare(
+      `SELECT w.owner_id AS ownerId, (w.owner_id = ? OR EXISTS (
+         SELECT 1 FROM workspace_members wm WHERE wm.workspace_id = w.id AND wm.user_id = ?
+       )) AS memberExists FROM workspaces w WHERE w.id = ?`,
+    ).bind(memberId, memberId, workspaceId),
+  ]);
+  if (!inserted.meta.changes) {
+    const status = latest.results[0] as { ownerId: string; memberExists: number } | undefined;
+    if (!status) return c.json({ error: 'WORKSPACE_NOT_FOUND' }, 404);
+    if (status.ownerId !== user.userId) return c.json({ error: 'WORKSPACE_OWNER_REQUIRED' }, 403);
+    if (status.memberExists) return c.json({ error: 'WORKSPACE_MEMBER_EXISTS' }, 409);
     return c.json({ error: 'WORKSPACE_MEMBER_LIMIT_REACHED', limit: plan.maxMembers }, 409);
   }
-
-  const now = isoNow();
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      'INSERT INTO workspace_members (workspace_id, user_id, role, added_at) VALUES (?, ?, ?, ?)',
-    ).bind(workspaceId, memberId, role, now),
-    c.env.DB.prepare('UPDATE workspaces SET updated_at = ? WHERE id = ?').bind(now, workspaceId),
-  ]);
 
   const updated = await loadWorkspaceWithMembers(c.env.DB, workspaceId);
   return c.json({ member: { userId: memberId, role }, members: updated?.members || [] }, 201);

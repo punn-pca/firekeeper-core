@@ -17,10 +17,13 @@ function providerConfig(provider: Provider): ResolvedProviderConfig | null {
   const envName = provider.toUpperCase();
   const model = live ? process.env['PCA_BENCH_MODEL_' + envName]?.trim() : undefined;
   const apiKey = live ? process.env['PCA_BENCH_KEY_' + envName]?.trim() : 'mock-key';
-  const base = live ? process.env['PCA_BENCH_BASE_' + envName]?.trim() : undefined;
+  const base = live ? process.env['PCA_BENCH_BASE_' + envName]?.trim() : (provider === 'custom' ? 'https://fixture.example.org/v1' : undefined);
   // Never silently select defaults for real benchmarking or use deployed keys.
   if (live && (!model || (!apiKey && provider !== 'ollama') || ((provider === 'custom' || provider === 'ollama') && !base))) return null;
-  const config = resolveProviderConfig({} as WorkerEnv, { provider, model, apiKey, customBaseUrl: base });
+  // This harness is local. Its explicit benchmark target is operator input, not an application request.
+  const config = resolveProviderConfig({
+    LLM_CUSTOM_ENDPOINT_ORIGINS: base ? new URL(base).origin : undefined,
+  } as WorkerEnv, { provider, model, apiKey, customBaseUrl: base });
   if (live && (config.provider !== provider || config.model !== model)) throw new Error('Explicit provider/model was normalized; choose a valid pair.');
   return config;
 }

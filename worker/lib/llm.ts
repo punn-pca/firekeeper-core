@@ -1,4 +1,5 @@
 import type { WorkerEnv } from '../types';
+import { approvedProviderOrigins, parseProviderBaseUrl } from './providerOutboundPolicy';
 
 export const UNIFIED_MODEL_STANDARD_ID = 'FIREKEEPER_UNIFIED_STANDARD_V1';
 
@@ -86,27 +87,10 @@ const OFFICIAL_PROVIDER_HOSTS: Record<string, string[]> = {
   ollama: ['ollama.firekeeper.site'],
 };
 
-function sanitizeBaseUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim().replace(/\/+$/, '');
-  const parsed = new URL(trimmed);
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('INVALID_PROVIDER_BASE_URL');
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error('UNSAFE_PROVIDER_BASE_URL');
-  }
-  return trimmed;
-}
-
 function normalizeProviderBaseUrl(provider: string, rawUrl: string): string {
-  const clean = sanitizeBaseUrl(rawUrl);
-  const parsed = new URL(clean);
-  // Official hosts like https://api.deepseek.com or https://ollama.firekeeper.site need /v1 appended when path is empty
-  if (
-    (parsed.pathname === '' || parsed.pathname === '/') &&
-    provider !== 'perplexity' &&
-    provider !== 'custom'
-  ) {
+  const parsed = parseProviderBaseUrl(rawUrl);
+  const clean = parsed.href.replace(/\/+$/, '');
+  if (parsed.pathname === '/' && provider !== 'perplexity' && provider !== 'custom') {
     return `${clean}/v1`;
   }
   return clean;
@@ -124,7 +108,7 @@ export function isCustomEndpointOverride(
 
   let candidateHost = '';
   try {
-    candidateHost = new URL(trimmed).hostname.toLowerCase();
+    candidateHost = parseProviderBaseUrl(trimmed).hostname;
   } catch {
     return true;
   }
@@ -132,12 +116,12 @@ export function isCustomEndpointOverride(
   const allowedHosts = new Set(OFFICIAL_PROVIDER_HOSTS[normProvider] || []);
   if ((normProvider === 'deepseek' || normProvider === 'deepseek_vision') && env?.DEEPSEEK_BASE_URL) {
     try {
-      allowedHosts.add(new URL(env.DEEPSEEK_BASE_URL.trim()).hostname.toLowerCase());
+      allowedHosts.add(parseProviderBaseUrl(env.DEEPSEEK_BASE_URL).hostname);
     } catch {}
   }
   if (normProvider === 'ollama' && env?.OLLAMA_BASE_URL) {
     try {
-      allowedHosts.add(new URL(env.OLLAMA_BASE_URL.trim()).hostname.toLowerCase());
+      allowedHosts.add(parseProviderBaseUrl(env.OLLAMA_BASE_URL).hostname);
     } catch {}
   }
 
@@ -353,6 +337,7 @@ export function resolveProviderConfig(
   if ((provider === 'deepseek' || provider === 'deepseek_vision') && env.DEEPSEEK_BASE_URL?.trim()) {
     baseUrl = normalizeProviderBaseUrl(provider, env.DEEPSEEK_BASE_URL);
   }
+  const platformBaseUrl = baseUrl;
   if (provider === 'ollama') {
     const rawOllama = (input.ollamaBaseUrl || input.customBaseUrl || env.OLLAMA_BASE_URL || 'https://ollama.firekeeper.site').trim();
     baseUrl = normalizeProviderBaseUrl('ollama', rawOllama);
@@ -369,6 +354,22 @@ export function resolveProviderConfig(
     provider === 'ollama' ? (input.ollamaBaseUrl || input.customBaseUrl) : input.customBaseUrl,
     env,
   );
+
+  if (provider === 'custom' && !input.customBaseUrl?.trim()) {
+    throw new Error('CUSTOM_PROVIDER_BASE_URL_REQUIRED');
+  }
+  if (isCustomEndpoint) {
+    if (!approvedProviderOrigins(env.LLM_CUSTOM_ENDPOINT_ORIGINS).has(parseProviderBaseUrl(baseUrl).origin)) {
+      throw new Error('CUSTOM_PROVIDER_ORIGIN_NOT_APPROVED');
+    }
+    // The platform credential must not follow a user-selected destination.
+    if (provider !== 'ollama' && !byokKey) throw new Error('CUSTOM_PROVIDER_BYOK_REQUIRED');
+    apiKey = byokKey;
+    usesByok = true;
+  } else if (!byokKey && provider !== 'ollama') {
+    // Do not let a requested path change the route used with a platform key.
+    baseUrl = platformBaseUrl;
+  }
 
   return {
     provider,
@@ -627,6 +628,33 @@ export function buildAnthropicMessages(
   });
 }
 
+/** Decode fragmented UTF-8 and dispatch a final data line even without a newline. */
+async function* readProviderSseData(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = done ? '' : (lines.pop() || '');
+      for (const line of lines) {
+        const trimmed = line.trimStart();
+        if (!trimmed.startsWith('data:')) continue;
+        const data = trimmed.slice(5).trim();
+        if (data === '[DONE]') return;
+        if (data) yield data;
+      }
+      if (done) return;
+      if (buffer.length > 1_048_576) throw new Error('PROVIDER_STREAM_FRAME_TOO_LARGE');
+    }
+  } finally {
+    try { await reader.cancel(); } catch { /* Already closed or aborted. */ }
+    reader.releaseLock();
+  }
+}
+
 async function* streamAnthropic(
   config: ResolvedProviderConfig,
   normalized: { systemPrompt: string; turns: Array<{ role: 'user' | 'assistant'; content: LlmMessage['content'] }> },
@@ -639,6 +667,7 @@ async function* streamAnthropic(
 
   const response = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': config.apiKey,
@@ -660,49 +689,35 @@ async function* streamAnthropic(
     throw new Error(`Anthropic API error (${response.status}): ${errText.slice(0, 300)}`);
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
   const thinkFilter = createThinkTagStreamFilter();
-  let buffer = '';
   let inputTokens = 0;
   let outputTokens = 0;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || '';
-
-    for (const line of lines) {
-      if (!line.startsWith('data:')) continue;
-      const dataStr = line.slice(5).trim();
-      if (!dataStr || dataStr === '[DONE]') continue;
-      try {
-        const parsed = JSON.parse(dataStr);
-        if (parsed.type === 'message_start' && parsed.message?.usage?.input_tokens) {
-          inputTokens = parsed.message.usage.input_tokens;
+  for await (const dataStr of readProviderSseData(response.body)) {
+    try {
+      const parsed = JSON.parse(dataStr);
+      if (parsed.type === 'message_start' && parsed.message?.usage?.input_tokens) {
+        inputTokens = parsed.message.usage.input_tokens;
+      }
+      if (parsed.type === 'content_block_delta') {
+        if (parsed.delta?.thinking) {
+          yield { reasoning: String(parsed.delta.thinking) };
         }
-        if (parsed.type === 'content_block_delta') {
-          if (parsed.delta?.thinking) {
-            yield { reasoning: String(parsed.delta.thinking) };
-          }
-          if (parsed.delta?.text) {
-            const filtered = thinkFilter.push(String(parsed.delta.text));
-            if (filtered.visible || filtered.reasoning) {
-              yield {
-                token: filtered.visible || undefined,
-                reasoning: filtered.reasoning || undefined,
-              };
-            }
+        if (parsed.delta?.text) {
+          const filtered = thinkFilter.push(String(parsed.delta.text));
+          if (filtered.visible || filtered.reasoning) {
+            yield {
+              token: filtered.visible || undefined,
+              reasoning: filtered.reasoning || undefined,
+            };
           }
         }
-        if (parsed.type === 'message_delta' && parsed.usage?.output_tokens) {
-          outputTokens = parsed.usage.output_tokens;
-          yield { totalTokens: inputTokens + outputTokens };
-        }
-      } catch {}
-    }
+      }
+      if (parsed.type === 'message_delta' && parsed.usage?.output_tokens) {
+        outputTokens = parsed.usage.output_tokens;
+        yield { totalTokens: inputTokens + outputTokens };
+      }
+    } catch {}
   }
 
   const tail = thinkFilter.flush();
@@ -787,6 +802,7 @@ export async function* streamLlmCompletion(
 
   let response = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers,
     body: JSON.stringify(
       buildOpenAiCompatibleRequestBody(config, normalized, {
@@ -808,8 +824,10 @@ export async function* streamLlmCompletion(
   ) {
     const fallbackGeminiModel = resolveGeminiFallbackModel(config.model);
     if (fallbackGeminiModel !== config.model) {
+      await response.body?.cancel().catch(() => {});
       response = await fetch(endpoint, {
         method: 'POST',
+        redirect: 'error',
         headers,
         body: JSON.stringify(
           buildOpenAiCompatibleRequestBody(config, normalized, {
@@ -829,54 +847,38 @@ export async function* streamLlmCompletion(
     throw new Error(`Provider ${config.provider} error (${response.status}): ${errText.slice(0, 300)}`);
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
   const thinkFilter = createThinkTagStreamFilter();
-  let buffer = '';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || '';
+  for await (const dataStr of readProviderSseData(response.body)) {
+    try {
+      const parsed = JSON.parse(dataStr);
+      const choice = parsed.choices?.[0];
+      const delta = choice?.delta;
+      const rawToken = typeof delta?.content === 'string' ? delta.content : '';
+      const rawReasoning =
+        typeof delta?.reasoning_content === 'string'
+          ? delta.reasoning_content
+          : typeof delta?.reasoning === 'string'
+            ? delta.reasoning
+            : '';
+      const totalTokens =
+        typeof parsed.usage?.total_tokens === 'number'
+          ? parsed.usage.total_tokens
+          : typeof parsed.x_groq?.usage?.total_tokens === 'number'
+            ? parsed.x_groq.usage.total_tokens
+            : undefined;
 
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const dataStr = trimmed.slice(5).trim();
-      if (!dataStr || dataStr === '[DONE]') continue;
+      const filtered = thinkFilter.push(rawToken);
+      const combinedReasoning = [rawReasoning, filtered.reasoning].filter(Boolean).join('');
 
-      try {
-        const parsed = JSON.parse(dataStr);
-        const choice = parsed.choices?.[0];
-        const delta = choice?.delta;
-        const rawToken = typeof delta?.content === 'string' ? delta.content : '';
-        const rawReasoning =
-          typeof delta?.reasoning_content === 'string'
-            ? delta.reasoning_content
-            : typeof delta?.reasoning === 'string'
-              ? delta.reasoning
-              : '';
-        const totalTokens =
-          typeof parsed.usage?.total_tokens === 'number'
-            ? parsed.usage.total_tokens
-            : typeof parsed.x_groq?.usage?.total_tokens === 'number'
-              ? parsed.x_groq.usage.total_tokens
-              : undefined;
-
-        const filtered = thinkFilter.push(rawToken);
-        const combinedReasoning = [rawReasoning, filtered.reasoning].filter(Boolean).join('');
-
-        if (filtered.visible || combinedReasoning || totalTokens) {
-          yield {
-            token: filtered.visible || undefined,
-            reasoning: combinedReasoning || undefined,
-            totalTokens,
-          };
-        }
-      } catch {}
-    }
+      if (filtered.visible || combinedReasoning || totalTokens) {
+        yield {
+          token: filtered.visible || undefined,
+          reasoning: combinedReasoning || undefined,
+          totalTokens,
+        };
+      }
+    } catch {}
   }
 
   const tail = thinkFilter.flush();

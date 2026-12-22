@@ -54,6 +54,14 @@ jobs:
         run: node --import tsx scripts/testContextualSearchResolver.ts
       - name: Interrupted chat stream regression
         run: node --import tsx scripts/testAnalysisStreamRecovery.ts
+      - name: Gateway, chat, and credential regressions
+        run: |
+          node --import tsx scripts/testWorkerProviderDiagnostics.ts
+          node --import tsx scripts/testChatSessionReliability.ts
+          node --import tsx scripts/testProviderCredentialStorage.ts
+          node --import tsx scripts/testAuditTokenMetrics.ts
+          node --import tsx scripts/testStaticExportSafety.ts
+          node scripts/testWorkerAuditDataRoutes.mjs
       - name: Quota and request-state regressions
         run: |
           node --import tsx scripts/testAnalysisQuotaBoundary.ts

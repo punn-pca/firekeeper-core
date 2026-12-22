@@ -5,6 +5,7 @@ import { auth, onAuthStateChanged } from '../lib/firebase';
 import { fetchWithAuthorization } from '../config/authFetch';
 import { sanitizeConversationForFirestore } from '../utils/auditSanitizer';
 import { appendTurnPair } from '../utils/conversationTurnMerge';
+import { canRetryNewConversation, conversationDeleteMode } from '../utils/conversationSavePolicy';
 import { selectOwnedConversationId } from '../utils/conversationSelection';
 
 // Purge legacy un-scoped storage on module load
@@ -31,6 +32,7 @@ interface ConversationContextType {
   deleteConversation: (id: string) => Promise<void>;
   canUseTrash: boolean;
   historyPolicyLoaded: boolean;
+  activeConversationSaveIssue: 'unavailable' | 'unsynced' | null;
   loadTrash: () => Promise<TrashedConversation[]>;
   restoreConversation: (id: string) => Promise<void>;
   purgeConversation: (id: string) => Promise<'deleted' | 'pending'>;
@@ -188,14 +190,28 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const authGenerationRef = useRef<number>(0);
   const pendingSessionCreationRef = useRef<Map<string, Promise<void>>>(new Map());
+  // Only a local creation with an unconfirmed POST may make a bounded empty-session retry.
+  const unconfirmedCreationsRef = useRef(new Map<string, ConversationSession>());
+  const unavailableIdsRef = useRef(new Set<string>());
+  const seenOwnerRef = useRef<string | null | undefined>(undefined);
+
+  const persistOwnedSessions = (userId: string, sessions: ConversationSession[]) =>
+    persistLocalSessions(userId, sessions.filter(session => !unavailableIdsRef.current.has(session.id)));
+
 
   const persistNewSession = (session: ConversationSession, errorContext: string) => {
+    const initialGeneration = authGenerationRef.current;
+    unconfirmedCreationsRef.current.set(session.id, session);
     const pending = fetchWithAuthorization('/api/conversations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(sanitizeSession(session)),
     })
       .then((res) => {
+        if (authGenerationRef.current !== initialGeneration || session.userId !== currentUserIdRef.current) return;
+        if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429)) {
+          unconfirmedCreationsRef.current.delete(session.id);
+        }
         if (!res.ok) {
           console.warn(`[ConversationContext] ${errorContext} returned HTTP ${res.status}`);
         }
@@ -204,7 +220,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         console.warn(`[ConversationContext] ${errorContext} failed:`, err);
       })
       .finally(() => {
-        pendingSessionCreationRef.current.delete(session.id);
+        if (pendingSessionCreationRef.current.get(session.id) === pending) pendingSessionCreationRef.current.delete(session.id);
       });
     pendingSessionCreationRef.current.set(session.id, pending);
   };
@@ -212,6 +228,10 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [conversations, setConversations] = useState<ConversationSession[]>(() => {
     return loadLocalConversationsForUser(currentUserId);
   });
+
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
+  const [conversationSaveIssues, setConversationSaveIssues] = useState<Record<string, 'unavailable' | 'unsynced'>>({});
 
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(() => {
     const initial = loadLocalConversationsForUser(currentUserId);
@@ -261,8 +281,13 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     let isCancelled = false;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      const authGeneration = ++authGenerationRef.current;
       const nextUid = user ? user.uid : null;
+      if (seenOwnerRef.current === nextUid) return;
+      seenOwnerRef.current = nextUid;
+      const authGeneration = ++authGenerationRef.current;
+      unconfirmedCreationsRef.current.clear();
+      unavailableIdsRef.current.clear();
+      setConversationSaveIssues({});
       const storedConversationId = safeLocalStorage.getItem(getCurrentConversationKey(nextUid));
       currentUserIdRef.current = nextUid;
       setCurrentUserId(nextUid);
@@ -330,7 +355,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               persistNewSession(defaultSession, 'defaultSessionCreation');
             }
 
-            persistLocalSessions(nextUid, finalSessions);
+            persistOwnedSessions(nextUid, finalSessions);
             setConversations(finalSessions);
             setCurrentConversationId((prevId) =>
               selectOwnedConversationId(finalSessions, nextUid, prevId, storedConversationId)
@@ -354,7 +379,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               updated_at: new Date().toISOString(),
               turns: [],
             };
-            persistLocalSessions('guest', [freshGuest]);
+            persistOwnedSessions('guest', [freshGuest]);
             setConversations([freshGuest]);
             setCurrentConversationId(freshGuest.id);
           }
@@ -364,6 +389,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     return () => {
       isCancelled = true;
+      seenOwnerRef.current = undefined;
       unsubscribeAuth();
     };
   }, []);
@@ -401,7 +427,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setConversations((prev) => {
       const filteredPrev = prev.filter(s => s.userId === userId);
       const updated = [newSession, ...filteredPrev];
-      persistLocalSessions(userId, updated);
+      persistOwnedSessions(userId, updated);
       return updated;
     });
     setCurrentConversationId(newSession.id);
@@ -423,9 +449,16 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const removeLocalConversation = (userId: string, id: string) => {
     if ((currentUserIdRef.current || 'guest') !== userId) return;
+    unconfirmedCreationsRef.current.delete(id);
+    unavailableIdsRef.current.delete(id);
+    setConversationSaveIssues(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     setConversations((prev) => {
       const remaining = prev.filter(session => session.userId === userId && session.id !== id);
-      persistLocalSessions(userId, remaining);
+      persistOwnedSessions(userId, remaining);
       setCurrentConversationId(previous => previous === id ? remaining[0]?.id ?? null : previous);
       return remaining;
     });
@@ -444,10 +477,12 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const deleteConversation = async (id: string): Promise<void> => {
     const userId = currentUserIdRef.current;
-    if (!userId) {
-      removeLocalConversation('guest', id);
+    const mode = conversationDeleteMode(userId, Boolean(auth.currentUser?.isGuest), trashEnabled, unavailableIdsRef.current.has(id));
+    if (!userId || mode === 'local') {
+      removeLocalConversation(userId || 'guest', id);
       return;
     }
+    if (mode !== 'trash') throw new Error('TRASH_NOT_AVAILABLE');
     await pendingSessionCreationRef.current.get(id);
     if (currentUserIdRef.current !== userId) throw new Error('SESSION_CHANGED');
     const response = await fetchWithAuthorization(`/api/conversations/${encodeURIComponent(id)}/trash`, { method: 'POST' });
@@ -465,9 +500,15 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const { conversation } = await response.json();
     if (authGenerationRef.current !== generation || currentUserIdRef.current !== userId) return;
     if (!conversation || conversation.id !== id || conversation.userId !== userId) throw new Error('TRASH_RESTORE_FAILED');
+    unavailableIdsRef.current.delete(id);
+    setConversationSaveIssues(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     setConversations((prev) => {
       const next = [conversation, ...prev.filter((session) => session.id !== id && session.userId === userId)];
-      persistLocalSessions(userId, next);
+      persistOwnedSessions(userId, next);
       return next;
     });
     setCurrentConversationId(previous => previous ?? id);
@@ -475,8 +516,8 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const purgeConversation = async (id: string): Promise<'deleted' | 'pending'> => {
     const userId = currentUserIdRef.current;
-    if (!userId) {
-      removeLocalConversation('guest', id);
+    if (!userId || unavailableIdsRef.current.has(id)) {
+      removeLocalConversation(userId || 'guest', id);
       return 'deleted';
     }
     await pendingSessionCreationRef.current.get(id);
@@ -488,6 +529,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const updateCompressedContext = (sessionId: string, compressedContext: CompressedContextSummary) => {
+    if (unavailableIdsRef.current.has(sessionId)) return;
     const userId = currentUserIdRef.current || 'guest';
     setConversations((prev) => {
       const updated = prev.map((s) => {
@@ -507,7 +549,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
         return s;
       });
-      persistLocalSessions(userId, updated);
+      persistOwnedSessions(userId, updated);
       return updated;
     });
   };
@@ -539,7 +581,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const diff = new Date(assistantIso).getTime() - new Date(userIso).getTime();
       if (diff >= 0) calculatedDuration = diff;
     }
-    const fallbackStoredModel = typeof window !== 'undefined' ? localStorage.getItem('fire_keeper_selected_model') : null;
+    const fallbackStoredModel = safeLocalStorage.getItem('fire_keeper_selected_model');
     const resolvedModel = model || pcaState?.llm_model || fallbackStoredModel || 'deepseek-chat';
     const pairId = `turn-${crypto.randomUUID()}`;
     const userTurn: ConversationTurn = {
@@ -575,14 +617,16 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         })()
       : (attachments && attachments.length > 0 ? `วิเคราะห์ไฟล์: ${attachments[0].name}` : 'การวิเคราะห์ PCA');
 
-    const isFirstTurn = conversations.some(
-      session => session.id === targetId && session.userId === userId && session.turns.length === 0
-    );
+    const currentSession = conversationsRef.current.find(session => session.id === targetId && session.userId === userId);
+    const localCreation = unconfirmedCreationsRef.current.get(targetId);
+    const isFirstTurn = (currentSession ?? localCreation)?.turns.length === 0;
+    const generation = authGenerationRef.current;
+    const isSameOwner = () => (currentUserIdRef.current || 'guest') === userId && authGenerationRef.current === generation;
 
-    if (userId !== 'guest') {
+    if (userId !== 'guest' && !unavailableIdsRef.current.has(targetId)) {
       void (async () => {
         await pendingSessionCreationRef.current.get(targetId);
-        if ((currentUserIdRef.current || 'guest') !== userId) return;
+        if (!isSameOwner()) return;
         const cleanPair = sanitizeSession({ turns: [userTurn, assistantTurn] } as ConversationSession).turns;
         const patch = () => fetchWithAuthorization(`/api/conversations/${encodeURIComponent(targetId)}`, {
           method: 'PATCH',
@@ -597,21 +641,53 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           }),
         });
         let patchRes = await patch();
-        const localNew = conversations.find(session => session.id === targetId && session.userId === userId && session.turns.length === 0);
-        if (patchRes.status === 404 && trashEnabled === true && localNew && !localNew.expires_at && Date.now() - Date.parse(localNew.created_at) < 10 * 60_000) {
-          // Retry only a recent local empty creation, never POST a full transcript.
-          // The Worker fences trashed/deleted IDs and rejects delayed empty retries.
+        if (!isSameOwner()) return;
+        const localNew = unconfirmedCreationsRef.current.get(targetId);
+        if (patchRes.status === 404 && canRetryNewConversation(localNew, userId, trashEnabled, Date.now())) {
+          // The Worker fences deleted IDs. Never POST an existing conversation or its transcript.
+          unconfirmedCreationsRef.current.delete(targetId);
           const created = await fetchWithAuthorization('/api/conversations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(sanitizeSession(localNew)),
           });
+          if (!isSameOwner()) return;
           if (created.ok) patchRes = await patch();
         }
-        // A missing row can mean another device deleted it. Never recreate it from autosave.
-        if (patchRes.status === 404) removeLocalConversation(userId, targetId);
-        else if (!patchRes.ok) throw new Error(`Conversation save failed: ${patchRes.status}`);
-      })().catch((err) => console.warn('[ConversationContext] addTurnToActive persist failed:', err));
+        if (!isSameOwner()) return;
+        if (patchRes.status === 404) {
+          // This may be a deletion from another device. Do not recreate the original,
+          // persist it again, or hide the newly received answer. Offer that turn in
+          // memory only, without older history/Trace, until the user leaves or reloads.
+          unavailableIdsRef.current.add(targetId);
+          unconfirmedCreationsRef.current.delete(targetId);
+          setConversationSaveIssues(prev => ({ ...prev, [targetId]: 'unavailable' }));
+          setConversations(prev => {
+            if (!isSameOwner()) return prev;
+            const next = prev.map(session => session.id === targetId && session.userId === userId ? {
+              ...session,
+              title: displayTitle,
+              turns: [userTurn, { ...assistantTurn, pcaState: undefined }],
+              compressedContext: undefined,
+            } : session);
+            persistOwnedSessions(userId, next);
+            return next;
+          });
+        } else if (!patchRes.ok) {
+          setConversationSaveIssues(prev => ({ ...prev, [targetId]: 'unsynced' }));
+          console.warn('[ConversationContext] addTurnToActive save failed:', patchRes.status);
+        } else {
+          unconfirmedCreationsRef.current.delete(targetId);
+          setConversationSaveIssues(prev => {
+            const next = { ...prev };
+            delete next[targetId];
+            return next;
+          });
+        }
+      })().catch((err) => {
+        if (isSameOwner()) setConversationSaveIssues(prev => ({ ...prev, [targetId]: 'unsynced' }));
+        console.warn('[ConversationContext] addTurnToActive persist failed:', err);
+      });
     }
 
     setConversations((prev) => {
@@ -625,7 +701,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
 
       if (found) {
-        persistLocalSessions(userId, updated);
+        persistOwnedSessions(userId, updated);
         return updated;
       }
       return prev;
@@ -643,6 +719,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (!targetId || !conversations.some((c) => c.id === targetId && c.userId === userId)) {
         targetId = createNewConversation();
       }
+      if (unavailableIdsRef.current.has(targetId)) return;
       const targetSession = conversations.find((c) => c.id === targetId && c.userId === userId) || activeConversation;
       const history = targetSession ? targetSession.turns || [] : [];
       const existingCompressed = targetSession ? targetSession.compressedContext : undefined;
@@ -683,8 +760,9 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         selectConversation,
         เลือกการสนทนา: selectConversation,
         deleteConversation,
-        canUseTrash: Boolean(currentUserId) && trashEnabled === true,
-        historyPolicyLoaded: !currentUserId || trashEnabled !== null,
+        canUseTrash: conversationDeleteMode(currentUserId, Boolean(auth.currentUser?.isGuest), trashEnabled) === 'trash',
+        historyPolicyLoaded: conversationDeleteMode(currentUserId, Boolean(auth.currentUser?.isGuest), trashEnabled) !== null,
+        activeConversationSaveIssue: activeConversation ? conversationSaveIssues[activeConversation.id] ?? null : null,
         loadTrash,
         restoreConversation,
         purgeConversation,
