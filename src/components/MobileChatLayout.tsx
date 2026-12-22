@@ -1,7 +1,7 @@
 import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
 import React, { useRef, useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { CleanChatIntro, CleanChatSessionBar } from './CleanChatChrome';
+import { CleanChatIntro, CleanChatSessionBar, PendingChatQuestion } from './CleanChatChrome';
 import { MessageBubble, StreamingMessageBubble } from './MessageBubble';
 import { MobileComposer } from './MobileComposer';
 import { ScrollControls } from './ScrollControls';
@@ -13,6 +13,7 @@ interface MobileChatLayoutProps {
   currentTurns: Turn[];
   isAnalyzing: boolean;
   streamingStage: string;
+  pendingQuestion: string;
   streamingResponseText: string;
   streamingTokens: number;
   isTokenEstimated: boolean;
@@ -24,7 +25,7 @@ interface MobileChatLayoutProps {
     reasoningProfile?: ReasoningProfile,
     forceSessionId?: string,
     humanDecisionFollowup?: HumanDecisionFollowupReference
-  ) => void;
+  ) => Promise<boolean | void>;
   onCancelAnalysis: () => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
@@ -48,6 +49,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   currentTurns,
   isAnalyzing,
   streamingStage,
+  pendingQuestion,
   streamingResponseText,
   streamingTokens,
   isTokenEstimated,
@@ -109,7 +111,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
         <div className="bg-rose-950/90 border-b border-rose-500/60 p-3 flex items-center justify-between text-rose-100 text-xs shrink-0 z-20">
           <div className="flex items-center space-x-2 min-w-0 pr-2">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span className="truncate">{errorMessage}</span>
+            <span className="break-words min-w-0" role="alert">{errorMessage}</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {errorMessage.includes('AUTH') && (
@@ -159,6 +161,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
                   />
                 ))}
 
+                {pendingQuestion && <PendingChatQuestion text={pendingQuestion} />}
                 {isAnalyzing && (
                   <StreamingMessageBubble
                     streamingStage={streamingStage}

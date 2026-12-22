@@ -3,8 +3,9 @@ import { ArrowUp, ArrowRight, Paperclip, Globe, X, Sparkles, Sliders, FileText, 
 import { AttachedFile, ToneMode, ReasoningProfile } from '../types';
 import { readFileAsAttachedFile, formatFileSize, getFileCategory, extractImagesFromClipboardEvent, MAX_ATTACHMENT_SIZE_BYTES } from '../utils/fileUtils';
 import { safeLocalStorage, getDraftPromptStorageKey } from '../utils/safeStorage';
-import { auth } from '../lib/firebase';
+import { auth, onAuthStateChanged } from '../lib/firebase';
 import { useTheme } from '../context/ThemeContext';
+import { useComposerSubmission } from './useComposerSubmission';
 import { useModel } from '../context/ModelContext';
 
 interface MobileComposerProps {
@@ -14,7 +15,7 @@ interface MobileComposerProps {
     deepReasoning?: boolean,
     attachments?: AttachedFile[],
     reasoningProfile?: ReasoningProfile
-  ) => void;
+  ) => Promise<boolean | void>;
   isLoading: boolean;
   onCancel: () => void;
   tone: ToneMode;
@@ -67,9 +68,19 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const { submit, noteDraftEdit } = useComposerSubmission(setPrompt, setAttachments);
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, user => {
+      setPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(user?.uid || null)) || '');
+      setAttachments([]);
+    });
+  }, []);
+
   // Sync draft prompt when externalPrompt changes
   useEffect(() => {
     if (externalPrompt !== undefined && externalPrompt !== '') {
+      noteDraftEdit();
       setPrompt(externalPrompt);
       safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), externalPrompt);
     }
@@ -104,21 +115,14 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
     setAttachments((prev) => prev.filter((a) => a.id !== id));
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if ((!prompt.trim() && attachments.length === 0) || isLoading) return;
     if (!isAuthenticated) {
       onOpenAuth();
       return;
     }
-    onSendPrompt(prompt, tone, deepReasoning, attachments, reasoningProfile);
-    setPrompt('');
-    setAttachments([]);
-    safeLocalStorage.removeItem(getDraftPromptStorageKey(auth.currentUser?.uid || null));
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
+    await submit(prompt, attachments, () => onSendPrompt(prompt, tone, deepReasoning, attachments, reasoningProfile));
   };
 
   const hasContent = Boolean(prompt.trim() || attachments.length > 0);
@@ -171,6 +175,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
           value={prompt}
           onChange={(e) => {
             const val = e.target.value;
+            noteDraftEdit();
             setPrompt(val);
             safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), val);
           }}

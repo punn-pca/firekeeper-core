@@ -25,6 +25,7 @@ import {
 import { safeLocalStorage, getDraftPromptStorageKey } from '../utils/safeStorage';
 import { auth, onAuthStateChanged } from '../lib/firebase';
 import { useTheme } from '../context/ThemeContext';
+import { useComposerSubmission } from './useComposerSubmission';
 import { useModel } from '../context/ModelContext';
 
 interface ChatInputProps {
@@ -34,14 +35,14 @@ interface ChatInputProps {
     deepReasoning: boolean,
     attachments: AttachedFile[],
     reasoningProfile: ReasoningProfile
-  ) => void;
+  ) => Promise<boolean | void>;
   onส่ง?: (
     prompt: string,
     tone: ToneMode,
     deepReasoning: boolean,
     attachments: AttachedFile[],
     reasoningProfile: ReasoningProfile
-  ) => void;
+  ) => Promise<boolean | void>;
   isLoading: boolean;
   onCancel?: () => void;
   onยกเลิก?: () => void;
@@ -119,9 +120,11 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { submit, noteDraftEdit } = useComposerSubmission(setPrompt, setAttachments);
 
   useEffect(() => {
     if (externalPrompt !== undefined && externalPrompt !== '') {
+      noteDraftEdit();
       setPrompt(externalPrompt);
       safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), externalPrompt);
       textareaRef.current?.focus();
@@ -159,17 +162,14 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     }
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((!prompt.trim() && attachments.length === 0) || isLoading) return;
+    if ((!prompt.trim() && attachments.length === 0) || isLoading || !handleSend) return;
     if (!isAuthenticated) {
       if (onOpenAuth) onOpenAuth();
       return;
     }
-    handleSend?.(prompt, tone, deepReasoning, attachments, reasoningProfile);
-    setPrompt('');
-    setAttachments([]);
-    safeLocalStorage.removeItem(getDraftPromptStorageKey(auth.currentUser?.uid || null));
+    await submit(prompt, attachments, () => handleSend(prompt, tone, deepReasoning, attachments, reasoningProfile));
   };
 
   const getFileIcon = (category: string) => {
@@ -285,6 +285,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
           onPaste={handlePaste}
           onChange={(e) => {
             const val = e.target.value;
+            noteDraftEdit();
             setPrompt(val);
             safeLocalStorage.setItem(getDraftPromptStorageKey(auth.currentUser?.uid || null), val);
           }}

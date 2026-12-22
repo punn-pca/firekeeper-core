@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { readAnalysisStream } from '../src/utils/readAnalysisStream';
 import { callUnifiedLlmContent } from '../src/server/services/unifiedLlm';
 
 const originalFetch = globalThis.fetch;
@@ -28,15 +29,26 @@ try {
   globalThis.fetch = originalFetch;
 }
 
+const clientAbort = new AbortController();
+const encoder = new TextEncoder();
+let readerCancelled = false;
+const clientStream = new ReadableStream<Uint8Array>({
+  start(stream) { stream.enqueue(encoder.encode('event: token\ndata: partial\n\n')); },
+  cancel() { readerCancelled = true; },
+});
+const received: string[] = [];
+assert.equal(await readAnalysisStream(clientStream.getReader(), clientAbort.signal, frame => {
+  received.push(frame);
+  clientAbort.abort();
+  return false;
+}), 'cancelled');
+assert.deepEqual(received, ['event: token\ndata: partial']);
+assert.ok(readerCancelled, 'user cancellation releases the reader');
+
 const app = fs.readFileSync('src/App.tsx', 'utf8');
-const readerRead = app.indexOf('const { done, value } = await reader.read();');
-const abortCatch = app.indexOf('} catch (error) {', readerRead);
-const readerFinally = app.indexOf('} finally {', abortCatch);
-const streamHandling = app.slice(readerRead, readerFinally);
-assert.ok(readerRead >= 0 && abortCatch > readerRead && readerFinally > abortCatch);
+const streamHandling = app.slice(app.indexOf('await readAnalysisStream('), app.indexOf('// Handle final text resolution'));
+assert.match(streamHandling, /outcome === 'cancelled'/);
 assert.match(streamHandling, /abortController\.signal\.aborted[\s\S]*error\.name === 'AbortError'/);
-assert.match(streamHandling, /isAbortedByผู้ใช้ = true/);
-assert.match(streamHandling, /if \(!isAbortedByผู้ใช้ && !isStreamComplete && buffer\.trim\(\)\)/);
-assert.ok(app.indexOf('addTurnToActive(', readerFinally) > readerFinally, 'received partial output must reach conversation persistence after abort');
+assert.ok(app.indexOf('addTurnToActive(', app.indexOf('// Handle final text resolution')) > 0, 'received partial output must reach conversation persistence after abort');
 
 console.log('Unified LLM abort propagation passed.');
