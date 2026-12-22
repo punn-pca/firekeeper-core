@@ -49,7 +49,7 @@ let providerReply: () => Response = () => new Response('data: {"choices":[{"delt
 globalThis.fetch = async (target, init) => {
   const url = String(target);
   const headers = new Headers(init?.headers);
-  assert.equal(init?.redirect, 'error');
+  assert.equal(init?.redirect, 'manual');
   requests.push({ url, credential: headers.get('authorization') || headers.get('x-api-key') });
   if (url.includes('configured-ollama.example.org')) return Response.json({ models: [{ name: 'fixture-model' }] });
   return providerReply();

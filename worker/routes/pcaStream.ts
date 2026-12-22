@@ -849,7 +849,7 @@ pcaStreamRoutes.get('/api/ollama/status', requireAuth, async (c) => {
   if (denied) return denied;
 
   try {
-    const res = await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(4000) });
+    const res = await fetch(endpoint, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
       return c.json(diagnosticFailure('OLLAMA_UNREACHABLE'), 502);

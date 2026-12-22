@@ -667,7 +667,7 @@ async function* streamAnthropic(
 
   const response = await fetch(endpoint, {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': config.apiKey,
@@ -802,7 +802,7 @@ export async function* streamLlmCompletion(
 
   let response = await fetch(endpoint, {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
     headers,
     body: JSON.stringify(
       buildOpenAiCompatibleRequestBody(config, normalized, {
@@ -827,7 +827,7 @@ export async function* streamLlmCompletion(
       await response.body?.cancel().catch(() => {});
       response = await fetch(endpoint, {
         method: 'POST',
-        redirect: 'error',
+        redirect: 'manual',
         headers,
         body: JSON.stringify(
           buildOpenAiCompatibleRequestBody(config, normalized, {
