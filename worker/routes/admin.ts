@@ -124,7 +124,7 @@ adminRoutes.get('/api/admin/usage', requireAuth, requireAdmin, async (c) => {
   const now = new Date();
   const todayUtc = utcDateKey(now);
   const startOfTodayMs = new Date(`${todayUtc}T00:00:00.000Z`).getTime();
-  const startOfWeekMs = startOfTodayMs - 6 * 86_400_000;
+  const startOfWeekUtc = new Date(startOfTodayMs - 6 * 86_400_000).toISOString().slice(0, 10);
 
   const dailyMap = new Map<string, { analyses: number; newUsers: number; activeUsers: number }>();
   for (let offset = 6; offset >= 0; offset--) {
@@ -132,24 +132,28 @@ adminRoutes.get('/api/admin/usage', requireAuth, requireAdmin, async (c) => {
     dailyMap.set(d, { analyses: 0, newUsers: 0, activeUsers: 0 });
   }
 
-  const [{ results: userRows }, { results: usageRows }] = await Promise.all([
+  const [{ results: userRows }, { results: usageRows }, memberTotals, { results: newMemberRows }] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT u.id, u.email, u.role, u.created_at, u.last_login_at, u.last_active_at,
+      `WITH latest_users AS (
+         SELECT id, email, role, created_at, last_login_at, last_active_at
+         FROM users
+         ORDER BY COALESCE(last_active_at, created_at) DESC, id ASC
+         LIMIT 50
+       )
+       SELECT u.id, u.email, u.role, u.created_at, u.last_login_at,
               COALESCE(SUM(du.analysis_count), 0) AS totalAnalyses,
               COALESCE(SUM(du.pdf_count), 0) AS totalPdfs,
               MAX(du.updated_at) AS lastAnalysisAt
-       FROM users u
+       FROM latest_users u
        LEFT JOIN daily_usage du ON du.user_id = u.id
        GROUP BY u.id
-       ORDER BY COALESCE(u.last_active_at, u.created_at) DESC
-       LIMIT 200`,
+       ORDER BY COALESCE(u.last_active_at, u.created_at) DESC, u.id ASC`,
     ).all<{
       id: string;
       email: string;
       role: string;
       created_at: string;
       last_login_at: string | null;
-      last_active_at: string | null;
       totalAnalyses: number;
       totalPdfs: number;
       lastAnalysisAt: string | null;
@@ -157,19 +161,31 @@ adminRoutes.get('/api/admin/usage', requireAuth, requireAdmin, async (c) => {
     c.env.DB.prepare(
       `SELECT usage_date, SUM(analysis_count) AS analyses, COUNT(DISTINCT user_id) AS activeUsers
        FROM daily_usage
-       WHERE usage_date >= ?
+       WHERE usage_date BETWEEN ? AND ?
        GROUP BY usage_date`,
     )
-      .bind(new Date(startOfWeekMs).toISOString().slice(0, 10))
+      .bind(startOfWeekUtc, todayUtc)
       .all<{ usage_date: string; analyses: number; activeUsers: number }>(),
+    c.env.DB.prepare(
+      `WITH usage_by_member AS (
+         SELECT du.user_id, SUM(du.analysis_count) AS analyses, SUM(du.pdf_count) AS pdfs,
+                MAX(du.updated_at) AS lastAnalysisAt
+         FROM daily_usage du INNER JOIN users u ON u.id = du.user_id
+         GROUP BY du.user_id
+       )
+       SELECT (SELECT COUNT(*) FROM users) AS totalMembers,
+              COALESCE(SUM(analyses), 0) AS totalAnalyses,
+              COUNT(CASE WHEN analyses > 0 OR pdfs > 0 OR lastAnalysisAt <> '' THEN 1 END) AS activeUsers,
+              COUNT(CASE WHEN analyses >= 2 THEN 1 END) AS returningUsers
+       FROM usage_by_member`,
+    ).first<{ totalMembers: number; totalAnalyses: number; activeUsers: number; returningUsers: number }>(),
+    c.env.DB.prepare(
+      `SELECT date(created_at) AS createdDate, COUNT(*) AS newUsers
+       FROM users
+       WHERE date(created_at) BETWEEN ? AND ?
+       GROUP BY date(created_at)`,
+    ).bind(startOfWeekUtc, todayUtc).all<{ createdDate: string; newUsers: number }>(),
   ]);
-
-  let totalMembers = 0;
-  let activeUsers = 0;
-  let newMembersToday = 0;
-  let newMembersThisWeek = 0;
-  let totalAnalyses = 0;
-  let returningUsers = 0;
 
   const formatThaiDate = (iso: string | null, fallback: string) => {
     if (!iso) return fallback;
@@ -180,20 +196,7 @@ adminRoutes.get('/api/admin/usage', requireAuth, requireAdmin, async (c) => {
   const recentUsers = (userRows || []).map((u) => {
     const analysisCount = Number(u.totalAnalyses) || 0;
     const pdfAnalysisCount = Number(u.totalPdfs) || 0;
-    const createdMs = new Date(u.created_at).getTime() || 0;
     const isActive = analysisCount > 0 || pdfAnalysisCount > 0 || Boolean(u.lastAnalysisAt);
-
-    totalMembers++;
-    totalAnalyses += analysisCount;
-    if (isActive) activeUsers++;
-    if (analysisCount >= 2) returningUsers++;
-    if (createdMs >= startOfTodayMs) newMembersToday++;
-    if (createdMs >= startOfWeekMs) newMembersThisWeek++;
-
-    const createdKey = u.created_at ? u.created_at.slice(0, 10) : '';
-    if (dailyMap.has(createdKey)) {
-      dailyMap.get(createdKey)!.newUsers++;
-    }
 
     const isAdminUser = isConfiguredAdmin(c.env, u.id, u.email, u.role);
     return {
@@ -216,6 +219,10 @@ adminRoutes.get('/api/admin/usage', requireAuth, requireAdmin, async (c) => {
       entry.activeUsers = Number(row.activeUsers) || 0;
     }
   }
+  for (const row of newMemberRows || []) {
+    const entry = dailyMap.get(row.createdDate);
+    if (entry) entry.newUsers = Number(row.newUsers) || 0;
+  }
 
   const dailyTrends = Array.from(dailyMap.entries()).map(([date, val]) => ({
     date: date.slice(5),
@@ -223,20 +230,22 @@ adminRoutes.get('/api/admin/usage', requireAuth, requireAdmin, async (c) => {
   }));
   const analysesToday = dailyMap.get(todayUtc)?.analyses || 0;
   const analysesThisWeek = Array.from(dailyMap.values()).reduce((sum, v) => sum + v.analyses, 0);
+  const newMembersToday = dailyMap.get(todayUtc)?.newUsers || 0;
+  const newMembersThisWeek = dailyTrends.reduce((sum, day) => sum + day.newUsers, 0);
 
   return c.json({
     success: true,
     summary: {
-      totalMembers,
-      activeUsers,
+      totalMembers: Number(memberTotals?.totalMembers) || 0,
+      activeUsers: Number(memberTotals?.activeUsers) || 0,
       newMembersToday,
       newMembersThisWeek,
       analysesToday,
       analysesThisWeek,
-      totalAnalyses,
-      returningUsers,
+      totalAnalyses: Number(memberTotals?.totalAnalyses) || 0,
+      returningUsers: Number(memberTotals?.returningUsers) || 0,
       dailyTrends,
-      recentUsers: recentUsers.slice(0, 50),
+      recentUsers,
       lastRefreshedAt: now.toLocaleTimeString('th-TH'),
     },
   });

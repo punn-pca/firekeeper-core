@@ -23,6 +23,20 @@ function isSensitiveKey(key: string): boolean {
   });
 }
 
+// Keep narrowly named usage counters only when they are valid scalars.
+// Never exempt the whole token-related subtree or allow credential-like strings.
+const SAFE_COUNT_KEYS = new Set([
+  'tokensused', 'inputtokens', 'outputtokens', 'totaltokens', 'prompttokens',
+  'completiontokens', 'cachedtokens', 'reasoningtokens', 'prompttokencount',
+  'candidatestokencount', 'totaltokencount', 'promptcachehittokens', 'promptcachemisstokens',
+]);
+
+function isSafeTokenMetric(key: string, value: unknown): boolean {
+  const name = key.replace(/[-_]/g, '').toLowerCase();
+  if (name === 'istokenestimated') return typeof value === 'boolean';
+  return SAFE_COUNT_KEYS.has(name) && typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function sanitizeAuditPayload<T>(payload: T): T {
   if (!payload || typeof payload !== 'object') return payload;
 
@@ -67,7 +81,11 @@ export function sanitizeAuditPayload<T>(payload: T): T {
       if (Object.prototype.hasOwnProperty.call(val, key)) {
         const value = val[key];
         if (value === undefined) continue;
-        if (isSensitiveKey(key)) {
+        if (key === 'tokenUsage' && value && typeof value === 'object' && !Array.isArray(value)) {
+          // This exact schema field is a bag of typed counters, not arbitrary text
+          // or provider metadata. Retain only the allowed numeric/boolean fields.
+          copy[key] = Object.fromEntries(Object.entries(value).filter(([metric, amount]) => isSafeTokenMetric(metric, amount)));
+        } else if (isSensitiveKey(key) && !isSafeTokenMetric(key, value)) {
           copy[key] = '[REDACTED]';
         } else {
           copy[key] = deepSanitize(value);

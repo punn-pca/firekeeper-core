@@ -1,3 +1,5 @@
+import { auth, onAuthStateChanged } from '../lib/firebase';
+import { canUseFeature, type AccountPlan } from '../services/planEntitlements';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -39,8 +41,6 @@ interface ChatSettingsModalProps {
   setReasoningProfile: (profile: ReasoningProfile) => void;
   selectedModel?: string;
   setSelectedModel?: (model: string) => void;
-  deepSeekApiKey: string;
-  setDeepSeekApiKey: (key: string) => void;
   hasBackendDeepSeekKey?: boolean;
   isLight: boolean;
   ollamaUrl?: string;
@@ -61,8 +61,6 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
   setReasoningProfile,
   selectedModel: selectedModelProp,
   setSelectedModel: setSelectedModelProp,
-  deepSeekApiKey,
-  setDeepSeekApiKey,
   hasBackendDeepSeekKey = false,
   isLight,
   ollamaUrl: ollamaUrlProp,
@@ -92,20 +90,36 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
     success?: boolean;
     message?: string;
   }>({ testing: false });
-  const [planId, setPlanId] = useState<string>('free');
+  const [account, setAccount] = useState<{ uid: string; plan: AccountPlan } | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
-    fetchWithAuthorization('/api/account/plan')
-      .then((res) => res.ok ? res.json() : null)
-      .then((data) => {
-        if (data?.isAdmin === true) setPlanId('enterprise');
-        else if (data?.plan) setPlanId(String(data.plan));
-      })
-      .catch(() => setPlanId('free'));
+    let request: AbortController | undefined;
+    let observedUid: string | null | undefined;
+    const unsubscribe = onAuthStateChanged(auth, user => {
+      const uid = user && !user.isGuest ? user.uid : null;
+      if (uid === observedUid) return;
+      observedUid = uid;
+      request?.abort();
+      setAccount(null);
+      if (!uid) return;
+      const controller = new AbortController();
+      request = controller;
+      void fetchWithAuthorization('/api/account/plan', { signal: controller.signal })
+        .then(res => res.ok ? res.json() as Promise<AccountPlan> : null)
+        .then(plan => {
+          if (plan && !plan.isGuest && !controller.signal.aborted && auth.currentUser?.uid === uid) {
+            setAccount({ uid, plan });
+          }
+        })
+        .catch(() => {});
+    });
+    return () => { request?.abort(); unsubscribe(); };
   }, [isOpen]);
 
-  const canUseByok = planId !== 'free';
+  const accountPlan = account?.uid === auth.currentUser?.uid ? account?.plan : null;
+  const planId = accountPlan?.plan || 'free';
+  const canUseByok = canUseFeature(accountPlan, 'byok');
   const canUseAdvancedReasoning = ['professional', 'team', 'business', 'enterprise'].includes(planId);
 
   // Current active provider definition
@@ -116,6 +130,8 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
     apiKey: '',
     baseUrl: currentProviderDef.defaultBaseUrl || '',
   };
+  const supportsUserKey = currentProviderDef.requiresApiKey || activeProvider === 'deepseek' || activeProvider === 'custom';
+  const canTestConnection = canUseByok && (activeProvider === 'ollama' || Boolean(currentProviderConfig.apiKey?.trim()));
   const resolvedProviderModel =
     currentProviderConfig.selectedModel ||
     currentProviderConfig.model ||
@@ -133,6 +149,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
 
   // Handle testing connection for non-Ollama and Ollama
   const handleTestConnection = async () => {
+    if (!canTestConnection) return;
     if (activeProvider === 'ollama') {
       await testOllamaConnection(currentProviderConfig.baseUrl);
       return;
@@ -146,7 +163,7 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
         body: JSON.stringify({
           provider: activeProvider,
           model: resolvedProviderModel,
-          apiKey: currentProviderConfig.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : ''),
+          apiKey: currentProviderConfig.apiKey || '',
           // Gemini uses the native Google SDK for the official endpoint; only send a
           // base URL when the user explicitly points Gemini at a non-Google proxy.
           baseUrl: activeProvider === 'gemini' && currentProviderConfig.baseUrl?.includes('googleapis.com')
@@ -353,7 +370,8 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleTestConnection}
-                    disabled={testState.testing || ollamaStatus === 'checking'}
+                    disabled={!canTestConnection || testState.testing || ollamaStatus === 'checking'}
+                    title={!canUseByok ? 'ต้องใช้แพ็กเกจ Starter ขึ้นไป' : !canTestConnection ? 'ใส่ API Key ของคุณก่อนทดสอบ' : undefined}
                     className="min-h-11 px-3 py-2 rounded-lg text-sm font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <RefreshCw className={`w-3 h-3 ${testState.testing || ollamaStatus === 'checking' ? 'animate-spin' : ''}`} />
@@ -417,10 +435,10 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                 </div>
 
                 {/* API Key Input (if required/supported) */}
-                {currentProviderDef.requiresApiKey !== false && (
+                {canUseByok && supportsUserKey && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                      <label htmlFor="provider-api-key" className="text-[11px] font-mono font-semibold text-slate-300 flex items-center gap-1.5">
                         <Key className="w-3.5 h-3.5 text-sky-400" />
                         <span>API Key ({currentProviderDef.name})</span>
                       </label>
@@ -431,15 +449,11 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                       )}
                     </div>
                     <input
+                      id="provider-api-key"
                       type="password"
-                      value={currentProviderConfig.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : '')}
-                      onChange={(e) => {
-                        const key = e.target.value;
-                        updateProviderConfig(activeProvider, { apiKey: key });
-                        if (activeProvider === 'deepseek') {
-                          setDeepSeekApiKey(key);
-                        }
-                      }}
+                      autoComplete="off"
+                      value={currentProviderConfig.apiKey || ''}
+                      onChange={e => updateProviderConfig(activeProvider, { apiKey: e.target.value })}
                       placeholder={
                         activeProvider === 'deepseek' && hasBackendDeepSeekKey
                           ? '•••••••••••••••• (ใช้คีย์จากเซิร์ฟเวอร์)'
@@ -505,11 +519,11 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
                 }`}>
                   <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>นโยบายความปลอดภัย Zero-Persistence (Client-Side Only)</span>
+                    <span>การเก็บ API Key</span>
                   </div>
                   <div className="text-[10px] leading-relaxed text-slate-400">
-                    • <strong>ไม่บันทึกลง Database / Server:</strong> API Key จะถูกเก็บในเครื่องของคุณ (Browser Local Storage) เท่านั้น<br />
-                    • <strong>Ephemeral Proxy:</strong> เซิร์ฟเวอร์ทำหน้าที่เพียงส่งต่อคำขอแบบชั่วคราวไปยัง Provider โดยตรงและลบทันที ไม่มีการทำ Log หรือจัดเก็บข้อมูลกุญแจ
+                    • เก็บคีย์ไว้เฉพาะเซสชันของบัญชีในแท็บนี้ และล้างเมื่อออกจากระบบหรือเปลี่ยนบัญชี<br />
+                    • ส่งคีย์พร้อมคำขอที่ต้องเชื่อมต่อผู้ให้บริการที่คุณเลือก
                   </div>
                 </div>
 

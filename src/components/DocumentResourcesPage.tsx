@@ -3,6 +3,7 @@ import { FileText, Upload, Trash2, RefreshCw, ShieldCheck, AlertTriangle } from 
 import { auth } from '../lib/firebase';
 import { getApiEndpoint } from '../config/env';
 import { useTheme } from '../context/ThemeContext';
+import { MAX_DOCUMENT_UPLOAD_BYTES } from '../shared/contracts/documentUpload';
 
 type DocumentKind = 'REGULATION' | 'POLICY' | 'SOP' | 'MANUAL' | 'INTERNAL_FILE';
 
@@ -81,6 +82,7 @@ export const DocumentResourcesPage: React.FC<{ onOpenAuth?: () => void; onGoToCh
   const uploadFile = async (file: File) => {
     if (isGuest) { setMessage('คลังหลักฐานเป็นฟีเจอร์สำหรับสมาชิก กรุณาสมัครสมาชิกเพื่อจัดการเอกสาร'); return; }
     if (!auth.currentUser) { onOpenAuth?.(); return; }
+    if (file.size > MAX_DOCUMENT_UPLOAD_BYTES) { setMessage('ไฟล์เอกสารเกินขนาด 10 MB'); return; }
     const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'text/plain', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
     if (!allowed.includes(file.type) && !/\.(pdf|txt|md|docx)$/i.test(file.name)) {
       setMessage('รองรับ PDF, DOCX, TXT, Markdown และรูปภาพ PNG / JPEG / WebP');

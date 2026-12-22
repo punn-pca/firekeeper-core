@@ -12,6 +12,7 @@ import { useConversation } from '../context/การสนทนาContext';
 interface MobileChatLayoutProps {
   currentTurns: Turn[];
   isAnalyzing: boolean;
+  showActiveStream: boolean;
   streamingStage: string;
   pendingQuestion: string;
   streamingResponseText: string;
@@ -39,6 +40,7 @@ interface MobileChatLayoutProps {
   reasoningProfile: ReasoningProfile;
   errorMessage: string | null;
   onDismissError: () => void;
+  conversationSaveIssue?: 'unavailable' | 'unsynced' | null;
   draftPrompt: string;
   exampleRevision: number;
   onPickExample: (prompt: string) => void;
@@ -48,6 +50,7 @@ interface MobileChatLayoutProps {
 export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   currentTurns,
   isAnalyzing,
+  showActiveStream,
   streamingStage,
   pendingQuestion,
   streamingResponseText,
@@ -67,6 +70,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   reasoningProfile,
   errorMessage,
   onDismissError,
+  conversationSaveIssue,
   draftPrompt,
   exampleRevision,
   onPickExample,
@@ -130,6 +134,14 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
         </div>
       )}
 
+      {conversationSaveIssue && (
+        <p role="status" className="px-3 py-2 text-sm text-amber-600">
+          {conversationSaveIssue === 'unavailable'
+            ? 'ไม่พบแชทนี้บนเซิร์ฟเวอร์ คัดลอกคำตอบรอบล่าสุดก่อนรีเฟรช ข้อมูลนี้แสดงชั่วคราวเท่านั้น'
+            : 'บันทึกขึ้นเซิร์ฟเวอร์ไม่สำเร็จ คำตอบยังอยู่ในอุปกรณ์นี้'}
+        </p>
+      )}
+
       {/* Document-style Chat Container */}
       <div className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
         <div
@@ -145,7 +157,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           <div ref={messagesContentRef}>
-            {currentTurns.length === 0 && !isAnalyzing ? (
+            {currentTurns.length === 0 && !showActiveStream ? (
               <CleanChatIntro onExample={onPickExample} />
             ) : (
               /* Conversation History */
@@ -162,7 +174,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
                 ))}
 
                 {pendingQuestion && <PendingChatQuestion text={pendingQuestion} />}
-                {isAnalyzing && (
+                {showActiveStream && (
                   <StreamingMessageBubble
                     streamingStage={streamingStage}
                     streamingText={streamingResponseText}
@@ -196,7 +208,8 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
           )}
           <MobileComposer
             onSendPrompt={onSendPrompt}
-            isLoading={isAnalyzing}
+            isLoading={showActiveStream}
+            blockedByOtherAnalysis={isAnalyzing && !showActiveStream}
             onCancel={onCancelAnalysis}
             tone={tone}
             deepReasoning={deepReasoning}

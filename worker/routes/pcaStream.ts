@@ -1,6 +1,7 @@
 import { resolveHumanDecisionFollowup } from './humanDecisions';
 import { resolveAuditRetentionDays } from '../lib/auditRetention';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import JSZip from 'jszip';
 import {
   failAnalysisRequest,
@@ -21,6 +22,8 @@ import {
   type LlmMessage,
 } from '../lib/llm';
 import { requireAuth, requireUserOrGuest } from '../middleware/auth';
+import { takeProviderDiagnosticAllowance } from '../lib/providerDiagnostics';
+import { parseProviderBaseUrl } from '../lib/providerOutboundPolicy';
 import { getPlan, hasPlanFeature } from '../../src/config/plans';
 import { resolveContextualSearch, type HistoryTurn, type ContextualSearchResolution } from '../../src/shared/governance/contextualSearchResolver';
 import type { WorkerAppEnv } from '../types';
@@ -736,11 +739,60 @@ pcaStreamRoutes.post('/api/compress-context', requireUserOrGuest, async (c) => {
   }
 });
 
-pcaStreamRoutes.post('/api/llm/test-connection', requireUserOrGuest, async (c) => {
+function diagnosticFailure(error: string) {
+  return { success: false, ok: false, online: false, available: false, connected: false, models: [], error };
+}
+
+const diagnosticBodyLimit = bodyLimit({
+  maxSize: 8192,
+  onError: c => c.json(diagnosticFailure('PROVIDER_DIAGNOSTIC_REQUEST_TOO_LARGE'), 413),
+});
+
+const expectedProviderConfigErrors = new Set([
+  'INVALID_PROVIDER_BASE_URL',
+  'UNSAFE_PROVIDER_BASE_URL',
+  'CUSTOM_PROVIDER_BASE_URL_REQUIRED',
+  'CUSTOM_PROVIDER_ORIGIN_NOT_APPROVED',
+  'CUSTOM_PROVIDER_BYOK_REQUIRED',
+]);
+
+function diagnosticConfigError(error: unknown): string {
+  return error instanceof Error && expectedProviderConfigErrors.has(error.message)
+    ? error.message : 'INVALID_PROVIDER_CONFIG';
+}
+
+async function authorizeProviderDiagnostic(c: Context<WorkerAppEnv>, provider: { provider: string; isCustomEndpoint: boolean }) {
   const user = c.get('authUser')!;
-  const body = await c.req.json<any>().catch(() => ({}));
+  let policy;
   try {
-    const config = resolveProviderConfig(c.env, {
+    policy = await loadPcaAccountPolicy(c.env.DB, user.userId);
+  } catch {
+    return c.json(diagnosticFailure('POLICY_STORAGE_UNAVAILABLE'), 503);
+  }
+  const decision = evaluatePcaAccountPolicy({ policy, provider, question: '' });
+  if (decision.allowed === false) return c.json(diagnosticFailure(decision.error), decision.status);
+  try {
+    const result = await takeProviderDiagnosticAllowance(c.env.DB, user.userId);
+    if (!result.allowed) {
+      c.header('Retry-After', String(result.retryAfter));
+      return c.json(diagnosticFailure('PROVIDER_DIAGNOSTIC_RATE_LIMITED'), 429);
+    }
+  } catch {
+    return c.json(diagnosticFailure('PROVIDER_DIAGNOSTICS_UNAVAILABLE'), 503);
+  }
+  return null;
+}
+
+pcaStreamRoutes.post('/api/llm/test-connection', requireAuth, diagnosticBodyLimit, async (c) => {
+  const user = c.get('authUser')!;
+  const entitlement = evaluatePcaFeatureEntitlement({ user, webSearch: false, usesByok: true });
+  if (entitlement.allowed === false) return c.json({ ...diagnosticFailure(entitlement.error), message: entitlement.message }, entitlement.status);
+
+  const body = await c.req.json<any>().catch(() => null);
+  if (!body || Array.isArray(body) || typeof body !== 'object') return c.json(diagnosticFailure('INVALID_REQUEST_BODY'), 400);
+  let config;
+  try {
+    config = resolveProviderConfig(c.env, {
       provider: body.provider,
       model: body.model,
       apiKey: body.apiKey,
@@ -748,28 +800,21 @@ pcaStreamRoutes.post('/api/llm/test-connection', requireUserOrGuest, async (c) =
       customBaseUrl: body.baseUrl || body.customBaseUrl,
       ollamaBaseUrl: body.ollamaBaseUrl,
     });
+  } catch (err) {
+    return c.json(diagnosticFailure(diagnosticConfigError(err)), 400);
+  }
+  if (config.provider === 'ollama') return c.json(diagnosticFailure('USE_OLLAMA_STATUS_ENDPOINT'), 400);
+  if (!config.usesByok || !config.apiKey) return c.json(diagnosticFailure('BYOK_KEY_REQUIRED_FOR_CONNECTION_TEST'), 400);
 
-    const accountPolicy = await loadPcaAccountPolicy(c.env.DB, user.userId);
-    const normalizedProv = config.provider.toLowerCase();
-    if (
-      !accountPolicy.allowedProviders.includes(normalizedProv) &&
-      !(normalizedProv === 'deepseek_vision' && accountPolicy.allowedProviders.includes('deepseek'))
-    ) {
-      return c.json({ success: false, ok: false, error: 'POLICY_PROVIDER_DENIED', message: 'POLICY_PROVIDER_DENIED' }, 403);
-    }
-    if (
-      config.isCustomEndpoint &&
-      normalizedProv !== 'custom' &&
-      !accountPolicy.allowedProviders.includes('custom')
-    ) {
-      return c.json({ success: false, ok: false, error: 'POLICY_CUSTOM_ENDPOINT_DENIED', message: 'POLICY_CUSTOM_ENDPOINT_DENIED' }, 403);
-    }
-
+  const denied = await authorizeProviderDiagnostic(c, config);
+  if (denied) return denied;
+  try {
     const result = await callLlmOnce(
       config,
       [{ role: 'user', content: 'Reply with OK only.' }],
-      { temperature: 0, maxTokens: 16 },
+      { temperature: 0, maxTokens: 16, signal: AbortSignal.timeout(8000), disableModelFallback: true },
     );
+    if (!result.text.trim()) return c.json(diagnosticFailure('PROVIDER_RETURNED_NO_TEXT'), 502);
     return c.json({
       success: true,
       ok: true,
@@ -777,50 +822,44 @@ pcaStreamRoutes.post('/api/llm/test-connection', requireUserOrGuest, async (c) =
       model: config.model,
       canonicalModelTag: config.canonicalModelTag,
       modelStandard: UNIFIED_MODEL_STANDARD_ID,
-      preview: result.text.trim().slice(0, 80),
     });
-  } catch (err) {
-    return c.json(
-      {
-        success: false,
-        ok: false,
-        error: err instanceof Error ? err.message : 'Connection test failed',
-      },
-      400,
-    );
+  } catch {
+    // The upstream error body or model output can reflect sensitive inputs.
+    return c.json(diagnosticFailure('PROVIDER_CONNECTION_FAILED'), 502);
   }
 });
 
-pcaStreamRoutes.get('/api/ollama/status', requireUserOrGuest, async (c) => {
+pcaStreamRoutes.get('/api/ollama/status', requireAuth, async (c) => {
+  const user = c.get('authUser')!;
+  const entitlement = evaluatePcaFeatureEntitlement({ user, webSearch: false, usesByok: true });
+  if (entitlement.allowed === false) return c.json({ ...diagnosticFailure(entitlement.error), message: entitlement.message }, entitlement.status);
+
   const target = (c.req.query('baseUrl') || c.env.OLLAMA_BASE_URL || '').trim();
-  if (!target) {
-    return c.json({ online: false, available: false, connected: false, models: [], error: 'OLLAMA_BASE_URL not configured' });
-  }
+  if (!target) return c.json(diagnosticFailure('OLLAMA_BASE_URL_NOT_CONFIGURED'), 400);
+  let config;
+  let endpoint;
   try {
-    const parsed = new URL(target);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return c.json({ online: false, available: false, connected: false, models: [], error: 'Invalid URL protocol' }, 400);
-    }
-    const res = await fetch(`${target.replace(/\/+$/, '')}/api/tags`, {
-      signal: AbortSignal.timeout(4000),
-    });
+    config = resolveProviderConfig(c.env, { provider: 'ollama', ollamaBaseUrl: target });
+    endpoint = parseProviderBaseUrl(config.baseUrl);
+    endpoint.pathname = endpoint.pathname.replace(/\/+$/, '').replace(/\/v1$/, '') + '/api/tags';
+  } catch (err) {
+    return c.json(diagnosticFailure(diagnosticConfigError(err)), 400);
+  }
+  const denied = await authorizeProviderDiagnostic(c, config);
+  if (denied) return denied;
+
+  try {
+    const res = await fetch(endpoint, { redirect: 'manual', signal: AbortSignal.timeout(4000) });
     if (!res.ok) {
-      return c.json({ online: false, available: false, connected: false, models: [], status: res.status });
+      await res.body?.cancel().catch(() => {});
+      return c.json(diagnosticFailure('OLLAMA_UNREACHABLE'), 502);
     }
     const data = (await res.json()) as { models?: Array<{ name: string }> };
-    return c.json({
-      online: true,
-      available: true,
-      connected: true,
-      models: (data.models || []).map((m) => m.name),
-    });
-  } catch (err) {
-    return c.json({
-      online: false,
-      available: false,
-      connected: false,
-      models: [],
-      error: err instanceof Error ? err.message : 'Ollama unreachable',
-    });
+    const models = Array.isArray(data?.models)
+      ? data.models.slice(0, 64).map(m => m?.name).filter(name => typeof name === 'string').map(name => name.slice(0, 200))
+      : [];
+    return c.json({ online: true, available: true, connected: true, models });
+  } catch {
+    return c.json(diagnosticFailure('OLLAMA_UNREACHABLE'), 502);
   }
 });

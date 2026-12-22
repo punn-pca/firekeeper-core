@@ -1,72 +1,74 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 
-const roots = ['public', 'src/assets/images'];
+const publicImages = path.resolve('public/images');
 const sourceExtensions = new Set(['.jpg', '.jpeg', '.png']);
-const generated = new Map();
-let converted = 0;
-let originalBytes = 0;
-let webpBytes = 0;
+const outputRoot = 'assets/optimized-images';
 
-async function walk(dir) {
-  let entries;
-  try { entries = await fs.readdir(dir, { withFileTypes: true }); }
-  catch { return; }
+async function collectOptimizedImages(dir = publicImages, assets = []) {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) { await walk(file); continue; }
-    const ext = path.extname(entry.name).toLowerCase();
-    if (!sourceExtensions.has(ext)) continue;
-    const stat = await fs.stat(file);
-    // Keep tiny UI icons and favicons in their existing format.
-    if (stat.size < 30 * 1024) continue;
-    const output = file.slice(0, -ext.length) + '.webp';
+    if (entry.isDirectory()) {
+      await collectOptimizedImages(file, assets);
+      continue;
+    }
+    if (!entry.isFile() || !sourceExtensions.has(path.extname(entry.name).toLowerCase())) continue;
+    const { size } = await fs.stat(file);
+    if (size < 30 * 1024) continue;
+    const relative = path.relative(publicImages, file).split(path.sep).join('/');
     try {
-      await sharp(file, { failOn: 'none' })
-        .rotate()
-        .webp({ quality: 80, effort: 5, smartSubsample: true })
-        .toFile(output);
-      const outStat = await fs.stat(output);
-      if (outStat.size < stat.size) {
-        generated.set(path.basename(file), path.basename(output));
-        converted++;
-        originalBytes += stat.size;
-        webpBytes += outStat.size;
-      } else {
-        await fs.unlink(output).catch(() => {});
+      const bytes = await sharp(file).rotate().webp({ quality: 80, effort: 5, smartSubsample: true }).toBuffer();
+      if (bytes.length < size) {
+        const cacheKey = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+        assets.push({ from: '/images/' + relative, to: outputRoot + '/' + relative + '.' + cacheKey + '.webp', bytes });
       }
     } catch (error) {
-      console.warn(`[images:webp] Skipped ${file}: ${error.message}`);
+      console.warn(`[images:webp] Skipped ${relative}: ${error.message}`);
     }
   }
+  return assets;
 }
 
-for (const root of roots) await walk(root);
+/**
+ * Emit WebP derivatives without changing source files, public originals, or share assets.
+ * @returns {import('vite').Plugin}
+ */
+export function optimizedPublicImagesPlugin() {
+  const optimized = new Map();
+  return {
+    name: 'firekeeper-optimized-public-images',
+    apply: 'build',
+    enforce: 'pre',
+    async buildStart() {
+      for (const { from, to, bytes } of await collectOptimizedImages()) {
+        optimized.set(from, '/' + to);
+        this.emitFile({ type: 'asset', fileName: to, source: bytes });
+      }
+      console.log(`[images:webp] Emitted ${optimized.size} public image derivatives into build output.`);
+    },
+    transform(code, id) {
+      const modulePath = id.replaceAll('\\', '/');
+      if (!/\.[cm]?[jt]sx?$/.test(modulePath) || !modulePath.includes('/src/') || modulePath.includes('/node_modules/')) return;
+      const next = code.replace(/(['"`])(\/images\/[^'"`\s?#]+)\1/g, (original, quote, image) => {
+        const optimizedImage = optimized.get(image);
+        return optimizedImage ? quote + optimizedImage + quote : original;
+      });
+      if (next !== code) return { code: next, map: null };
+    },
+  };
+}
 
-// Rewrite only references to files that were successfully converted and are
-// smaller. Keep source originals as fallbacks and for non-web build targets.
-const textExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.css', '.html', '.json', '.md']);
-async function rewrite(dir) {
-  let entries;
-  try { entries = await fs.readdir(dir, { withFileTypes: true }); }
-  catch { return; }
-  for (const entry of entries) {
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) { await rewrite(file); continue; }
-    if (!textExtensions.has(path.extname(file).toLowerCase())) continue;
-    let content;
-    try { content = await fs.readFile(file, 'utf8'); } catch { continue; }
-    let next = content;
-    for (const [original, webp] of generated) {
-      const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      next = next.replace(new RegExp(escaped, 'g'), webp);
-    }
-    if (next !== content) await fs.writeFile(file, next);
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const root = path.resolve('dist/optimized-images-preview');
+  const assets = await collectOptimizedImages();
+  for (const { to, bytes } of assets) {
+    const destination = path.join(root, to);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.writeFile(destination, bytes);
   }
+  console.log(`[images:webp] Wrote ${assets.length} standalone derivatives to dist/optimized-images-preview.`);
 }
-await rewrite('src');
-await rewrite('index.html');
-
-const saved = originalBytes - webpBytes;
-console.log(`[images:webp] Converted ${converted} images; ${(originalBytes / 1024 / 1024).toFixed(2)} MB → ${(webpBytes / 1024 / 1024).toFixed(2)} MB (${(saved / 1024 / 1024).toFixed(2)} MB saved, ${originalBytes ? (saved / originalBytes * 100).toFixed(1) : 0}% smaller).`);

@@ -17,6 +17,7 @@ interface MobileComposerProps {
     reasoningProfile?: ReasoningProfile
   ) => Promise<boolean | void>;
   isLoading: boolean;
+  blockedByOtherAnalysis?: boolean;
   onCancel: () => void;
   tone: ToneMode;
   deepReasoning: boolean;
@@ -35,6 +36,7 @@ interface MobileComposerProps {
 export const MobileComposer: React.FC<MobileComposerProps> = ({
   onSendPrompt,
   isLoading,
+  blockedByOtherAnalysis = false,
   onCancel,
   tone,
   deepReasoning,
@@ -54,6 +56,8 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
   const modelContext = useModel();
   const selectedModel = selectedModelProp || modelContext.selectedModel;
   const currentUid = auth.currentUser?.uid || null;
+  const composerOwner = useRef(currentUid);
+  const attachmentReadEpoch = useRef(0);
 
   const [prompt, setPrompt] = useState(() => {
     try {
@@ -72,7 +76,12 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
 
   useEffect(() => {
     return onAuthStateChanged(auth, user => {
-      setPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(user?.uid || null)) || '');
+      const uid = user?.uid || null;
+      if (composerOwner.current === uid) return;
+      composerOwner.current = uid;
+      attachmentReadEpoch.current++;
+      setIsUploading(false);
+      setPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '');
       setAttachments([]);
     });
   }, []);
@@ -99,15 +108,16 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
 
   const processFileList = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
+    const epoch = attachmentReadEpoch.current;
     setIsUploading(true);
     try {
       const fileArray = Array.from(files);
       const parsedFiles = await Promise.all(fileArray.map((f) => readFileAsAttachedFile(f)));
-      setAttachments((prev) => [...prev, ...parsedFiles]);
+      if (attachmentReadEpoch.current === epoch) setAttachments((prev) => [...prev, ...parsedFiles]);
     } catch (err) {
       console.error('Failed to parse attachments:', err);
     } finally {
-      setIsUploading(false);
+      if (attachmentReadEpoch.current === epoch) setIsUploading(false);
     }
   };
 
@@ -117,7 +127,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((!prompt.trim() && attachments.length === 0) || isLoading) return;
+    if ((!prompt.trim() && attachments.length === 0) || blockedByOtherAnalysis || isLoading) return;
     if (!isAuthenticated) {
       onOpenAuth();
       return;
@@ -133,7 +143,11 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
       <input
         type="file"
         ref={fileInputRef}
-        onChange={(e) => e.target.files && processFileList(e.target.files)}
+        onChange={(e) => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = '';
+          void processFileList(files);
+        }}
         multiple
         accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.js,.ts,.tsx,.py,.png,.jpg,.jpeg,.xlsx,.xls"
         className="hidden"
@@ -263,7 +277,7 @@ export const MobileComposer: React.FC<MobileComposerProps> = ({
             ) : (
               <button
                 type="submit"
-                disabled={!hasContent}
+                disabled={blockedByOtherAnalysis || !hasContent}
                 className={`min-h-[44px] min-w-[116px] px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   hasContent
                     ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)] scale-105'

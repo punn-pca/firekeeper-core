@@ -48,7 +48,9 @@ function createMockEnv(): Env {
         return policies.get(args[0]) || null;
       }
       if (normalized.includes('FROM workspaces WHERE id = ?')) {
-        return workspaces.get(args[0]) || null;
+        const workspace = workspaces.get(args[0]);
+        if (!workspace) return null;
+        return (normalized.startsWith('SELECT owner_id AS ownerId') ? { ownerId: workspace.owner_id } : workspace) as T;
       }
       if (normalized.includes('FROM workspace_approvals WHERE id = ? AND workspace_id = ?')) {
         const a = approvals.get(args[0]);
@@ -103,6 +105,26 @@ function createMockEnv(): Env {
     },
     async run() {
       const normalized = sql.replace(/\s+/g, ' ').trim();
+      // Model the statement result shapes used by the new atomic member write.
+      // Concurrency itself is verified against real local D1 in the route suite.
+      if (normalized.startsWith('INSERT INTO workspace_members') && normalized.includes('ON CONFLICT')) {
+        const [uid, role, addedAt, wsId, owner, , limit] = args;
+        const workspace = workspaces.get(wsId);
+        const members = workspaceMembers.get(wsId) || [];
+        const available = workspace?.owner_id === owner && uid !== owner &&
+          1 + members.filter(member => member.userId !== owner).length < limit;
+        if (!available || members.some(member => member.userId === uid)) return { success: true, meta: { changes: 0 } };
+        workspaceMembers.set(wsId, [...members, { userId: uid, role, addedAt }]);
+        return { success: true, meta: { changes: 1 } };
+      }
+      if (normalized.startsWith('SELECT w.owner_id AS ownerId')) {
+        const [uid, , wsId] = args;
+        const workspace = workspaces.get(wsId);
+        return { results: workspace ? [{
+          ownerId: workspace.owner_id,
+          memberExists: Number(workspace.owner_id === uid || (workspaceMembers.get(wsId) ?? []).some(member => member.userId === uid)),
+        }] : [] };
+      }
       if (normalized.startsWith('INSERT INTO users')) {
         const [id, email, display_name, password_hash, password_salt, role, plan_id, created_at, updated_at, last_login_at, last_active_at] = args;
         users.set(id, { id, email, display_name, password_hash, password_salt, role, plan_id, created_at, updated_at, last_login_at, last_active_at });

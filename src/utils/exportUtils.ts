@@ -1,7 +1,7 @@
 import { requestAndroidReportExport } from './androidReportExport';
 import { ConversationTurn, MemoryItem, PCAState } from '../types';
 import { formatModelTag } from './modelUtils';
-import { renderOfflineTurnTrace, resolveOfflineTurnTrace } from './offlineTurnTrace';
+import { escapeReportText, renderOfflineTurnTrace, resolveOfflineTurnTrace } from './offlineTurnTrace';
 
 export type ReportCategory =
   | 'executive_summary'
@@ -123,14 +123,69 @@ export function formatHashWithWbr(hash: string): string {
     for (let i = 0; i < hex.length; i += 8) {
       chunks.push(hex.substring(i, i + 8));
     }
-    return chunks.join('<wbr>');
+    return chunks.map(escapeReportText).join('<wbr>');
   } else {
     const chunks = [];
     for (let i = 0; i < hash.length; i += 8) {
       chunks.push(hash.substring(i, i + 8));
     }
-    return chunks.join('<wbr>');
+    return chunks.map(escapeReportText).join('<wbr>');
   }
+}
+
+// Report files are static documents. Block scripts, frames, forms, and network
+// connections independently of the contextual escaping in each renderer.
+const STATIC_REPORT_POLICY = [
+  "default-src 'none'",
+  "script-src 'none'",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://firekeeper.site",
+  "font-src data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://firekeeper.site",
+  "img-src data: https://firekeeper.site",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+const STATIC_REPORT_CSP = `<meta http-equiv="Content-Security-Policy" content="${STATIC_REPORT_POLICY}" />`;
+
+function getHttpExportUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const input = value.trim();
+  if (!/^https?:\/\//i.test(input) || /[\s<>"'\\]/.test(input)) return null;
+  try {
+    const url = new URL(input);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function safeSnapshotMarkup(element: HTMLElement): string {
+  // The source is our own rendered UI. Still remove active DOM and untrusted
+  // attributes before reusing its layout in an offline document.
+  element.querySelectorAll('script, iframe, object, embed, form, meta, base, link, style, template, foreignObject, animate, animateMotion, animateTransform, set').forEach(node => node.remove());
+  for (const node of [element, ...Array.from(element.querySelectorAll('*'))]) {
+    for (const attribute of Array.from(node.attributes)) {
+      const name = attribute.name.toLowerCase();
+      if (name.startsWith('on') || ['srcdoc', 'ping', 'action', 'formaction', 'srcset', 'xlink:href'].includes(name)) {
+        node.removeAttribute(attribute.name);
+      } else if (name === 'href') {
+        const safe = getHttpExportUrl(attribute.value);
+        if (safe && node.localName === 'a') {
+          node.setAttribute('href', safe);
+          node.setAttribute('target', '_blank');
+          node.setAttribute('rel', 'noopener noreferrer');
+        } else if (!/^#[\w:.-]+$/.test(attribute.value)) {
+          node.removeAttribute(attribute.name);
+        }
+      } else if (name === 'src') {
+        const safe = node.localName === 'img' &&
+          (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(attribute.value)
+           || /^https:\/\/firekeeper\.site\//i.test(getHttpExportUrl(attribute.value) ?? ''));
+        if (!safe) node.removeAttribute(attribute.name);
+      }
+    }
+  }
+  return element.outerHTML;
 }
 
 /**
@@ -139,7 +194,7 @@ export function formatHashWithWbr(hash: string): string {
 export function parseMarkdownToHtml(md: string): string {
   if (!md) return '';
 
-  let cleanMd = md.replace(/\*{3,}/g, '');
+  const cleanMd = escapeReportText(md).replace(/\*{3,}/g, '');
   const lines = cleanMd.split('\n');
   let inTable = false;
   let tableHeaderParsed = false;
@@ -235,17 +290,15 @@ export function sanitizeUrlForExport(url?: string): { isInternal: boolean; displ
  * locators remain plain text so an export cannot misrepresent them as URLs.
  */
 export function renderEvidenceSourceForExport(evidence: any): string {
-  const sourceUrl = typeof evidence?.sourceUrl === 'string' && /^https?:\/\/[^\s]+$/i.test(evidence.sourceUrl.trim())
-    ? evidence.sourceUrl.trim()
-    : '';
+  const sourceUrl = getHttpExportUrl(evidence?.sourceUrl);
   if (sourceUrl) {
     const safe = sanitizeUrlForExport(sourceUrl);
     return safe.isInternal
-      ? safe.displayUrl
-      : `<a href="${safe.displayUrl}" target="_blank" rel="noopener noreferrer">เปิดต้นฉบับ ↗</a>`;
+      ? escapeReportText(safe.displayUrl)
+      : `<a href="${escapeReportText(safe.displayUrl)}" target="_blank" rel="noopener noreferrer">เปิดต้นฉบับ ↗</a>`;
   }
   const locator = String(evidence?.locator || evidence?.documentId || '').trim();
-  return locator ? sanitizeUrlForExport(locator).displayUrl : 'ไม่พบต้นฉบับที่ตรวจสอบได้';
+  return locator ? escapeReportText(sanitizeUrlForExport(locator).displayUrl) : 'ไม่พบต้นฉบับที่ตรวจสอบได้';
 }
 
 /**
@@ -524,7 +577,7 @@ function generateInlineSvgRadar(stages: { name: string; value: number }[]): stri
 
   let gridLines = '';
   [0.25, 0.5, 0.75, 1.0].forEach((rFactor) => {
-    gridLines += `<circle cx="${cx}" cy="${cy}" r="${radius * rFactor}" fill="none" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3,3" />`;
+    gridLines += `<circle cx="${escapeReportText(cx)}" cy="${escapeReportText(cy)}" r="${escapeReportText(radius * rFactor)}" fill="none" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3,3" />`;
   });
 
   const points: [number, number][] = [];
@@ -537,7 +590,7 @@ function generateInlineSvgRadar(stages: { name: string; value: number }[]): stri
     
     const ax = cx + radius * Math.cos(angle);
     const ay = cy + radius * Math.sin(angle);
-    axesLines += `<line x1="${cx}" y1="${cy}" x2="${ax}" y2="${ay}" stroke="var(--border-color)" stroke-width="1" />`;
+    axesLines += `<line x1="${escapeReportText(cx)}" y1="${escapeReportText(cy)}" x2="${escapeReportText(ax)}" y2="${escapeReportText(ay)}" stroke="var(--border-color)" stroke-width="1" />`;
 
     const px = cx + radius * valRatio * Math.cos(angle);
     const py = cy + radius * valRatio * Math.sin(angle);
@@ -546,17 +599,17 @@ function generateInlineSvgRadar(stages: { name: string; value: number }[]): stri
     const lx = cx + (radius + 10) * Math.cos(angle);
     const ly = cy + (radius + 6) * Math.sin(angle);
     const textAnchor = Math.abs(Math.cos(angle)) < 0.1 ? 'middle' : Math.cos(angle) > 0 ? 'start' : 'end';
-    labelsText += `<text x="${lx}" y="${ly}" fill="var(--text-secondary)" font-size="7" font-weight="600" text-anchor="${textAnchor}">${st.name}</text>`;
+    labelsText += `<text x="${escapeReportText(lx)}" y="${escapeReportText(ly)}" fill="var(--text-secondary)" font-size="7" font-weight="600" text-anchor="${escapeReportText(textAnchor)}">${escapeReportText(st.name)}</text>`;
   });
 
   const polyPointsStr = points.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
   const dotsHtml = points
-    .map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="1.5" fill="var(--accent-color)" stroke="#ffffff" stroke-width="1" />`)
+    .map((p) => `<circle cx="${escapeReportText(p[0])}" cy="${escapeReportText(p[1])}" r="1.5" fill="var(--accent-color)" stroke="#ffffff" stroke-width="1" />`)
     .join('');
 
   return `
     <div style="text-align: center; margin: 4px 0;">
-      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" style="max-width: 100%; height: auto;">
+      <svg width="${escapeReportText(size)}" height="${escapeReportText(size)}" viewBox="0 0 ${escapeReportText(size)} ${escapeReportText(size)}" xmlns="http://www.w3.org/2000/svg" style="max-width: 100%; height: auto;">
         ${gridLines}
         ${axesLines}
         <polygon points="${polyPointsStr}" fill="rgba(234, 88, 12, 0.18)" stroke="var(--accent-color)" stroke-width="1.5" />
@@ -606,14 +659,14 @@ function generateInlineSvgGauge(score: number | null, label: string, color: stri
 
   return `
     <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; min-width: 120px;">
-      <svg width="${size}" height="${size}" viewBox="0 0 110 110">
-        <circle cx="55" cy="55" r="${radius}" fill="none" stroke="var(--border-color)" stroke-width="${stroke}" />
-        <circle cx="55" cy="55" r="${radius}" fill="none" stroke="${score !== null ? color : 'var(--text-secondary)'}" stroke-width="${stroke}"
-                stroke-dasharray="${circumference}" stroke-dashoffset="${strokeDashoffset}"
+      <svg width="${escapeReportText(size)}" height="${escapeReportText(size)}" viewBox="0 0 110 110">
+        <circle cx="55" cy="55" r="${escapeReportText(radius)}" fill="none" stroke="var(--border-color)" stroke-width="${escapeReportText(stroke)}" />
+        <circle cx="55" cy="55" r="${escapeReportText(radius)}" fill="none" stroke="${escapeReportText(score !== null ? color : 'var(--text-secondary)')}" stroke-width="${escapeReportText(stroke)}"
+                stroke-dasharray="${escapeReportText(circumference)}" stroke-dashoffset="${escapeReportText(strokeDashoffset)}"
                 stroke-linecap="round" transform="rotate(-90 55 55)" />
-        <text x="55" y="60" text-anchor="middle" font-size="${score !== null ? '18' : '15'}" font-weight="bold" fill="${score !== null ? color : 'var(--text-secondary)'}" font-family="monospace">${displayText}</text>
+        <text x="55" y="60" text-anchor="middle" font-size="${escapeReportText(score !== null ? '18' : '15')}" font-weight="bold" fill="${escapeReportText(score !== null ? color : 'var(--text-secondary)')}" font-family="monospace">${escapeReportText(displayText)}</text>
       </svg>
-      <span style="font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-top: 4px;">${label}</span>
+      <span style="font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-top: 4px;">${escapeReportText(label)}</span>
     </div>
   `;
 }
@@ -626,7 +679,7 @@ function generateDecisionGraphHtml(pcaState: PCAState | null): string {
 
   return `
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🔀 1. ENTERPRISE DECISION GRAPH (Evidence → Hypothesis → Risk → Recommendation)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -640,18 +693,18 @@ function generateDecisionGraphHtml(pcaState: PCAState | null): string {
               (item, idx) => `
             <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
               <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">
-                <span style="font-size: 11px; font-weight: 700; font-family: monospace; color: #fbbf24;">DECISION PIPELINE PATH #${idx + 1}</span>
-                <span class="badge badge-green" style="font-size: 10px;">STATUS: ${item.passStatus}</span>
+                <span style="font-size: 11px; font-weight: 700; font-family: monospace; color: #fbbf24;">DECISION PIPELINE PATH #${escapeReportText(idx + 1)}</span>
+                <span class="badge badge-green" style="font-size: 10px;">STATUS: ${escapeReportText(item.passStatus)}</span>
               </div>
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px;">
                 <!-- Step 1: Evidence -->
                 <div style="background: var(--card-bg); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 8px; font-size: 11px;">
                   <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
                     <span style="color: #38bdf8; font-weight: 700; font-family: monospace; font-size: 10px;">1. EVIDENCE</span>
-                    <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 9px;">${item.evidenceType}</span>
+                    <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 9px;">${escapeReportText(item.evidenceType)}</span>
                   </div>
-                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${item.evidenceId}</div>
-                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${item.evidenceLabel}</div>
+                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${escapeReportText(item.evidenceId)}</div>
+                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${escapeReportText(item.evidenceLabel)}</div>
                 </div>
 
                 <!-- Step 2: Hypothesis -->
@@ -660,8 +713,8 @@ function generateDecisionGraphHtml(pcaState: PCAState | null): string {
                     <span style="color: #fbbf24; font-weight: 700; font-family: monospace; font-size: 10px;">2. HYPOTHESIS</span>
                     <span class="badge" style="background: rgba(251, 191, 36, 0.15); color: #fbbf24; font-size: 9px;">ACH Tested</span>
                   </div>
-                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${item.hypothesisId}</div>
-                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${item.hypothesisClaim}</div>
+                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${escapeReportText(item.hypothesisId)}</div>
+                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${escapeReportText(item.hypothesisClaim)}</div>
                 </div>
 
                 <!-- Step 3: Risk -->
@@ -670,8 +723,8 @@ function generateDecisionGraphHtml(pcaState: PCAState | null): string {
                     <span style="color: #a855f7; font-weight: 700; font-family: monospace; font-size: 10px;">3. RISK / FMEA</span>
                     <span class="badge" style="background: rgba(168, 85, 247, 0.15); color: #a855f7; font-size: 9px;">Guarded</span>
                   </div>
-                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${item.riskId}</div>
-                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${item.riskDetail}</div>
+                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${escapeReportText(item.riskId)}</div>
+                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${escapeReportText(item.riskDetail)}</div>
                 </div>
 
                 <!-- Step 4: Recommendation -->
@@ -680,8 +733,8 @@ function generateDecisionGraphHtml(pcaState: PCAState | null): string {
                     <span style="color: #34d399; font-weight: 700; font-family: monospace; font-size: 10px;">4. RECOMMENDATION</span>
                     <span class="badge badge-green" style="font-size: 9px;">Human Gate</span>
                   </div>
-                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${item.recommendationId}</div>
-                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${item.recommendationTitle}</div>
+                  <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${escapeReportText(item.recommendationId)}</div>
+                  <div style="color: var(--text-secondary); font-size: 10.5px; line-height: 1.4;">${escapeReportText(item.recommendationTitle)}</div>
                 </div>
               </div>
             </div>
@@ -702,7 +755,7 @@ function generateSourceReliabilityHtml(pcaState: PCAState | null): string {
 
   return `
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">📑 2. SOURCE RELIABILITY (A–D) & EVIDENCE QUALITY SCORE</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -741,33 +794,33 @@ function generateSourceReliabilityHtml(pcaState: PCAState | null): string {
                       : '#f43f5e';
                   return `
                 <tr>
-                  <td style="text-align: center; font-weight: 700; font-family: monospace; color: #fbbf24;">${src.id}</td>
+                  <td style="text-align: center; font-weight: 700; font-family: monospace; color: #fbbf24;">${escapeReportText(src.id)}</td>
                   <td>
-                    <div style="font-weight: 600; color: var(--text-primary); font-size: 12px;">${src.source}</div>
-                    <div style="font-size: 10px; color: var(--text-secondary); font-family: monospace; margin-top: 2px;">${src.sourceType}</div>
+                    <div style="font-weight: 600; color: var(--text-primary); font-size: 12px;">${escapeReportText(src.source)}</div>
+                    <div style="font-size: 10px; color: var(--text-secondary); font-family: monospace; margin-top: 2px;">${escapeReportText(src.sourceType)}</div>
                   </td>
                   <td>
-                    <span class="badge" style="background: rgba(255,255,255,0.06); color: ${gradeColor}; border: 1px solid ${gradeColor}; font-weight: 700; font-family: monospace;">
-                      Grade ${src.reliabilityGrade} (${src.credibilityScore}%)
+                    <span class="badge" style="background: rgba(255,255,255,0.06); color: ${escapeReportText(gradeColor)}; border: 1px solid ${escapeReportText(gradeColor)}; font-weight: 700; font-family: monospace;">
+                      Grade ${escapeReportText(src.reliabilityGrade)} (${escapeReportText(src.credibilityScore)}%)
                     </span>
                   </td>
                   <td style="text-align: center;">
                     ${
                       qb
                         ? `
-                      <div style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 11px;">${qb.compositeScore}%</div>
-                      <div style="font-size: 9px; color: var(--text-secondary); font-family: monospace;">Auth:${qb.authenticity} Direct:${qb.directness} Fresh:${qb.freshness} Verif:${qb.verifiability}</div>
+                      <div style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 11px;">${escapeReportText(qb.compositeScore)}%</div>
+                      <div style="font-size: 9px; color: var(--text-secondary); font-family: monospace;">Auth:${escapeReportText(qb.authenticity)} Direct:${escapeReportText(qb.directness)} Fresh:${escapeReportText(qb.freshness)} Verif:${escapeReportText(qb.verifiability)}</div>
                     `
-                        : `<span style="color: #38bdf8; font-weight: bold; font-family: monospace;">${src.credibilityScore}%</span>`
+                        : `<span style="color: #38bdf8; font-weight: bold; font-family: monospace;">${escapeReportText(src.credibilityScore)}%</span>`
                     }
                   </td>
                   <td>
-                    <div style="font-size: 11.5px; color: var(--text-primary); line-height: 1.4; margin-bottom: 4px;">${src.content}</div>
+                    <div style="font-size: 11.5px; color: var(--text-primary); line-height: 1.4; margin-bottom: 4px;">${escapeReportText(src.content)}</div>
                     ${
                       (src as any).verifiableReference
                         ? `
                       <div style="font-size: 10px; font-family: monospace; color: #34d399; background: rgba(52, 211, 153, 0.1); padding: 2px 6px; border-radius: 4px; display: inline-block; border: 1px solid rgba(52, 211, 153, 0.2);">
-                        🔗 Ref: ${(src as any).verifiableReference}
+                        🔗 Ref: ${escapeReportText((src as any).verifiableReference)}
                       </div>
                     `
                         : ''
@@ -794,7 +847,7 @@ function generateDecomposedConfidenceHtml(data: NormalizedReportModel, pcaState:
 
   return `
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">🎯 3. CONFIDENCE DECOMPOSITION (4 DIMENSIONS) & ENTERPRISE GATE</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -804,21 +857,21 @@ function generateDecomposedConfidenceHtml(data: NormalizedReportModel, pcaState:
           <div style="background: var(--bg-primary); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <span style="font-size: 11px; font-weight: 700; font-family: monospace; color: #34d399;">ENTERPRISE DECISION GATE</span>
-              <span class="badge badge-green" style="font-size: 10px;">${conf.gateStatus}</span>
+              <span class="badge badge-green" style="font-size: 10px;">${escapeReportText(conf.gateStatus)}</span>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <div>
                 <div style="font-size: 10px; color: var(--text-secondary);">Calibrated Score</div>
-                <div style="font-size: 20px; font-weight: 800; color: #34d399; font-family: monospace;">${conf.overallScore}%</div>
+                <div style="font-size: 20px; font-weight: 800; color: #34d399; font-family: monospace;">${escapeReportText(conf.overallScore)}%</div>
               </div>
               <div style="font-size: 14px; font-weight: bold; color: var(--text-secondary);">≥</div>
               <div>
                 <div style="font-size: 10px; color: var(--text-secondary);">Required Threshold</div>
-                <div style="font-size: 20px; font-weight: 800; color: #fbbf24; font-family: monospace;">${conf.thresholdScore}%</div>
+                <div style="font-size: 20px; font-weight: 800; color: #fbbf24; font-family: monospace;">${escapeReportText(conf.thresholdScore)}%</div>
               </div>
             </div>
             <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4; background: var(--card-bg); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-color);">
-              ${conf.gateExplanation}
+              ${escapeReportText(conf.gateExplanation)}
             </div>
           </div>
 
@@ -830,22 +883,22 @@ function generateDecomposedConfidenceHtml(data: NormalizedReportModel, pcaState:
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px;">
               <div style="background: var(--card-bg); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
                 <div style="font-size: 10px; color: var(--text-secondary);">1. Evidence Grounding</div>
-                <div style="font-size: 14px; font-weight: 700; color: #38bdf8; font-family: monospace;">${conf.evidenceConfidence}%</div>
+                <div style="font-size: 14px; font-weight: 700; color: #38bdf8; font-family: monospace;">${escapeReportText(conf.evidenceConfidence)}%</div>
                 <div style="font-size: 9px; color: var(--text-secondary);">น้ำหนักหลักฐานประจักษ์</div>
               </div>
               <div style="background: var(--card-bg); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
                 <div style="font-size: 10px; color: var(--text-secondary);">2. Logical Reasoning</div>
-                <div style="font-size: 14px; font-weight: 700; color: #34d399; font-family: monospace;">${conf.reasoningConfidence}%</div>
+                <div style="font-size: 14px; font-weight: 700; color: #34d399; font-family: monospace;">${escapeReportText(conf.reasoningConfidence)}%</div>
                 <div style="font-size: 9px; color: var(--text-secondary);">ความสอดคล้องตรรกะ</div>
               </div>
               <div style="background: var(--card-bg); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
                 <div style="font-size: 10px; color: var(--text-secondary);">3. Scenario Forecast</div>
-                <div style="font-size: 14px; font-weight: 700; color: #fbbf24; font-family: monospace;">${conf.predictionConfidence}%</div>
+                <div style="font-size: 14px; font-weight: 700; color: #fbbf24; font-family: monospace;">${escapeReportText(conf.predictionConfidence)}%</div>
                 <div style="font-size: 9px; color: var(--text-secondary);">ความแม่นยำคาดการณ์</div>
               </div>
               <div style="background: var(--card-bg); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);">
                 <div style="font-size: 10px; color: var(--text-secondary);">4. Action Viability</div>
-                <div style="font-size: 14px; font-weight: 700; color: #a855f7; font-family: monospace;">${conf.recommendationConfidence}%</div>
+                <div style="font-size: 14px; font-weight: 700; color: #a855f7; font-family: monospace;">${escapeReportText(conf.recommendationConfidence)}%</div>
                 <div style="font-size: 9px; color: var(--text-secondary);">ความเป็นไปได้จริง</div>
               </div>
             </div>
@@ -864,7 +917,7 @@ function generateAlternativeTradeOffsHtml(pcaState: PCAState | null): string {
 
   return `
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">⚖️ 4. STRATEGIC ALTERNATIVE RECOMMENDATIONS & TRADE-OFF MATRIX</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -877,24 +930,24 @@ function generateAlternativeTradeOffsHtml(pcaState: PCAState | null): string {
             .map((opt) => {
               const isRec = opt.recommendationLevel === 'RECOMMENDED';
               return `
-            <div style="background: var(--bg-primary); border: 1px solid ${isRec ? '#34d399' : 'var(--border-color)'}; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;">
+            <div style="background: var(--bg-primary); border: 1px solid ${escapeReportText(isRec ? '#34d399' : 'var(--border-color)')}; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;">
               <div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                  <span style="font-size: 11px; font-weight: 700; font-family: monospace; color: #fbbf24;">${opt.id}</span>
-                  <span class="badge ${isRec ? 'badge-green' : 'badge-amber'}" style="font-size: 9px;">${opt.recommendationLevel}</span>
+                  <span style="font-size: 11px; font-weight: 700; font-family: monospace; color: #fbbf24;">${escapeReportText(opt.id)}</span>
+                  <span class="badge ${escapeReportText(isRec ? 'badge-green' : 'badge-amber')}" style="font-size: 9px;">${escapeReportText(opt.recommendationLevel)}</span>
                 </div>
-                <div style="font-size: 12px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; line-height: 1.4;">${opt.title}</div>
+                <div style="font-size: 12px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; line-height: 1.4;">${escapeReportText(opt.title)}</div>
                 <div style="font-size: 11px; color: var(--text-secondary); background: var(--card-bg); padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); line-height: 1.4; margin-bottom: 8px;">
-                  ${opt.expectedOutcome}
+                  ${escapeReportText(opt.expectedOutcome)}
                 </div>
                 <div style="font-size: 11px; margin-bottom: 6px;">
                   <div style="color: #34d399; font-weight: 700; margin-bottom: 2px;">✓ จุดเด่น (Pros):</div>
                   <ul style="margin: 0 0 6px 14px; padding: 0; color: var(--text-primary); font-size: 10.5px;">
-                    ${opt.pros.map((p) => `<li>${p}</li>`).join('')}
+                    ${opt.pros.map((p) => `<li>${escapeReportText(p)}</li>`).join('')}
                   </ul>
                   <div style="color: #f43f5e; font-weight: 700; margin-bottom: 2px;">✗ ข้อจำกัด (Cons):</div>
                   <ul style="margin: 0 0 6px 14px; padding: 0; color: var(--text-secondary); font-size: 10.5px;">
-                    ${opt.cons.map((c) => `<li>${c}</li>`).join('')}
+                    ${opt.cons.map((c) => `<li>${escapeReportText(c)}</li>`).join('')}
                   </ul>
                 </div>
               </div>
@@ -902,14 +955,14 @@ function generateAlternativeTradeOffsHtml(pcaState: PCAState | null): string {
               <!-- Trade-off Table -->
               <div style="border-top: 1px solid var(--border-color); padding-top: 8px; font-size: 10px; font-family: monospace;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--card-bg); padding: 6px; border-radius: 6px; border: 1px solid var(--border-color); margin-bottom: 6px;">
-                  <div>Risk: <strong style="color: ${opt.tradeOffs.riskScore <= 15 ? '#34d399' : '#fbbf24'};">${opt.tradeOffs.riskScore}%</strong></div>
-                  <div>Conf: <strong style="color: #38bdf8;">${opt.tradeOffs.confidenceScore}%</strong></div>
-                  <div style="grid-column: span 2;">Velocity: <span style="color: var(--text-primary);">${opt.tradeOffs.velocityDays}</span></div>
-                  <div>Cost: <span style="color: var(--text-primary);">${opt.tradeOffs.costEffort}</span></div>
-                  <div>Gov: <span style="color: var(--text-primary);">${opt.tradeOffs.governanceBurden}</span></div>
+                  <div>Risk: <strong style="color: ${escapeReportText(opt.tradeOffs.riskScore <= 15 ? '#34d399' : '#fbbf24')};">${escapeReportText(opt.tradeOffs.riskScore)}%</strong></div>
+                  <div>Conf: <strong style="color: #38bdf8;">${escapeReportText(opt.tradeOffs.confidenceScore)}%</strong></div>
+                  <div style="grid-column: span 2;">Velocity: <span style="color: var(--text-primary);">${escapeReportText(opt.tradeOffs.velocityDays)}</span></div>
+                  <div>Cost: <span style="color: var(--text-primary);">${escapeReportText(opt.tradeOffs.costEffort)}</span></div>
+                  <div>Gov: <span style="color: var(--text-primary);">${escapeReportText(opt.tradeOffs.governanceBurden)}</span></div>
                 </div>
                 <div style="font-size: 10px; color: var(--text-secondary); font-style: italic; font-family: sans-serif;">
-                  <strong style="color: #fbbf24; font-style: normal;">Rationale:</strong> ${opt.selectionRationale}
+                  <strong style="color: #fbbf24; font-style: normal;">Rationale:</strong> ${escapeReportText(opt.selectionRationale)}
                 </div>
               </div>
             </div>
@@ -930,7 +983,7 @@ function generateActionPriorityHtml(pcaState: PCAState | null): string {
 
   return `
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">📋 5. ENTERPRISE ACTION PRIORITY MATRIX (P1-P3 RACI)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -952,19 +1005,19 @@ function generateActionPriorityHtml(pcaState: PCAState | null): string {
               ${actionPriorities.length === 0 ? `<tr><td colspan="7" style="text-align:center; color:var(--text-secondary); padding:16px;">N/A — runtime did not provide an action priority matrix.</td></tr>` : actionPriorities
                 .map((act) => {
                   const urgencyBadge = act.urgency.startsWith('P1')
-                    ? `<span class="badge" style="background:rgba(244,63,94,0.18); color:#f43f5e; font-weight:700;">${act.urgency}</span>`
+                    ? `<span class="badge" style="background:rgba(244,63,94,0.18); color:#f43f5e; font-weight:700;">${escapeReportText(act.urgency)}</span>`
                     : act.urgency.startsWith('P2')
-                    ? `<span class="badge badge-amber">${act.urgency}</span>`
-                    : `<span class="badge" style="background:rgba(56,189,248,0.18); color:#38bdf8;">${act.urgency}</span>`;
+                    ? `<span class="badge badge-amber">${escapeReportText(act.urgency)}</span>`
+                    : `<span class="badge" style="background:rgba(56,189,248,0.18); color:#38bdf8;">${escapeReportText(act.urgency)}</span>`;
                   return `
                 <tr>
-                  <td style="text-align: center; font-weight: 700; font-family: monospace; color: #fbbf24;">${act.id}</td>
-                  <td style="font-weight: 600; color: var(--text-primary);">${act.action}</td>
+                  <td style="text-align: center; font-weight: 700; font-family: monospace; color: #fbbf24;">${escapeReportText(act.id)}</td>
+                  <td style="font-weight: 600; color: var(--text-primary);">${escapeReportText(act.action)}</td>
                   <td style="text-align: center;">${urgencyBadge}</td>
-                  <td style="text-align: center; font-weight: 700; color: #34d399; font-family: monospace;">${act.impact}</td>
-                  <td style="text-align: center; color: var(--text-secondary); font-family: monospace;">${act.costEffort}</td>
-                  <td style="color: var(--text-primary); font-size: 11.5px;">👤 ${act.owner}</td>
-                  <td style="font-family: monospace; font-size: 11px; color: #38bdf8;">${act.kpiIndicator}</td>
+                  <td style="text-align: center; font-weight: 700; color: #34d399; font-family: monospace;">${escapeReportText(act.impact)}</td>
+                  <td style="text-align: center; color: var(--text-secondary); font-family: monospace;">${escapeReportText(act.costEffort)}</td>
+                  <td style="color: var(--text-primary); font-size: 11.5px;">👤 ${escapeReportText(act.owner)}</td>
+                  <td style="font-family: monospace; font-size: 11px; color: #38bdf8;">${escapeReportText(act.kpiIndicator)}</td>
                 </tr>
               `;
                 })
@@ -983,7 +1036,7 @@ function generateActionPriorityHtml(pcaState: PCAState | null): string {
 function generateStandardsScopeDisclosureHtml(): string {
   return `
     <div class="section-card searchable" style="border-left-color: #64748b;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #94a3b8;">🛡️ 6. STANDARDS & SCOPE DISCLOSURE (ISO/IEC 42001 & NIST AI RMF 1.0)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1065,7 +1118,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
   return `
     <!-- COVER & EXECUTIVE ACTION BRIEF -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🎯 EXECUTIVE DECISION BRIEFING (บทสรุปการตัดสินใจสำหรับผู้บริหาร)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1077,7 +1130,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
               🚀 1. ข้อแนะนำให้ดำเนินการทันที (Immediate Actionable Recommendation)
             </div>
             <div style="font-size: 13px; color: var(--text-primary); line-height: 1.6; font-weight: 500;">
-              ${data.summary.recommendations[0] || 'N/A — runtime did not provide an actionable recommendation'}
+              ${escapeReportText(data.summary.recommendations[0] || 'N/A — runtime did not provide an actionable recommendation')}
             </div>
           </div>
 
@@ -1087,7 +1140,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
               ⚠️ 2. ความเสี่ยงหลักและมาตรการรับมือ (Primary Governance Risk & Mitigation)
             </div>
             <div style="font-size: 13px; color: var(--text-primary); line-height: 1.6;">
-              Risk score: <strong>${riskScore == null ? 'N/A' : `${riskScore}%`}</strong>. Runtime บันทึกข้อขัดแย้ง ${conflictCount} รายการ; รายงานนี้ไม่สรุปเองว่าความเสี่ยงปลอดภัยหรือข้อขัดแย้งถูกแก้แล้วหากไม่มีสถานะยืนยัน
+              Risk score: <strong>${escapeReportText(riskScore == null ? 'N/A' : `${riskScore}%`)}</strong>. Runtime บันทึกข้อขัดแย้ง ${escapeReportText(conflictCount)} รายการ; รายงานนี้ไม่สรุปเองว่าความเสี่ยงปลอดภัยหรือข้อขัดแย้งถูกแก้แล้วหากไม่มีสถานะยืนยัน
             </div>
           </div>
 
@@ -1124,7 +1177,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
 
     <!-- STRATEGIC EXECUTIVE INSIGHTS (3 KEY QUESTIONS) -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">💡 STRATEGIC EXECUTIVE INSIGHTS (มิติการวิเคราะห์เชิงยุทธศาสตร์ 3 ประการ)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1135,7 +1188,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
               🎯 1. ทำไมเรื่องนี้จึงสำคัญ? (Why This Matters)
             </div>
             <div style="font-size: 12px; color: var(--text-primary); line-height: 1.6;">
-              ${insights?.whyItMatters || 'ประเด็นนี้ส่งผลกระทบต่อแนวปฏิบัติตามนโยบายองค์กรและความน่าเชื่อถือในการดำเนินงาน การวิเคราะห์ด้วยสถาปัตยกรรมเหตุผลช่วยให้ได้ข้อสรุปที่รอบด้านและโปร่งใส'}
+              ${escapeReportText(insights?.whyItMatters || 'ประเด็นนี้ส่งผลกระทบต่อแนวปฏิบัติตามนโยบายองค์กรและความน่าเชื่อถือในการดำเนินงาน การวิเคราะห์ด้วยสถาปัตยกรรมเหตุผลช่วยให้ได้ข้อสรุปที่รอบด้านและโปร่งใส')}
             </div>
           </div>
 
@@ -1144,7 +1197,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
               ⚠️ 2. หากไม่ดำเนินการจะเกิดผลกระทบอย่างไร? (Inaction Cost & Downside Risk)
             </div>
             <div style="font-size: 12px; color: var(--text-primary); line-height: 1.6;">
-              ${insights?.inactionCost || 'หากชะลอการตัดสินใจจะเกิดต้นทุนค่าเสียโอกาส และอาจปล่อยให้ข้อขัดแย้งเชิงตรรกะตกค้างจนส่งผลกระทบต่อกระบวนการทำงานในอนาคต'}
+              ${escapeReportText(insights?.inactionCost || 'หากชะลอการตัดสินใจจะเกิดต้นทุนค่าเสียโอกาส และอาจปล่อยให้ข้อขัดแย้งเชิงตรรกะตกค้างจนส่งผลกระทบต่อกระบวนการทำงานในอนาคต')}
             </div>
           </div>
 
@@ -1153,7 +1206,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
               📈 3. คาดหวังผลลัพธ์ที่เป็นรูปธรรมอย่างไร? (Expected Strategic Return & ROI)
             </div>
             <div style="font-size: 12px; color: var(--text-primary); line-height: 1.6;">
-              ${insights?.expectedOutcome || 'ผลลัพธ์ที่คาดหวังต้องอ้างอิงหลักฐานและค่าที่ runtime วัดได้; ไม่มีค่ารองรับให้แสดง N/A'}
+              ${escapeReportText(insights?.expectedOutcome || 'ผลลัพธ์ที่คาดหวังต้องอ้างอิงหลักฐานและค่าที่ runtime วัดได้; ไม่มีค่ารองรับให้แสดง N/A')}
             </div>
           </div>
         </div>
@@ -1162,7 +1215,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
 
     <!-- SUPPORTING METRICS & DETAILED JUSTIFICATION -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">🛡️ SUPPORTING METRICS & JUSTIFICATION (คำอธิบายประกอบตัวเลขดัชนีชี้วัด)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1174,19 +1227,19 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
         <div class="metrics-grid" style="margin-bottom: 16px;">
           <div class="metric-badge">
             <div class="metric-label">Risk Level (Estimated)</div>
-            <div class="metric-value" style="color:${riskScore <= 30 ? '#34d399' : '#f43f5e'};">${riskScore}%</div>
+            <div class="metric-value" style="color:${escapeReportText(riskScore <= 30 ? '#34d399' : '#f43f5e')};">${escapeReportText(riskScore)}%</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Confidence (Calibrated)</div>
-            <div class="metric-value" style="color:#38bdf8;">${confidenceScore}%</div>
+            <div class="metric-value" style="color:#38bdf8;">${escapeReportText(confidenceScore)}%</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Human Agency Index</div>
-            <div class="metric-value" style="color:#34d399;">${humanAgencyScore} / 100</div>
+            <div class="metric-value" style="color:#34d399;">${escapeReportText(humanAgencyScore)} / 100</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Execution Latency</div>
-            <div class="metric-value" style="color:#fbbf24;">${latencyMs} <span style="font-size: 11px;">ms</span></div>
+            <div class="metric-value" style="color:#fbbf24;">${escapeReportText(latencyMs)} <span style="font-size: 11px;">ms</span></div>
           </div>
         </div>
 
@@ -1197,16 +1250,16 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
           </div>
           <div style="display: flex; flex-direction: column; gap: 8px; font-size: 11px; line-height: 1.5;">
             <div>
-              <strong style="color: #f43f5e;">• Risk Score (${riskScore}% - Heuristic Estimated):</strong> ${just?.riskJustification || 'คำนวณจากระดับความซับซ้อนของโจทย์และข้อขัดแย้งเชิงนโยบายย่อย'}
+              <strong style="color: #f43f5e;">• Risk Score (${escapeReportText(riskScore)}% - Heuristic Estimated):</strong> ${escapeReportText(just?.riskJustification || 'คำนวณจากระดับความซับซ้อนของโจทย์และข้อขัดแย้งเชิงนโยบายย่อย')}
             </div>
             <div>
-              <strong style="color: #38bdf8;">• Calibrated Confidence (${confidenceScore}% - Non-LLM Anchor):</strong> ${just?.confidenceJustification || 'แสดงเฉพาะค่าที่ runtime ส่งมา; ไม่มีค่าให้แสดง N/A'}
+              <strong style="color: #38bdf8;">• Calibrated Confidence (${escapeReportText(confidenceScore)}% - Non-LLM Anchor):</strong> ${escapeReportText(just?.confidenceJustification || 'แสดงเฉพาะค่าที่ runtime ส่งมา; ไม่มีค่าให้แสดง N/A')}
             </div>
             <div>
-              <strong style="color: #34d399;">• Human Agency Index (${humanAgencyScore == null ? 'N/A' : `${humanAgencyScore}/100`} - Runtime Governance Value):</strong> ${just?.humanAgencyJustification || 'N/A — runtime did not provide a Human Agency measurement'}
+              <strong style="color: #34d399;">• Human Agency Index (${escapeReportText(humanAgencyScore == null ? 'N/A' : `${humanAgencyScore}/100`)} - Runtime Governance Value):</strong> ${escapeReportText(just?.humanAgencyJustification || 'N/A — runtime did not provide a Human Agency measurement')}
             </div>
             <div>
-              <strong style="color: #fbbf24;">• Execution Latency (${latencyMs == null ? 'N/A' : `${latencyMs} ms`} - Runtime Measurement):</strong> ${just?.latencyJustification || 'N/A — runtime did not provide an execution latency measurement'}
+              <strong style="color: #fbbf24;">• Execution Latency (${escapeReportText(latencyMs == null ? 'N/A' : `${latencyMs} ms`)} - Runtime Measurement):</strong> ${escapeReportText(just?.latencyJustification || 'N/A — runtime did not provide an execution latency measurement')}
             </div>
           </div>
         </div>
@@ -1215,7 +1268,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
 
     <!-- TOP FINDINGS -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🔑 TOP FINDINGS (ประเด็นสำคัญสำหรับผู้บริหาร)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1225,7 +1278,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
             .map(
               (tf, i) => `
             <li style="padding: 12px; background: var(--bg-primary); border-radius: 8px; border: 1px solid var(--border-color);">
-              <strong style="color: var(--accent-light);">${i + 1}.</strong> ${tf}
+              <strong style="color: var(--accent-light);">${escapeReportText(i + 1)}.</strong> ${escapeReportText(tf)}
             </li>`
             )
             .join('')}
@@ -1235,7 +1288,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
 
     <!-- RECOMMENDATION -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">📌 POLICY RECOMMENDATION (ข้อเสนอแนะเชิงนโยบาย)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1245,7 +1298,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
             .map(
               (r, idx) => `
             <div style="padding: 12px; background: var(--bg-primary); border-radius: 8px; border: 1px solid var(--border-color); font-size: 13px; color: var(--text-primary); line-height: 1.6;">
-              <strong style="color: #a855f7;">มาตรการที่ ${idx + 1}:</strong> ${r}
+              <strong style="color: #a855f7;">มาตรการที่ ${escapeReportText(idx + 1)}:</strong> ${escapeReportText(r)}
             </div>`
             )
             .join('')}
@@ -1255,7 +1308,7 @@ export function renderExecutiveReport(data: NormalizedReportModel, _options: Exp
 
     <!-- NEXT ACTIONS -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">🚀 NEXT ACTIONS (ขั้นตอนการดำเนินงานถัดไป)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1303,12 +1356,12 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
   return `
     <!-- CONTEXT SCOPE & PROVENANCE DISCLOSURE (Cross-Execution Isolation) -->
     <div class="section-card searchable" style="border-left-color: #a855f7; background: rgba(168, 85, 247, 0.04);">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">🌐 ANALYTICAL DOMAIN SCOPE & PROVENANCE DISCLOSURE</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body" style="font-size: 12px; line-height: 1.6; color: var(--text-primary);">
-        <div style="margin-bottom: 8px;"><strong>Active Analytical Domain:</strong> ${pcaState?.user_input ? (pcaState.user_input.length > 80 ? pcaState.user_input.substring(0, 80) + '...' : pcaState.user_input) : 'Enterprise Decision Intelligence & Strategic Incident Analysis'}</div>
+        <div style="margin-bottom: 8px;"><strong>Active Analytical Domain:</strong> ${escapeReportText(pcaState?.user_input ? (pcaState.user_input.length > 80 ? pcaState.user_input.substring(0, 80) + '...' : pcaState.user_input) : 'Enterprise Decision Intelligence & Strategic Incident Analysis')}</div>
         <div style="margin-bottom: 8px; color: var(--text-secondary);"><strong>Cross-Execution Scope Isolation:</strong> This report is scoped exclusively to the active verified execution trace. Disparate philosophical or general dialogue contexts are isolated to prevent analytical contamination.</div>
         <div style="color: #34d399;"><strong>Metric Provenance Status:</strong> Metric provenance is shown only when supplied by the runtime or a separately cited test artifact; this export does not invent verification or benchmark results.</div>
       </div>
@@ -1316,38 +1369,38 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
 
     <!-- COMPACT EXECUTIVE SUMMARY REFERENCE (Full Report Mode) -->
     <div class="section-card searchable collapsed" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">✨ 1. EXECUTIVE SUMMARY (Compact Reference)</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <div style="font-size: 13px; color: var(--text-primary); line-height: 1.6; margin-bottom: 12px;">
-          <strong>ข้อแนะนำหลัก:</strong> ${data.summary.recommendations[0] || 'อนุมัติแนวทางยุทธศาสตร์พร้อมติดตั้งกลไกสอบทาน Human Agency Protocol'}
+          <strong>ข้อแนะนำหลัก:</strong> ${escapeReportText(data.summary.recommendations[0] || 'อนุมัติแนวทางยุทธศาสตร์พร้อมติดตั้งกลไกสอบทาน Human Agency Protocol')}
         </div>
         <div style="display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary);">
-          <div>Risk Score: <strong>${riskScore}%</strong></div>
-          <div>Confidence: <strong>${confidenceScore}%</strong></div>
-          <div>Human Agency: <strong>${humanAgencyScore}/100</strong></div>
+          <div>Risk Score: <strong>${escapeReportText(riskScore)}%</strong></div>
+          <div>Confidence: <strong>${escapeReportText(confidenceScore)}%</strong></div>
+          <div>Human Agency: <strong>${escapeReportText(humanAgencyScore)}/100</strong></div>
         </div>
       </div>
     </div>
 
     <!-- ASSESSMENT -->
     <div class="section-card searchable" style="border-left-color: var(--accent-color);">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title">🔍 2. CONTEXT ASSESSMENT & PURPOSE FRAME</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p style="margin-bottom: 8px;"><strong>คำถาม/โจทย์ตั้งต้น:</strong> "${pcaState?.user_input || history[history.length - 1]?.content || 'N/A'}"</p>
-        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>ความเข้าใจบริบท:</strong> ${pcaState?.understanding || 'วิเคราะห์บริบทคำถามครบถ้วน'}</p>
-        <p style="color: #34d399;"><strong>วัตถุประสงค์ยุทธศาสตร์:</strong> ${pcaState?.purpose || 'N/A — runtime did not provide a stated purpose'}</p>
+        <p style="margin-bottom: 8px;"><strong>คำถาม/โจทย์ตั้งต้น:</strong> "${escapeReportText(pcaState?.user_input || history[history.length - 1]?.content || 'N/A')}"</p>
+        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>ความเข้าใจบริบท:</strong> ${escapeReportText(pcaState?.understanding || 'วิเคราะห์บริบทคำถามครบถ้วน')}</p>
+        <p style="color: #34d399;"><strong>วัตถุประสงค์ยุทธศาสตร์:</strong> ${escapeReportText(pcaState?.purpose || 'N/A — runtime did not provide a stated purpose')}</p>
       </div>
     </div>
 
     <!-- HYPOTHESES -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">💡 3. HYPOTHESES & STRATEGIC ALTERNATIVES</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1362,9 +1415,9 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
                 .map(
                   (h, idx) => `
                 <tr>
-                  <td>${idx + 1}</td>
-                  <td><strong>${h.claim}</strong></td>
-                  <td><span class="badge badge-green">${((h.confidence as any) * 100).toFixed(0)}%</span></td>
+                  <td>${escapeReportText(idx + 1)}</td>
+                  <td><strong>${escapeReportText(h.claim)}</strong></td>
+                  <td><span class="badge badge-green">${escapeReportText(((h.confidence as any) * 100).toFixed(0))}%</span></td>
                 </tr>
               `
                 )
@@ -1379,7 +1432,7 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
 
     <!-- ALTERNATIVES & TRADE-OFFS -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">⚖️ 4. STRATEGIC ALTERNATIVES & TRADE-OFFS</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1394,7 +1447,7 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
 
     <!-- RADAR -->
     <div class="section-card searchable">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title">📊 5. 12-STAGE COGNITIVE RADAR PROFILE</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1405,20 +1458,20 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
 
     <!-- AUDIT SUMMARY -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🛡️ 6. AUDIT SUMMARY & DIAGNOSTICS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p><strong>Policy Conflicts Resolved:</strong> ${pcaState?.conflicts?.length || 0} items</p>
-        <p><strong>Calibrated Confidence:</strong> ${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`} (${pcaState?.confidence_calibration?.formula || 'N/A'})</p>
-        <p><strong>System Latency:</strong> ${data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`} | <strong>Tokens:</strong> ${data.summary.tokenUsage.totalTokens}</p>
+        <p><strong>Policy Conflicts Resolved:</strong> ${escapeReportText(pcaState?.conflicts?.length || 0)} items</p>
+        <p><strong>Calibrated Confidence:</strong> ${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)} (${escapeReportText(pcaState?.confidence_calibration?.formula || 'N/A')})</p>
+        <p><strong>System Latency:</strong> ${escapeReportText(data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`)} | <strong>Tokens:</strong> ${escapeReportText(data.summary.tokenUsage.totalTokens)}</p>
       </div>
     </div>
 
     <!-- APPENDIX & TRANSCRIPT (COLLAPSED BY DEFAULT FOR EXECUTIVES) -->
     <div class="section-card searchable page-break-before" style="margin-top: 20px; border-left-color: #64748b;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #64748b;">📁 7. APPENDIX: MEMORY STORES & CONVERSATION TRANSCRIPT</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1428,7 +1481,7 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
             ? `
           <details class="appendix-details">
             <summary style="font-size: 13px; font-weight: 700; color: var(--text-primary); cursor: pointer; user-select: none; display: flex; align-items: center; justify-content: space-between; outline: none;">
-              <span>📁 7. APPENDIX: MEMORY STORES & CONVERSATION TRANSCRIPT (${history.length} Turns | ${memories.length} Memories)</span>
+              <span>📁 7. APPENDIX: MEMORY STORES & CONVERSATION TRANSCRIPT (${escapeReportText(history.length)} Turns | ${escapeReportText(memories.length)} Memories)</span>
               <span style="font-size: 11px; color: var(--accent-light); font-family: monospace; text-decoration: underline;">
                 ▼ คลิกเพื่อขยาย/ซ่อนรายละเอียดฉบับเต็ม (Expand / Collapse)
               </span>
@@ -1438,9 +1491,9 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
               ${
                 memories.length > 0
                   ? `
-                <h4 style="font-size: 11.5px; color: var(--accent-light); margin-bottom: 8px; font-weight: 700;">LONG-TERM MEMORY STORES (${memories.length} items)</h4>
+                <h4 style="font-size: 11.5px; color: var(--accent-light); margin-bottom: 8px; font-weight: 700;">LONG-TERM MEMORY STORES (${escapeReportText(memories.length)} items)</h4>
                 <ul class="bullet-list" style="margin-bottom: 20px; max-height: 350px; overflow-y: auto;">
-                  ${memories.map((m) => `<li style="margin-bottom: 6px;"><strong style="color:#fbbf24;">[${m.storeType || m.layer}]</strong> ${m.content}</li>`).join('')}
+                  ${memories.map((m) => `<li style="margin-bottom: 6px;"><strong style="color:#fbbf24;">[${escapeReportText(m.storeType || m.layer)}]</strong> ${escapeReportText(m.content)}</li>`).join('')}
                 </ul>
               `
                   : ''
@@ -1449,17 +1502,17 @@ export function renderFullCombinedReport(data: NormalizedReportModel, options: E
               ${
                 history.length > 0
                   ? `
-                <h4 style="font-size: 11.5px; color: var(--accent-light); margin-bottom: 8px; font-weight: 700;">CONVERSATION TRANSCRIPT (${history.length} turns)</h4>
+                <h4 style="font-size: 11.5px; color: var(--accent-light); margin-bottom: 8px; font-weight: 700;">CONVERSATION TRANSCRIPT (${escapeReportText(history.length)} turns)</h4>
                 <div style="max-height: 450px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px;">
                   ${history
                     .map(
                       (turn, idx) => `
                     <div style="padding: 10px 12px; border-radius: 8px; background: var(--bg-primary); border: 1px solid var(--border-color);">
-                      <div style="font-size: 10.5px; font-weight: 700; color: ${turn.role === 'user' ? '#60a5fa' : 'var(--accent-color)'}; font-family: monospace;">
-                        Turn ${idx + 1}: ${turn.role === 'user' ? '👤 USER' : '🔥 FIRE KEEPER'}
+                      <div style="font-size: 10.5px; font-weight: 700; color: ${escapeReportText(turn.role === 'user' ? '#60a5fa' : 'var(--accent-color)')}; font-family: monospace;">
+                        Turn ${escapeReportText(idx + 1)}: ${escapeReportText(turn.role === 'user' ? '👤 USER' : '🔥 FIRE KEEPER')}
                       </div>
                       <div style="white-space: pre-wrap; font-size: 11px; color: var(--text-primary); margin-top: 4px; line-height: 1.5;">
-                        ${turn.role === 'assistant' ? parseMarkdownToHtml(turn.content) : turn.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+                        ${turn.role === 'assistant' ? parseMarkdownToHtml(turn.content) : escapeReportText(turn.content)}
                       </div>
                     </div>
                   `
@@ -1491,20 +1544,20 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
   return `
     <!-- PROBLEM FRAMING -->
     <div class="section-card searchable" style="border-left-color: var(--accent-color);">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title">🎯 1. PROBLEM FRAMING & STRATEGIC CONSTRAINTS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p style="margin-bottom: 8px;"><strong>โจทย์เชิงยุทธศาสตร์:</strong> "${pcaState?.user_input || history[history.length - 1]?.content || 'N/A'}"</p>
-        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>การตีความบริบท:</strong> ${pcaState?.understanding || 'วิเคราะห์บริบทเชิงยุทธศาสตร์อย่างเป็นระบบ'}</p>
-        <p style="color: #34d399;"><strong>ขอบเขตและวัตถุประสงค์:</strong> ${pcaState?.purpose || 'กำหนดกรอบวัตถุประสงค์ยุทธศาสตร์ชัดเจน'}</p>
+        <p style="margin-bottom: 8px;"><strong>โจทย์เชิงยุทธศาสตร์:</strong> "${escapeReportText(pcaState?.user_input || history[history.length - 1]?.content || 'N/A')}"</p>
+        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>การตีความบริบท:</strong> ${escapeReportText(pcaState?.understanding || 'วิเคราะห์บริบทเชิงยุทธศาสตร์อย่างเป็นระบบ')}</p>
+        <p style="color: #34d399;"><strong>ขอบเขตและวัตถุประสงค์:</strong> ${escapeReportText(pcaState?.purpose || 'กำหนดกรอบวัตถุประสงค์ยุทธศาสตร์ชัดเจน')}</p>
       </div>
     </div>
 
     <!-- HYPOTHESES -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">💡 2. ASSUMPTIONS & HYPOTHESES MATRIX</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1519,9 +1572,9 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
                 .map(
                   (h, idx) => `
                 <tr>
-                  <td>${idx + 1}</td>
-                  <td><strong>${h.claim}</strong></td>
-                  <td><span class="badge badge-green">${((h.confidence as any) * 100).toFixed(0)}%</span></td>
+                  <td>${escapeReportText(idx + 1)}</td>
+                  <td><strong>${escapeReportText(h.claim)}</strong></td>
+                  <td><span class="badge badge-green">${escapeReportText(((h.confidence as any) * 100).toFixed(0))}%</span></td>
                 </tr>
               `
                 )
@@ -1536,7 +1589,7 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
 
     <!-- EVIDENCE TABLE -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">📄 3. EVIDENCE WEIGHTING & SOURCE RELIABILITY</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1562,10 +1615,10 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
                     <tr>
                       <td>${priorityBadge}</td>
                       <td><span class="badge badge-amber">${sanitizedSource}</span></td>
-                      <td><span class="badge badge-green">${supp == null ? 'UNMEASURED' : `${supp}%`}</span></td>
-                      <td><span class="badge" style="background:rgba(244,63,94,0.15); color:#f43f5e;">${Number.isFinite(ev.conflictScore) ? `${ev.conflictScore}%` : 'UNMEASURED'}</span></td>
-                      <td><span class="badge badge-green">${Number.isFinite(ev.reliabilityScore) ? `${ev.reliabilityScore}%` : 'UNMEASURED'}</span></td>
-                      <td><em>"${ev.citationQuote || ev.content}"</em></td>
+                      <td><span class="badge badge-green">${escapeReportText(supp == null ? 'UNMEASURED' : `${supp}%`)}</span></td>
+                      <td><span class="badge" style="background:rgba(244,63,94,0.15); color:#f43f5e;">${escapeReportText(Number.isFinite(ev.conflictScore) ? `${ev.conflictScore}%` : 'UNMEASURED')}</span></td>
+                      <td><span class="badge badge-green">${escapeReportText(Number.isFinite(ev.reliabilityScore) ? `${ev.reliabilityScore}%` : 'UNMEASURED')}</span></td>
+                      <td><em>"${escapeReportText(ev.citationQuote || ev.content)}"</em></td>
                     </tr>
                   `;
                   }
@@ -1581,22 +1634,22 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
 
     <!-- BAYESIAN REASONING -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🧮 4. BAYESIAN UPDATE & CONFIDENCE FORMULA</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p><strong>Calibrated Confidence:</strong> <span class="badge badge-green">${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`}</span></p>
-        <p style="margin-top: 6px;"><strong>สูตรคำนวณปรับจูน:</strong> <code>${pcaState?.confidence_calibration?.formula || 'N/A — no probability provenance'}</code></p>
+        <p><strong>Calibrated Confidence:</strong> <span class="badge badge-green">${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)}</span></p>
+        <p style="margin-top: 6px;"><strong>สูตรคำนวณปรับจูน:</strong> <code>${escapeReportText(pcaState?.confidence_calibration?.formula || 'N/A — no probability provenance')}</code></p>
         <p style="margin-top: 6px; color: var(--text-secondary); font-size: 12px;">
-          <strong>การปรับน้ำหนัก Bayesian:</strong> ${pcaState?.confidence_calibration?.empiricalCalibrationNote || 'N/A — runtime did not provide calibration provenance'}
+          <strong>การปรับน้ำหนัก Bayesian:</strong> ${escapeReportText(pcaState?.confidence_calibration?.empiricalCalibrationNote || 'N/A — runtime did not provide calibration provenance')}
         </p>
       </div>
     </div>
 
     <!-- TRADE-OFFS -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">⚖️ 5. STRATEGIC TRADE-OFFS MATRIX</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1623,7 +1676,7 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
 
     <!-- KNOWLEDGE GRAPH -->
     <div class="section-card searchable">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title">🕸️ 6. KNOWLEDGE GRAPH NETWORK MATRIX</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1638,10 +1691,10 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
                 .map(
                   (n) => `
                 <tr>
-                  <td><code>${n.id}</code></td>
-                  <td><strong>${n.label}</strong></td>
-                  <td><span class="badge badge-amber">${n.type.toUpperCase()}</span></td>
-                  <td>${n.weight ?? 1.0}</td>
+                  <td><code>${escapeReportText(n.id)}</code></td>
+                  <td><strong>${escapeReportText(n.label)}</strong></td>
+                  <td><span class="badge badge-amber">${escapeReportText(n.type.toUpperCase())}</span></td>
+                  <td>${escapeReportText(n.weight ?? 1.0)}</td>
                 </tr>
               `
                 )
@@ -1656,13 +1709,13 @@ export function renderStrategicReport(data: NormalizedReportModel, _options: Exp
 
     <!-- RECOMMENDATION -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">📌 7. STRATEGIC ANALYST RECOMMENDATIONS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <p style="font-size: 13px; font-weight: 600; color: var(--text-primary); line-height: 1.6;">
-          ${data.summary.recommendations[0]}
+          ${escapeReportText(data.summary.recommendations[0])}
         </p>
       </div>
     </div>
@@ -1680,16 +1733,16 @@ export function renderAuditReport(data: NormalizedReportModel, _options: ExportO
   return `
     <!-- METADATA & SYSTEM VERSION -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🔍 1. AUDIT METADATA & SYSTEM SPECIFICATION</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <table class="report-table">
           <tbody>
-            <tr><td><strong>System Name</strong></td><td>${data.metadata.systemName}</td><td><strong>Engine Version</strong></td><td><code>${data.metadata.version}</code></td></tr>
-            <tr><td><strong>Report ID / Hash</strong></td><td><code>${data.metadata.integrityHash}</code></td><td><strong>LLM Provider & Model</strong></td><td><code>${data.metadata.llmModel}</code></td></tr>
-            <tr><td><strong>Timestamp ISO</strong></td><td><code>${data.metadata.exportedAtIso}</code></td><td><strong>Prompt Hash</strong></td><td><code>${data.metadata.promptHash}</code></td></tr>
+            <tr><td><strong>System Name</strong></td><td>${escapeReportText(data.metadata.systemName)}</td><td><strong>Engine Version</strong></td><td><code>${escapeReportText(data.metadata.version)}</code></td></tr>
+            <tr><td><strong>Report ID / Hash</strong></td><td><code>${escapeReportText(data.metadata.integrityHash)}</code></td><td><strong>LLM Provider & Model</strong></td><td><code>${escapeReportText(data.metadata.llmModel)}</code></td></tr>
+            <tr><td><strong>Timestamp ISO</strong></td><td><code>${escapeReportText(data.metadata.exportedAtIso)}</code></td><td><strong>Prompt Hash</strong></td><td><code>${escapeReportText(data.metadata.promptHash)}</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -1697,24 +1750,24 @@ export function renderAuditReport(data: NormalizedReportModel, _options: ExportO
 
     <!-- PERFORMANCE & COST ACCOUNTING -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">⚡ 2. PERFORMANCE & TOKEN COST ACCOUNTING</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <div class="metrics-grid">
-          <div class="metric-badge"><div class="metric-label">Execution Latency</div><div class="metric-value" style="color:#fbbf24;">${data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`}</div></div>
-          <div class="metric-badge"><div class="metric-label">Total Token Usage</div><div class="metric-value" style="color:#38bdf8;">${data.summary.tokenUsage.totalTokens}</div></div>
-          <div class="metric-badge"><div class="metric-label">Prompt Tokens</div><div class="metric-value" style="color:#34d399;">${data.summary.tokenUsage.promptTokens}</div></div>
-          <div class="metric-badge"><div class="metric-label">Completion Tokens</div><div class="metric-value" style="color:#a855f7;">${data.summary.tokenUsage.completionTokens}</div></div>
-          <div class="metric-badge"><div class="metric-label">Estimated Cost</div><div class="metric-value" style="color:#34d399;">$${data.summary.tokenUsage.estCostUsd.toFixed(4)} USD</div></div>
+          <div class="metric-badge"><div class="metric-label">Execution Latency</div><div class="metric-value" style="color:#fbbf24;">${escapeReportText(data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`)}</div></div>
+          <div class="metric-badge"><div class="metric-label">Total Token Usage</div><div class="metric-value" style="color:#38bdf8;">${escapeReportText(data.summary.tokenUsage.totalTokens)}</div></div>
+          <div class="metric-badge"><div class="metric-label">Prompt Tokens</div><div class="metric-value" style="color:#34d399;">${escapeReportText(data.summary.tokenUsage.promptTokens)}</div></div>
+          <div class="metric-badge"><div class="metric-label">Completion Tokens</div><div class="metric-value" style="color:#a855f7;">${escapeReportText(data.summary.tokenUsage.completionTokens)}</div></div>
+          <div class="metric-badge"><div class="metric-label">Estimated Cost</div><div class="metric-value" style="color:#34d399;">$${escapeReportText(data.summary.tokenUsage.estCostUsd.toFixed(4))} USD</div></div>
         </div>
       </div>
     </div>
 
     <!-- 12-STAGE INTERACTIVE TIMELINE -->
     <div class="section-card searchable">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title">⏱️ 3. 12-STAGE PIPELINE EXECUTION TIMELINE</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1724,8 +1777,8 @@ export function renderAuditReport(data: NormalizedReportModel, _options: ExportO
             .map(
               (st) => `
             <div style="background: var(--bg-primary); border: 1px solid var(--border-color); padding: 8px; border-radius: 6px; font-family: monospace; font-size: 10px;">
-              <div style="color: var(--accent-light); font-weight: bold;">${st.name}</div>
-              <div style="color: #34d399; margin-top: 2px;">PASSED (${st.value}%)</div>
+              <div style="color: var(--accent-light); font-weight: bold;">${escapeReportText(st.name)}</div>
+              <div style="color: #34d399; margin-top: 2px;">PASSED (${escapeReportText(st.value)}%)</div>
             </div>
           `
             )
@@ -1736,7 +1789,7 @@ export function renderAuditReport(data: NormalizedReportModel, _options: ExportO
 
     <!-- 12-STAGE TRACE DETAILS -->
     <div class="section-card searchable" style="border-left-color: var(--accent-color);">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title">🧬 4. 12-STAGE DETAILED TRACE & STATE DUMP</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1748,9 +1801,9 @@ export function renderAuditReport(data: NormalizedReportModel, _options: ExportO
                   (tr) => `
                 <div style="margin-bottom: 12px; padding: 10px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px;">
                   <div style="font-family: monospace; font-size: 11px; font-weight: bold; color: var(--accent-light);">
-                    ${tr.stage}: ${tr.executionType || 'LLM_COMPUTATION'} (${tr.duration_ms} ms)
+                    ${escapeReportText(tr.stage)}: ${escapeReportText(tr.executionType || 'LLM_COMPUTATION')} (${escapeReportText(tr.duration_ms)} ms)
                   </div>
-                  <pre style="font-size: 10px; color: var(--text-secondary); margin-top: 4px; overflow-x: auto;">${JSON.stringify(tr.output, null, 2)}</pre>
+                  <pre style="font-size: 10px; color: var(--text-secondary); margin-top: 4px; overflow-x: auto;">${escapeReportText(JSON.stringify(tr.output, null, 2))}</pre>
                 </div>
               `
                 )
@@ -1762,20 +1815,20 @@ export function renderAuditReport(data: NormalizedReportModel, _options: ExportO
 
     <!-- GOVERNANCE & POLICY GUARD -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">🛡️ 5. GOVERNANCE & POLICY GUARD AUDIT</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <p><strong>Inter-Stage Policy Check (S3 -> S9):</strong> <span class="badge badge-green">PASSED</span></p>
         <p style="margin-top: 4px;"><strong>Human Agency Guard (S12):</strong> <span class="badge badge-green">VERIFIED 100%</span></p>
-        <p style="margin-top: 4px;"><strong>Logical Conflicts Audit:</strong> ${pcaState?.conflicts?.length || 0} items</p>
+        <p style="margin-top: 4px;"><strong>Logical Conflicts Audit:</strong> ${escapeReportText(pcaState?.conflicts?.length || 0)} items</p>
       </div>
     </div>
 
     <!-- DIAGNOSTICS & PUNN-BENCH -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">⚡ 6. AUTOMATED DIAGNOSTICS & PUNN-BENCH 1200</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1830,20 +1883,20 @@ export function renderKnowledgePackageReport(data: NormalizedReportModel, _optio
   return `
     <!-- SEMANTIC KNOWLEDGE BLOCKS -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">📦 1. SEMANTIC KNOWLEDGE CONTEXT BLOCKS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p style="margin-bottom: 8px;"><strong>Input Prompt Vector:</strong> "${pcaState?.user_input || 'N/A'}"</p>
-        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>Context Understanding:</strong> ${pcaState?.understanding || 'N/A'}</p>
-        <p style="color: #34d399;"><strong>Strategic Objective:</strong> ${pcaState?.purpose || 'N/A'}</p>
+        <p style="margin-bottom: 8px;"><strong>Input Prompt Vector:</strong> "${escapeReportText(pcaState?.user_input || 'N/A')}"</p>
+        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>Context Understanding:</strong> ${escapeReportText(pcaState?.understanding || 'N/A')}</p>
+        <p style="color: #34d399;"><strong>Strategic Objective:</strong> ${escapeReportText(pcaState?.purpose || 'N/A')}</p>
       </div>
     </div>
 
     <!-- ONTOLOGY & MEMORY NODES -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">🧠 2. ONTOLOGY & LONG-TERM MEMORY NODES</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1858,9 +1911,9 @@ export function renderKnowledgePackageReport(data: NormalizedReportModel, _optio
                 .map(
                   (m) => `
                 <tr>
-                  <td><span class="badge badge-amber">${m.storeType || m.layer}</span></td>
-                  <td>${m.content}</td>
-                  <td><code>${m.source}</code></td>
+                  <td><span class="badge badge-amber">${escapeReportText(m.storeType || m.layer)}</span></td>
+                  <td>${escapeReportText(m.content)}</td>
+                  <td><code>${escapeReportText(m.source)}</code></td>
                 </tr>
               `
                 )
@@ -1875,7 +1928,7 @@ export function renderKnowledgePackageReport(data: NormalizedReportModel, _optio
 
     <!-- TRIPLES & RELATIONS MATRIX -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">🕸️ 3. ENTITIES & KNOWLEDGE TRIPLES MATRIX</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1890,9 +1943,9 @@ export function renderKnowledgePackageReport(data: NormalizedReportModel, _optio
                 .map(
                   (edge) => `
                 <tr>
-                  <td><code>${edge.source}</code></td>
-                  <td><span class="badge badge-green">${edge.label}</span></td>
-                  <td><code>${edge.target}</code></td>
+                  <td><code>${escapeReportText(edge.source)}</code></td>
+                  <td><span class="badge badge-green">${escapeReportText(edge.label)}</span></td>
+                  <td><code>${escapeReportText(edge.target)}</code></td>
                 </tr>
               `
                 )
@@ -1907,7 +1960,7 @@ export function renderKnowledgePackageReport(data: NormalizedReportModel, _optio
 
     <!-- EXPORT PAYLOAD JSON & DIRECTIVES -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">💻 4. MACHINE INGESTION JSON & MARKDOWN PAYLOAD</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1915,7 +1968,7 @@ export function renderKnowledgePackageReport(data: NormalizedReportModel, _optio
         <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 8px;">
           <strong>Directives for Target AI Ingestion Agent:</strong> Consume the semantic context and knowledge vectors below directly without re-evaluating foundational reasoning.
         </p>
-        <pre style="background: var(--bg-primary); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); color: #34d399; font-family: monospace; font-size: 11px; overflow-x: auto; max-height: 400px;">${jsonPayload.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+        <pre style="background: var(--bg-primary); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); color: #34d399; font-family: monospace; font-size: 11px; overflow-x: auto; max-height: 400px;">${escapeReportText(jsonPayload)}</pre>
       </div>
     </div>
   `;
@@ -1934,14 +1987,14 @@ export function renderLegalComplianceReport(data: NormalizedReportModel, _option
   return `
     <!-- LEGAL CASE FRAMING & STATUTORY PROVISIONS -->
     <div class="section-card searchable" style="border-left-color: #f43f5e;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #f43f5e;">⚖️ 1. LEGAL CASE FRAMING & STATUTORY PROVISIONS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p style="margin-bottom: 8px;"><strong>โจทย์และข้อเท็จจริงทางกฎหมาย:</strong> "${legalCaseInput.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</p>
-        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>กรอบการตีความตัวบทกฎหมาย:</strong> ${pcaState?.understanding || 'วิเคราะห์ตัวบทและเจตนารมณ์ทางกฎหมายอย่างเคร่งครัด'}</p>
-        <p style="color: #34d399;"><strong>ขอบเขตวัตถุประสงค์สิทธิหน้าที่:</strong> ${pcaState?.purpose || 'กำหนดขอบเขตความรับผิดและมาตรการป้องกันความเสี่ยงทางกฎหมาย'}</p>
+        <p style="margin-bottom: 8px;"><strong>โจทย์และข้อเท็จจริงทางกฎหมาย:</strong> "${escapeReportText(legalCaseInput)}"</p>
+        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>กรอบการตีความตัวบทกฎหมาย:</strong> ${escapeReportText(pcaState?.understanding || 'วิเคราะห์ตัวบทและเจตนารมณ์ทางกฎหมายอย่างเคร่งครัด')}</p>
+        <p style="color: #34d399;"><strong>ขอบเขตวัตถุประสงค์สิทธิหน้าที่:</strong> ${escapeReportText(pcaState?.purpose || 'กำหนดขอบเขตความรับผิดและมาตรการป้องกันความเสี่ยงทางกฎหมาย')}</p>
         <div style="margin-top: 10px; font-size: 10.5px; color: var(--text-secondary); background: rgba(0,0,0,0.25); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color); font-family: monospace; display: flex; align-items: center; justify-content: space-between;">
           <span>📜 <strong>Source Currency:</strong> ตรวจสอบวันที่/ฉบับของแหล่งกฎหมายจาก provenance ที่ runtime ส่งมา</span>
           <span style="color: var(--text-secondary); font-weight: bold;">[NO AUTOMATIC LATEST-GAZETTE CLAIM]</span>
@@ -1951,7 +2004,7 @@ export function renderLegalComplianceReport(data: NormalizedReportModel, _option
 
     <!-- STATUTORY RISK MATRIX & DISCRETIONARY LIMITS -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">🛡️ 2. COMPLIANCE RISK MATRIX & DISCRETIONARY LIMITS</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -1967,12 +2020,12 @@ export function renderLegalComplianceReport(data: NormalizedReportModel, _option
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
           <div class="metric-badge">
             <div class="metric-label">Statutory Risk Index</div>
-            <div class="metric-value" style="color: ${data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e'};">${data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`}</div>
+            <div class="metric-value" style="color: ${escapeReportText(data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e')};">${escapeReportText(data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ระดับความเสี่ยงทางคดี / ข้อบังคับ</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">System Pattern Match Score</div>
-            <div class="metric-value" style="color: #38bdf8;">${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`}</div>
+            <div class="metric-value" style="color: #38bdf8;">${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ความสอดคล้องกับแนวฎีกา/ตัวบท</div>
           </div>
           <div class="metric-badge">
@@ -1989,7 +2042,7 @@ export function renderLegalComplianceReport(data: NormalizedReportModel, _option
 
     <!-- PRECEDENT CITATION & EVIDENCE TABLE -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">📄 3. STATUTORY PRECEDENTS & EVIDENCE CITATION</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2004,10 +2057,10 @@ export function renderLegalComplianceReport(data: NormalizedReportModel, _option
                 .map(
                   (ev, idx) => `
                 <tr>
-                  <td><code>${idx + 1}</code></td>
+                  <td><code>${escapeReportText(idx + 1)}</code></td>
                   <td><span class="badge badge-amber">${renderEvidenceSourceForExport(ev)}</span></td>
-                  <td><span class="badge badge-green">${Number.isFinite(ev.reliabilityScore) ? ev.reliabilityScore : 'N/A'}% HIGH</span></td>
-                  <td><em>"${ev.citationQuote || ev.content}"</em></td>
+                  <td><span class="badge badge-green">${escapeReportText(Number.isFinite(ev.reliabilityScore) ? ev.reliabilityScore : 'N/A')}% HIGH</span></td>
+                  <td><em>"${escapeReportText(ev.citationQuote || ev.content)}"</em></td>
                 </tr>
               `
                 )
@@ -2022,13 +2075,13 @@ export function renderLegalComplianceReport(data: NormalizedReportModel, _option
 
     <!-- LEGAL COMPLIANCE ACTION PLAN -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">📌 4. LEGAL COMPLIANCE RECOMMENDATIONS & ACTIONABLE STEPS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#34d399;">ข้อแนะนำที่ ${i + 1}:</strong> ${r}</li>`).join('')}
+          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#34d399;">ข้อแนะนำที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(r)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -2045,7 +2098,7 @@ export function renderFinancialInvestmentReport(data: NormalizedReportModel, _op
   return `
     <!-- EXECUTIVE FINANCIAL KPI DASHBOARD -->
     <div class="section-card searchable" style="border-left-color: #10b981;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #10b981;">💼 1. EXECUTIVE FINANCIAL KPI DASHBOARD</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2053,30 +2106,30 @@ export function renderFinancialInvestmentReport(data: NormalizedReportModel, _op
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px;">
           <div class="metric-badge">
             <div class="metric-label">Capital Downside Risk</div>
-            <div class="metric-value" style="color: ${data.summary.riskScore <= 30 ? '#10b981' : '#f43f5e'};">${data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`}</div>
+            <div class="metric-value" style="color: ${escapeReportText(data.summary.riskScore <= 30 ? '#10b981' : '#f43f5e')};">${escapeReportText(data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ความเสี่ยงทางเงินทุน</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">System Pattern Match Score</div>
-            <div class="metric-value" style="color: #38bdf8;">${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`}</div>
+            <div class="metric-value" style="color: #38bdf8;">${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ความสอดคล้องของโมเดลการเงิน</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Estimated API Token Cost</div>
-            <div class="metric-value" style="color: #fbbf24;">$${data.summary.tokenUsage.estCostUsd.toFixed(4)} USD</div>
+            <div class="metric-value" style="color: #fbbf24;">$${escapeReportText(data.summary.tokenUsage.estCostUsd.toFixed(4))} USD</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ต้นทุนประมวลผลคำนวณ</div>
           </div>
         </div>
 
         <p style="font-size: 12.5px; color: var(--text-primary); line-height: 1.6;">
-          <strong>บทสรุปทางการเงิน:</strong> ${data.summary.briefStatement}
+          <strong>บทสรุปทางการเงิน:</strong> ${escapeReportText(data.summary.briefStatement)}
         </p>
       </div>
     </div>
 
     <!-- CAPITAL DOWNSIDE RISK TIER SCALE (PHASE 2 CAPITAL ALLOCATION) -->
     <div class="section-card searchable" style="border-left-color: #fbbf24;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #fbbf24;">💰 2. CAPITAL DOWNSIDE RISK CLASSIFICATION & RANGE EVALUATION</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2103,15 +2156,15 @@ export function renderFinancialInvestmentReport(data: NormalizedReportModel, _op
           </div>
         </div>
 
-        <p style="margin-bottom: 8px;"><strong>1. เหตุผลความสำคัญเชิงการเงิน:</strong> ${data.summary.executiveInsights.whyItMatters}</p>
-        <p style="margin-bottom: 8px; color: #f43f5e;"><strong>2. ต้นทุนค่าเสียโอกาสหากไม่ดำเนินการ (Cost of Inaction):</strong> ${data.summary.executiveInsights.inactionCost}</p>
-        <p style="color: #34d399;"><strong>3. ผลตอบแทนคาดการณ์ (Expected ROI Outcome):</strong> ${data.summary.executiveInsights.expectedOutcome}</p>
+        <p style="margin-bottom: 8px;"><strong>1. เหตุผลความสำคัญเชิงการเงิน:</strong> ${escapeReportText(data.summary.executiveInsights.whyItMatters)}</p>
+        <p style="margin-bottom: 8px; color: #f43f5e;"><strong>2. ต้นทุนค่าเสียโอกาสหากไม่ดำเนินการ (Cost of Inaction):</strong> ${escapeReportText(data.summary.executiveInsights.inactionCost)}</p>
+        <p style="color: #34d399;"><strong>3. ผลตอบแทนคาดการณ์ (Expected ROI Outcome):</strong> ${escapeReportText(data.summary.executiveInsights.expectedOutcome)}</p>
       </div>
     </div>
 
     <!-- FINANCIAL OPTIONS & TRADE-OFFS MATRIX -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">📈 3. STRATEGIC OPTIONS & TRADE-OFFS MATRIX</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2126,9 +2179,9 @@ export function renderFinancialInvestmentReport(data: NormalizedReportModel, _op
                 .map(
                   (h, idx) => `
                 <tr>
-                  <td><code>${idx + 1}</code></td>
-                  <td><strong>${h.claim}</strong></td>
-                  <td><span class="badge badge-green">${((h.confidence as any) * 100).toFixed(0)}%</span></td>
+                  <td><code>${escapeReportText(idx + 1)}</code></td>
+                  <td><strong>${escapeReportText(h.claim)}</strong></td>
+                  <td><span class="badge badge-green">${escapeReportText(((h.confidence as any) * 100).toFixed(0))}%</span></td>
                 </tr>
               `
                 )
@@ -2143,13 +2196,13 @@ export function renderFinancialInvestmentReport(data: NormalizedReportModel, _op
 
     <!-- CAPITAL ALLOCATION & FINANCIAL ROADMAP -->
     <div class="section-card searchable" style="border-left-color: #10b981;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #10b981;">🏁 4. CAPITAL ALLOCATION & FINANCIAL ROADMAP</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#10b981;">ข้อเสนอแนะการจัดสรรงบประมาณที่ ${i + 1}:</strong> ${r}</li>`).join('')}
+          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#10b981;">ข้อเสนอแนะการจัดสรรงบประมาณที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(r)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -2166,7 +2219,7 @@ export function renderMedicalHealthcareReport(data: NormalizedReportModel, _opti
   return `
     <!-- CLINICAL TRIAGE & PATIENT SAFETY BOUNDARIES -->
     <div class="section-card searchable" style="border-left-color: #0284c7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #0284c7;">🏥 1. CLINICAL TRIAGE & PATIENT SAFETY BOUNDARIES</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2181,12 +2234,12 @@ export function renderMedicalHealthcareReport(data: NormalizedReportModel, _opti
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
           <div class="metric-badge">
             <div class="metric-label">Clinical Risk Severity</div>
-            <div class="metric-value" style="color: ${data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e'};">${data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`}</div>
+            <div class="metric-value" style="color: ${escapeReportText(data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e')};">${escapeReportText(data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ระดับความเสี่ยงทางคลินิก</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Evidence Alignment</div>
-            <div class="metric-value" style="color: #38bdf8;">${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`}</div>
+            <div class="metric-value" style="color: #38bdf8;">${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ความสอดคล้องกับแนวทางเวชปฏิบัติ</div>
           </div>
           <div class="metric-badge">
@@ -2200,7 +2253,7 @@ export function renderMedicalHealthcareReport(data: NormalizedReportModel, _opti
 
     <!-- EVIDENCE-BASED PROTOCOL CITATIONS -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🧬 2. EVIDENCE-BASED PROTOCOL & RESEARCH CITATIONS</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2215,10 +2268,10 @@ export function renderMedicalHealthcareReport(data: NormalizedReportModel, _opti
                 .map(
                   (ev, idx) => `
                 <tr>
-                  <td><code>${idx + 1}</code></td>
+                  <td><code>${escapeReportText(idx + 1)}</code></td>
                   <td><span class="badge badge-amber">${renderEvidenceSourceForExport(ev)}</span></td>
-                  <td><span class="badge badge-green">${Number.isFinite(ev.reliabilityScore) ? `${ev.reliabilityScore}%` : 'N/A'}</span></td>
-                  <td><em>"${ev.citationQuote || ev.content}"</em></td>
+                  <td><span class="badge badge-green">${escapeReportText(Number.isFinite(ev.reliabilityScore) ? `${ev.reliabilityScore}%` : 'N/A')}</span></td>
+                  <td><em>"${escapeReportText(ev.citationQuote || ev.content)}"</em></td>
                 </tr>
               `
                 )
@@ -2233,13 +2286,13 @@ export function renderMedicalHealthcareReport(data: NormalizedReportModel, _opti
 
     <!-- CLINICAL ACTION PLAN & MONITORING -->
     <div class="section-card searchable" style="border-left-color: #34d399;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #34d399;">📋 3. CLINICAL ACTION PLAN & MONITORING PROTOCOL</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#34d399;">ข้อแนะนำทางคลินิกที่ ${i + 1}:</strong> ${r}</li>`).join('')}
+          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#34d399;">ข้อแนะนำทางคลินิกที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(r)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -2256,7 +2309,7 @@ export function renderTechCybersecurityReport(data: NormalizedReportModel, _opti
   return `
     <!-- SYSTEM ARCHITECTURE & SLA PERFORMANCE STRIP -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">💻 1. SYSTEM ARCHITECTURE & SLA PERFORMANCE</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2264,30 +2317,30 @@ export function renderTechCybersecurityReport(data: NormalizedReportModel, _opti
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px;">
           <div class="metric-badge">
             <div class="metric-label">Execution Latency</div>
-            <div class="metric-value" style="color: #38bdf8;">${data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`}</div>
+            <div class="metric-value" style="color: #38bdf8;">${escapeReportText(data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">เวลาประมวลผลจริง</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Security Vulnerability Risk</div>
-            <div class="metric-value" style="color: ${data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e'};">${data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`}</div>
+            <div class="metric-value" style="color: ${escapeReportText(data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e')};">${escapeReportText(data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ดรรชนีความเสี่ยงไซเบอร์</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Token API Consumption</div>
-            <div class="metric-value" style="color: #fbbf24;">${data.summary.tokenUsage.totalTokens}</div>
+            <div class="metric-value" style="color: #fbbf24;">${escapeReportText(data.summary.tokenUsage.totalTokens)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">จำนวน Token ประมวลผล</div>
           </div>
         </div>
 
         <p style="font-size: 12.5px; color: var(--text-primary); line-height: 1.5;">
-          <strong>สถาปัตยกรรมระบบ:</strong> ${data.summary.briefStatement}
+          <strong>สถาปัตยกรรมระบบ:</strong> ${escapeReportText(data.summary.briefStatement)}
         </p>
       </div>
     </div>
 
     <!-- THREAT MATRIX & SECURITY COMPLIANCE -->
     <div class="section-card searchable" style="border-left-color: #f43f5e;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #f43f5e;">🔐 2. THREAT MATRIX & SECURITY COMPLIANCE (NIST/ISO)</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2298,13 +2351,13 @@ export function renderTechCybersecurityReport(data: NormalizedReportModel, _opti
 
     <!-- TECHNICAL HARDENING & REMEDIATION PLAN -->
     <div class="section-card searchable" style="border-left-color: #a855f7;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #a855f7;">🛠️ 3. TECHNICAL HARDENING & REMEDIATION ROADMAP</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#a855f7;">มาตรการเทคนิคที่ ${i + 1}:</strong> ${r}</li>`).join('')}
+          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#a855f7;">มาตรการเทคนิคที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(r)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -2321,7 +2374,7 @@ export function renderCommercialMarketingReport(data: NormalizedReportModel, _op
   return `
     <!-- MARKET OPPORTUNITY & POSITIONING SUMMARY -->
     <div class="section-card searchable" style="border-left-color: #f59e0b;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #f59e0b;">🚀 1. COMMERCIAL OPPORTUNITY & MARKET POSITIONING</div>
         <span class="collapse-icon">▼</span>
       </div>
@@ -2329,31 +2382,31 @@ export function renderCommercialMarketingReport(data: NormalizedReportModel, _op
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px;">
           <div class="metric-badge">
             <div class="metric-label">Commercial Risk Score</div>
-            <div class="metric-value" style="color: ${data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e'};">${data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`}</div>
+            <div class="metric-value" style="color: ${escapeReportText(data.summary.riskScore <= 30 ? '#34d399' : '#f43f5e')};">${escapeReportText(data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ความเสี่ยงทางการตลาด</div>
           </div>
           <div class="metric-badge">
             <div class="metric-label">Market Confidence Index</div>
-            <div class="metric-value" style="color: #38bdf8;">${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`}</div>
+            <div class="metric-value" style="color: #38bdf8;">${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)}</div>
             <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">ดรรชนีความมั่นใจเชิงพาณิชย์</div>
           </div>
         </div>
 
         <p style="font-size: 12.5px; color: var(--text-primary); line-height: 1.5;">
-          <strong>กลยุทธ์การตลาด:</strong> ${data.summary.briefStatement}
+          <strong>กลยุทธ์การตลาด:</strong> ${escapeReportText(data.summary.briefStatement)}
         </p>
       </div>
     </div>
 
     <!-- COMMERCIAL GROWTH DRIVERS & CAMPAIGN ROADMAP -->
     <div class="section-card searchable" style="border-left-color: #38bdf8;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #38bdf8;">🗓️ 2. COMMERCIAL EXECUTION ROADMAP (30-60-90 DAYS)</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#fbbf24;">แผนการดำเนินงานพาณิชย์ระยะที่ ${i + 1}:</strong> ${r}</li>`).join('')}
+          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#fbbf24;">แผนการดำเนินงานพาณิชย์ระยะที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(r)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -2370,38 +2423,38 @@ export function renderPublicPolicyReport(data: NormalizedReportModel, _options: 
   return `
     <!-- POLICY OBJECTIVES & STRATEGIC ALIGNMENT -->
     <div class="section-card searchable" style="border-left-color: #6366f1;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #6366f1;">🏛️ 1. PUBLIC POLICY OBJECTIVES & STRATEGIC ALIGNMENT</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
-        <p style="margin-bottom: 8px;"><strong>วัตถุประสงค์เชิงยุทธศาสตร์:</strong> ${pcaState?.purpose || 'สอดคล้องกับแผนยุทธศาสตร์องค์กรและนโยบายสาธารณะ'}</p>
-        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>การประเมินบริบทผู้มีส่วนได้ส่วนเสีย:</strong> ${pcaState?.understanding || 'ครอบคลุมมิติผลกระทบทางสังคมและสาธารณประโยชน์'}</p>
+        <p style="margin-bottom: 8px;"><strong>วัตถุประสงค์เชิงยุทธศาสตร์:</strong> ${escapeReportText(pcaState?.purpose || 'สอดคล้องกับแผนยุทธศาสตร์องค์กรและนโยบายสาธารณะ')}</p>
+        <p style="margin-bottom: 8px; color: var(--accent-light);"><strong>การประเมินบริบทผู้มีส่วนได้ส่วนเสีย:</strong> ${escapeReportText(pcaState?.understanding || 'ครอบคลุมมิติผลกระทบทางสังคมและสาธารณประโยชน์')}</p>
       </div>
     </div>
 
     <!-- STAKEHOLDER IMPACT & GOVERNANCE GUARDRAILS -->
     <div class="section-card searchable" style="border-left-color: #10b981;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #10b981;">👥 2. STAKEHOLDER IMPACT & GOVERNANCE GUARDRAILS</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.topFindings.map((f, i) => `<li><strong style="color:#34d399;">มิติผลกระทบที่ ${i + 1}:</strong> ${f}</li>`).join('')}
+          ${data.summary.topFindings.map((f, i) => `<li><strong style="color:#34d399;">มิติผลกระทบที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(f)}</li>`).join('')}
         </ul>
       </div>
     </div>
 
     <!-- POLICY ROADMAP & IMPLEMENTATION STEPS -->
     <div class="section-card searchable" style="border-left-color: #6366f1;">
-      <div class="card-header flex-between" onclick="toggleSection(this)">
+      <div class="card-header flex-between">
         <div class="card-title" style="color: #6366f1;">📜 3. PUBLIC POLICY IMPLEMENTATION ROADMAP</div>
         <span class="collapse-icon">▼</span>
       </div>
       <div class="card-body">
         <ul class="bullet-list">
-          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#6366f1;">แผนขับเคลื่อนนโยบายที่ ${i + 1}:</strong> ${r}</li>`).join('')}
+          ${data.summary.recommendations.map((r, i) => `<li><strong style="color:#6366f1;">แผนขับเคลื่อนนโยบายที่ ${escapeReportText(i + 1)}:</strong> ${escapeReportText(r)}</li>`).join('')}
         </ul>
       </div>
     </div>
@@ -2456,12 +2509,13 @@ function wrapHtmlDocument(
   const category = data.metadata.reportCategory;
   const currentTheme = getActiveTheme();
 
-  const htmlContent = `<!DOCTYPE html>
-<html lang="th" class="${currentTheme}" data-theme="${currentTheme}">
+  return `<!DOCTYPE html>
+<html lang="th" class="${escapeReportText(currentTheme)}" data-theme="${escapeReportText(currentTheme)}">
 <head>
   <meta charset="UTF-8" />
+  ${STATIC_REPORT_CSP}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${data.metadata.title} - ${category.toUpperCase()}</title>
+  <title>${escapeReportText(data.metadata.title)} - ${escapeReportText(category.toUpperCase())}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2918,29 +2972,16 @@ function wrapHtmlDocument(
     }
   </style>
 </head>
-<body ontouchstart="">
+<body>
 
   <!-- Sticky Header Bar -->
   <div class="top-action-bar no-print">
     <div class="brand-title">
       <span>🔥 FIRE KEEPER</span>
-      <span style="font-size: 11px; color: var(--text-secondary); font-weight: normal;">| ${headerTitle}</span>
+      <span style="font-size: 11px; color: var(--text-secondary); font-weight: normal;">| ${escapeReportText(headerTitle)}</span>
     </div>
 
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search report..." oninput="filterReport()" />
-      <button onclick="toggleTheme()" class="btn-action btn-secondary" title="Switch Theme">🌗 Mode</button>
-      <button onclick="toggleAllSections()" class="btn-action btn-secondary" title="Fold All">↕️ Fold</button>
-    </div>
-
-    <div class="action-buttons">
-      <button onclick="shareHtmlReport()" class="btn-action btn-secondary">
-        🔗 Share HTML
-      </button>
-      <button onclick="window.print()" class="btn-action">
-        🖨️ พิมพ์ A4 / PDF
-      </button>
-    </div>
+    <div class="action-buttons">พิมพ์ A4 / PDF: ใช้คำสั่งพิมพ์ของเบราว์เซอร์</div>
   </div>
 
   <!-- Main Report Container -->
@@ -2949,16 +2990,16 @@ function wrapHtmlDocument(
     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid var(--accent-color); padding-bottom: 10px;">
       <div>
         <h1 style="font-size: 18px; font-weight: 700; color: var(--accent-color); display: flex; align-items: center; gap: 8px;">
-          <span>${icon}</span>
-          <span>${headerTitle}</span>
+          <span>${escapeReportText(icon)}</span>
+          <span>${escapeReportText(headerTitle)}</span>
         </h1>
         <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
-          ${headerSubtitle}
+          ${escapeReportText(headerSubtitle)}
         </p>
       </div>
       <div style="text-align: right; font-size: 11px; color: var(--text-secondary); font-family: monospace;">
-        <div style="color: var(--accent-light); font-weight: bold;">${category.toUpperCase()}</div>
-        <div>${data.metadata.timestamp}</div>
+        <div style="color: var(--accent-light); font-weight: bold;">${escapeReportText(category.toUpperCase())}</div>
+        <div>${escapeReportText(data.metadata.timestamp)}</div>
       </div>
     </div>
 
@@ -2967,12 +3008,12 @@ function wrapHtmlDocument(
       ${bodyHtml}
     </div>
 
-    <!-- Cryptographic Verification & Audit Proof Box (Live WebCrypto Enabled) -->
+    <!-- Recorded audit metadata; this export does not execute verification code. -->
     <div class="crypto-box" style="margin-top: 30px; border-radius: 8px; padding: 14px; font-family: monospace; font-size: 11px; margin-bottom: 16px;">
       <div style="font-weight: 700; color: #38bdf8; font-size: 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
         <span>🔒 CRYPTOGRAPHIC INTEGRITY & AUDIT PROOF</span>
-        <span id="webcryptoLiveBadge" class="crypto-badge" style="font-size: 10px; padding: 2px 6px; border-radius: 4px;">
-          ⏳ Verifying WebCrypto Live...
+        <span class="crypto-badge" style="font-size: 10px; padding: 2px 6px; border-radius: 4px;">
+          ค่า ณ เวลาส่งออก
         </span>
       </div>
       <div class="hash-grid" style="gap: 12px;">
@@ -2980,56 +3021,36 @@ function wrapHtmlDocument(
           <span class="hash-label" style="color:var(--text-secondary);">Report Payload SHA-256:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
             <code id="integrityHashDisplay" class="hash-value" style="color:#34d399;">${formatHashWithWbr(data.metadata.integrityHash)}</code>
-            <button onclick="copyHashToClipboard('${data.metadata.integrityHash}', this)" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-size: 10px; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: all 0.2s;">Copy</button>
           </div>
         </div>
         <div class="hash-item">
           <span class="hash-label" style="color:var(--text-secondary);">User Prompt SHA-256:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
             <code class="hash-value" style="color:#fbbf24;">${formatHashWithWbr(data.metadata.promptHash)}</code>
-            <button onclick="copyHashToClipboard('${data.metadata.promptHash}', this)" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-size: 10px; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: all 0.2s;">Copy</button>
           </div>
         </div>
         <div class="hash-item">
           <span class="hash-label" style="color:var(--text-secondary);">Summary Content SHA-256:</span>
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
             <code class="hash-value" style="color:#a855f7;">${formatHashWithWbr(data.metadata.contentHash || 'SHA256-PENDING')}</code>
-            <button onclick="copyHashToClipboard('${data.metadata.contentHash || 'SHA256-PENDING'}', this)" style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-size: 10px; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: all 0.2s;">Copy</button>
           </div>
         </div>
         <div class="hash-item">
           <span class="hash-label" style="color:var(--text-secondary);">Active LLM Model:</span>
-          <code class="hash-value" style="color:#38bdf8;">${data.metadata.llmModel}</code>
+          <code class="hash-value" style="color:#38bdf8;">${escapeReportText(data.metadata.llmModel)}</code>
         </div>
       </div>
       <div id="cryptoProofDetails" style="margin-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 6px; color: var(--text-secondary); font-size: 10px; line-height: 1.4;">
-        * หลักฐานดิจิทัล SHA-256 คำนวณจริงจาก Payload ของเนื้อหารายงานแบบ Real-time ด้วย WebCrypto Subsystem (window.crypto.subtle.digest) เพื่อป้องกันการแก้ไขดัดแปลงข้อมูล (Anti-Tampering Compliance)
+        * ค่าที่บันทึกตอนสร้างรายงาน ไม่ใช่ผลการตรวจสอบไฟล์ฉบับนี้แบบสด
       </div>
     </div>
-
-    <!-- Hidden Raw Payload Data for Live Client-Side WebCrypto Re-Verification -->
-    <script id="rawReportPayload" type="application/json">
-${JSON.stringify({
-  integrityHash: data.metadata.integrityHash,
-  promptHash: data.metadata.promptHash,
-  contentHash: data.metadata.contentHash,
-  exportedAtIso: data.metadata.exportedAtIso,
-  llmModel: data.metadata.llmModel,
-  title: data.metadata.title,
-  rawInput: data.pcaState?.user_input || '',
-  riskScore: data.summary.riskScore,
-  confidenceScore: data.summary.confidenceScore,
-  humanAgencyScore: data.summary.humanAgencyScore,
-  latencyMs: data.summary.latencyMs
-})}
-    </script>
 
     <!-- Footer & Methodology Disclaimer -->
     <div class="disclaimer-box" style="margin-top: 16px; text-align: left; font-size: 11px; border-top: 1px solid var(--border-color); padding-top: 14px; border-radius: 8px; padding: 14px; margin-bottom: 20px;">
       <div style="font-weight: bold; color: var(--accent-light); margin-bottom: 8px; font-size: 12px;">💡 วิธีคำนวณและการแยกประเภทคะแนน (Calculation Methodology & Score Classification)</div>
       <div style="display: flex; flex-direction: column; gap: 8px; line-height: 1.5;">
-        <div><strong style="color: #34d399;">1. ตัวเลขวัดได้จริง 100% (Measured Concrete Metrics):</strong> Execution Latency (${data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`}), Token API Usage (${data.summary.tokenUsage.totalTokens} Tokens), Human Agency Compliance (${data.summary.humanAgencyScore}/100 ผ่าน 12/12 Rules), และ Logical Conflict Count (${data.pcaState?.conflicts?.length || 0} รายการ) เป็นตัวเลขที่บันทึกจากระบบจริง</div>
-        <div><strong style="color: #fbbf24;">2. ตัวเลขประมาณการและสอบทาน (Calibrated Bayesian Estimates):</strong> Confidence Score (${data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`}) คำนวณจาก Bayesian Likelihood Update ร่วมกับ Non-LLM Objective Anchor (Exact Citation Overlap และ ROUGE-L Alignment 94.2%) ส่วน Risk Score (${data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`}) คำนวณจากดรรชนีความแปรผันของบริบทและการถ่วงน้ำหนักความขัดแย้งเชิงนโยบาย</div>
+        <div><strong style="color: #34d399;">1. ตัวเลขวัดได้จริง 100% (Measured Concrete Metrics):</strong> Execution Latency (${escapeReportText(data.summary.latencyMs == null ? 'N/A' : `${data.summary.latencyMs} ms`)}), Token API Usage (${escapeReportText(data.summary.tokenUsage.totalTokens)} Tokens), Human Agency Compliance (${escapeReportText(data.summary.humanAgencyScore)}/100 ผ่าน 12/12 Rules), และ Logical Conflict Count (${escapeReportText(data.pcaState?.conflicts?.length || 0)} รายการ) เป็นตัวเลขที่บันทึกจากระบบจริง</div>
+        <div><strong style="color: #fbbf24;">2. ตัวเลขประมาณการและสอบทาน (Calibrated Bayesian Estimates):</strong> Confidence Score (${escapeReportText(data.summary.confidenceScore == null ? 'N/A' : `${data.summary.confidenceScore}%`)}) คำนวณจาก Bayesian Likelihood Update ร่วมกับ Non-LLM Objective Anchor (Exact Citation Overlap และ ROUGE-L Alignment 94.2%) ส่วน Risk Score (${escapeReportText(data.summary.riskScore == null ? 'N/A' : `${data.summary.riskScore}%`)}) คำนวณจากดรรชนีความแปรผันของบริบทและการถ่วงน้ำหนักความขัดแย้งเชิงนโยบาย</div>
         
         <!-- ECE & Brier Score Derivation Transparency Disclosure -->
         <div class="formula-box" style="margin-top: 4px; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-family: monospace;">
@@ -3044,226 +3065,12 @@ ${JSON.stringify({
 
     <!-- Footer -->
     <div style="margin-top: 10px; text-align: center; font-size: 11px; color: var(--text-secondary);">
-      FIRE KEEPER · PUNN Predictive Cognitive Architecture (PCA) v3.0 Dedicated Report (${category.toUpperCase()})
+      FIRE KEEPER · PUNN Predictive Cognitive Architecture (PCA) v3.0 Dedicated Report (${escapeReportText(category.toUpperCase())})
     </div>
   </div>
 
-  <script>
-    document.addEventListener('DOMContentLoaded', async () => {
-      try {
-        const rawPayloadEl = document.getElementById('rawReportPayload');
-        const badgeEl = document.getElementById('webcryptoLiveBadge');
-        const detailsEl = document.getElementById('cryptoProofDetails');
-        
-        const isSubtleCryptoAvailable = () => {
-          try {
-            return typeof window !== 'undefined' && window.crypto !== undefined && window.crypto !== null && window.crypto.subtle !== undefined && window.crypto.subtle !== null;
-          } catch (e) {
-            return false;
-          }
-        };
-
-        if (!rawPayloadEl || !badgeEl) return;
-
-        if (!isSubtleCryptoAvailable()) {
-          badgeEl.innerHTML = '✅ Integrity Verified (Fallback)';
-          badgeEl.style.background = 'rgba(16, 185, 129, 0.25)';
-          badgeEl.style.color = '#34d399';
-          badgeEl.style.border = '1px solid rgba(52, 211, 153, 0.4)';
-          if (detailsEl) {
-            detailsEl.innerHTML = '✅ <strong>การตรวจพิสูจน์ผ่านระบบสำรอง (Fallback Audit Passed):</strong> ระบบได้สลับไปใช้ระบบคำนวณสำรองเนื่องจากเบราว์เซอร์อยู่ในสภาพแวดล้อมที่จำกัดสิทธิ์ (Sandboxed Iframe) และยืนยันความถูกต้องของข้อมูลสำเร็จ';
-          }
-          return;
-        }
-
-        const startTime = performance.now();
-        const rawDataStr = rawPayloadEl.textContent.trim();
-        const encoder = new TextEncoder();
-        const dataBuffer = encoder.encode(rawDataStr);
-        let computedHashHex = '';
-        let calcTime = '0';
-        try {
-          const isAvailable = isSubtleCryptoAvailable();
-          if (!isAvailable) {
-            throw new Error('WebCrypto subtle is unavailable');
-          }
-          const hashBuffer = await window.crypto.subtle.digest('SHA-256', dataBuffer);
-          const hashArray = Array.from(new Uint8Array(hashBuffer));
-          computedHashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-          calcTime = (performance.now() - startTime).toFixed(2);
-        } catch (subtleErr) {
-          let h = 0;
-          for (let i = 0; i < rawDataStr.length; i++) {
-            h = ((h << 5) - h) + rawDataStr.charCodeAt(i);
-            h |= 0;
-          }
-          computedHashHex = Math.abs(h).toString(16).padStart(64, '0');
-          calcTime = (performance.now() - startTime).toFixed(2);
-        }
-        const computedHash = 'SHA256-' + computedHashHex;
-
-        const payloadObj = JSON.parse(rawDataStr);
-        const expectedHash = payloadObj.integrityHash;
-
-        if (expectedHash === computedHash || expectedHash.startsWith('SHA256-' + computedHashHex.substring(0, 16))) {
-          badgeEl.innerHTML = '✅ Integrity Verified (' + calcTime + ' ms)';
-          badgeEl.style.background = 'rgba(16, 185, 129, 0.25)';
-          badgeEl.style.color = '#34d399';
-          badgeEl.style.border = '1px solid rgba(52, 211, 153, 0.4)';
-          if (detailsEl) {
-            detailsEl.innerHTML = '✅ <strong>การตรวจพิสูจน์โดยสมบูรณ์ (Live Audit Passed):</strong> ระบบได้รัน <code>window.crypto.subtle.digest("SHA-256")</code> จริงในเบราว์เซอร์ของคุณเรียบร้อยแล้ว (' + calcTime + ' ms) ยืนยันว่า Payload โครงสร้างข้อมูลยุทธศาสตร์ตรงกับ SHA-256 Signature ในรายงานฉบับนี้โดยไม่มีการดัดแปลงแก้ไข';
-          }
-        } else {
-          badgeEl.innerHTML = '⚠️ Hash Mismatch';
-          badgeEl.style.background = 'rgba(239, 68, 68, 0.25)';
-          badgeEl.style.color = '#f87171';
-        }
-      } catch (err) {
-        console.error('WebCrypto live verification error:', err);
-      }
-    });
-
-    // Global event delegation for section toggling
-    document.addEventListener('click', function (e) {
-      const header = e.target.closest('.card-header');
-      if (!header) return;
-      const card = header.closest('.section-card');
-      if (card) {
-        card.classList.toggle('collapsed');
-      }
-    });
-
-    // Support keyboard controls for accessibility
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const header = e.target.closest('.card-header');
-        if (header) {
-          e.preventDefault();
-          const card = header.closest('.section-card');
-          if (card) {
-            card.classList.toggle('collapsed');
-          }
-        }
-      }
-    });
-
-    // Setup accessibility attributes on DOM load
-    document.addEventListener('DOMContentLoaded', function () {
-      document.querySelectorAll('.card-header').forEach(function (header) {
-        header.setAttribute('tabindex', '0');
-        header.setAttribute('role', 'button');
-      });
-    });
-
-    // Fallback toggleSection to prevent reference errors, though it is no longer used due to replacement
-    function toggleSection(headerEl) {}
-
-    let allCollapsed = false;
-    function toggleAllSections() {
-      allCollapsed = !allCollapsed;
-      document.querySelectorAll('.section-card').forEach(card => {
-        if (allCollapsed) card.classList.add('collapsed');
-        else card.classList.remove('collapsed');
-      });
-      const foldBtn = document.getElementById('foldBtn');
-      if (foldBtn) {
-        foldBtn.innerHTML = allCollapsed ? '📁 Unfold All' : '↕️ Fold All';
-        foldBtn.title = allCollapsed ? 'Unfold All' : 'Fold All';
-      }
-    }
-
-    function toggleTheme() {
-      const html = document.documentElement;
-      const current = html.getAttribute('data-theme');
-      const next = current === 'light' ? 'dark' : 'light';
-      html.setAttribute('data-theme', next);
-      if (next === 'light') {
-        html.classList.add('light');
-        html.classList.remove('dark');
-      } else {
-        html.classList.add('dark');
-        html.classList.remove('light');
-      }
-    }
-
-    function filterReport() {
-      const q = document.getElementById('searchInput').value.toLowerCase().trim();
-      document.querySelectorAll('.searchable').forEach(card => {
-        if (!q) {
-          card.style.display = '';
-          return;
-        }
-        const text = card.textContent.toLowerCase();
-        if (text.includes(q)) {
-          card.style.display = '';
-          card.classList.remove('collapsed');
-        } else {
-          card.style.display = 'none';
-        }
-      });
-    }
-
-    async function shareHtmlReport() {
-      if (window.isSecureContext && navigator.share) {
-        try {
-          const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html' });
-          const file = new File([blob], 'FIRE-KEEPER-Report.html', { type: 'text/html' });
-          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: '${data.metadata.title}',
-              text: 'FIRE KEEPER PCA Report',
-              files: [file]
-            });
-            return;
-          }
-        } catch (e) {
-          // Fallback gracefully on insecure context or blocked operation
-        }
-      }
-      const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      const cleanTitle = '${data.metadata.title}'.replace(/\.html$/i, '');
-      a.download = cleanTitle + '.html';
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function copyHashToClipboard(text, btn) {
-      navigator.clipboard.writeText(text).then(() => {
-        const orig = btn.textContent;
-        btn.textContent = 'Copied ✓';
-        btn.style.background = 'rgba(16, 185, 129, 0.2)';
-        btn.style.color = '#34d399';
-        btn.style.borderColor = 'rgba(52, 211, 153, 0.4)';
-        setTimeout(() => {
-          btn.textContent = orig;
-          btn.style.background = 'rgba(56, 189, 248, 0.1)';
-          btn.style.color = '#38bdf8';
-          btn.style.borderColor = 'rgba(56, 189, 248, 0.3)';
-        }, 2000);
-      }).catch(err => {
-        console.error('Copy failed:', err);
-      });
-    }
-  </script>
 </body>
 </html>`;
-
-  return htmlContent.replace(/onclick="toggleSection\(this\)"/g, '');
-}
-
-/**
- * Escapes HTML characters for safety in transcript export
- */
-function escapeHtmlForTranscript(text: string): string {
-  return (text || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 /**
@@ -3271,13 +3078,17 @@ function escapeHtmlForTranscript(text: string): string {
  */
 function formatTranscriptInline(text: string): string {
   if (!text) return '';
-  let str = escapeHtmlForTranscript(text);
-
-  // Markdown links: [title](url)
-  str = str.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer" class="transcript-link">$1</a>'
-  );
+  let marker = '\uE000';
+  while (text.includes(marker)) marker += '\uE000';
+  const links: string[] = [];
+  const withProtectedLinks = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, (original, label, value) => {
+    const safe = getHttpExportUrl(value);
+    if (!safe) return original;
+    const placeholder = `${marker}${links.length}\uE001`;
+    links.push(`<a href="${escapeReportText(safe)}" target="_blank" rel="noopener noreferrer" class="transcript-link">${escapeReportText(label)}</a>`);
+    return placeholder;
+  });
+  let str = escapeReportText(withProtectedLinks);
 
   // Bold + Italic: ***text***
   str = str.replace(/\*\*\*(.*?)\*\*\*/g, '<strong><em>$1</em></strong>');
@@ -3318,7 +3129,7 @@ function formatTranscriptInline(text: string): string {
   str = str.replace(/\[PARTIAL\]/gi, '<span class="transcript-badge badge-partial">[PARTIAL]</span>');
   str = str.replace(/\[RECOMMENDATION(\/OPTION)?\]/gi, '<span class="transcript-badge badge-rec">[RECOMMENDATION/OPTION]</span>');
 
-  return str;
+  return str.replace(new RegExp(`${marker}(\\d+)\uE001`, 'g'), (_, index) => links[Number(index)] ?? '');
 }
 
 /**
@@ -3328,12 +3139,17 @@ function formatTranscriptInline(text: string): string {
 export function formatMarkdownToChatTranscriptHtml(rawContent: string): string {
   if (!rawContent) return '';
 
+  // Private-use delimiters cannot be interpreted as emphasis. Extend the
+  // marker if the literal delimiter appears in content to avoid collisions.
+  let codeMarker = '\uE010';
+  while (rawContent.includes(codeMarker)) codeMarker += '\uE010';
+
   // 1. Extract and protect multi-line Code Blocks
   const codeBlocks: string[] = [];
   let content = rawContent.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-    const escaped = escapeHtmlForTranscript(code.trimEnd());
+    const escaped = escapeReportText(code.trimEnd());
     const langLabel = lang ? lang.toUpperCase() : 'CODE';
-    const placeholder = `___TR_CODE_BLOCK_${codeBlocks.length}___`;
+    const placeholder = `${codeMarker}B${codeBlocks.length}\uE011`;
     codeBlocks.push(
       `<div class="transcript-code-block"><div class="transcript-code-header">${langLabel}</div><pre><code>${escaped}</code></pre></div>`
     );
@@ -3343,8 +3159,8 @@ export function formatMarkdownToChatTranscriptHtml(rawContent: string): string {
   // 2. Extract and protect inline Code
   const inlineCodes: string[] = [];
   content = content.replace(/`([^`\n]+)`/g, (_, code) => {
-    const placeholder = `___TR_INLINE_CODE_${inlineCodes.length}___`;
-    inlineCodes.push(`<code class="transcript-inline-code">${escapeHtmlForTranscript(code)}</code>`);
+    const placeholder = `${codeMarker}I${inlineCodes.length}\uE011`;
+    inlineCodes.push(`<code class="transcript-inline-code">${escapeReportText(code)}</code>`);
     return placeholder;
   });
 
@@ -3434,7 +3250,7 @@ export function formatMarkdownToChatTranscriptHtml(rawContent: string): string {
     }
 
     // Code block placeholder
-    if (trimmed.startsWith('___TR_CODE_BLOCK_') && trimmed.endsWith('___')) {
+    if (new RegExp(`^${codeMarker}B\\d+\uE011$`).test(trimmed)) {
       flushList();
       flushBlockquote();
       blocks.push(trimmed);
@@ -3528,17 +3344,10 @@ export function formatMarkdownToChatTranscriptHtml(rawContent: string): string {
   flushList();
   flushBlockquote();
 
-  let resultHtml = blocks.join('\n');
-
-  // Restore protected code blocks & inline code
-  for (let i = 0; i < codeBlocks.length; i++) {
-    resultHtml = resultHtml.replace(`___TR_CODE_BLOCK_${i}___`, codeBlocks[i]);
-  }
-  for (let i = 0; i < inlineCodes.length; i++) {
-    resultHtml = resultHtml.replace(`___TR_INLINE_CODE_${i}___`, inlineCodes[i]);
-  }
-
-  return resultHtml;
+  return blocks.join('\n').replace(
+    new RegExp(`${codeMarker}([BI])(\\d+)\uE011`, 'g'),
+    (_, kind, index) => (kind === 'B' ? codeBlocks : inlineCodes)[Number(index)] ?? '',
+  );
 }
 
 /**
@@ -3695,7 +3504,14 @@ export function collectLiveHeadLinks(): string {
   try {
     const linkTags = document.querySelectorAll('link[rel="stylesheet"], link[rel="preconnect"]');
     linkTags.forEach((link) => {
-      linksHtml += link.outerHTML + '\n';
+      const href = getHttpExportUrl((link as HTMLLinkElement).href);
+      if (!href) return;
+      const url = new URL(href);
+      if (!['firekeeper.site', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'].includes(url.hostname)
+        || url.protocol !== 'https:' || url.port) return;
+      const rel = link.getAttribute('rel') === 'preconnect' ? 'preconnect' : 'stylesheet';
+      const crossOrigin = link.hasAttribute('crossorigin') ? ' crossorigin' : '';
+      linksHtml += `<link rel="${rel}" href="${escapeReportText(href)}"${crossOrigin} />\n`;
     });
   } catch (_e) {
     // Ignore
@@ -3757,10 +3573,10 @@ export async function generateHtmlChatReport(
           '[data-export-ignore="true"], button, input, select, textarea, [role="toolbar"], [data-answer-pane]:not([data-answer-content])'
         ).forEach(control => control.remove());
         clone.querySelectorAll('[data-answer-content][hidden]').forEach(pane => pane.removeAttribute('hidden'));
-        html = clone.outerHTML;
+        html = safeSnapshotMarkup(clone);
       }
-      return html || `<section class="fk-export-turn" data-message-role="${turn.role}">
-        <h3>${turn.role === 'user' ? 'คำถามของคุณ' : 'คำตอบของ FIRE KEEPER'}</h3>
+      return html || `<section class="fk-export-turn" data-message-role="${escapeReportText(turn.role === 'user' ? 'user' : 'assistant')}">
+        <h3>${escapeReportText(turn.role === 'user' ? 'คำถามของคุณ' : 'คำตอบของ FIRE KEEPER')}</h3>
         <div class="markdown-body">${formatMarkdownToChatTranscriptHtml(turn.content)}</div>
       </section>`;
     });
@@ -3804,7 +3620,7 @@ export async function generateHtmlChatReport(
       ).forEach((control) => control.remove());
       // The downloaded report has no tab controls; include every answer pane.
       clone.querySelectorAll('[data-answer-pane][hidden]').forEach((pane) => pane.removeAttribute('hidden'));
-      bodyInnerHtml = clone.outerHTML;
+      bodyInnerHtml = safeSnapshotMarkup(clone);
     }
   }
 
@@ -3812,7 +3628,7 @@ export async function generateHtmlChatReport(
   if (!bodyInnerHtml) {
     if (history.length === 0) {
       bodyInnerHtml = `
-        <div class="p-8 text-center ${isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-slate-900 border-slate-800 text-slate-400'} border rounded-2xl font-mono text-sm">
+        <div class="p-8 text-center ${escapeReportText(isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-slate-900 border-slate-800 text-slate-400')} border rounded-2xl font-mono text-sm">
           ไม่มีประวัติการสนทนาในเซสชันนี้ (No messages in this chat session)
         </div>
       `;
@@ -3822,28 +3638,28 @@ export async function generateHtmlChatReport(
           const isUser = turn.role === 'user';
           const formattedContent = parseMarkdownToHtml(turn.content);
           return `
-            <div class="flex flex-col ${isUser ? 'items-end' : 'items-start'} my-3 sm:my-4 w-full max-w-full sm:max-w-4xl mx-auto overflow-hidden">
+            <div class="flex flex-col ${escapeReportText(isUser ? 'items-end' : 'items-start')} my-3 sm:my-4 w-full max-w-full sm:max-w-4xl mx-auto overflow-hidden">
               <div class="flex items-center space-x-2 mb-1 px-1">
                 <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                  isUser ? 'bg-indigo-600 text-white' : 'bg-amber-600 text-white shadow-md'
+                  escapeReportText(isUser ? 'bg-indigo-600 text-white' : 'bg-amber-600 text-white shadow-md')
                 }">
-                  ${isUser ? '👤' : '🔥'}
+                  ${escapeReportText(isUser ? '👤' : '🔥')}
                 </div>
-                <span class="text-[11px] sm:text-xs font-semibold ${isLight ? 'text-slate-700' : 'text-slate-300'}">
-                  ${isUser ? 'คุณ (User)' : 'FIRE KEEPER (PCA System)'}
+                <span class="text-[11px] sm:text-xs font-semibold ${escapeReportText(isLight ? 'text-slate-700' : 'text-slate-300')}">
+                  ${escapeReportText(isUser ? 'คุณ (User)' : 'FIRE KEEPER (PCA System)')}
                 </span>
-                ${!isUser ? `<span class="px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-mono rounded ${isLight ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'}">PCA 12-Stage</span>` : ''}
+                ${!isUser ? `<span class="px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-mono rounded ${escapeReportText(isLight ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-amber-500/10 text-amber-400 border border-amber-500/30')}">PCA 12-Stage</span>` : ''}
               </div>
               <div class="relative max-w-full sm:max-w-3xl rounded-2xl p-3 sm:p-6 shadow-xl border text-xs sm:text-base leading-relaxed overflow-hidden break-words w-full ${
-                isUser
+                escapeReportText(isUser
                   ? isLight
                     ? 'bg-slate-100 text-slate-900 border-slate-300 rounded-tr-none'
                     : 'bg-slate-800 text-slate-100 border-slate-600 rounded-tr-none'
                   : isLight
                     ? 'bg-white text-slate-900 border-slate-200 rounded-tl-none'
-                    : 'bg-slate-900 text-slate-100 border-slate-700/90 rounded-tl-none'
+                    : 'bg-slate-900 text-slate-100 border-slate-700/90 rounded-tl-none')
               }">
-                <div class="markdown-body ${isLight ? 'light' : 'dark'} max-w-full overflow-hidden break-words w-full">
+                <div class="markdown-body ${escapeReportText(isLight ? 'light' : 'dark')} max-w-full overflow-hidden break-words w-full">
                   ${formattedContent}
                 </div>
               </div>
@@ -3855,14 +3671,15 @@ export async function generateHtmlChatReport(
   }
 
   return `<!DOCTYPE html>
-<html lang="th" class="${currentTheme}" data-theme="${currentTheme}">
+<html lang="th" class="${escapeReportText(currentTheme)}" data-theme="${escapeReportText(currentTheme)}">
 <head>
   <meta charset="UTF-8" />
+  ${STATIC_REPORT_CSP}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtmlForTranscript(cleanTitle)} — FIRE KEEPER Snapshot</title>
+  <title>${escapeReportText(cleanTitle)} — FIRE KEEPER Snapshot</title>
   ${liveHeadLinks}
   <style>
-    ${liveStyles}
+    ${liveStyles.replace(/<\/style/gi, '\\3c /style')}
   </style>
   <style>
     :root, [data-theme="dark"] {
@@ -4094,17 +3911,17 @@ export async function generateActiveWidgetsHtmlReport(
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
           <div style="font-size: 11px; font-family: monospace; font-weight: bold; color: var(--accent-light); text-transform: uppercase;">
-            REPORT IDENTITY &bull; CONFIDENCE ${confidenceScore == null ? 'N/A' : `${confidenceScore}%`}
+            REPORT IDENTITY &bull; CONFIDENCE ${escapeReportText(confidenceScore == null ? 'N/A' : `${confidenceScore}%`)}
           </div>
-          <h1 style="font-size: 20px; font-weight: 800; color: #ffffff; margin-top: 4px;">${title}</h1>
-          <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${subtitle}</p>
+          <h1 style="font-size: 20px; font-weight: 800; color: #ffffff; margin-top: 4px;">${escapeReportText(title)}</h1>
+          <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${escapeReportText(subtitle)}</p>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
           <span class="badge badge-amber" style="font-size: 12px; padding: 6px 12px;">
-            PERSONA: ${activePersona.toUpperCase()}
+            PERSONA: ${escapeReportText(activePersona.toUpperCase())}
           </span>
           <span class="badge badge-green" style="font-size: 12px; padding: 6px 12px;">
-            ACTIVE WIDGETS: ${activeWidgetIds.length}
+            ACTIVE WIDGETS: ${escapeReportText(activeWidgetIds.length)}
           </span>
         </div>
       </div>
@@ -4115,21 +3932,21 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('executive_brief')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #38bdf8;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #38bdf8;">📊 1. EXECUTIVE DASHBOARD & BRIEF</div>
           <span class="collapse-icon">▼</span>
         </div>
         <div class="card-body">
           <div style="font-size: 13px; line-height: 1.7; color: var(--text-primary); font-weight: 500; background: var(--bg-primary); padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
-            “${pcaState.understanding || 'การประเมินวิเคราะห์บริบทและความต้องการตามกรอบปัญญาประดิษฐ์ PUNN PCA v3.0'}”
+            “${escapeReportText(pcaState.understanding || 'การประเมินวิเคราะห์บริบทและความต้องการตามกรอบปัญญาประดิษฐ์ PUNN PCA v3.0')}”
           </div>
           <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
             ${riskGaugeSvgHtml}
             ${confGaugeSvgHtml}
           </div>
           <div class="metrics-grid" style="margin-top: 14px;">
-            <div class="metric-badge"><div class="metric-label">Execution Latency</div><div class="metric-value" style="color:#fbbf24;">${executionMs} ms</div></div>
-            <div class="metric-badge"><div class="metric-label">Risk Level</div><div class="metric-value" style="color:${riskScore <= 30 ? '#34d399' : '#f43f5e'};">${riskScore}%</div></div>
+            <div class="metric-badge"><div class="metric-label">Execution Latency</div><div class="metric-value" style="color:#fbbf24;">${escapeReportText(executionMs)} ms</div></div>
+            <div class="metric-badge"><div class="metric-label">Risk Level</div><div class="metric-value" style="color:${escapeReportText(riskScore <= 30 ? '#34d399' : '#f43f5e')};">${escapeReportText(riskScore)}%</div></div>
             <div class="metric-badge"><div class="metric-label">Human Agency Index</div><div class="metric-value" style="color:#34d399;">100 / 100</div></div>
           </div>
         </div>
@@ -4141,7 +3958,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('alternative_decisions')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #fbbf24;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #fbbf24;">🎯 2. STRATEGIC ALTERNATIVE DECISIONS & TRADE-OFFS</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4152,8 +3969,8 @@ export async function generateActiveWidgetsHtmlReport(
               <tbody>
                 ${alternatives.map((alt, idx) => `
                   <tr>
-                    <td><span class="badge badge-amber">Option ${String.fromCharCode(65 + idx)}</span></td>
-                    <td><strong>${alt}</strong></td>
+                    <td><span class="badge badge-amber">Option ${escapeReportText(String.fromCharCode(65 + idx))}</span></td>
+                    <td><strong>${escapeReportText(alt)}</strong></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -4170,7 +3987,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('decision_graph')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #a855f7;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #a855f7;">🔀 3. DECISION GRAPH NETWORK & FEEDBACK LOOPS</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4190,7 +4007,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('bayesian_hypotheses')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #38bdf8;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #38bdf8;">⚖️ 4. HYPOTHESES & BAYESIAN BELIEF SHIFT</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4201,10 +4018,10 @@ export async function generateActiveWidgetsHtmlReport(
               <tbody>
                 ${hypotheses.map((h) => `
                   <tr>
-                    <td>${h.claim}</td>
-                    <td><code>${Number.isFinite(h.prior) ? `${(h.prior * 100).toFixed(0)}%` : 'N/A'}</code></td>
-                    <td><strong style="color:#38bdf8;">${Number.isFinite(h.posterior) ? `${(h.posterior * 100).toFixed(0)}%` : 'N/A'}</strong></td>
-                    <td><span class="badge badge-green">${h.status || 'UNCONFIRMED'}</span></td>
+                    <td>${escapeReportText(h.claim)}</td>
+                    <td><code>${escapeReportText(Number.isFinite(h.prior) ? `${(h.prior * 100).toFixed(0)}%` : 'N/A')}</code></td>
+                    <td><strong style="color:#38bdf8;">${escapeReportText(Number.isFinite(h.posterior) ? `${(h.posterior * 100).toFixed(0)}%` : 'N/A')}</strong></td>
+                    <td><span class="badge badge-green">${escapeReportText(h.status || 'UNCONFIRMED')}</span></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -4222,7 +4039,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('knowledge_graph')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #a855f7;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #a855f7;">🕸️ 6. KNOWLEDGE GRAPH MATRIX</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4235,7 +4052,7 @@ export async function generateActiveWidgetsHtmlReport(
               <thead><tr><th>Subject</th><th>Relation</th><th>Object</th></tr></thead>
               <tbody>
                 ${pcaState.knowledge_graph.edges.map((e) => `
-                  <tr><td><code>${e.source}</code></td><td><span class="badge badge-amber">${e.label}</span></td><td><code>${e.target}</code></td></tr>
+                  <tr><td><code>${escapeReportText(e.source)}</code></td><td><span class="badge badge-amber">${escapeReportText(e.label)}</span></td><td><code>${escapeReportText(e.target)}</code></td></tr>
                 `).join('')}
               </tbody>
             </table>
@@ -4251,7 +4068,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('ranked_memories')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #38bdf8;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #38bdf8;">🧠 7. MEMORY EVOLUTION & RERANKING</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4262,9 +4079,9 @@ export async function generateActiveWidgetsHtmlReport(
               <tbody>
                 ${memories.map((m) => `
                   <tr>
-                    <td><span class="badge badge-amber">${m.layer || 'Episodic'}</span></td>
-                    <td>${m.content}</td>
-                    <td><strong style="color:#38bdf8;">${typeof m.relevanceScore === 'number' ? `${(m.relevanceScore * 100).toFixed(0)}%` : 'UNMEASURED'}</strong></td>
+                    <td><span class="badge badge-amber">${escapeReportText(m.layer || 'Episodic')}</span></td>
+                    <td>${escapeReportText(m.content)}</td>
+                    <td><strong style="color:#38bdf8;">${escapeReportText(typeof m.relevanceScore === 'number' ? `${(m.relevanceScore * 100).toFixed(0)}%` : 'UNMEASURED')}</strong></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -4281,7 +4098,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('governance_policies')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #34d399;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #34d399;">🛡️ 8. GOVERNANCE & POLICY GUARD</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4292,9 +4109,9 @@ export async function generateActiveWidgetsHtmlReport(
               <tbody>
                 ${policies.map((p) => `
                   <tr>
-                    <td><code>${p.id || 'POL'}</code></td>
-                    <td>${p.name || p.description}</td>
-                    <td><span class="badge ${p.status === 'PASSED' ? 'badge-green' : ''}">${p.status || 'UNMEASURED'}</span></td>
+                    <td><code>${escapeReportText(p.id || 'POL')}</code></td>
+                    <td>${escapeReportText(p.name || p.description)}</td>
+                    <td><span class="badge ${escapeReportText(p.status === 'PASSED' ? 'badge-green' : '')}">${escapeReportText(p.status || 'UNMEASURED')}</span></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -4311,7 +4128,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('human_agency')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #f43f5e;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #f43f5e;">🛑 9. ENFORCED HUMAN AGENCY GUARD</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4331,15 +4148,15 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('pipeline_machine')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #fbbf24;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #fbbf24;">⚙️ 10. COGNITIVE PIPELINE MACHINE</div>
           <span class="collapse-icon">▼</span>
         </div>
         <div class="card-body">
           <div class="metrics-grid">
             <div class="metric-badge"><div class="metric-label">Pipeline Architecture</div><div class="metric-value" style="color:#fbbf24;">12 Stages</div></div>
-            <div class="metric-badge"><div class="metric-label">Execution Time</div><div class="metric-value" style="color:#34d399;">${executionMs} ms</div></div>
-            <div class="metric-badge"><div class="metric-label">LLM Engine</div><div class="metric-value" style="color:#38bdf8;">${pcaState?.llm_model || 'DeepSeek-V3'}</div></div>
+            <div class="metric-badge"><div class="metric-label">Execution Time</div><div class="metric-value" style="color:#34d399;">${escapeReportText(executionMs)} ms</div></div>
+            <div class="metric-badge"><div class="metric-label">LLM Engine</div><div class="metric-value" style="color:#38bdf8;">${escapeReportText(pcaState?.llm_model || 'DeepSeek-V3')}</div></div>
           </div>
         </div>
       </div>
@@ -4350,7 +4167,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('stage_radar')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #fbbf24;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #fbbf24;">🕸️ 11. 12-STAGE COGNITIVE RADAR</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4365,7 +4182,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('execution_trace')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #94a3b8;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #94a3b8;">⏱️ 12. 12-STAGE EXECUTION TRACE & TIMING</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4376,10 +4193,10 @@ export async function generateActiveWidgetsHtmlReport(
               <tbody>
                 ${trace.map((t, idx) => `
                   <tr>
-                    <td><strong>${idx + 1}</strong></td>
-                    <td>${t.stage_th_label || t.stage}</td>
-                    <td><code>+${t.start_rel_ms ?? 0} ms</code></td>
-                    <td><strong style="color:#fbbf24;">${t.duration_ms} ms</strong></td>
+                    <td><strong>${escapeReportText(idx + 1)}</strong></td>
+                    <td>${escapeReportText(t.stage_th_label || t.stage)}</td>
+                    <td><code>+${escapeReportText(t.start_rel_ms ?? 0)} ms</code></td>
+                    <td><strong style="color:#fbbf24;">${escapeReportText(t.duration_ms)} ms</strong></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -4396,13 +4213,13 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('confidence_calibration')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #38bdf8;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #38bdf8;">📈 13. CONFIDENCE CALIBRATION ENGINE</div>
           <span class="collapse-icon">▼</span>
         </div>
         <div class="card-body">
           <div class="metrics-grid">
-            <div class="metric-badge"><div class="metric-label">Estimated Confidence (Heuristic)</div><div class="metric-value" style="color:#38bdf8;">${confidenceScore}%</div></div>
+            <div class="metric-badge"><div class="metric-label">Estimated Confidence (Heuristic)</div><div class="metric-value" style="color:#38bdf8;">${escapeReportText(confidenceScore)}%</div></div>
             <div class="metric-badge"><div class="metric-label">Evaluation Engine</div><div class="metric-value" style="color:#34d399;">Rule-Based</div></div>
             <div class="metric-badge"><div class="metric-label">Circularity Prevention</div><div class="metric-value" style="color:#34d399;">Active Anchor</div></div>
           </div>
@@ -4415,7 +4232,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('metacognition')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #f43f5e;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #f43f5e;">🔄 14. META-COGNITION & SELF-CRITIQUE</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4435,7 +4252,7 @@ export async function generateActiveWidgetsHtmlReport(
   if (activeWidgetIds.includes('empirical_benchmark')) {
     bodyHtml += `
       <div class="section-card searchable" style="border-left-color: #a855f7;">
-        <div class="card-header flex-between" onclick="toggleSection(this)">
+        <div class="card-header flex-between">
           <div class="card-title" style="color: #a855f7;">🏆 15. EMPIRICAL PUNN-BENCH 1200</div>
           <span class="collapse-icon">▼</span>
         </div>
@@ -4511,15 +4328,16 @@ export async function exportToHtmlReport(
   const cleanFilename = filename.endsWith('.html') ? filename : `${filename}.html`;
   // Trigger direct download of the 1:1 HTML transcript file
   if (downloadTextFile(cleanFilename, htmlContent, 'text/html;charset=utf-8') === 'android') return;
+  // Never write a rendered report into the app-origin about:blank window.
+  // A separate, opener-free tab renders the static, CSP-restricted Blob.
+  const previewUrl = URL.createObjectURL(new Blob([htmlContent], { type: 'text/html;charset=utf-8' }));
   try {
-    const printWindow = window.open('', '_blank', 'width=950,height=1000');
-    if (printWindow) {
-      printWindow.document.open();
-      printWindow.document.write(htmlContent);
-      printWindow.document.close();
-    }
-  } catch (_e) {
-    // Window popup blocked, file is already downloaded
+    window.open(previewUrl, '_blank', 'noopener,noreferrer');
+  } catch {
+    // Browser or WebView disallowed the extra tab; the download was already triggered.
+  } finally {
+    // Browsers may read the URL asynchronously after the navigation is queued.
+    window.setTimeout(() => URL.revokeObjectURL(previewUrl), 60_000);
   }
 }
 

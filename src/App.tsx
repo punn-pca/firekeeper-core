@@ -7,7 +7,7 @@ import { NavigationDrawer } from './components/NavigationDrawer';
 import { Chatข้อมูลนำเข้า } from './components/Chatข้อมูลนำเข้า';
 import { MessageBubble, StreamingMessageBubble } from './components/MessageBubble';
 import { MessageSkeleton } from './components/Skeletons';
-import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey, getDeepSeekApiKeyStorageKey } from './utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey } from './utils/safeStorage';
 import { getSafePathname } from './utils/safeLocation';
 import { auth, onAuthStateChanged, signInAsGuest } from './lib/firebase';
 import { trackAnalysisStarted, trackAnalysisCompleted, trackAnalysisFailed, trackPageView } from './lib/analytics';
@@ -149,30 +149,13 @@ function getInitialTabFromLocation(): AppTabType {
 function MainWorkspace() {
 
   const fetchWithAuthลองใหม่ = async (url: string, options: RequestInit = {}): Promise<Response> => {
-    const targetUrl = getApiEndpoint(url);
-    const user = currentUser || auth.currentUser;
-    if (!user) {
-      throw new Error('User not authenticated (auth.currentUser is null)');
-    }
-    let token = await user.getIdToken();
-    const headers = {
-      ...(options.headers || {}),
-      'Authorization': `Bearer ${token}`,
-    };
-
-    let response = await fetch(targetUrl, { ...options, headers });
-    if (response.status === 401) {
-      console.warn('[AUTH] Request returned 401. ลองใหม่ing with force-refreshed ID token...');
-      token = await user.getIdToken(true);
-      response = await fetch(targetUrl, {
-        ...options,
-        headers: {
-          ...(options.headers || {}),
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-    }
-    return response;
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('User not authenticated');
+    const response = await fetchWithAuthorization(url, options);
+    if (response.status !== 401 || auth.currentUser?.uid !== uid || options.signal?.aborted) return response;
+    const headers = new Headers(options.headers);
+    headers.set('X-Refresh-Token', 'true');
+    return fetchWithAuthorization(url, { ...options, headers });
   };
 
   const { theme } = useTheme();
@@ -196,8 +179,8 @@ function MainWorkspace() {
   const [streamingResponseText, setStreamingResponseText] = useState<string>('');
   const [streamingTokens, setStreamingTokens] = useState<number>(0);
   const [isTokenEstimated, setIsTokenEstimated] = useState<boolean>(true);
-  const [latestPcaState, setLatestPcaState] = useState<PCAState | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [workspaceError, setErrorMessage] = useState<string | null>(null);
+  const [analysisError, setAnalysisError] = useState<{ uid: string; sessionId: string; text: string } | null>(null);
   const [isGlossaryOpen, setIsGlossaryOpen] = useState(false);
   const [isแชร์ModalOpen, setIsแชร์ModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -212,14 +195,19 @@ function MainWorkspace() {
 
   const refreshAccountPlan = useCallback(async (signal?: AbortSignal) => {
     if (!currentUser) { setAccountPlan(null); return; }
+    const uid = currentUser.uid;
+    if (auth.currentUser?.uid !== uid) return;
+    const epoch = workspaceAuthEpoch.current;
+    const stillActive = () => !signal?.aborted && auth.currentUser?.uid === uid && workspaceAuthEpoch.current === epoch;
     try {
       const response = await fetchWithAuthลองใหม่('/api/account/plan', { signal, cache: 'no-store' });
       const data = response.ok ? await response.json() : null;
+      if (!stillActive()) return;
       setAccountPlan(data);
       // The server remains authoritative for both entitlements and admin status.
       if (typeof data?.isAdmin === 'boolean') setIsAdmin(data.isAdmin);
     } catch {
-      if (!signal?.aborted) setAccountPlan(null);
+      if (stillActive()) setAccountPlan(null);
     }
   }, [currentUser]);
 
@@ -234,14 +222,6 @@ function MainWorkspace() {
     try {
       const uid = auth.currentUser?.uid || null;
       return safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '';
-    } catch {
-      return '';
-    }
-  });
-  const [deepSeekApiKey, setDeepSeekApiKey] = useState<string>(() => {
-    try {
-      const uid = auth.currentUser?.uid || null;
-      return safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(uid)) || '';
     } catch {
       return '';
     }
@@ -283,11 +263,12 @@ function MainWorkspace() {
   }, []);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const workspaceOwnerRef = useRef<string | null | undefined>(undefined);
+  const workspaceAuthEpoch = useRef(0);
 
   const handleยกเลิกAnalysis = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
-      abortControllerRef.current = null;
     }
   }, []);
 
@@ -302,22 +283,29 @@ function MainWorkspace() {
       .catch((err) => console.warn('Could not fetch backend config status:', err));
   }, []);
 
-  useEffect(() => {
-    try {
-      const uid = currentUser?.uid || null;
-      safeLocalStorage.setItem(getDeepSeekApiKeyStorageKey(uid), deepSeekApiKey);
-    } catch {}
-  }, [deepSeekApiKey, currentUser]);
-
   // Track authenticated workspace and admin status.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
       const uid = user?.uid || null;
-      // Immediately hydrate the user-scoped draft prompt and private API key.
-      setLatestPcaState(null);
-      setDraftPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '');
-      setDeepSeekApiKey(safeLocalStorage.getItem(getDeepSeekApiKeyStorageKey(uid)) || '');
+      const changed = workspaceOwnerRef.current !== uid;
+      workspaceOwnerRef.current = uid;
+      const epoch = ++workspaceAuthEpoch.current;
+      setCurrentUser(user);
+      if (changed) {
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
+        setIsกำลังวิเคราะห์(false);
+        setPendingQuestion(null);
+        setStreamingStage('');
+        setStreamingResponseText('');
+        setStreamingTokens(0);
+        setAnalysisError(null);
+        setErrorMessage(null);
+        setAccountPlan(null);
+        setIsAdmin(false);
+        // Rehydrate only on an account change, not a same-account auth refresh.
+        setDraftPrompt(safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '');
+      }
 
       if (user) {
         // Prefer the server-authoritative admin claim used by protected /api/admin/*
@@ -328,6 +316,7 @@ function MainWorkspace() {
           const planResponse = await fetchWithAuthลองใหม่('/api/account/plan');
           if (planResponse.ok) {
             const planData = await planResponse.json();
+            if (workspaceAuthEpoch.current !== epoch) return;
             setAccountPlan(planData);
             if (typeof planData?.isAdmin === 'boolean') adminCheck = planData.isAdmin;
           } else if (!adminCheck) {
@@ -336,13 +325,19 @@ function MainWorkspace() {
         } catch {
           if (!adminCheck) adminCheck = await verifyAdminStatusAsync(user);
         }
-        setIsAdmin(adminCheck);
+        if (workspaceAuthEpoch.current === epoch) setIsAdmin(adminCheck);
 
       } else {
         setIsAdmin(false);
       }
     });
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      workspaceAuthEpoch.current++;
+      workspaceOwnerRef.current = undefined;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
   }, []);
 
   // Track Page Views in Analytics
@@ -441,12 +436,25 @@ function MainWorkspace() {
     } catch {}
   }, [webSearch]);
 
-  const { activeการสนทนา, addTurnToActive, createNewการสนทนา, deleteการสนทนา, compressActiveSession, isCompressingActive, openDrawer } = useการสนทนา();
+  const {
+    activeการสนทนา, addTurnToActive, createNewการสนทนา, deleteการสนทนา,
+    purgeConversation, canUseTrash, historyPolicyLoaded, activeConversationSaveIssue,
+    compressActiveSession, isCompressingActive, openDrawer,
+  } = useการสนทนา();
+  const [deletingConversation, setDeletingConversation] = useState(false);
 
   const currentTurns = activeการสนทนา?.turns || [];
   const [pendingQuestion, setPendingQuestion] = useState<{ uid: string; sessionId: string; text: string } | null>(null);
-  const activePendingQuestion = pendingQuestion && pendingQuestion.uid === currentUser?.uid &&
-    pendingQuestion.sessionId === activeการสนทนา?.id ? pendingQuestion.text : '';
+  const showActiveStream = Boolean(isกำลังวิเคราะห์ && pendingQuestion && auth.currentUser?.uid === pendingQuestion.uid &&
+    pendingQuestion.uid === currentUser?.uid && pendingQuestion.sessionId === activeการสนทนา?.id);
+  const activePendingQuestion = showActiveStream ? pendingQuestion?.text ?? '' : '';
+  const activeAnalysisError = analysisError?.uid === currentUser?.uid &&
+    analysisError?.sessionId === activeการสนทนา?.id ? analysisError?.text : null;
+  const errorMessage = activeAnalysisError || workspaceError;
+  const dismissError = () => {
+    if (activeAnalysisError) setAnalysisError(null);
+    else setErrorMessage(null);
+  };
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const latestTurnRef = useRef<HTMLDivElement>(null);
   const prevTurnsLengthRef = useRef<number>(currentTurns.length);
@@ -466,13 +474,8 @@ function MainWorkspace() {
 
   const isScrolledNearBottomRef = useRef(true);
 
-  // Sync latest PCA State from last assistant turn
-  useEffect(() => {
-    const lastผู้ช่วยTurn = [...currentTurns].reverse().find((t) => t.role === 'assistant' && t.pcaState);
-    if (lastผู้ช่วยTurn?.pcaState) {
-      setLatestPcaState(lastผู้ช่วยTurn.pcaState);
-    }
-  }, [currentTurns]);
+  // Export uses only PCA state from the currently selected chat.
+  const latestPcaState = [...currentTurns].reverse().find(turn => turn.role === 'assistant' && turn.pcaState)?.pcaState;
 
   // Track if user is near bottom to avoid interrupting manual scroll up
   useEffect(() => {
@@ -508,7 +511,7 @@ function MainWorkspace() {
   ) => {
     if ((!promptText.trim() && attachments.length === 0) || isกำลังวิเคราะห์ || abortControllerRef.current) return false;
 
-    const user = currentUser || auth.currentUser;
+    const user = auth.currentUser;
     if (!user) {
       // User is not signed in: preserve draft and prompt to sign in immediately without pipeline failure
       setDraftPrompt(promptText);
@@ -519,6 +522,10 @@ function MainWorkspace() {
     }
 
     const targetSessionId = forceSessionId || activeการสนทนา?.id;
+    if (!forceSessionId && activeConversationSaveIssue === 'unavailable') {
+      setErrorMessage('แชทนี้ไม่อยู่บนเซิร์ฟเวอร์ กรุณาคัดลอกคำตอบหากต้องการเก็บไว้ แล้วเริ่มแชทใหม่');
+      return false;
+    }
     if (!targetSessionId) {
       setErrorMessage('ยังไม่พบแชทที่เปิดอยู่ กรุณารอให้ประวัติโหลด หรือกดเริ่มแชทใหม่แล้วส่งอีกครั้ง');
       return false;
@@ -531,6 +538,7 @@ function MainWorkspace() {
     const targetCompressedContext = isActiveTargetSession ? activeการสนทนา?.compressedContext : undefined;
 
     setErrorMessage(null);
+    setAnalysisError(null);
     setIsกำลังวิเคราะห์(true);
     setPendingQuestion({ uid: user.uid, sessionId: targetSessionId, text: promptText });
     setStreamingStage('กำลังเชื่อมต่อเอนจิน FIRE KEEPER และประมวลผลไฟล์แนบ...');
@@ -557,11 +565,16 @@ function MainWorkspace() {
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
+    const requestIsCurrent = () => abortControllerRef.current === abortController && auth.currentUser?.uid === user.uid;
+    const showRequestError = (text: string) => {
+      if (requestIsCurrent()) setAnalysisError({ uid: user.uid, sessionId: targetSessionId, text });
+    };
     let isAbortedByผู้ใช้ = false;
 
 
     try {
       let idToken = await user.getIdToken(true);
+      if (!requestIsCurrent() || abortController.signal.aborted) return false;
       const activeProviderConfig = providerConfigs[activeProvider] || activeConfig;
       // One logical analysis gets one stable id. The same payload is reused by the
       // one-time 401 token refresh retry below, preventing duplicate hosted work.
@@ -577,9 +590,9 @@ function MainWorkspace() {
         reasoningProfile: submitReasoningProfile,
         model: selectedModel,
         provider: activeProvider,
-        apiKey: activeProviderConfig?.apiKey || (activeProvider === 'deepseek' ? deepSeekApiKey : ''),
+        apiKey: activeProviderConfig?.apiKey || '',
         customBaseUrl: activeProviderConfig?.baseUrl || '',
-        deepSeekApiKey: activeProviderConfig?.apiKey || deepSeekApiKey,
+        ...(activeProvider === 'deepseek' ? { deepSeekApiKey: activeProviderConfig?.apiKey || '' } : {}),
         ollamaBaseUrl: ollamaUrl || activeProviderConfig?.baseUrl || '',
         personalContext: '',
         // Bind contextual payload to the session it was resolved from. The backend
@@ -611,6 +624,7 @@ function MainWorkspace() {
       if (response.status === 401 && user) {
         console.warn('[AUTH DEBUG] Backend returned 401. Attempting exactly ONE fresh token refresh and retry...');
         idToken = await user.getIdToken(true);
+        if (!requestIsCurrent() || abortController.signal.aborted) return false;
         response = await fetch(getApiEndpoint('/api/pca/stream'), {
           method: 'POST',
           headers: {
@@ -678,6 +692,7 @@ function MainWorkspace() {
       let isStreamComplete = false;
 
       const processEventBlock = (eventStr: string) => {
+        if (!requestIsCurrent()) return;
         if (!eventStr.trim()) return;
 
         let eventName = 'message';
@@ -834,13 +849,9 @@ function MainWorkspace() {
       // If we have accumulated text (even if user cancelled halfway or stream completed normally):
       // NEVER delete or hide completed/accumulated answers!
       if (accumulatedText && accumulatedText.trim()) {
-        if (auth.currentUser?.uid !== user.uid) return false;
+        if (!requestIsCurrent()) return false;
         const finalTurnTokens = realTotalTokens ?? (initialPromptTokens + estimateTokenCount(accumulatedText));
         const finalIsEstimated = realTotalTokens === undefined;
-
-        if (finalPcaState) {
-          setLatestPcaState(finalPcaState);
-        }
 
         const durationMs = Date.now() - analysisStartTime;
         
@@ -892,35 +903,39 @@ function MainWorkspace() {
         }
 
         if (streamError) {
-          setErrorMessage('คำตอบขาดช่วง เก็บส่วนที่ได้รับไว้ในแชทแล้ว คุณส่งคำถามใหม่ได้');
+          showRequestError('คำตอบขาดช่วง เก็บส่วนที่ได้รับไว้ในแชทแล้ว คุณส่งคำถามใหม่ได้');
           trackAnalysisFailed({ errorType: 'stream_interrupted' });
         }
 
         // Refresh the server-authoritative daily quota after a completed analysis.
-        if (isStreamComplete) await refreshAccountPlan();
+        if (isStreamComplete) await refreshAccountPlan(abortController.signal);
+        if (!requestIsCurrent()) return false;
         setDraftPrompt(previous => previous === promptText ? '' : previous);
         return true;
       }
       return false;
     } catch (err: any) {
+      if (!requestIsCurrent()) return false;
       const isAbort = err?.name === 'AbortError' || abortController.signal.aborted || isAbortedByผู้ใช้;
       if (isAbort) {
         console.log('[FIRE KEEPER] Stream generation cancelled by user or timeout.');
       } else {
         console.error('PCA Stream Error:', err);
         const errText = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการประมวลผลสตรีมมิง';
-        setErrorMessage(errText);
+        showRequestError(errText);
         trackAnalysisFailed({
           errorType: errText.slice(0, 60),
         });
       }
       return false;
     } finally {
-      abortControllerRef.current = null;
-      setPendingQuestion(null);
-      setIsกำลังวิเคราะห์(false);
-      setStreamingStage('');
-      setStreamingResponseText('');
+      if (abortControllerRef.current === abortController) {
+        abortControllerRef.current = null;
+        setPendingQuestion(null);
+        setIsกำลังวิเคราะห์(false);
+        setStreamingStage('');
+        setStreamingResponseText('');
+      }
     }
   };
 
@@ -1036,7 +1051,7 @@ function MainWorkspace() {
               )}
               <button
                 type="button"
-                onClick={() => setErrorMessage(null)}
+                onClick={dismissError}
                 className="px-2.5 py-1.5 text-xs text-rose-300 hover:text-white hover:bg-rose-900/50 rounded-lg transition-colors font-mono cursor-pointer"
               >
                 [Dismiss]
@@ -1092,7 +1107,6 @@ function MainWorkspace() {
               onSelectActivity={() => navigateToTab('chat')}
               onSelectDecision={(decision) => {
                 if (decision.fullLog) {
-                  setLatestPcaState(decision.fullLog);
                   navigateToTab('chat');
                 }
               }}
@@ -1122,10 +1136,11 @@ function MainWorkspace() {
             <MobileChatLayout
               currentTurns={currentTurns}
               isAnalyzing={isกำลังวิเคราะห์}
-              streamingStage={streamingStage}
+              showActiveStream={showActiveStream}
+              streamingStage={showActiveStream ? streamingStage : ''}
               pendingQuestion={activePendingQuestion}
-              streamingResponseText={streamingResponseText}
-              streamingTokens={streamingTokens}
+              streamingResponseText={showActiveStream ? streamingResponseText : ''}
+              streamingTokens={showActiveStream ? streamingTokens : 0}
               isTokenEstimated={isTokenEstimated}
               onSendPrompt={handleส่งPrompt}
               onCancelAnalysis={handleยกเลิกAnalysis}
@@ -1140,7 +1155,8 @@ function MainWorkspace() {
               onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
               reasoningProfile={reasoningProfile}
               errorMessage={errorMessage}
-              onDismissError={() => setErrorMessage(null)}
+              onDismissError={dismissError}
+              conversationSaveIssue={activeConversationSaveIssue}
               draftPrompt={draftPrompt}
               exampleRevision={exampleRevision}
               onPickExample={prepareExample}
@@ -1163,12 +1179,42 @@ function MainWorkspace() {
                 }} className="min-h-11 rounded-lg px-2 text-left text-xs hover:bg-slate-500/10">
                   {isChatFooterVisible ? 'ซ่อนช่องพิมพ์' : 'แสดงช่องพิมพ์'}
                 </button>
-                {activeการสนทนา && currentTurns.length > 0 && <button type="button" onClick={() => {
-                  if (window.confirm('คุณต้องการลบประวัติการสนทนาในเซสชันนี้ใช่หรือไม่?')) deleteการสนทนา(activeการสนทนา.id);
-                }} className="min-h-11 rounded-lg px-2 text-left text-xs text-rose-500 hover:bg-rose-500/10">ลบแชทนี้</button>}
+                {activeการสนทนา && currentTurns.length > 0 && historyPolicyLoaded && (
+                  <button type="button" disabled={deletingConversation || isกำลังวิเคราะห์} onClick={async () => {
+                    const uid = auth.currentUser?.uid ?? null;
+                    const id = activeการสนทนา.id;
+                    const moveToTrash = canUseTrash && activeConversationSaveIssue !== 'unavailable';
+                    const localOnly = activeConversationSaveIssue === 'unavailable' || !uid;
+                    const confirmation = localOnly
+                      ? 'นำแชทนี้ออกจากอุปกรณ์นี้หรือไม่?'
+                      : moveToTrash ? 'ย้ายแชทนี้ไปถังขยะหรือไม่?' : 'ลบแชทนี้ถาวรจากพื้นที่ใช้งานหรือไม่? การลบนี้กู้คืนไม่ได้';
+                    if (!window.confirm(confirmation)) return;
+                    setDeletingConversation(true);
+                    try {
+                      if (moveToTrash) await deleteการสนทนา(id);
+                      else await purgeConversation(id);
+                    } catch {
+                      if ((auth.currentUser?.uid ?? null) === uid) {
+                        if (uid) setAnalysisError({ uid, sessionId: id, text: 'ลบแชทไม่สำเร็จ ข้อมูลยังอยู่ กรุณาลองอีกครั้ง' });
+                        else setErrorMessage('ลบแชทไม่สำเร็จ ข้อมูลยังอยู่ กรุณาลองอีกครั้ง');
+                      }
+                    } finally {
+                      setDeletingConversation(false);
+                    }
+                  }} className="min-h-11 rounded-lg px-2 text-left text-xs text-rose-500 hover:bg-rose-500/10">
+                    {canUseTrash && activeConversationSaveIssue !== 'unavailable' ? 'ย้ายแชทไปถังขยะ' : 'ลบแชทนี้'}
+                  </button>
+                )}
               </CleanChatSessionBar>
+              {activeConversationSaveIssue && (
+                <p role="status" className="px-4 py-2 text-sm text-amber-600">
+                  {activeConversationSaveIssue === 'unavailable'
+                    ? 'ไม่พบแชทนี้บนเซิร์ฟเวอร์ คัดลอกหรือส่งออกคำตอบรอบล่าสุดก่อนรีเฟรช ข้อมูลนี้แสดงชั่วคราวเท่านั้น'
+                    : 'บันทึกขึ้นเซิร์ฟเวอร์ไม่สำเร็จ คำตอบยังอยู่ในอุปกรณ์นี้'}
+                </p>
+              )}
               <div className="min-w-0 flex-1 px-2 pt-3 sm:px-4">
-                {currentTurns.length === 0 && !isกำลังวิเคราะห์ &&
+                {currentTurns.length === 0 && !showActiveStream &&
                   <CleanChatIntro onExample={prompt => { setIsChatFooterVisible(true); prepareExample(prompt); }} />}
                 <div id="conversation-turns-container" ref={latestTurnRef} className="space-y-7">
                   {currentTurns.map((turn, idx) => (
@@ -1187,7 +1233,7 @@ function MainWorkspace() {
                   {activePendingQuestion && <PendingChatQuestion text={activePendingQuestion} />}
 
                   {/* Streaming Message Response with Cognitive Stepped Progress */}
-                  {isกำลังวิเคราะห์ && (
+                  {showActiveStream && (
                     <StreamingMessageBubble
                       streamingStage={streamingStage}
                       streamingText={streamingResponseText}
@@ -1211,13 +1257,14 @@ function MainWorkspace() {
                         <div className="mt-2 flex flex-wrap gap-2">
                           <button type="button" onClick={() => setIsAuthModalOpen(true)} className="rounded-lg bg-amber-500 px-3 py-2 font-bold text-slate-950">สมัครสมาชิกฟรี / เข้าสู่ระบบ</button>
                           <button type="button" onClick={() => setIsตั้งค่าModalOpen(true)} className={`rounded-lg border px-3 py-2 font-semibold ${isLight ? 'border-amber-400 text-amber-900' : 'border-amber-400/40 text-amber-200'}`}>ตั้งค่า BYOK</button>
-                          <button type="button" onClick={() => setErrorMessage(null)} className="px-2 py-2 opacity-70">ปิด</button>
+                          <button type="button" onClick={dismissError} className="px-2 py-2 opacity-70">ปิด</button>
                         </div>
                       </div>
                     )}
                     <Chatข้อมูลนำเข้า
                       onส่ง={handleส่งPrompt}
-                      isLoading={isกำลังวิเคราะห์}
+                      isLoading={showActiveStream}
+                      blockedByOtherAnalysis={isกำลังวิเคราะห์ && !showActiveStream}
                       onยกเลิก={handleยกเลิกAnalysis}
                       tone={tone}
                       deepReasoning={deepReasoning}
@@ -1549,8 +1596,6 @@ function MainWorkspace() {
             setReasoningProfile={setReasoningProfile}
             selectedModel={selectedModel}
             setSelectedModel={setSelectedModel}
-            deepSeekApiKey={deepSeekApiKey}
-            setDeepSeekApiKey={setDeepSeekApiKey}
             hasBackendDeepSeekKey={hasBackendDeepSeekKey}
             ollamaUrl={ollamaUrl}
             setOllamaUrl={setOllamaUrl}

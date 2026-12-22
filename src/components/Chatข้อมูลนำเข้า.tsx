@@ -44,6 +44,7 @@ interface ChatInputProps {
     reasoningProfile: ReasoningProfile
   ) => Promise<boolean | void>;
   isLoading: boolean;
+  blockedByOtherAnalysis?: boolean;
   onCancel?: () => void;
   onยกเลิก?: () => void;
   tone: ToneMode;
@@ -69,6 +70,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     onSend,
     onส่ง,
     isLoading,
+    blockedByOtherAnalysis = false,
     onCancel,
     onยกเลิก,
     tone,
@@ -95,6 +97,8 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
   const selectedModel = selectedModelProp || modelContext.selectedModel;
   const isLight = theme === 'light';
   const currentUid = auth.currentUser?.uid || null;
+  const composerOwner = useRef(currentUid);
+  const attachmentReadEpoch = useRef(0);
 
   const [prompt, setPrompt] = useState(() => {
     try {
@@ -107,6 +111,10 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       const uid = u?.uid || null;
+      if (composerOwner.current === uid) return;
+      composerOwner.current = uid;
+      attachmentReadEpoch.current++;
+      setIsUploading(false);
       const saved = safeLocalStorage.getItem(getDraftPromptStorageKey(uid)) || '';
       setPrompt(saved);
       setAttachments([]);
@@ -133,15 +141,16 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
 
   const processFileList = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
+    const epoch = attachmentReadEpoch.current;
     setIsUploading(true);
     try {
       const fileArray = Array.from(files);
       const parsedFiles = await Promise.all(fileArray.map((f) => readFileAsAttachedFile(f)));
-      setAttachments((prev) => [...prev, ...parsedFiles]);
+      if (attachmentReadEpoch.current === epoch) setAttachments((prev) => [...prev, ...parsedFiles]);
     } catch (err) {
       console.error('Failed to parse attachments:', err);
     } finally {
-      setIsUploading(false);
+      if (attachmentReadEpoch.current === epoch) setIsUploading(false);
     }
   };
 
@@ -164,7 +173,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((!prompt.trim() && attachments.length === 0) || isLoading || !handleSend) return;
+    if ((!prompt.trim() && attachments.length === 0) || blockedByOtherAnalysis || isLoading || !handleSend) return;
     if (!isAuthenticated) {
       if (onOpenAuth) onOpenAuth();
       return;
@@ -194,7 +203,11 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
       <input
         type="file"
         ref={fileInputRef}
-        onChange={(e) => e.target.files && processFileList(e.target.files)}
+        onChange={(e) => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = '';
+          void processFileList(files);
+        }}
         multiple
         accept=".pdf,.doc,.docx,.txt,.csv,.json,.md,.js,.ts,.tsx,.py,.png,.jpg,.jpeg,.webp,.xlsx,.xls"
         className="hidden"
@@ -407,7 +420,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
             ) : (
               <button
                 type="submit"
-                disabled={!hasContent}
+                disabled={blockedByOtherAnalysis || !hasContent}
                 title={!hasContent ? 'กรุณาพิมพ์คำถามหรือแนบไฟล์ก่อนส่ง' : 'ส่งวิเคราะห์ (Enter)'}
                 className={`h-9 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                   !hasContent

@@ -44,20 +44,22 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
 
   const handleDownloadCover = async () => {
     try {
-      const response = await fetch('/og-image.png');
+      const response = await fetch('/og-image.jpg');
+      if (!response.ok) throw new Error('Cover download was unavailable');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'firekeeper-og-cover.png';
+      a.download = 'firekeeper-og-cover.jpg';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch (e) {
       const a = document.createElement('a');
-      a.href = '/og-image.png';
-      a.download = 'firekeeper-og-cover.png';
+      a.href = '/og-image.jpg';
+      a.download = 'firekeeper-og-cover.jpg';
+      a.rel = 'noopener noreferrer';
       a.target = '_blank';
       a.click();
     }
@@ -158,7 +160,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
             {/* Visual Cover Display - High Fidelity Rendered Cover */}
             <div className="relative rounded-xl overflow-hidden border border-slate-700/80 bg-[#040711] group aspect-[1.91/1] sm:aspect-[16/9] flex items-center justify-center shadow-2xl">
               <img 
-                src="/og-image.png" 
+                src="/og-image.jpg"
                 alt="FIRE KEEPER Link Cover" 
                 className="w-full h-full object-cover group-hover:scale-[1.01] transition-transform duration-500 origin-center"
                 onError={(e) => {
@@ -175,10 +177,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
                 <button
                   onClick={handleDownloadCover}
                   className="min-h-11 px-3 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold font-mono text-sm flex items-center space-x-1.5 shadow-lg pointer-events-auto cursor-pointer transition-all"
-                  title="ดาวน์โหลดภาพหน้าปก PNG สำหรับแชร์"
+                  title="ดาวน์โหลดภาพหน้าปก JPG สำหรับแชร์"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>ดาวน์โหลดรูปปกลิงก์ PNG</span>
+                  <span>ดาวน์โหลดรูปปกลิงก์ JPG</span>
                 </button>
               </div>
             </div>
