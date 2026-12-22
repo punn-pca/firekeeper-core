@@ -17,7 +17,7 @@ import { verifyAdminStatusAsync, checkIsAdminSync } from './config/adminConfig';
 import { Footer } from './components/Footer';
 import { ScrollControls } from './components/ScrollControls';
 import { การสนทนาDrawer } from './components/การสนทนาDrawer';
-import { CleanChatIntro, CleanChatSessionBar } from './components/CleanChatChrome';
+import { CleanChatIntro, CleanChatSessionBar, PendingChatQuestion } from './components/CleanChatChrome';
 import { ExamplePromptCards } from './components/ExamplePromptCards';
 import { Home } from './components/Home';
 import { LandingPage } from './components/LandingPage';
@@ -444,6 +444,9 @@ function MainWorkspace() {
   const { activeการสนทนา, addTurnToActive, createNewการสนทนา, deleteการสนทนา, compressActiveSession, isCompressingActive, openDrawer } = useการสนทนา();
 
   const currentTurns = activeการสนทนา?.turns || [];
+  const [pendingQuestion, setPendingQuestion] = useState<{ uid: string; sessionId: string; text: string } | null>(null);
+  const activePendingQuestion = pendingQuestion && pendingQuestion.uid === currentUser?.uid &&
+    pendingQuestion.sessionId === activeการสนทนา?.id ? pendingQuestion.text : '';
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const latestTurnRef = useRef<HTMLDivElement>(null);
   const prevTurnsLengthRef = useRef<number>(currentTurns.length);
@@ -503,7 +506,7 @@ function MainWorkspace() {
     forceSessionId?: string,
     humanDecisionFollowup?: HumanDecisionFollowupReference
   ) => {
-    if ((!promptText.trim() && attachments.length === 0) || isกำลังวิเคราะห์) return;
+    if ((!promptText.trim() && attachments.length === 0) || isกำลังวิเคราะห์ || abortControllerRef.current) return false;
 
     const user = currentUser || auth.currentUser;
     if (!user) {
@@ -516,6 +519,10 @@ function MainWorkspace() {
     }
 
     const targetSessionId = forceSessionId || activeการสนทนา?.id;
+    if (!targetSessionId) {
+      setErrorMessage('ยังไม่พบแชทที่เปิดอยู่ กรุณารอให้ประวัติโหลด หรือกดเริ่มแชทใหม่แล้วส่งอีกครั้ง');
+      return false;
+    }
     // New-chat isolation: createNewConversation() updates React state asynchronously.
     // When forceSessionId points to the newly-created session, activeการสนทนา/currentTurns
     // can still refer to the previous chat during this same tick. Never leak that context.
@@ -525,6 +532,7 @@ function MainWorkspace() {
 
     setErrorMessage(null);
     setIsกำลังวิเคราะห์(true);
+    setPendingQuestion({ uid: user.uid, sessionId: targetSessionId, text: promptText });
     setStreamingStage('กำลังเชื่อมต่อเอนจิน FIRE KEEPER และประมวลผลไฟล์แนบ...');
     setStreamingResponseText('');
 
@@ -826,6 +834,7 @@ function MainWorkspace() {
       // If we have accumulated text (even if user cancelled halfway or stream completed normally):
       // NEVER delete or hide completed/accumulated answers!
       if (accumulatedText && accumulatedText.trim()) {
+        if (auth.currentUser?.uid !== user.uid) return false;
         const finalTurnTokens = realTotalTokens ?? (initialPromptTokens + estimateTokenCount(accumulatedText));
         const finalIsEstimated = realTotalTokens === undefined;
 
@@ -889,7 +898,10 @@ function MainWorkspace() {
 
         // Refresh the server-authoritative daily quota after a completed analysis.
         if (isStreamComplete) await refreshAccountPlan();
+        setDraftPrompt(previous => previous === promptText ? '' : previous);
+        return true;
       }
+      return false;
     } catch (err: any) {
       const isAbort = err?.name === 'AbortError' || abortController.signal.aborted || isAbortedByผู้ใช้;
       if (isAbort) {
@@ -902,8 +914,10 @@ function MainWorkspace() {
           errorType: errText.slice(0, 60),
         });
       }
+      return false;
     } finally {
       abortControllerRef.current = null;
+      setPendingQuestion(null);
       setIsกำลังวิเคราะห์(false);
       setStreamingStage('');
       setStreamingResponseText('');
@@ -1109,6 +1123,7 @@ function MainWorkspace() {
               currentTurns={currentTurns}
               isAnalyzing={isกำลังวิเคราะห์}
               streamingStage={streamingStage}
+              pendingQuestion={activePendingQuestion}
               streamingResponseText={streamingResponseText}
               streamingTokens={streamingTokens}
               isTokenEstimated={isTokenEstimated}
@@ -1168,6 +1183,8 @@ function MainWorkspace() {
                       />
                     </div>
                   ))}
+
+                  {activePendingQuestion && <PendingChatQuestion text={activePendingQuestion} />}
 
                   {/* Streaming Message Response with Cognitive Stepped Progress */}
                   {isกำลังวิเคราะห์ && (

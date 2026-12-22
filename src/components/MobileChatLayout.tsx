@@ -1,7 +1,7 @@
 import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
 import React, { useRef, useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { CleanChatIntro, CleanChatSessionBar } from './CleanChatChrome';
+import { CleanChatIntro, CleanChatSessionBar, PendingChatQuestion } from './CleanChatChrome';
 import { MessageBubble, StreamingMessageBubble } from './MessageBubble';
 import { MobileComposer } from './MobileComposer';
 import { ScrollControls } from './ScrollControls';
@@ -13,6 +13,7 @@ interface MobileChatLayoutProps {
   currentTurns: Turn[];
   isAnalyzing: boolean;
   streamingStage: string;
+  pendingQuestion: string;
   streamingResponseText: string;
   streamingTokens: number;
   isTokenEstimated: boolean;
@@ -24,7 +25,7 @@ interface MobileChatLayoutProps {
     reasoningProfile?: ReasoningProfile,
     forceSessionId?: string,
     humanDecisionFollowup?: HumanDecisionFollowupReference
-  ) => void;
+  ) => Promise<boolean | void>;
   onCancelAnalysis: () => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
@@ -48,6 +49,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   currentTurns,
   isAnalyzing,
   streamingStage,
+  pendingQuestion,
   streamingResponseText,
   streamingTokens,
   isTokenEstimated,
@@ -159,6 +161,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
                   />
                 ))}
 
+                {pendingQuestion && <PendingChatQuestion text={pendingQuestion} />}
                 {isAnalyzing && (
                   <StreamingMessageBubble
                     streamingStage={streamingStage}

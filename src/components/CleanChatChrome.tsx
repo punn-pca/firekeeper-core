@@ -54,3 +54,11 @@ export function CleanChatSessionBar({
     </div>
   );
 }
+
+export function PendingChatQuestion({ text }: { text: string }) {
+  return (
+    <div aria-label="คำถามที่ส่งแล้ว" className="my-4 ml-auto max-w-[85%] rounded-2xl border border-current/15 bg-current/5 px-4 py-3 text-sm">
+      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
+    </div>
+  );
+}
