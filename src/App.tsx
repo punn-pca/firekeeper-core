@@ -993,7 +993,7 @@ function MainWorkspace() {
           </div>
         )}
         {/* Error Alert with Smart Auth Call-To-Action */}
-        {errorMessage && !(activeTab === 'chat' && quotaMessage) && (
+        {errorMessage && !(activeTab === 'chat' && (quotaMessage || isMobileView)) && (
           <div className="bg-rose-950/90 border border-rose-500/60 p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between text-rose-100 text-xs sm:text-sm shadow-xl gap-2.5 animate-fadeIn">
             <div className="flex items-center space-x-3 min-w-0">
               <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
