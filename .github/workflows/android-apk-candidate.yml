@@ -3,11 +3,16 @@ on:
   push:
     branches: [build/android-apk-candidate]
     paths: ['mobile/**', '.github/workflows/android-apk-candidate.yml']
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['mobile/**', '.github/workflows/android-apk-candidate.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   android:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'build/android-apk-candidate')
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
