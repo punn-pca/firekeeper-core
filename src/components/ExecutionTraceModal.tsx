@@ -439,8 +439,19 @@ function TraceExplorer({ trace, inline = false, onClose }: {
                 <div className="text-[11px] p-2 border rounded-lg border-inherit">
                   <p className="font-semibold">ขั้นที่จับเวลาจริง ({runtimeStages.length})</p>
                   {runtimeStages.map(stage => (
-                    <div key={stage.name + stage.started_at} className="flex justify-between gap-2">
-                      <span>{stage.name} · {stage.status}</span><span>{Number.isFinite(stage.duration_ms) && stage.duration_ms >= 0 ? `${stage.duration_ms} ms` : 'N/A'}</span>
+                    <div key={stage.name + stage.started_at}>
+                      <div className="flex justify-between gap-2">
+                        <span>{stage.name} · {stage.status}</span><span>{Number.isFinite(stage.duration_ms) && stage.duration_ms >= 0 ? `${stage.duration_ms} ms` : 'N/A'}</span>
+                      </div>
+                      {stage.system_knowledge && (
+                        <div className="mt-1 p-2 rounded border border-inherit break-words">
+                          <p className="font-semibold">คลังความรู้ FIRE KEEPER · {stage.system_knowledge.count} ส่วนที่ดึงจริง</p>
+                          <p>{stage.system_knowledge.route === 'INTERNAL_ONLY' ? 'ใช้เอกสารภายใน ไม่ค้นเว็บ' : 'ใช้เอกสารภายในร่วมกับเส้นทางภายนอก'}</p>
+                          <p>{stage.system_knowledge.ids.join(', ')}</p>
+                          <p className="font-mono break-all">Revision: {stage.system_knowledge.revision}</p>
+                          <p>เอกสารออกแบบ ไม่ใช่หลักฐานยืนยันสถานะ Production</p>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

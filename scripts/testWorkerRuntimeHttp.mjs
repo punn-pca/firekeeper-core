@@ -233,6 +233,37 @@ try {
   assert.match(clarification, /"search_query":""/);
   const afterDenied = await (await call('/api/account/plan', { token: admin.token })).json();
   assert.equal(afterDenied.dailyUsed, 0);
+  // The real Worker route must hydrate bundled self-knowledge even when web search is on.
+  for (const [question, expected, actor, webSearch] of [['FIRE KEEPER คืออะไร','FK-SYS-1-1',member.token,true], ['PCA มีกี่ขั้นตอน','FK-SYS-3-1',member.token,true], ['FIRE KEEPER คืออะไร','FK-SYS-1-1',firstGuest,false]]) {
+    const answer = await call('/api/pca/stream', {
+      method: 'POST', token: actor, body: { question, provider: 'deepseek', webSearch, analysisRequestId: 'local-rag-' + expected + '-' + webSearch },
+    });
+    const sse = await answer.text();
+    assert.equal(answer.status, 200, sse);
+    assert.doesNotMatch(sse, /event: error|CLARIFICATION_REQUIRED/);
+    const frame = sse.match(/event: complete\r?\ndata: (.+)/);
+    assert.ok(frame, 'RAG turn must complete');
+    const result = JSON.parse(frame[1]);
+    const state = result.pcaState;
+    assert.equal(state.web_search_status, 'NOT_REQUESTED');
+    assert.equal(state.requested_web_search_scope, webSearch ? 'public-only' : undefined);
+    assert.equal(state.web_search_scope, 'off');
+    assert.equal(state.web_evidence.length, 0);
+    const step = state.trace.find(x => x.stage === 'context_hydration');
+    assert.equal(step.output.system_knowledge_count, state.publication_sources.length);
+    assert.ok(step.output.system_knowledge_source_ids.split(',').includes(expected));
+    assert.equal(step.output.system_knowledge_runtime_status_verified, false);
+    const cited = state.claim_evidence_matrix[0].evidence_links[0];
+    assert.equal(cited.evidence_id, expected);
+    assert.match(cited.source_url_or_locator, /github\.com\/punn-pca\/firekeeper-core\/blob\/[a-f0-9]{40}\/docs\/(?:FIREKEEPER_KNOWLEDGE_BASE|FIRE_KEEPER_SPEC)\.md#L/);
+    assert.ok(result.fullResponse.includes(cited.source_url_or_locator));
+    assert.ok(state.publication_sources.every(source => source.id.startsWith('FK-SYS-')));
+    const trace = await call('/api/audit/' + state.execution_id + '/turn-trace?auditHash=' + state.integrity_hash + '&responseHash=' + state.published_response_sha256, {token:actor});
+    assert.equal(trace.status, 200);
+    const restored = await trace.json();
+    assert.equal(restored.trace.find(x => x.stage === 'context_hydration').output.system_knowledge_source_ids, step.output.system_knowledge_source_ids);
+    assert.equal(restored.publication_sources.length, state.publication_sources.length);
+  }
   await testFloodWorkerRuntime(call, assert, firstGuest, admin.token, member.token);
   await testN8nWorkerRuntime(call, assert);
   console.log('Local Worker HTTP, D1 migration/auth, isolation and governance smoke test passed.');

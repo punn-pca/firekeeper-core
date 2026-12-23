@@ -1,3 +1,4 @@
+import { readRecordedSystemKnowledge } from './recordedSystemKnowledge';
 import { getPublishedTurnSources } from './publicationSources';
 import CryptoJS from 'crypto-js';
 import {
@@ -152,8 +153,9 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   const isWorkerRuntime = (pcaState as any)?.trace_scope === 'CLOUDFLARE_WORKER_EXECUTED_STEPS';
   const runtimeStages = traceArr.flatMap((entry: any) => {
     const timing = getRecordedTiming(entry);
+    const knowledge = isWorkerRuntime ? readRecordedSystemKnowledge(entry) : undefined;
     return timing && typeof entry.stage === 'string'
-      ? [{ ...timing, name: entry.stage, status: String(entry.status || 'NOT_RECORDED') }]
+      ? [{ ...timing, name: entry.stage, status: String(entry.status || 'NOT_RECORDED'), ...(knowledge ? { system_knowledge: knowledge } : {}) }]
       : [];
   });
   const logicalArgument = (pcaState as any)?.logical_argument;

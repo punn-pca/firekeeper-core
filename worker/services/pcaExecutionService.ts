@@ -12,6 +12,7 @@ import { executePcaModel } from './pcaModelExecutionService';
 import { persistPcaAuditAndUsage } from './pcaAuditService';
 import { buildPcaSystemPrompt } from './pcaPromptService';
 import { retrieveRelevantDocumentChunks } from './pcaContextService';
+import { classifySystemKnowledge, retrieveSystemKnowledge } from './pcaSystemKnowledgeService';
 import type { WorkerEnv } from '../types';
 
 export class PcaExecutionError extends Error {
@@ -129,17 +130,23 @@ export async function executePcaAnalysis(input: {
   try {
     activeStage = 'context_hydration';
     activeStageStartedAt = Date.now();
+    const knowledgeIntent = classifySystemKnowledge(normalizedQuestion);
+    const systemKnowledge = retrieveSystemKnowledge(knowledgeIntent);
     const [memories, docs] = await Promise.all([
       listUserMemories(env.DB, principal.userId),
       retrieveRelevantDocumentChunks(env.DB, principal.userId, normalizedQuestion),
     ]);
     const memoriesText = memories.slice(0, 12).map((m) => JSON.stringify({layer: m.layer, content: m.content})).join('\n');
     const localDocsText = docs.map((d) => `Source (${d.docName}):\n${d.content}`).join('\n\n');
-    if (evaluatePcaTopicPolicy(accountPolicy, [memoriesText, localDocsText]).allowed === false) {
+    if (evaluatePcaTopicPolicy(accountPolicy, [memoriesText, localDocsText, systemKnowledge.text]).allowed === false) {
       throw new PcaExecutionError('POLICY_TOPIC_RESTRICTED', 403, 'POLICY_TOPIC_RESTRICTED');
     }
-    const xResult = await searchXEvidence(env, normalizedQuestion);
+    const xResult = knowledgeIntent.route === 'INTERNAL_ONLY'
+      ? { enabled: false, evidence: [], error: undefined }
+      : await searchXEvidence(env, normalizedQuestion);
+    const retrievedSources = [...systemKnowledge.sources, ...xResult.evidence];
     const docsText = [
+      systemKnowledge.text,
       localDocsText,
       xResult.evidence.length
         ? ['[External X Posts — UNVERIFIED; retrieval does not establish truth]', ...xResult.evidence.map((item) => `[UNVERIFIED] ${item.source} (${item.publishedAt || 'date unavailable'})\n${item.content}\nSource: ${item.sourceUrl}`)].join('\n\n')
@@ -153,7 +160,7 @@ export async function executePcaAnalysis(input: {
       startedAtMs: activeStageStartedAt,
       endedAtMs: Date.now(),
       status: 'COMPLETED',
-      output: { memories_used: Math.min(memories.length, 12), document_chunks_used: docs.length, x_evidence_count: xResult.evidence.length },
+      output: { memories_used: Math.min(memories.length, 12), document_chunks_used: docs.length, ...systemKnowledge.trace, x_evidence_count: xResult.evidence.length },
     }));
 
     const messages: LlmMessage[] = [
@@ -164,7 +171,7 @@ export async function executePcaAnalysis(input: {
         docsText,
         provider: providerConfig.provider,
         model: providerConfig.model,
-      }) + (xResult.evidence.length ? '\n\n' + formatClaimCitationGuide(xResult.evidence) : '') },
+      }) + (retrievedSources.length ? '\n\n' + formatClaimCitationGuide(retrievedSources) : '') },
       { role: 'user', content: normalizedQuestion },
     ];
 
@@ -191,7 +198,7 @@ export async function executePcaAnalysis(input: {
     }
     const publication = await preparePcaPublication({
       providerConfig, rawText: model.rawText, question: normalizedQuestion, reasoningCharacters: model.reasoningCharacters,
-      modelTokens: model.totalTokens, sources: xResult.evidence,
+      modelTokens: model.totalTokens, sources: retrievedSources,
     });
     if (evaluatePcaTopicPolicy(accountPolicy, [publication.text]).allowed === false) {
       throw new PcaExecutionError('POLICY_TOPIC_RESTRICTED', 403, 'POLICY_TOPIC_RESTRICTED');
