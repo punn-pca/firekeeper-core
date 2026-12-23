@@ -14,6 +14,7 @@ import { executePcaModel } from '../services/pcaModelExecutionService';
 import { buildPcaSystemPrompt, standardizeModelResponse } from '../services/pcaPromptService';
 export { buildPcaSystemPrompt, standardizeModelResponse };
 import { retrieveRelevantDocumentChunks } from '../services/pcaContextService';
+import { classifySystemKnowledge, retrieveSystemKnowledge } from '../services/pcaSystemKnowledgeService';
 import { persistPcaAuditAndUsage } from '../services/pcaAuditService';
 import {
   UNIFIED_MODEL_STANDARD_ID,
@@ -275,8 +276,14 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
   ]);
   if (inputPolicy.allowed === false) return c.json({ error: inputPolicy.error }, inputPolicy.status);
 
+  const lastUserTurn = history.filter((turn: {role: string; content: string}) => turn.role === 'user').at(-1);
+  const implicitSelf = attachments.length === 0 && (!lastUserTurn || classifySystemKnowledge(lastUserTurn.content, false).route !== 'NOT_REQUESTED');
+  const knowledgeIntent = classifySystemKnowledge(question, implicitSelf);
   const searchResolution = webSearchMode !== 'off' && question
-    ? resolveWorkerSearch(question, history) : null;
+    ? knowledgeIntent.route === 'INTERNAL_ONLY'
+      ? { user_query: question, resolved_query: question, search_required: false, context_used: [], search_query: '', ambiguity: false }
+      : resolveWorkerSearch(question, history)
+    : null;
   if (searchResolution && evaluatePcaTopicPolicy(accountPolicy, [
     searchResolution.resolved_query, searchResolution.search_query, ...searchResolution.context_used,
   ]).allowed === false) return c.json({ error: 'POLICY_TOPIC_RESTRICTED' }, 403);
@@ -346,6 +353,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
 
       if (searchResolution) await writeRaw(formatSse('contextual_search_resolution', searchResolution));
 
+      const systemKnowledge = retrieveSystemKnowledge(knowledgeIntent);
       const [memories, docChunks] = await Promise.all([
         listUserMemories(c.env.DB, user.userId),
         retrieveRelevantDocumentChunks(c.env.DB, user.userId, question),
@@ -360,7 +368,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
         .map((d) => `Source (${d.docName}):\n${d.content}`)
         .join('\n\n');
 
-      if (evaluatePcaTopicPolicy(accountPolicy, [memoriesText, docsText]).allowed === false) {
+      if (evaluatePcaTopicPolicy(accountPolicy, [memoriesText, docsText, systemKnowledge.text]).allowed === false) {
         throw new Error('POLICY_TOPIC_RESTRICTED');
       }
 
@@ -382,13 +390,13 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           : searchQuery ? '[Search query resolution — inferred context, not external evidence]\n' + JSON.stringify(searchResolution)
             : '[Web retrieval not performed: the resolver determined the current request does not require a web search.]'
         : '';
-      const combinedDocsText = [docsText, searchNote, formatPublicWebEvidence(webResult), xEvidenceText].filter(Boolean).join('\n\n');
+      const combinedDocsText = [systemKnowledge.text, docsText, searchNote, formatPublicWebEvidence(webResult), xEvidenceText].filter(Boolean).join('\n\n');
 
       if (evaluatePcaTopicPolicy(accountPolicy, [combinedDocsText]).allowed === false) {
         throw new Error('POLICY_TOPIC_RESTRICTED');
       }
 
-      const retrievedSources = [...webResult.evidence, ...xResult.evidence];
+      const retrievedSources = [...systemKnowledge.sources, ...webResult.evidence, ...xResult.evidence];
       const systemPrompt = buildPcaSystemPrompt({
         tone: body.tone,
         deepReasoning: Boolean(body.deepReasoning),
@@ -423,6 +431,7 @@ pcaStreamRoutes.post('/api/pca/stream', requireUserOrGuest, async (c) => {
           output: {
             memories_used: Math.min(memories.length, 12),
             document_chunks_used: docChunks.length,
+            ...systemKnowledge.trace,
             attachment_count: attachments.length,
             x_evidence_count: xResult.evidence.length,
             web_evidence_count: webResult.evidence.length,

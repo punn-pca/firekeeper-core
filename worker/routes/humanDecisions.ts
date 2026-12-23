@@ -4,6 +4,7 @@ import type { AuthUser, WorkerAppEnv } from '../types';
 import { ACTIVE_AUDIT_EXPIRY_SQL } from '../lib/auditRetention';
 import { sha256Hex } from '../lib/crypto';
 import { loadPcaAccountPolicy } from '../services/pcaPolicyService';
+import { projectSystemKnowledgeTraceOutput } from '../../src/utils/recordedSystemKnowledge';
 import { normalizePublicationSources } from '../../src/utils/publicationSources';
 
 export const humanDecisionRoutes = new Hono<WorkerAppEnv>();
@@ -156,7 +157,7 @@ humanDecisionRoutes.get('/api/audit/:executionId/turn-trace', requireUserOrGuest
     trace: p.trace.map((stage: any) => ({
       stage: stage.stage, status: stage.status, timestamp: stage.timestamp,
       start_time_ms: stage.start_time_ms, end_time_ms: stage.end_time_ms,
-      duration_ms: stage.duration_ms, output: {},
+      duration_ms: stage.duration_ms, output: projectSystemKnowledgeTraceOutput(stage),
     })),
   });
 });

@@ -36,7 +36,7 @@
     "test:worker-http": "node scripts/testWorkerRuntimeHttp.mjs",
     "test:grounding": "node --import tsx scripts/testRuntimeGrounding.ts && node --import tsx scripts/testTemporalResponseCheck.ts && node --import tsx scripts/testEvidenceOrigin.ts && node --import tsx scripts/testFinalClaimGuard.ts",
     "test:executive-analysis": "node --import tsx scripts/testExecutiveAnalysis.ts",
-    "test:cloudflare-bridge": "node --import tsx scripts/testCloudflareBackendBridge.ts && node --import tsx scripts/testXWorkerEvidence.ts && node --import tsx scripts/testCloudflareTaxonomyPrompt.ts && node --import tsx scripts/testCloudflareTraceContract.ts && node --import tsx scripts/testPublishedTraceAlignment.ts && node --import tsx scripts/testUnifiedModelStandard.ts",
+    "test:cloudflare-bridge": "node scripts/generateFirekeeperSystemKnowledge.mjs --check && node --import tsx scripts/testWorkerSystemKnowledge.ts && node --import tsx scripts/testCloudflareBackendBridge.ts && node --import tsx scripts/testXWorkerEvidence.ts && node --import tsx scripts/testCloudflareTaxonomyPrompt.ts && node --import tsx scripts/testCloudflareTraceContract.ts && node --import tsx scripts/testPublishedTraceAlignment.ts && node --import tsx scripts/testUnifiedModelStandard.ts",
     "test:streaming": "node --import tsx scripts/testStreamingPublicationGate.ts && node --import tsx scripts/testWorkerThaiLanguagePublication.ts",
     "test:gemini-enterprise": "node --import tsx scripts/testGeminiEnterpriseWorkerGateway.ts",
     "test:worker-claim-benchmark": "node --import tsx scripts/benchmarkWorkerClaimPublication.ts",

@@ -1,5 +1,6 @@
 import type { ConversationTurn, PCAState } from '../types';
 import { sha256 } from './executionTraceEngine';
+import { readRecordedSystemKnowledge, type RecordedSystemKnowledge } from './recordedSystemKnowledge';
 import { getPublishedTurnSources } from './publicationSources';
 
 const RECORDED_SCOPE = 'CLOUDFLARE_WORKER_EXECUTED_STEPS';
@@ -11,7 +12,7 @@ type RecordedState = Partial<PCAState> & {
   integrity_hash?: string;
   published_response_sha256?: string;
 };
-type Stage = { name: string; status?: string; duration?: number | null };
+type Stage = { name: string; status?: string; duration?: number | null; systemKnowledge?: RecordedSystemKnowledge };
 type Source = { id: string; source: string; sourceUrl: string };
 type Claim = { key: string; text: string; status: string; refs: string[] };
 type OfflineTrace =
@@ -67,10 +68,10 @@ export async function resolveOfflineTurnTrace(turn: ConversationTurn, fetcher?: 
         const end = stage.end_time_ms;
         const duration = typeof start === 'number' && typeof end === 'number' ? finiteDuration(end - start) : undefined;
         const status = 'status' in stage && typeof stage.status === 'string' ? stage.status : undefined;
-        return [{ name: stage.stage, status, duration }];
+        return [{ name: stage.stage, status, duration, systemKnowledge: readRecordedSystemKnowledge(stage) }];
       })
     : savedStages!.flatMap(stage => typeof stage?.name === 'string' && stage.name
-        ? [{ name: stage.name, status: stage.status, duration: finiteDuration(stage.duration_ms) }] : []);
+        ? [{ name: stage.name, status: stage.status, duration: finiteDuration(stage.duration_ms), systemKnowledge: stage.system_knowledge }] : []);
   const sources: Source[] = getPublishedTurnSources(state) ?? [];
   const knownIds = new Set(sources.map(source => source.id));
   const rows = state?.claim_evidence_matrix ?? saved?.claim_evidence_matrix ?? [];
@@ -107,7 +108,7 @@ export function renderOfflineTurnTrace(trace: OfflineTrace): string {
   const sourceLink = (source: Source) =>
     `<a href="${esc(source.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(source.source)}</a>`;
   const stages = trace.stages.length
-    ? `<ol>${trace.stages.map(stage => `<li><strong>${esc(stage.name)}</strong> · ${esc(stage.status || 'N/A')} · ${ms(stage.duration)}</li>`).join('')}</ol>`
+    ? `<ol>${trace.stages.map(stage => `<li><strong>${esc(stage.name)}</strong> · ${esc(stage.status || 'N/A')} · ${ms(stage.duration)}${stage.systemKnowledge ? `<br>คลังความรู้ FIRE KEEPER · ${esc(stage.systemKnowledge.count)} ส่วน · ${esc(stage.systemKnowledge.ids.join(', '))} · Revision: ${esc(stage.systemKnowledge.revision)} · เอกสารออกแบบ ไม่ใช่สถานะ Production` : ''}</li>`).join('')}</ol>`
     : '<p>N/A · ไม่มีขั้นตอนที่บันทึกจากการรันจริง</p>';
   const sources = trace.sources.length
     ? `<ul>${trace.sources.map(source => `<li>${sourceLink(source)}</li>`).join('')}</ul>` : '<p>ไม่มีแหล่งข้อมูลที่บันทึกไว้</p>';

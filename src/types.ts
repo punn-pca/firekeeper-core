@@ -1,3 +1,4 @@
+import type { RecordedSystemKnowledge } from './utils/recordedSystemKnowledge';
 import type { PublicationSource } from './utils/publicationSources';
 import type { ClaimEvidenceItem } from './utils/claimEvidenceMatrix';
 import { DecisionObject } from './shared/contracts/decision';
@@ -632,7 +633,7 @@ export interface DecisionExecutionTrace {
   human_agency_level: string;
   steps: ExecutionStepRecord[];
   evidence_lineage: EvidenceLineageItem[];
-  runtime_stages?: Array<{ name: string; started_at: string; completed_at: string; duration_ms: number; status: string }>;
+  runtime_stages?: Array<{ name: string; started_at: string; completed_at: string; duration_ms: number; status: string; system_knowledge?: RecordedSystemKnowledge }>;
   decision_lineage: DecisionLineageTree;
   /** Exact user-visible answer text, bound to provenance_hashes.output_sha256. */
   response_text?: string;
