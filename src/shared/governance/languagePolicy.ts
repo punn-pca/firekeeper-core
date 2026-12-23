@@ -43,17 +43,20 @@ export function detectUserRequestedLanguage(query: string): string {
   if (!query || typeof query !== 'string') return 'th';
   const q = query.trim().toLowerCase();
 
+  // Thai has no Latin-style word boundary. Ignore a negated Thai target directive.
+  const languageDirectiveText = q.replace(/(?:ห้าม|ไม่ต้อง|อย่า|ไม่ควร|ไม่ให้|ไม่)\s*(?:ตอบ(?:เป็น)?|ขอ|ใช้|เขียน(?:เป็น)?|แปล(?:เป็น|ให้เป็น)?)\s*ภาษา(?:อังกฤษ|ญี่ปุ่น|จีน)/g, '');
+
   // Explicit instruction requests
   if (/\b(answer in english|reply in english|respond in english|in english please|write in english|explain in english)\b/i.test(q)) {
     return 'en';
   }
-  if (/\b(ตอบเป็นภาษาอังกฤษ|ขอภาษาอังกฤษ|ตอบภาษาอังกฤษ|ใช้ภาษาอังกฤษ)\b/i.test(q)) {
+  if (/(?:ตอบ(?:เป็น)?|ขอ|ใช้|เขียน(?:เป็น)?|แปล(?:เป็น|ให้เป็น)?)\s*ภาษาอังกฤษ/i.test(languageDirectiveText)) {
     return 'en';
   }
-  if (/\b(answer in japanese|reply in japanese|ตอบเป็นภาษาญี่ปุ่น)\b/i.test(q)) {
+  if (/\b(answer in japanese|reply in japanese)\b/i.test(q) || /(?:ตอบ(?:เป็น)?|ขอ|ใช้|เขียน(?:เป็น)?|แปล(?:เป็น|ให้เป็น)?)\s*ภาษาญี่ปุ่น/i.test(languageDirectiveText)) {
     return 'ja';
   }
-  if (/\b(answer in chinese|reply in chinese|ตอบเป็นภาษาจีน)\b/i.test(q)) {
+  if (/\b(answer in chinese|reply in chinese)\b/i.test(q) || /(?:ตอบ(?:เป็น)?|ขอ|ใช้|เขียน(?:เป็น)?|แปล(?:เป็น|ให้เป็น)?)\s*ภาษาจีน/i.test(languageDirectiveText)) {
     return 'zh';
   }
 
