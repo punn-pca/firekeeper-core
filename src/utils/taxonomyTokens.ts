@@ -18,11 +18,11 @@
  * 3. WHAT IS UNCERTAIN (สิ่งที่ไม่แน่นอน / มีความขัดแย้ง):
  *    - [UNCERTAINTY]      = Red         (#F87171 dark / #B91C1C light)
  *    - [UNKNOWN]          = Gray        (#CBD5E1 dark / #475569 light)
- *    - [CONTRADICTION]    = Vermilion   (#FB923C dark / #C2410C light)
+ *    - [CONTRADICTION]    = Flame-red   (#FF8A80 dark / #9F1239 light)
  * 
  * 4. WHAT LIMITS THE DECISION (สิ่งที่จำกัดหรือกำหนดกรอบการตัดสินใจ):
  *    - [ASSUMPTION]       = Amber       (#FBBF24 dark / #92400E light)
- *    - [CONSTRAINT]       = Violet/Teal (#C084FC dark / #7E22CE light)
+ *    - [CONSTRAINT]       = Teal        (#5EEAD4 dark / #115E59 light)
  *    - [TRADE_OFF]        = Pink        (#F9A8D4 dark / #BE185D light)
  *    - [DECISION_GAP]     = Crimson     (#FB7185 dark / #BE123C light)
  */
@@ -138,6 +138,8 @@ export type TaxonomyColorName =
   | 'slate'
   | 'rose'
   | 'vermilion'
+  | 'flame-red'
+  | 'teal'
   | 'violet';
 
 export interface TaxonomyMeta {
@@ -401,16 +403,16 @@ export const INFORMATION_TAXONOMY_MAP: Record<string, TaxonomyMeta> = {
     thLabel: 'ข้อขัดแย้งเชิงข้อมูล',
     description: 'ข้อมูลหรือหลักฐานจากสองแหล่งขึ้นไปให้ข้อสรุปที่ไม่สอดคล้องกันหรือขัดแย้งกันโดยตรง',
     pillar: 'WHAT IS UNCERTAIN',
-    colorName: 'vermilion',
+    colorName: 'flame-red',
     badgeClass: 'taxonomy-badge taxonomy-badge-contradiction',
     textClass: 'taxonomy-text-contradiction',
     hex: {
-      darkText: '#FB923C',
-      darkBg: '#EA580C26',
-      darkBorder: '#EA580C59',
-      lightText: '#C2410C',
-      lightBg: '#FFEDD5',
-      lightBorder: '#FDBA74',
+      darkText: '#FF8A80',
+      darkBg: '#EF444426',
+      darkBorder: '#EF444459',
+      lightText: '#9F1239',
+      lightBg: '#FFF1F2',
+      lightBorder: '#FDA4AF',
     },
   },
 
@@ -441,16 +443,16 @@ export const INFORMATION_TAXONOMY_MAP: Record<string, TaxonomyMeta> = {
     thLabel: 'เงื่อนไขและข้อจำกัด',
     description: 'เงื่อนไขหรือข้อจำกัดภาคบังคับที่การวิเคราะห์และการตัดสินใจต้องเคารพและปฏิบัติตาม (เช่น งบประมาณ, กรอบเวลา, กฎหมาย)',
     pillar: 'WHAT LIMITS THE DECISION',
-    colorName: 'violet',
+    colorName: 'teal',
     badgeClass: 'taxonomy-badge taxonomy-badge-constraint',
     textClass: 'taxonomy-text-constraint',
     hex: {
-      darkText: '#E879F9',
-      darkBg: '#A855F726',
-      darkBorder: '#A855F759',
-      lightText: '#86198F',
-      lightBg: '#FAE8FF',
-      lightBorder: '#F0ABFC',
+      darkText: '#5EEAD4',
+      darkBg: '#14B8A626',
+      darkBorder: '#14B8A659',
+      lightText: '#115E59',
+      lightBg: '#CCFBF1',
+      lightBorder: '#5EEAD4',
     },
   },
   TRADE_OFF: {

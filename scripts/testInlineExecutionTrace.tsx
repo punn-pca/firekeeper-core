@@ -14,7 +14,8 @@ const inline = load(renderToStaticMarkup(<ThemeProvider><InlineExecutionTrace tr
 assert.equal(inline('[data-trace-display="inline"]').length, 1);
 assert.equal(inline('[data-trace-display="overlay"], [role="dialog"], .fixed').length, 0);
 assert.match(inline('body').text(), /รายละเอียด Trace และบันทึกการวิเคราะห์/);
-assert.match(inline('body').text(), /Latency:\s*N\/A/);
+assert.match(inline('body').text(), /ช่วงเวลาวิเคราะห์:\s*N\/A/);
+assert.match(inline('body').text(), /LLM stage latency:\s*N\/A/);
 assert.doesNotMatch(inline('body').text(), /Raw JSON/);
 assert.equal(inline('[title="ส่งออก Trace เป็น JSON"]').length, 0);
 assert.ok(inline('button[aria-pressed="true"]').length > 0, 'Inline step selector remains available');

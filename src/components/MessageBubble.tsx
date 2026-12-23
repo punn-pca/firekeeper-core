@@ -19,9 +19,11 @@ import { exportToHtmlReport } from '../utils/exportUtils';
 import { loadRecordedTurnTrace } from '../utils/offlineTurnTrace';
 import { generateการตัดสินใจExecutionTrace, sha256 } from '../utils/executionTraceEngine';
 import { InlineExecutionTrace } from './ExecutionTraceModal';
+import { TraceJsonExportButton } from './TraceJsonExportButton';
 import { useTheme } from '../context/ThemeContext';
 import { useModel } from '../context/ModelContext';
-import { formatModelTag, resolveModelDetails } from '../utils/modelUtils';
+import { formatModelTag } from '../utils/modelUtils';
+import { recordedModelLabel, measuredDuration } from '../utils/recordedTurnMetrics';
 import { getTaxonomyMeta, normalizeTaxonomyType } from '../utils/taxonomyTokens';
 import { classifyEvidenceValidity, mapHypothesesForDecision } from '../utils/executiveAnalysis';
 import { publicWebUrl } from '../utils/publicWebUrl';
@@ -111,6 +113,7 @@ const renderTaxonomyBadges = (children: React.ReactNode, isLight: boolean): Reac
           className="inline-flex items-center rounded-md border px-1.5 py-0.5 mx-0.5 font-mono text-[0.78em] font-bold tracking-wide align-baseline whitespace-nowrap"
           style={palette}
         >
+          {meta.type === 'CONTRADICTION' && <span aria-hidden="true" className="mr-1 inline-block h-[.72em] w-[.72em] shrink-0 bg-current [clip-path:polygon(50%_0,100%_100%,0_100%)]" />}
           {meta.label}
         </span>
       );
@@ -652,7 +655,9 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
   const turnTime = turn.timestamp || (turn.pcaState as any)?.end_time || (turn.pcaState as any)?.start_time;
   const displayTime = formatDisplayTime(turnTime);
   const fullDateTime = formatFullDateTime(turnTime);
-  const assistantModelName = resolveModelDetails(turn.model || turn.pcaState?.llm_model, turn.pcaState?.llm_provider).displayName;
+  const recordedTraceModel = traceState?.execution_trace?.response_text === turn.content
+    ? traceState?.execution_trace?.model_name : undefined;
+  const assistantModelName = recordedModelLabel(recordedTraceModel || traceState?.llm_model || turn.pcaState?.llm_model || turn.model);
 
   // Calculate timing & latency between user question and assistant answer
   const userQuestionTime = !isUser 
@@ -661,14 +666,17 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
   const displayUserQuestionTime = formatDisplayTime(userQuestionTime);
   const fullUserQuestionTime = formatFullDateTime(userQuestionTime);
 
-  let responseDurationMs = turn.durationMs ?? turn.pcaState?.execution_time_ms ?? (turn.pcaState?.telemetry as any)?.durationMs;
-  if ((responseDurationMs === undefined || responseDurationMs === null || responseDurationMs <= 0) && !isUser && userQuestionTime && turnTime) {
-    const diff = new Date(turnTime).getTime() - new Date(userQuestionTime).getTime();
-    if (diff > 0 && diff < 86400000) {
-      responseDurationMs = diff;
-    }
-  }
-  const formattedDuration = formatDuration(responseDurationMs);
+  // Browser round trip and Worker analysis interval are different metrics.
+  // Historical duration fields may lack source metadata, so label the measured basis.
+  const clientDuration = measuredDuration(turn.durationMs);
+  const workerDuration = measuredDuration(turn.pcaState?.execution_time_ms);
+  const elapsedFromTimestamps = !isUser && userQuestionTime && turnTime
+    ? measuredDuration(new Date(turnTime).getTime() - new Date(userQuestionTime).getTime()) : null;
+  const responseDurationMs = clientDuration ?? elapsedFromTimestamps ?? workerDuration;
+  const durationLabel = clientDuration !== null ? 'เวลาตอบที่บันทึก'
+    : elapsedFromTimestamps !== null ? 'ช่วงเวลาถาม–ตอบ'
+      : workerDuration !== null ? 'เวลาวิเคราะห์ที่ Worker บันทึก' : 'เวลาตอบ';
+  const formattedDuration = responseDurationMs === null ? 'N/A' : formatDuration(responseDurationMs);
 
   // Prefer the current answer's recorded state. A timestamp supplied by the
   // browser identifies the turn, not Worker processing time.
@@ -681,12 +689,12 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
       userInput: previousTurn?.role === 'user' ? previousTurn.content : traceState?.question || '',
       assistantOutput: turn.content,
       pcaState: traceState,
-      modelName: traceState?.llm_model || assistantModelName,
+      modelName: traceState?.llm_model || turn.pcaState?.llm_model || turn.model,
       totalDurationMs: traceState?.execution_time_ms,
       startTimeIso: traceState?.start_time,
       endTimeIso: traceState?.end_time,
     });
-  }, [isUser, recordedDataUnavailable, traceState, turn.content, previousTurn, assistantModelName]);
+  }, [isUser, recordedDataUnavailable, traceState, turn.content, previousTurn, turn.model, turn.pcaState?.llm_model]);
 
   // Resolve ความมั่นใจ for assistant message using authoritative backend state
   const confidenceData: ความมั่นใจCalibration | null = useMemo(() => {
@@ -882,24 +890,24 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
             className={`px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-mono rounded border flex items-center gap-1 shadow-sm ${
               isLight ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
             }`}
-            title={`ระยะเวลาคำนวณและประมวลผลคำตอบ (ตั้งแต่เริ่มส่งคำถามจนถึงตอบเสร็จ): ${formattedDuration}`}
+            title="เวลาตอบที่บันทึกหรือช่วงเวลาถาม–ตอบ ไม่ใช่เวลาเฉพาะ LLM; หากมีเฉพาะข้อมูล Worker จะแสดงเวลาวิเคราะห์ของ Worker"
           >
             <Zap className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-emerald-400'}`} />
-            <span>ใช้เวลา {formattedDuration}</span>
+            <span>{durationLabel}: {formattedDuration}</span>
           </span>
         )}
 
         {isUser && (turn.model || calculatedTokens > 0) && (() => {
           const rawModel = turn.model || turn.pcaState?.llm_model;
-          const modelDetails = resolveModelDetails(rawModel, turn.pcaState?.llm_provider);
+          const modelLabel = recordedModelLabel(rawModel);
           const modelName = formatModelTag(rawModel, turn.pcaState?.llm_provider);
           const costInfo = calculatedTokens > 0 ? calculateActualTokenCost(modelName, inputTokensVal, outputTokensVal) : null;
           return (
             <span className={`px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-mono rounded border flex items-center gap-1.5 shadow-sm ${
               isLight ? 'bg-slate-100 text-sky-800 border-slate-300' : 'bg-slate-800 text-sky-300 border-slate-700/80'
-            }`} title={costInfo ? `ต้นทุน API: ${costInfo.formattedTHB} (${costInfo.formattedUSD}) [Model: ${costInfo.metadata.model}, In: ${inputTokensVal}, Out: ${outputTokensVal}]` : `โมเดลที่ใช้งาน: ${modelDetails.displayName}`}>
+            }`} title={costInfo ? `ต้นทุน API: ${costInfo.formattedTHB} (${costInfo.formattedUSD}) [Model: ${costInfo.metadata.model}, In: ${inputTokensVal}, Out: ${outputTokensVal}]` : `โมเดลที่ใช้งาน: ${modelLabel}`}>
               <Cpu className={`w-3 h-3 ${isLight ? 'text-sky-600' : 'text-sky-400'}`} />
-              <span>{modelDetails.displayName}</span>
+              <span>{modelLabel}</span>
               {calculatedTokens > 0 && costInfo && (
                 <span className="opacity-80">({calculatedTokens.toLocaleString()} tokens{costInfo.costUSD > 0 ? ` • ${costInfo.formattedTHB}` : ''})</span>
               )}
@@ -1221,10 +1229,15 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
           {!recordedDataUnavailable && !executionTrace?.runtime_stages?.length && (
             <p className="mt-2 text-sm opacity-75">ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N/A</p>
           )}
-          {!recordedDataUnavailable && !traceState?.execution_trace && executionTrace && (
+          {!recordedDataUnavailable && executionTrace && traceState?.execution_trace !== executionTrace && (
             <p className="mt-2 text-sm opacity-75">ผังนี้สร้างจากคำตอบ ไม่ใช่บันทึกการรันจริง</p>
           )}
-          {answerPane === 'trace' && executionTrace && <InlineExecutionTrace trace={executionTrace} />}
+          {answerPane === 'trace' && executionTrace && (
+            <>
+              <div className="mt-3"><TraceJsonExportButton key={executionTrace.execution_id} trace={executionTrace} recorded={traceState?.execution_trace === executionTrace} /></div>
+              <InlineExecutionTrace trace={executionTrace} />
+            </>
+          )}
         </div>}
 
         {/* Assistant Footer & Human Agency ตรวจสอบย้อนหลัง Indicator */}
@@ -1240,7 +1253,7 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
               </span>
               <span className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10.5px] whitespace-nowrap ${
                 isLight ? 'bg-slate-100 text-amber-800 border-slate-300' : 'bg-slate-800 text-amber-300 border-slate-700/80'
-              }`} title={`โมเดลที่ตอบ: ${assistantModelName}`}>
+              }`} title={`โมเดลที่บันทึก: ${assistantModelName}`}>
                 <Cpu className={`w-3 h-3 ${isLight ? 'text-amber-600' : 'text-amber-400'}`} />
                 <span>{assistantModelName}</span>
               </span>

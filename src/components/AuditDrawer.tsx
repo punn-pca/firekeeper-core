@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, ShieldCheck, Database, FileText, ExternalLink, Activity, Scale, AlertTriangle, Layers, Brain } from 'lucide-react';
 import { PCAState, Turn } from '../types';
+import { measuredDuration, durationMilliseconds } from '../utils/recordedTurnMetrics';
 import { INFORMATION_TAXONOMY_MAP, normalizeTaxonomyType } from '../utils/taxonomyTokens';
 
 interface AuditDrawerProps {
@@ -27,7 +28,8 @@ export const AuditDrawer: React.FC<AuditDrawerProps> = ({ pcaState, turn, isLigh
   // Extract evidence sources from PCAState
   const sources = (pcaState as any)?.retrievedEvidence || (pcaState as any)?.sources || [];
   const confidenceScore = pcaState?.executiveMetrics?.confidenceScore ?? (pcaState as any)?.confidenceScore;
-  const executionMs = turn?.durationMs || pcaState?.executiveMetrics?.latencyMs;
+  const clientDuration = measuredDuration(turn?.durationMs);
+  const executionMs = clientDuration ?? measuredDuration(pcaState?.execution_time_ms);
   const bayesianProof = (pcaState as any)?.execution_trace?.bayesian_proof || (pcaState as any)?.bayesian_proof || null;
   const probabilityStatus = bayesianProof?.probability_status || null;
   const provenanceWarnings: string[] = Array.isArray(bayesianProof?.provenance_warnings)
@@ -42,7 +44,7 @@ export const AuditDrawer: React.FC<AuditDrawerProps> = ({ pcaState, turn, isLigh
 
   const hasTagCounts = Object.keys(tagCounts).length > 0;
   const hasSources = Array.isArray(sources) && sources.length > 0;
-  const hasAuditData = hasTagCounts || hasSources || typeof confidenceScore === 'number' || executionMs !== undefined;
+  const hasAuditData = hasTagCounts || hasSources || typeof confidenceScore === 'number' || executionMs !== null;
 
   return (
     <div className="mt-2 pt-2 border-t border-white/5 dark:border-white/5">
@@ -167,8 +169,8 @@ export const AuditDrawer: React.FC<AuditDrawerProps> = ({ pcaState, turn, isLigh
           {/* Execution Telemetry */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
             <div className="p-2 rounded bg-black/20 border border-white/5">
-              <span className="text-slate-400 block text-[9px] uppercase">Latency</span>
-              <span className="font-semibold">{executionMs ? `${(executionMs / 1000).toFixed(2)}s` : 'N/A'}</span>
+              <span className="text-slate-400 block text-[9px] uppercase">{clientDuration !== null ? 'Recorded Response Time' : 'Recorded Analysis Interval'}</span>
+              <span className="font-semibold">{durationMilliseconds(executionMs)}</span>
             </div>
             <div className="p-2 rounded bg-black/20 border border-white/5">
               <span className="text-slate-400 block text-[9px] uppercase">Token Count</span>

@@ -1,3 +1,4 @@
+import './testTraceJsonExport';
 import "./testAndroidReportExport";
 import "./testCompactRightDrawer";
 import "./testInlineExecutionTrace";
@@ -101,7 +102,7 @@ assert.match(mobileChat, /exampleRevision=\{exampleRevision\}/);
 assert.match(bubble, /<HumanDecisionGate/);
 assert.match(bubble, /ที่มาและสถานะหลักฐาน/);
 const tracePane = bubble.match(/id=\{paneId \+ '-trace'\}[\s\S]*?<\/div>\}/)?.[0] ?? '';
-assert.match(tracePane, /answerPane === 'trace' && executionTrace && <InlineExecutionTrace trace=\{executionTrace\}/);
+assert.match(tracePane, /answerPane === 'trace' && executionTrace && \([\s\S]*?<TraceJsonExportButton[\s\S]*?<InlineExecutionTrace trace=\{executionTrace\}/);
 assert.match(tracePane, /ไม่มีข้อมูลช่วงเวลาที่บันทึกจากการรันจริง: N\/A/);
 assert.match(tracePane, /ผังนี้สร้างจากคำตอบ ไม่ใช่บันทึกการรันจริง/);
 assert.doesNotMatch(bubble, /<ExecutionTraceModal|เปิด Trace ฉบับเต็ม/);

@@ -68,3 +68,35 @@ console.log('Published Trace alignment verified: 2 exact sources, 3 claims, no f
 
 const noEndTime = buildRealDecisionExecutionTrace({ ...options, totalDurationMs: undefined, endTimeIso: undefined, pcaState: null });
 assert.equal(noEndTime.total_duration_ms, null, 'Opening saved chat is not a measurement of analysis time');
+
+// Introductory labels introduce the following statements; they are not themselves
+// assertions. A genuine claim ending in a colon must still go through the gate.
+const headingExample = [
+  '[FACT] **ความเสี่ยงที่อาจเกิดขึ้น:** {{cite:cloudflare-workers}}',
+  '[INFERENCE] Possible impacts:',
+  '[FACT] There are 3 documented risks: {{cite:cloudflare-workers}}',
+  '[FACT] D1 Free: 5 million rows read/day {{cite:cloudflare-d1}}',
+  '[FACT] ความเสี่ยงที่อาจเกิดขึ้นมี 3 ประการ:',
+].join('\n');
+const headingGoverned = await governWorkerResponse(headingExample, sources, async () => { throw Error('fixture failed'); });
+assert.equal(headingGoverned.claims.length, 3);
+assert.equal(headingGoverned.review.attempted, 2);
+assert.equal(headingGoverned.review.completed, 0);
+assert.deepEqual(headingGoverned.claims.map(c => c.claim_text), [
+  'There are 3 documented risks:',
+  'D1 Free: 5 million rows read/day',
+  'ความเสี่ยงที่อาจเกิดขึ้นมี 3 ประการ:',
+]);
+assert.ok(headingGoverned.claims.every(c => c.status === 'UNTESTED'));
+assert.match(headingGoverned.text, /\[UNVERIFIED\] \*\*ความเสี่ยงที่อาจเกิดขึ้น:\*\*\n/);
+assert.doesNotMatch(headingGoverned.text, /ความเสี่ยงที่อาจเกิดขึ้น:\*\*.*\[แหล่ง/);
+const headingTrace = buildRealDecisionExecutionTrace({ ...options, assistantOutput: headingGoverned.text,
+  pcaState: { ...state, claim_evidence_matrix: headingGoverned.claims } });
+assert.deepEqual(headingTrace.claim_evidence_matrix, headingGoverned.claims);
+assert.equal(headingTrace.summary_metrics.claims_extracted_count, 3);
+assert.equal(headingTrace.summary_metrics.claims_evaluated_count, 0);
+const reconstructedHeading = buildRealDecisionExecutionTrace({ ...options, pcaState: null,
+  assistantOutput: '[INFERENCE] ความเสี่ยงที่อาจเกิดขึ้น:\n[UNVERIFIED] There are 3 documented risks:' });
+assert.ok(!reconstructedHeading.claim_evidence_matrix?.some(c => c.claim_text.includes('ความเสี่ยงที่อาจเกิดขึ้น:')));
+assert.ok(reconstructedHeading.claim_evidence_matrix?.some(c => c.claim_text.includes('There are 3 documented risks:')));
+console.log('Claim intro labels excluded without suppressing colon-ended assertions or fabricating verification.');

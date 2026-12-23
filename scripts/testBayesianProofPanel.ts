@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BayesianProofPanel } from '../src/components/ExecutionTraceModal';
+import { BayesianProofPanel, InlineExecutionTrace } from '../src/components/ExecutionTraceModal';
 import { calculateExactBayesianPosterior } from '../src/utils/bayesianEngine';
 import { buildRealDecisionExecutionTrace } from '../src/utils/executionTraceEngine';
 
@@ -47,3 +47,44 @@ assert.match(legacy, /Likelihood P\(E\|H\).*80\.0%/);
 const scenario = render({ ...empirical, probability_status: 'SCENARIO_ONLY' });
 assert.match(scenario, /สถานการณ์สมมติเท่านั้น/);
 console.log('Bayesian Proof panel: canonical/legacy fields, measured and scenario data, missing or uncalibrated inputs.');
+
+// Actual inline explorer markup: recorded model ID and separate timing scopes.
+import { ThemeProvider } from '../src/context/ThemeContext';
+import { recordedModelLabel, recordedLlmStageDuration, durationMilliseconds } from '../src/utils/recordedTurnMetrics';
+import type { PCAState } from '../src/types';
+const renderTrace = (trace: ReturnType<typeof buildRealDecisionExecutionTrace>) =>
+  renderToStaticMarkup(createElement(ThemeProvider, { children: createElement(InlineExecutionTrace, { trace }) }));
+
+const syntheticModelState = {
+  llm_model: 'deepseek/deepseek-chat',
+  trace_scope: 'CLOUDFLARE_WORKER_EXECUTED_STEPS',
+  trace: [{ stage: 'model_reasoning', status: 'COMPLETED', start_time_ms: 1000, end_time_ms: 1600 }],
+} as unknown as Partial<PCAState>;
+const runtimeTrace = buildRealDecisionExecutionTrace({
+  userInput: 'What happened?', assistantOutput: 'Test response',
+  totalDurationMs: 1200, pcaState: syntheticModelState,
+});
+assert.equal(runtimeTrace.model_name, 'deepseek/deepseek-chat');
+assert.equal(recordedModelLabel(runtimeTrace.model_name), 'deepseek-chat');
+assert.equal(recordedModelLabel('deepseek-chat'), 'deepseek-chat');
+assert.equal(recordedModelLabel('deepseek-v3'), 'deepseek-v3');
+assert.equal(recordedModelLabel('openrouter/deepseek/deepseek-chat'), 'openrouter/deepseek/deepseek-chat');
+assert.equal(recordedModelLabel(undefined), 'N/A');
+const recordedHtml = renderTrace(runtimeTrace);
+assert.match(recordedHtml, /ช่วงเวลาวิเคราะห์: <strong>1200 ms<\/strong>/);
+assert.match(recordedHtml, /LLM stage latency: <strong>600 ms<\/strong>/);
+assert.match(recordedHtml, /โมเดลที่บันทึก: <strong>deepseek-chat<\/strong>/);
+assert.doesNotMatch(recordedHtml, /DeepSeek-V3/);
+const noRuntimeHtml = renderTrace(noHypothesis);
+assert.match(noRuntimeHtml, /ช่วงเวลาวิเคราะห์: <strong>N\/A<\/strong>/);
+assert.match(noRuntimeHtml, /LLM stage latency: <strong>N\/A<\/strong>/);
+assert.match(noRuntimeHtml, /โมเดลที่บันทึก: <strong>N\/A<\/strong>/);
+assert.equal(durationMilliseconds(0), '0 ms');
+assert.equal(durationMilliseconds(Infinity), 'N/A');
+assert.equal(durationMilliseconds(-1), 'N/A');
+assert.equal(recordedLlmStageDuration([{name: 'model_reasoning', status: 'FAILED', duration_ms: 2}]), null);
+assert.equal(recordedLlmStageDuration([{name: 'model_reasoning', status: 'COMPLETED', duration_ms: -1}]), null);
+assert.equal(recordedLlmStageDuration([{name: 'model_reasoning', status: 'COMPLETED', duration_ms: 2}, {name: 'model_reasoning', status: 'COMPLETED', duration_ms: 3}]), null);
+const analysisStep = runtimeTrace.steps.find(step => step.stage_key === 'ANALYSIS_COMMUNICATION');
+assert.match(JSON.stringify(analysisStep), /"label":"SHA-256 Checksum","value":"[a-f0-9]{64}"/);
+console.log('Inline trace: recorded model ID, separate elapsed/model-stage times, N/A missing basis, full checksum.');
