@@ -37,8 +37,15 @@ const report = await generateHtmlChatReport([{ role: 'user', content }], null, [
 });
 assert.match(report, /Content-Security-Policy/);
 assert.match(report, /script-src 'none'/);
+assert.match(report, /style-src 'unsafe-inline'; font-src 'none'; img-src data:/);
+assert.doesNotMatch(report, /<link\b|@import|@font-face|url\s*\(/i);
 assert.doesNotMatch(report, /<script\b|\son\w+=|<sample>/i);
 assert.ok(report.includes(safeContent));
+assert.match(report, /<\/style>\s*<\/head>\s*<body[\s>]/);
+assert.match(report, /<\/body>\s*<\/html>$/);
+const canonicalTags = 'FACT EVIDENCE USER_CLAIM MODEL_KNOWLEDGE UNVERIFIED INFERENCE HYPOTHESIS ESTIMATE SCENARIO UNCERTAINTY UNKNOWN CONTRADICTION ASSUMPTION CONSTRAINT TRADE_OFF DECISION_GAP'.split(' ');
+const tagged = formatMarkdownToChatTranscriptHtml(canonicalTags.map(tag => '[' + tag + ']').join(' '));
+assert.equal(tagged.match(/class="taxonomy-badge taxonomy-badge-/g)?.length, 16);
 
 const dedicated = await generateActiveWidgetsHtmlReport(
   { understanding: content } as never, ['executive_summary'], 'architect', 'A & B <sample>', content

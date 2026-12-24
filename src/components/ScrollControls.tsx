@@ -58,7 +58,7 @@ export const ScrollControls: React.FC<ScrollControlsProps> = ({ isLight, activeT
   return (
     <div
       role="group"
-      className={`flex flex-col gap-2 pointer-events-none ${scrollContainerRef ? 'absolute bottom-3 right-3 z-20' : 'fixed right-4 sm:right-6 bottom-20 sm:bottom-24 z-40'}`}
+      className={`flex flex-col gap-2 pointer-events-none ${scrollContainerRef ? 'absolute bottom-7 right-3 z-20' : 'fixed right-4 sm:right-6 bottom-20 sm:bottom-24 z-40'}`}
       aria-label={inChat ? 'เลื่อนข้อความแชท' : 'Page scroll controls'}
     >
       {showScrollTop && (

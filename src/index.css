@@ -148,14 +148,14 @@
   --tax-decisiongap-border: #f43f5e59;
 
   /* CONTRADICTION — Vermilion / Flame-Red */
-  --tax-contradiction-text: #fb923c;
-  --tax-contradiction-bg: #ea580c26;
-  --tax-contradiction-border: #ea580c59;
+  --tax-contradiction-text: #ff8a80;
+  --tax-contradiction-bg: #ef444426;
+  --tax-contradiction-border: #ef444459;
 
-  /* CONSTRAINT — Violet / Deep Fuchsia */
-  --tax-constraint-text: #e879f9;
-  --tax-constraint-bg: #a855f726;
-  --tax-constraint-border: #a855f759;
+  /* CONSTRAINT — Teal */
+  --tax-constraint-text: #5eead4;
+  --tax-constraint-bg: #14b8a626;
+  --tax-constraint-border: #14b8a659;
 }
 
 [data-theme="light"] {
@@ -246,6 +246,12 @@
   --tax-decisiongap-text: #BE123C;
   --tax-decisiongap-bg: #FFE4E6;
   --tax-decisiongap-border: #FDA4AF;
+  --tax-contradiction-text: #9f1239;
+  --tax-contradiction-bg: #fff1f2;
+  --tax-contradiction-border: #fda4af;
+  --tax-constraint-text: #115e59;
+  --tax-constraint-bg: #ccfbf1;
+  --tax-constraint-border: #5eead4;
 }
 
 .fk-geometric-bg {
@@ -1461,6 +1467,19 @@ body, html {
   border-color: var(--tax-contradiction-border);
 }
 
+/* Decorative shape distinguishes the conflict badge without depending on hue.
+   The canonical text label remains visible and accessible. */
+.taxonomy-badge-contradiction::before {
+  content: "";
+  display: inline-block;
+  width: .72em;
+  height: .72em;
+  margin-inline-end: .35em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
 .taxonomy-badge-constraint {
   color: var(--tax-constraint-text);
   background-color: var(--tax-constraint-bg);
@@ -1617,15 +1636,15 @@ body, html {
 }
 
 [data-theme="light"] .taxonomy-badge-contradiction {
-  color: #C2410C !important;
-  background-color: #FFEDD5 !important;
-  border-color: #FDBA74 !important;
+  color: #9F1239 !important;
+  background-color: #FFF1F2 !important;
+  border-color: #FDA4AF !important;
 }
 
 [data-theme="light"] .taxonomy-badge-constraint {
-  color: #86198F !important;
-  background-color: #FAE8FF !important;
-  border-color: #F0ABFC !important;
+  color: #115E59 !important;
+  background-color: #CCFBF1 !important;
+  border-color: #5EEAD4 !important;
 }
 
 /* =========================================================
@@ -2526,4 +2545,27 @@ button, input, select, textarea { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fk-route-loading-art { animation: fk-route-loading-reveal 0s 180ms forwards; }
+}
+
+/* Scroll affordance for Trace sub-tabs. Local backgrounds cover the edge
+   shadows at each scroll endpoint, so only hidden content is indicated. */
+.fk-trace-subtabs {
+  --trace-tabs-bg: #0e1420;
+  --trace-tabs-shadow: rgba(0, 0, 0, .45);
+  background:
+    linear-gradient(to right, var(--trace-tabs-bg) 32%, transparent) left center,
+    linear-gradient(to left, var(--trace-tabs-bg) 32%, transparent) right center,
+    linear-gradient(to right, var(--trace-tabs-shadow), transparent) left center,
+    linear-gradient(to left, var(--trace-tabs-shadow), transparent) right center;
+  background-repeat: no-repeat;
+  background-size: 24px 100%, 24px 100%, 12px 100%, 12px 100%;
+  background-attachment: local, local, scroll, scroll;
+  background-color: var(--trace-tabs-bg);
+  scroll-padding-inline: 12px;
+  overscroll-behavior-x: contain;
+}
+
+[data-theme="light"] .fk-trace-subtabs {
+  --trace-tabs-bg: #f8fafc;
+  --trace-tabs-shadow: rgba(15, 23, 42, .22);
 }

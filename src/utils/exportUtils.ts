@@ -144,6 +144,7 @@ const STATIC_REPORT_POLICY = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
+const OFFLINE_SNAPSHOT_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; font-src 'none'; img-src data:; base-uri 'none'; form-action 'none'" />`;
 const STATIC_REPORT_CSP = `<meta http-equiv="Content-Security-Policy" content="${STATIC_REPORT_POLICY}" />`;
 
 function getHttpExportUrl(value: unknown): string | null {
@@ -163,6 +164,11 @@ function safeSnapshotMarkup(element: HTMLElement): string {
   // The source is our own rendered UI. Still remove active DOM and untrusted
   // attributes before reusing its layout in an offline document.
   element.querySelectorAll('script, iframe, object, embed, form, meta, base, link, style, template, foreignObject, animate, animateMotion, animateTransform, set').forEach(node => node.remove());
+  // Native MathML remains readable offline without loading KaTeX's webfonts.
+  element.querySelectorAll('.katex').forEach(math => {
+    const mathml = math.querySelector('.katex-mathml math');
+    if (mathml) math.replaceWith(mathml);
+  });
   for (const node of [element, ...Array.from(element.querySelectorAll('*'))]) {
     for (const attribute of Array.from(node.attributes)) {
       const name = attribute.name.toLowerCase();
@@ -179,9 +185,16 @@ function safeSnapshotMarkup(element: HTMLElement): string {
         }
       } else if (name === 'src') {
         const safe = node.localName === 'img' &&
-          (/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(attribute.value)
-           || /^https:\/\/firekeeper\.site\//i.test(getHttpExportUrl(attribute.value) ?? ''));
-        if (!safe) node.removeAttribute(attribute.name);
+          /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(attribute.value);
+        if (!safe) {
+          if (node.localName === 'img') {
+            const label = document.createElement('span');
+            label.textContent = node.getAttribute('alt') || 'รูปภาพไม่รวมในไฟล์ออฟไลน์';
+            node.replaceWith(label);
+          } else node.removeAttribute(attribute.name);
+        }
+      } else if (name === 'style' && 'style' in node) {
+        node.setAttribute('style', offlineDeclarations((node as HTMLElement).style));
       }
     }
   }
@@ -3099,7 +3112,7 @@ function formatTranscriptInline(text: string): string {
 
   // Italic: *text* or _text_
   str = str.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-  str = str.replace(/_([^_\n]+)_/g, '<em>$1</em>');
+  str = str.replace(/(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu, '<em>$1</em>');
 
   // Strict Provenance & Information Taxonomy Status Badges
   str = str.replace(/\[FACT\]/gi, '<span class="taxonomy-badge taxonomy-badge-fact">[FACT]</span>');
@@ -3455,86 +3468,66 @@ export function resolveTranscriptHeaderMetadata(
 }
 
 /**
- * Collects all active stylesheets, <style> tags, and cssRules from the live document.
+ * Copy only inline-safe declarations from the CSSOM. External/relative asset
+ * references are not part of a standalone snapshot, even if CSP would block them.
  */
-export function collectLiveStyles(): string {
-  if (typeof document === 'undefined') return '';
-  let cssText = '';
+function offlineDeclarations(style: CSSStyleDeclaration): string {
+  return Array.from(style).flatMap(property => {
+    const value = style.getPropertyValue(property);
+    // CSSOM serializes url() references; drop image-set strings as well.
+    if (/url\s*\(|image-set\s*\(|@import/i.test(value)) return [];
+    return [`${property}: ${value}${style.getPropertyPriority(property) ? ' !important' : ''};`];
+  }).join(' ');
+}
 
-  try {
-    if (document.styleSheets) {
-      for (let i = 0; i < document.styleSheets.length; i++) {
-        const sheet = document.styleSheets[i];
-        try {
-          if (sheet.cssRules) {
-            for (let j = 0; j < sheet.cssRules.length; j++) {
-              cssText += sheet.cssRules[j].cssText + '\n';
-            }
-          }
-        } catch (_e) {
-          // Ignore CORS restricted style sheet read errors
-        }
-      }
+/**
+ * Select rules against the exported DOM, not against the whole live page.
+ * Keep layers, media/container/supports blocks and custom property registrations
+ * for responsive Tailwind utilities. Ignore imports, fonts, and animation rules.
+ */
+export function collectSnapshotStyles(bodyHtml: string, theme: string): string {
+  if (typeof document === 'undefined') return '';
+  const snapshot = document.implementation.createHTMLDocument('');
+  snapshot.documentElement.className = theme;
+  snapshot.documentElement.dataset.theme = theme;
+  snapshot.body.className = 'min-h-screen';
+  const root = snapshot.createElement('div');
+  root.className = 'fire-keeper-export-root space-y-6';
+  root.innerHTML = bodyHtml;
+  snapshot.body.append(root);
+
+  function relevant(selector: string): boolean {
+    try {
+      // Pseudo-elements don't participate in querySelector; match their owner.
+      return !!snapshot.querySelector(selector.replace(/::(?:before|after|marker|selection|placeholder)\b/g, ''));
+    } catch { return false; }
+  }
+
+  function ruleText(rule: CSSRule, nested = false): string {
+    const styleRule = rule as CSSStyleRule;
+    if (typeof styleRule.selectorText === 'string' && styleRule.style) {
+      if (!nested && !relevant(styleRule.selectorText)) return '';
+      const body = offlineDeclarations(styleRule.style);
+      const children = Array.from(styleRule.cssRules ?? []).map(child => ruleText(child, true)).join('');
+      return body || children ? `${styleRule.selectorText} { ${body} ${children} }\n` : '';
     }
-  } catch (_e) {
-    // Ignore
+    const entire = rule.cssText;
+    if (/^@(?:property\b|layer\s+[^{}]+;\s*$)/i.test(entire) && !/url\s*\(/i.test(entire)) return entire + '\n';
+    if (!/^@(?:media|supports|container|layer|starting-style)\b/i.test(entire)) return '';
+    const header = entire.slice(0, entire.indexOf('{')).trim();
+    const children = Array.from((rule as CSSGroupingRule).cssRules ?? []).map(child => ruleText(child, nested)).join('');
+    return children ? `${header} {\n${children}}\n` : '';
   }
 
-  try {
-    const styleElements = document.querySelectorAll('style');
-    styleElements.forEach((styleTag) => {
-      if (styleTag.textContent && !cssText.includes(styleTag.textContent.slice(0, 80))) {
-        cssText += '\n' + styleTag.textContent;
-      }
-    });
-  } catch (_e) {
-    // Ignore
-  }
-
-  return cssText;
+  return Array.from(document.styleSheets).map(sheet => {
+    try { return Array.from(sheet.cssRules).map(rule => ruleText(rule)).join(''); }
+    catch { return ''; } // Cross-origin CSS is never copied or linked.
+  }).join('\n');
 }
 
 /**
- * Collects font links, KaTeX stylesheets, and preconnect tags from head.
- */
-export function collectLiveHeadLinks(): string {
-  if (typeof document === 'undefined') return '';
-  let linksHtml = '';
-
-  try {
-    const linkTags = document.querySelectorAll('link[rel="stylesheet"], link[rel="preconnect"]');
-    linkTags.forEach((link) => {
-      const href = getHttpExportUrl((link as HTMLLinkElement).href);
-      if (!href) return;
-      const url = new URL(href);
-      if (!['firekeeper.site', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'].includes(url.hostname)
-        || url.protocol !== 'https:' || url.port) return;
-      const rel = link.getAttribute('rel') === 'preconnect' ? 'preconnect' : 'stylesheet';
-      const crossOrigin = link.hasAttribute('crossorigin') ? ' crossorigin' : '';
-      linksHtml += `<link rel="${rel}" href="${escapeReportText(href)}"${crossOrigin} />\n`;
-    });
-  } catch (_e) {
-    // Ignore
-  }
-
-  if (!linksHtml.includes('fonts.googleapis.com')) {
-    linksHtml += `
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-      <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Prompt:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&display=swap" rel="stylesheet" />
-    `;
-  }
-  if (!linksHtml.includes('katex.min.css')) {
-    linksHtml += `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" />\n`;
-  }
-
-  return linksHtml;
-}
-
-/**
- * Generates pure 1:1 Snapshot HTML Export of the live rendered FIRE KEEPER UI.
- * Directly exports the active rendered DOM node with all live Tailwind CSS,
- * typography, tables, layouts, badges, and formatting intact.
+ * Generates a static HTML chat snapshot with embedded, relevant styles,
+ * system fonts, native MathML and no remote resource dependencies.
  */
 export async function generateHtmlChatReport(
   history: ConversationTurn[],
@@ -3552,8 +3545,6 @@ export async function generateHtmlChatReport(
   targetElementId?: string
 ): Promise<string> {
   const cleanTitle = (title || 'FIRE-KEEPER-Snapshot').replace(/[/\\?%*:|"<>]/g, '-');
-  const liveStyles = collectLiveStyles();
-  const liveHeadLinks = collectLiveHeadLinks();
   const currentTheme = getActiveTheme();
   const isLight = currentTheme === 'light';
 
@@ -3670,16 +3661,16 @@ export async function generateHtmlChatReport(
     }
   }
 
+  const snapshotStyles = collectSnapshotStyles(bodyInnerHtml, currentTheme);
   return `<!DOCTYPE html>
 <html lang="th" class="${escapeReportText(currentTheme)}" data-theme="${escapeReportText(currentTheme)}">
 <head>
   <meta charset="UTF-8" />
-  ${STATIC_REPORT_CSP}
+  ${OFFLINE_SNAPSHOT_CSP}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeReportText(cleanTitle)} — FIRE KEEPER Snapshot</title>
-  ${liveHeadLinks}
   <style>
-    ${liveStyles.replace(/<\/style/gi, '\\3c /style')}
+    ${snapshotStyles.replace(/<\/style/gi, '\\3c /style')}
   </style>
   <style>
     :root, [data-theme="dark"] {
@@ -3710,7 +3701,7 @@ export async function generateHtmlChatReport(
     html, body {
       background-color: var(--bg-primary);
       color: var(--text-primary);
-      font-family: 'Prompt', 'IBM Plex Sans Thai', 'Plus Jakarta Sans', sans-serif !important;
+      font-family: system-ui, 'Noto Sans Thai', Tahoma, sans-serif !important;
       margin: 0;
       padding: 0;
       -webkit-font-smoothing: antialiased;
@@ -3739,6 +3730,19 @@ export async function generateHtmlChatReport(
       border: 1px solid var(--border-strong); border-radius: 12px;
       background: var(--bg-surface); padding: 14px; margin: 12px 0 24px;
     }
+    .fire-keeper-export-root { overflow-wrap: anywhere; }
+    .fire-keeper-export-root *, .fire-keeper-export-root *::before, .fire-keeper-export-root *::after { box-sizing: border-box; }
+    .fire-keeper-export-root code { overflow-wrap: anywhere; }
+    .fire-keeper-export-root img { max-width: 100%; }
+    .fire-keeper-export-root pre, .transcript-table-wrapper { max-width: 100%; overflow-x: auto; }
+    .fk-export-turn p, .fk-export-turn li { line-height: 1.65; }
+    .fk-export-turn a { color: var(--accent-primary); text-decoration: underline; }
+    .fk-export-turn ul, .fk-export-turn ol { padding-inline-start: 1.5em; }
+    .fk-export-turn ul { list-style: disc; }
+    .fk-export-turn ol { list-style: decimal; }
+    .fk-export-turn table { border-collapse: collapse; width: 100%; }
+    .fk-export-turn th, .fk-export-turn td { padding: .5em; border: 1px solid var(--border-color); text-align: start; }
+    .fk-export-turn code, .fk-export-turn pre { font-family: ui-monospace, monospace; }
     .fk-offline-trace summary { cursor: pointer; font-weight: 700; }
     .fk-offline-trace dt { font-weight: 600; }
     .fk-offline-trace dd { margin: 0 0 8px; }

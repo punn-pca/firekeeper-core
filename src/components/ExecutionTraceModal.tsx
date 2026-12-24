@@ -44,6 +44,7 @@ import {
   DecisionLineageTree
 } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { recordedModelLabel, durationMilliseconds, recordedLlmStageDuration } from '../utils/recordedTurnMetrics';
 
 interface ExecutionTraceModalProps {
   isOpen: boolean;
@@ -375,8 +376,9 @@ function TraceExplorer({ trace, inline = false, onClose }: {
             </div>
 
             <div className="text-[11px] font-mono text-slate-500 flex items-center gap-3">
-              <span>Latency: <strong>{typeof trace.total_duration_ms === 'number' && Number.isFinite(trace.total_duration_ms) && trace.total_duration_ms > 0 ? `${trace.total_duration_ms} ms` : 'N/A'}</strong></span>
-              <span>Model: <strong>{trace.model_name}</strong></span>
+              <span>ช่วงเวลาวิเคราะห์: <strong>{durationMilliseconds(trace.total_duration_ms)}</strong></span>
+              <span title="ช่วง model_reasoning ที่บันทึกจริง รวมการเรียกโมเดลและ overhead ไม่ใช่เวลา compute ของผู้ให้บริการล้วน ๆ">LLM stage latency: <strong>{durationMilliseconds(recordedLlmStageDuration(trace.runtime_stages))}</strong></span>
+              <span>โมเดลที่บันทึก: <strong>{recordedModelLabel(trace.model_name)}</strong></span>
             </div>
           </div>
 
@@ -511,8 +513,11 @@ function TraceExplorer({ trace, inline = false, onClose }: {
             <div className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
               {/* SUB-TABS NAV BAR */}
               <div
-                className={`flex items-center gap-2 px-5 pt-3 pb-2 border-b shrink-0 overflow-x-auto ${
-                  isLight ? 'bg-slate-50 border-[#E2E8F0]' : 'bg-[#0E1420] border-slate-800'
+                role="group"
+                aria-label="รายละเอียด Trace (เลื่อนแนวนอนเพื่อดูแท็บทั้งหมด)"
+                tabIndex={0}
+                className={`fk-trace-subtabs flex min-w-0 justify-start items-center gap-2 px-3 sm:px-5 pt-3 pb-2 border-b shrink-0 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                  isLight ? 'border-[#E2E8F0]' : 'border-slate-800'
                 }`}
               >
                 <button
@@ -644,10 +649,10 @@ function TraceExplorer({ trace, inline = false, onClose }: {
 
                         <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
                           <span className={`px-2.5 py-1 rounded-lg border ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
-                            ⏱️ Latency: <strong>{currentStep.timing_source === 'RECORDED_RUNTIME' ? `${currentStep.duration_ms} ms` : 'N/A'}</strong>
+                            ⏱️ เวลาขั้นตอน: <strong>{currentStep.timing_source === 'RECORDED_RUNTIME' ? durationMilliseconds(currentStep.duration_ms) : 'N/A'}</strong>
                           </span>
                           <span className={`px-2.5 py-1 rounded-lg border ${isLight ? 'bg-slate-100 border-slate-200 text-slate-700' : 'bg-slate-900 border-slate-800 text-slate-300'}`}>
-                            Model: <strong>{currentStep.model_ref}</strong>
+                            Model: <strong>{recordedModelLabel(currentStep.model_ref)}</strong>
                           </span>
                         </div>
                       </div>
@@ -1239,7 +1244,7 @@ function TraceExplorer({ trace, inline = false, onClose }: {
 
                       <div className={`p-3.5 rounded-xl border ${isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
                         <span className="text-[11px] text-slate-500 font-mono block">2. Model Version</span>
-                        <span className="font-mono text-sm font-bold text-blue-500 mt-0.5 block">{versionManifest.model_version}</span>
+                        <span className="font-mono text-sm font-bold text-blue-500 mt-0.5 block">{recordedModelLabel(versionManifest.model_version)}</span>
                         <p className="text-xs text-slate-400 mt-1">โมเดลภาษาและ Engine ประมวลผลหลักที่เชื่อมต่อ</p>
                       </div>
 
@@ -1351,16 +1356,16 @@ function TraceExplorer({ trace, inline = false, onClose }: {
 
         {/* MODAL FOOTER */}
         <div
-          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t shrink-0 text-xs ${
+          className={`relative z-10 grid grid-cols-1 sm:flex sm:flex-wrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-t shrink-0 text-xs ${
             isLight ? 'bg-white border-[#E2E8F0]' : 'bg-[#0F1622] border-slate-800'
           }`}
         >
-          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
-            <Lock className="w-3.5 h-3.5 text-emerald-500" />
-            <span>{isVerified ? 'Checksum ตรงกัน' : 'Checksum ยังไม่ยืนยัน'} · ไม่มีลายเซ็นดิจิทัล ({trace.execution_id})</span>
+          <div className="min-w-0 flex items-start gap-2 font-mono text-[11px] text-slate-500">
+            <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-500" />
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{isVerified ? 'Checksum ตรงกัน' : 'Checksum ยังไม่ยืนยัน'} · ไม่มีลายเซ็นดิจิทัล ({trace.execution_id})</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <button
               onClick={() => {
                 if (selectedStepIndex > 0) {

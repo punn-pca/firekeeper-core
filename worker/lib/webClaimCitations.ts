@@ -1,4 +1,5 @@
 import type { ClaimEvidenceItem, EvidenceLink } from '../../src/utils/claimEvidenceMatrix';
+import { isClaimIntroHeading } from '../../src/utils/claimHeading';
 import { publicWebUrl } from '../../src/utils/publicWebUrl';
 import { normalizeTaxonomyType } from '../../src/utils/taxonomyTokens';
 
@@ -50,7 +51,7 @@ export function resolveWebClaimCitations(response: string, retrieved: RetrievedS
       ...Array.from(clean.matchAll(inlineLink), m => urls.get(publicWebUrl(m[1]) || '') || ''),
     ].filter(id => evidence.has(id)));
     const claimText = match[2].replace(inlineLink, m => m.slice(1, m.indexOf(']'))).trim();
-    if (!claimText) return clean;
+    if (!claimText || isClaimIntroHeading(claimText)) return clean;
     const links: EvidenceLink[] = Array.from(ids).map(id => {
       const item = evidence.get(id)!;
       return { evidence_id: id, source_name: item.source, source_url_or_locator: item.sourceUrl,

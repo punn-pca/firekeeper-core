@@ -1,3 +1,4 @@
+import { isClaimIntroHeading } from './claimHeading';
 import { readRecordedSystemKnowledge } from './recordedSystemKnowledge';
 import { getPublishedTurnSources } from './publicationSources';
 import CryptoJS from 'crypto-js';
@@ -14,7 +15,7 @@ import {
 import { calculateExactBayesianPosterior, BayesianProof } from './bayesianEngine';
 import { buildClaimEvidenceMatrix } from './claimEvidenceMatrix';
 import { linkClaimEvidence } from './claimEvidenceLinker';
-import { formatModelTag } from './modelUtils';
+import { measuredDuration } from './recordedTurnMetrics';
 import { validateFormalArgument, LogicalValidationResult } from './logicalValidation';
 
 /**
@@ -99,7 +100,7 @@ function extractAssistantOutputClaims(output: string): Array<{ id: string; text:
       .replace(/^\s*(?:#{1,6}\s*|[-*+]\s+|>\s*)/, '')
       .replace(/[*_`]/g, '')
       .trim())
-    .filter((part) => part.length >= 24)
+    .filter((part) => part.length >= 24 && !isClaimIntroHeading(part))
     .filter((part) => !/^(?:ข้อจำกัด|หมายเหตุ|สรุป|แหล่งอ้างอิง|references?|sources?)\s*[:：]?$/i.test(part))
     .slice(0, 30);
 
@@ -120,14 +121,10 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
     userRole = 'Authenticated Decision Maker',
   } = options;
 
-  const modelName = formatModelTag(rawModelName || pcaState?.llm_model, pcaState?.llm_provider) || 'unknown';
+  const modelName = (rawModelName || pcaState?.llm_model)?.trim() || 'unknown';
   const detectedLanguage: 'th' | 'en' = /[\u0E00-\u0E7F]/.test(userInput) ? 'th' : 'en';
 
-  const measuredDuration = typeof options.totalDurationMs === 'number' && options.totalDurationMs > 0
-    ? options.totalDurationMs
-    : typeof pcaState?.execution_time_ms === 'number' && pcaState.execution_time_ms > 0
-      ? pcaState.execution_time_ms
-      : null;
+  const reportedDuration = measuredDuration(options.totalDurationMs) ?? measuredDuration(pcaState?.execution_time_ms);
   const recordedEnd = options.endTimeIso || pcaState?.end_time;
   const recordedStart = options.startTimeIso || pcaState?.start_time;
   const completedIso = recordedEnd || recordedStart || new Date().toISOString();
@@ -139,7 +136,7 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
   // interval. Runtime-reported duration is retained only when timestamps are absent.
   const totalDurationMs = typeof timestampDuration === 'number' && Number.isFinite(timestampDuration) && timestampDuration >= 0
     ? timestampDuration
-    : measuredDuration;
+    : reportedDuration;
 
   const traceArr = (pcaState?.trace && Array.isArray(pcaState.trace)) ? pcaState.trace : [];
   const sourceRetrieval = (pcaState as any)?.source_retrieval || null;
@@ -766,8 +763,8 @@ export function buildRealDecisionExecutionTrace(options: BuildTraceOptions): Dec
         sha256_hash: sha256(assistantOutput + executionId),
         items: [
           { label: 'Execution ID', value: executionId, highlight: true },
-          { label: 'Total Processing Time', value: `${(totalDurationMs / 1000).toFixed(2)}s (${totalDurationMs}ms)` },
-          { label: 'SHA-256 Checksum', value: sha256(assistantOutput + executionId).slice(0, 24) + '...' },
+          { label: 'Recorded Analysis Interval', value: totalDurationMs === null ? 'N/A' : `${(totalDurationMs / 1000).toFixed(2)}s (${totalDurationMs}ms)` },
+          { label: 'SHA-256 Checksum', value: sha256(assistantOutput + executionId) },
           { label: 'Chain Integrity', value: 'Tamper-Evident Cryptographic Chain' },
         ],
       }),
