@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import { deleteAsync, StorageAccessFramework, writeAsStringAsync } from 'expo-file-system/legacy';
-import { isAndroidReportExportPage, MAX_ANDROID_REPORT_MESSAGE_CHARS, parseAndroidReportExport, saveAndroidReportExport } from './androidReportExport';
+import { isAndroidReportExportPage, MAX_ANDROID_REPORT_MESSAGE_CHARS, parseAndroidReportExport, saveAndroidReportExport, parseAndroidTraceJsonExport, saveAndroidTraceJsonExport } from './androidReportExport';
 import { isTrustedNavigation } from './trustedNavigation';
 
 const WEB_URL = 'https://firekeeper.site';
@@ -139,7 +139,7 @@ export default function WebFirekeeperScreen() {
         mediaPlaybackRequiresUserAction={false}
         setSupportMultipleWindows={true}
         injectedJavaScriptBeforeContentLoaded={INJECTED_ERROR_BRIDGE}
-        injectedJavaScript={Platform.OS === 'android' ? 'window.__FIREKEEPER_ANDROID_EXPORT_V1__ = true; true;' : undefined}
+        injectedJavaScript={Platform.OS === 'android' ? 'window.__FIREKEEPER_ANDROID_EXPORT_V1__ = true; window.__FIREKEEPER_ANDROID_TRACE_JSON_V1__ = true; true;' : undefined}
         onShouldStartLoadWithRequest={(request) => {
           if (isTrustedNavigation(request.url)) return true;
           if (/^https:\/\//i.test(request.url)) void Linking.openURL(request.url).catch(() => {});
@@ -179,26 +179,32 @@ export default function WebFirekeeperScreen() {
               return;
             }
             const data = JSON.parse(raw);
-            if (data?.type === 'FIREKEEPER_EXPORT_HTML_V1') {
+            if (data?.type === 'FIREKEEPER_EXPORT_HTML_V1' || data?.type === 'FIREKEEPER_EXPORT_TRACE_JSON_V1') {
               if (Platform.OS !== 'android' || savingExport.current
                   || !isAndroidReportExportPage(latestUrl.current) || !isAndroidReportExportPage(url)) return;
-              const report = parseAndroidReportExport(url, data);
-              if (!report) {
+              const traceJson = data.type === 'FIREKEEPER_EXPORT_TRACE_JSON_V1';
+              const jsonReport = traceJson ? parseAndroidTraceJsonExport(url, data) : null;
+              const htmlReport = traceJson ? null : parseAndroidReportExport(url, data);
+              if (!jsonReport && !htmlReport) {
                 Alert.alert('ส่งออกไม่สำเร็จ', 'รายงานไม่ถูกต้องหรือมีขนาดใหญ่เกินไป');
                 return;
               }
               savingExport.current = true;
               try {
-                const saved = await saveAndroidReportExport(report, {
+                const storage = {
                   pickDirectory: async () => {
                     const permission = await StorageAccessFramework.requestDirectoryPermissionsAsync();
                     return permission.granted ? permission.directoryUri : null;
                   },
                   createFile: StorageAccessFramework.createFileAsync,
                   write: writeAsStringAsync,
-                  remove: (uri) => deleteAsync(uri, { idempotent: true }),
-                });
-                if (saved) Alert.alert('บันทึกรายงานแล้ว', 'ไฟล์ HTML อยู่ในโฟลเดอร์ที่คุณเลือก');
+                  remove: (uri: string) => deleteAsync(uri, { idempotent: true }),
+                };
+                const saved = jsonReport
+                  ? await saveAndroidTraceJsonExport(jsonReport, storage)
+                  : await saveAndroidReportExport(htmlReport!, storage);
+                if (saved) Alert.alert('บันทึกรายงานแล้ว', traceJson ? 'ไฟล์ Trace JSON อยู่ในโฟลเดอร์ที่คุณเลือก' : 'ไฟล์ HTML อยู่ในโฟลเดอร์ที่คุณเลือก');
+                else if (traceJson) Alert.alert('ยกเลิกการบันทึก', 'ยังไม่ได้สร้างไฟล์ Trace JSON');
               } catch {
                 Alert.alert('บันทึกรายงานไม่สำเร็จ', 'ลองเลือกโฟลเดอร์อื่นแล้วส่งออกใหม่');
               } finally {
