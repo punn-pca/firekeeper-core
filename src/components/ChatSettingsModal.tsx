@@ -736,4 +736,3 @@ export const ChatSettingsModal: React.FC<ChatSettingsModalProps> = ({
     document.body,
   );
 };
-export const Chatตั้งค่าModal = ChatSettingsModal;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Flame, Plus, User, History } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { useConversation } from '../context/การสนทนาContext';
+import { useConversation } from '../context/ConversationContext';
 
 interface MobileHeaderProps {
   onOpenDrawer: () => void;

@@ -440,5 +440,3 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
     </div>
   );
 };
-
-export const Chatข้อมูลนำเข้า = ChatInput;

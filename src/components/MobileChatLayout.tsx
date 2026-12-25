@@ -7,7 +7,7 @@ import { MobileComposer } from './MobileComposer';
 import { ScrollControls } from './ScrollControls';
 import { Turn, ToneMode, ReasoningProfile, AttachedFile } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { useConversation } from '../context/การสนทนาContext';
+import { useConversation } from '../context/ConversationContext';
 
 interface MobileChatLayoutProps {
   currentTurns: Turn[];

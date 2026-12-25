@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {gzipSync} from 'node:zlib';
 
 const preview = process.argv.includes('--preview');
 const directory = process.argv.find(a => a.startsWith('--dir='))?.slice(6) || 'dist/client';
@@ -31,3 +32,20 @@ if (preview) {
   for (const item of ['Disallow: /api$', 'Disallow: /api/', 'Disallow: /admin$', 'Disallow: /admin/']) assert.ok(robots.includes(item));
 }
 console.log(`Verified ${urls.length} canonical output pages and ${preview ? 'preview noindex' : 'production'} robots policy.`);
+
+// This is the cold public entry, not the total size of optional feature chunks.
+// A renamed or manually split but still eager chunk counts toward the same
+// budget. The browser smoke test separately covers runtime requests.
+const entryHtml = read('index.html');
+const startupScripts = new Set([
+  ...[...entryHtml.matchAll(/<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"[^>]*>/g)].map(match => match[1]),
+  ...[...entryHtml.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="(\/assets\/[^"]+\.js)"[^>]*>/g)].map(match => match[1]),
+]);
+assert.ok(startupScripts.size > 0, 'missing public entry scripts');
+const startupGzipBytes = [...startupScripts].reduce((total, asset) =>
+  total + gzipSync(readFileSync(join(directory, asset.slice(1)))).length, 0);
+assert.ok(startupGzipBytes <= 225_000, `public entry gzip budget exceeded: ${startupGzipBytes} B`);
+assert.ok([...startupScripts].every(asset => !/\/(?:markdown|pdf|exportUtils|MessageBubble)-/.test(asset)),
+  'markdown, PDF, Trace/report rendering must not be initial public preloads');
+assert.doesNotMatch(entryHtml, /<link\b[^>]*\bhref="\/assets\/markdown-[^"]+\.css"/);
+console.log(`Cold public entry: ${startupScripts.size} initial JS assets, ${startupGzipBytes} gzip bytes.`);

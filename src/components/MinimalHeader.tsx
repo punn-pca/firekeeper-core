@@ -1,7 +1,7 @@
 import { FIREKEEPER_ARCHITECTURE_NAME } from '../content/firekeeperArchitectureName';
 import React from 'react';
 import { Flame, History, Menu, MessageSquare, Moon, Share2, Sliders, Sparkles, Sun, User, UserCheck } from 'lucide-react';
-import { useConversation } from '../context/การสนทนาContext';
+import { useConversation } from '../context/ConversationContext';
 import { useTheme } from '../context/ThemeContext';
 
 interface MinimalHeaderProps {

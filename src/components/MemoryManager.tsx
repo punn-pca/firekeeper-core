@@ -129,4 +129,3 @@ export function MemoryManager({bank, isAuthenticated, isGuest, onSignIn}: {
     </div>
   );
 }
-export const ความจำManager = MemoryManager;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2, X, Clock, CheckCircle2 } from 'lucide-react';
-import { useConversation, type TrashedConversation } from '../context/การสนทนาContext';
+import { useConversation, type TrashedConversation } from '../context/ConversationContext';
 import { useTheme } from '../context/ThemeContext';
 
 interface ConversationDrawerProps {
@@ -251,4 +251,3 @@ export const ConversationDrawer: React.FC<ConversationDrawerProps> = ({ onNaviga
     document.body,
   );
 };
-export const การสนทนาDrawer = ConversationDrawer;
