@@ -793,5 +793,3 @@ export const useConversation = () => {
   }
   return context;
 };
-export const การสนทนาProvider = ConversationProvider;
-export const useการสนทนา = useConversation;

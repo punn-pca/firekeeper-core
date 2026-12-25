@@ -47,7 +47,7 @@ assert.deepEqual(errors.map(message => JSON.parse(message)), [
 console.log('Android error bridge reports errors without touching hosted page styles.');
 
 // Settings must be rooted outside the workspace and cover its sticky header.
-const settings = readFileSync(new URL('../src/components/Chatตั้งค่าModal.tsx', import.meta.url), 'utf8');
+const settings = readFileSync(new URL('../src/components/ChatSettingsModal.tsx', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const topNav = readFileSync(new URL('../src/components/Navbar.tsx', import.meta.url), 'utf8');
 assert.match(settings, /return createPortal\([\s\S]*document\.body,\s*\)/);
@@ -60,7 +60,7 @@ console.log('Model settings overlay boundary passed.');
 assert.doesNotMatch(settings, /12-Stage Verification|Document & File Reasoning|Monte Carlo Risk & Scenarios/);
 assert.match(settings, /aria-label="วิเคราะห์เชิงลึก"[\s\S]*setDeepReasoning\(e.target.checked\)/);
 assert.match(settings, /checked=\{canUseWebSearch && webSearch\}[\s\S]*disabled=\{!canUseWebSearch\}/);
-assert.match(app, /<Chatตั้งค่าModal[\s\S]*canUseWebSearch=\{canUseWebSearch\}/);
+assert.match(app, /<ChatSettingsModal[\s\S]*canUseWebSearch=\{canUseWebSearch\}/);
 console.log('Model settings only advertise interactive behavior supported by the app.');
 
 assert.match(settings, />รูปแบบการตอบและวิเคราะห์<\/span>/);

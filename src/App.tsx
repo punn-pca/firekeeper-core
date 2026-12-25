@@ -1,11 +1,9 @@
 import { fetchWithAuthorization } from './config/authFetch';
-import { DecisionHistoryDashboard } from './components/DecisionHistoryDashboard';
 import type { HumanDecisionFollowupReference } from './shared/contracts/humanDecisionFollowup';
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { MinimalHeader } from './components/MinimalHeader';
 import { NavigationDrawer } from './components/NavigationDrawer';
-import { Chatข้อมูลนำเข้า } from './components/Chatข้อมูลนำเข้า';
-import { MessageBubble, StreamingMessageBubble } from './components/MessageBubble';
+import { ChatInput } from './components/ChatInput';
 import { MessageSkeleton } from './components/Skeletons';
 import { safeLocalStorage, safeSessionStorage, getDraftPromptStorageKey } from './utils/safeStorage';
 import { getSafePathname } from './utils/safeLocation';
@@ -16,10 +14,9 @@ import { verifyAdminStatusAsync, checkIsAdminSync } from './config/adminConfig';
 
 import { Footer } from './components/Footer';
 import { ScrollControls } from './components/ScrollControls';
-import { การสนทนาDrawer } from './components/การสนทนาDrawer';
+import { ConversationDrawer } from './components/ConversationDrawer';
 import { CleanChatIntro, CleanChatSessionBar, PendingChatQuestion } from './components/CleanChatChrome';
 import { ExamplePromptCards } from './components/ExamplePromptCards';
-import { Home } from './components/Home';
 import { LandingPage } from './components/LandingPage';
 import { TaxonomyTag } from './components/TaxonomyTag';
 import { INFORMATION_TAXONOMY_LIST, TAXONOMY_PILLARS, TaxonomyPillar } from './utils/taxonomyTokens';
@@ -27,9 +24,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AttachedFile, การสนทนาTurn, PCAState, ToneMode, ReasoningProfile } from './types';
 import { SamplePrompt } from './data/pcaDefaults';
 import { Flame, Trash2, Brain, Sparkles, RefreshCw, AlertTriangle, Download, ShieldCheck, Activity, Plus, LayoutGrid, ChevronUp, EyeOff, Eye, LogIn, Lock, ArrowUp, ArrowDown, FileText } from 'lucide-react';
-import { exportToHtmlReport } from './utils/exportUtils';
 
-import { การสนทนาProvider, useการสนทนา } from './context/การสนทนาContext';
+import { ConversationProvider, useConversation } from './context/ConversationContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ModelProvider, useModel } from './context/ModelContext';
 import { APP_CONFIG, getApiEndpoint } from './config/env';
@@ -37,16 +33,24 @@ import { formatUnfinishedAnswer, readAnalysisStream } from './utils/readAnalysis
 import { estimateTokenCount } from './utils/tokenUtils';
 import { getThemeTokens } from './utils/themeTokens';
 import { useMemoryBank } from './services/useMemoryBank';
-import { MobileChatLayout } from './components/MobileChatLayout';
 import { AccountPlan } from './services/planEntitlements';
 
 // Lazy-loaded heavy Application Layer components to keep Public Layer light & resilient
+// Keep markdown, Trace/report rendering and authenticated workspace views off
+// the public landing route. The desktop composer and header stay interactive
+// while a saved or streaming answer's component is fetched.
+const Home = lazy(() => import('./components/Home').then(m => ({ default: m.Home })));
+const DecisionHistoryDashboard = lazy(() => import('./components/DecisionHistoryDashboard').then(m => ({ default: m.DecisionHistoryDashboard })));
+const MobileChatLayout = lazy(() => import('./components/MobileChatLayout').then(m => ({ default: m.MobileChatLayout })));
+const MessageBubble = lazy(() => import('./components/MessageBubble').then(m => ({ default: m.MessageBubble })));
+const StreamingMessageBubble = lazy(() => import('./components/MessageBubble').then(m => ({ default: m.StreamingMessageBubble })));
+const ChatTranscriptExportButton = lazy(() => import('./components/ChatTranscriptExportButton').then(m => ({ default: m.ChatTranscriptExportButton })));
 const AdminUsageDashboard = lazy(() => import('./components/AdminUsageDashboard').then(m => ({ default: m.AdminUsageDashboard })));
-const ความจำManager = lazy(() => import('./components/ความจำManager').then(m => ({ default: m.ความจำManager })));
+const MemoryManager = lazy(() => import('./components/MemoryManager').then(m => ({ default: m.MemoryManager })));
 const PunnPcaCanonicalPage = lazy(() => import('./components/PunnPcaCanonicalPage').then(m => ({ default: m.PunnPcaCanonicalPage })));
 const AboutPunnPage = lazy(() => import('./components/AboutPunnPage').then(m => ({ default: m.AboutPunnPage })));
-const Chatตั้งค่าModal = lazy(() => import('./components/Chatตั้งค่าModal').then(m => ({ default: m.Chatตั้งค่าModal })));
-const แชร์Modal = lazy(() => import('./components/แชร์Modal').then(m => ({ default: m.แชร์Modal })));
+const ChatSettingsModal = lazy(() => import('./components/ChatSettingsModal').then(m => ({ default: m.ChatSettingsModal })));
+const ShareModal = lazy(() => import('./components/ShareModal').then(m => ({ default: m.ShareModal })));
 const AuthModal = lazy(() => import('./components/AuthModal').then(m => ({ default: m.AuthModal })));
 const GlossaryModal = lazy(() => import('./components/GlossaryModal').then(m => ({ default: m.GlossaryModal })));
 const PrivacyTermsPage = lazy(() => import('./components/Legal').then(m => ({ default: m.PrivacyTermsPage })));
@@ -182,7 +186,7 @@ function MainWorkspace() {
   const [workspaceError, setErrorMessage] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<{ uid: string; sessionId: string; text: string } | null>(null);
   const [isGlossaryOpen, setIsGlossaryOpen] = useState(false);
-  const [isแชร์ModalOpen, setIsแชร์ModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isChatBoxCollapsed, setIsChatBoxCollapsed] = useState(false);
   const [isตั้งค่าModalOpen, setIsตั้งค่าModalOpen] = useState(false);
@@ -440,7 +444,7 @@ function MainWorkspace() {
     activeการสนทนา, addTurnToActive, createNewการสนทนา, deleteการสนทนา,
     purgeConversation, canUseTrash, historyPolicyLoaded, activeConversationSaveIssue,
     compressActiveSession, isCompressingActive, openDrawer,
-  } = useการสนทนา();
+  } = useConversation();
   const [deletingConversation, setDeletingConversation] = useState(false);
 
   const currentTurns = activeการสนทนา?.turns || [];
@@ -994,7 +998,7 @@ function MainWorkspace() {
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
           onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
-          onOpenแชร์={() => setIsแชร์ModalOpen(true)}
+          onOpenแชร์={() => setIsShareModalOpen(true)}
           userEmail={currentUser?.email}
           planLabel={accountPlan ? `${accountPlan.name.replace('FIREKEEPER ', '')}${accountPlan.dailyLimit !== null ? ` · ${accountPlan.dailyUsed}/${accountPlan.dailyLimit}` : ''}` : undefined}
         />
@@ -1080,98 +1084,102 @@ function MainWorkspace() {
         {/* TAB 1: HOME */}
         {activeTab === 'home' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล หน้าแรก (Home)">
-            <Home
-              onExecute={(promptText, attachments, submitTone, submitDeep, submitProfile) => {
-                const newSessionId = createNewการสนทนา();
-                navigateToTab('chat');
-                handleส่งPrompt(
-                  promptText,
-                  submitTone || tone,
-                  submitDeep !== undefined ? submitDeep : deepReasoning,
-                  attachments || [],
-                  submitProfile || reasoningProfile,
-                  newSessionId
-                );
-              }}
-              isAuthenticated={!!currentUser}
-              isGuest={isGuestUser}
-              onStartGuest={() => handleStartGuestMode(true)}
-              onOpenAuth={() => setIsAuthModalOpen(true)}
-              onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
-              onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
-              onViewArchitecture={() => navigateToTab('punn-pca')}
-              onLearnPCA={() => navigateToTab('punn-pca')}
-              onNavigatePublication={() => navigateToTab('publication')}
-              onNavigateWhitepaper={() => navigateToTab('whitepaper')}
-              onNavigateAbout={() => navigateToTab('about')}
-              onSelectActivity={() => navigateToTab('chat')}
-              onSelectDecision={(decision) => {
-                if (decision.fullLog) {
+            <Suspense fallback={<SuspenseFallback />}>
+              <Home
+                onExecute={(promptText, attachments, submitTone, submitDeep, submitProfile) => {
+                  const newSessionId = createNewการสนทนา();
                   navigateToTab('chat');
-                }
-              }}
-              onNavigateDocs={() => navigateToTab('docs')}
-              tone={tone}
-              setTone={setTone}
-              deepReasoning={deepReasoning}
-              setDeepReasoning={setDeepReasoning}
-              reasoningProfile={reasoningProfile}
-              setReasoningProfile={setReasoningProfile}
-              selectedModel={selectedModel}
-              setSelectedModel={setSelectedModel}
-              webSearch={webSearch}
-              canUseWebSearch={canUseWebSearch}
-              onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
-              isกำลังวิเคราะห์={isกำลังวิเคราะห์}
-              isLight={isLight}
-              userId={currentUser?.uid}
-            />
-            {currentUser?.uid && <DecisionHistoryDashboard key={currentUser.uid} isLight={isLight} />}
+                  handleส่งPrompt(
+                    promptText,
+                    submitTone || tone,
+                    submitDeep !== undefined ? submitDeep : deepReasoning,
+                    attachments || [],
+                    submitProfile || reasoningProfile,
+                    newSessionId
+                  );
+                }}
+                isAuthenticated={!!currentUser}
+                isGuest={isGuestUser}
+                onStartGuest={() => handleStartGuestMode(true)}
+                onOpenAuth={() => setIsAuthModalOpen(true)}
+                onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
+                onOpenตั้งค่า={() => setIsตั้งค่าModalOpen(true)}
+                onViewArchitecture={() => navigateToTab('punn-pca')}
+                onLearnPCA={() => navigateToTab('punn-pca')}
+                onNavigatePublication={() => navigateToTab('publication')}
+                onNavigateWhitepaper={() => navigateToTab('whitepaper')}
+                onNavigateAbout={() => navigateToTab('about')}
+                onSelectActivity={() => navigateToTab('chat')}
+                onSelectDecision={(decision) => {
+                  if (decision.fullLog) {
+                    navigateToTab('chat');
+                  }
+                }}
+                onNavigateDocs={() => navigateToTab('docs')}
+                tone={tone}
+                setTone={setTone}
+                deepReasoning={deepReasoning}
+                setDeepReasoning={setDeepReasoning}
+                reasoningProfile={reasoningProfile}
+                setReasoningProfile={setReasoningProfile}
+                selectedModel={selectedModel}
+                setSelectedModel={setSelectedModel}
+                webSearch={webSearch}
+                canUseWebSearch={canUseWebSearch}
+                onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
+                isกำลังวิเคราะห์={isกำลังวิเคราะห์}
+                isLight={isLight}
+                userId={currentUser?.uid}
+              />
+              {currentUser?.uid && <DecisionHistoryDashboard key={currentUser.uid} isLight={isLight} />}
+            </Suspense>
           </ErrorBoundary>
         )}
 
         {/* TAB 2: Chat & Executive Analysis View */}
         {activeTab === 'chat' && isMobileView ? (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผลแชท">
-            <MobileChatLayout
-              currentTurns={currentTurns}
-              isAnalyzing={isกำลังวิเคราะห์}
-              showActiveStream={showActiveStream}
-              streamingStage={showActiveStream ? streamingStage : ''}
-              pendingQuestion={activePendingQuestion}
-              streamingResponseText={showActiveStream ? streamingResponseText : ''}
-              streamingTokens={showActiveStream ? streamingTokens : 0}
-              isTokenEstimated={isTokenEstimated}
-              onSendPrompt={handleส่งPrompt}
-              onCancelAnalysis={handleยกเลิกAnalysis}
-              onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
-              onOpenAuth={() => setIsAuthModalOpen(true)}
-              isAuthenticated={!!currentUser}
-              tone={tone}
-              deepReasoning={deepReasoning}
-              webSearch={webSearch}
-              canUseWebSearch={canUseWebSearch}
-              quotaMessage={quotaMessage}
-              onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
-              reasoningProfile={reasoningProfile}
-              errorMessage={errorMessage}
-              onDismissError={dismissError}
-              conversationSaveIssue={activeConversationSaveIssue}
-              draftPrompt={draftPrompt}
-              exampleRevision={exampleRevision}
-              onPickExample={prepareExample}
-              reviewActorId={currentUser?.uid}
-            />
+            <Suspense fallback={<SuspenseFallback />}>
+              <MobileChatLayout
+                currentTurns={currentTurns}
+                isAnalyzing={isกำลังวิเคราะห์}
+                showActiveStream={showActiveStream}
+                streamingStage={showActiveStream ? streamingStage : ''}
+                pendingQuestion={activePendingQuestion}
+                streamingResponseText={showActiveStream ? streamingResponseText : ''}
+                streamingTokens={showActiveStream ? streamingTokens : 0}
+                isTokenEstimated={isTokenEstimated}
+                onSendPrompt={handleส่งPrompt}
+                onCancelAnalysis={handleยกเลิกAnalysis}
+                onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
+                onOpenAuth={() => setIsAuthModalOpen(true)}
+                isAuthenticated={!!currentUser}
+                tone={tone}
+                deepReasoning={deepReasoning}
+                webSearch={webSearch}
+                canUseWebSearch={canUseWebSearch}
+                quotaMessage={quotaMessage}
+                onToggleWebSearch={() => { if (canUseWebSearch) setWebSearch(!webSearch); }}
+                reasoningProfile={reasoningProfile}
+                errorMessage={errorMessage}
+                onDismissError={dismissError}
+                conversationSaveIssue={activeConversationSaveIssue}
+                draftPrompt={draftPrompt}
+                exampleRevision={exampleRevision}
+                onPickExample={prepareExample}
+                reviewActorId={currentUser?.uid}
+              />
+            </Suspense>
           </ErrorBoundary>
         ) : activeTab === 'chat' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล สนทนา & วิเคราะห์">
             <div className="fk-clean-chat mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col">
               <CleanChatSessionBar title={activeการสนทนา?.title} isLight={isLight} onNew={() => createNewการสนทนา()}>
-                {currentTurns.length > 0 && <button type="button" onClick={() => exportToHtmlReport(
-                  currentTurns, latestPcaState, [],
-                  { includeการสนทนา: true, includePcaState: true, includeMemories: false, includeTrace: true, reportCategory: 'full_combined', offlineChat: { startIndex: 0, fetchRecordedTrace: currentUser?.uid ? fetchWithAuthorization : undefined } },
-                  `FIRE-KEEPER-Transcript-${new Date().toISOString().slice(0, 10)}`, undefined, 'conversation-turns-container'
-                )} className="min-h-11 rounded-lg px-2 text-left text-xs hover:bg-slate-500/10">ส่งออก HTML</button>}
+                {currentTurns.length > 0 && (
+                  <Suspense fallback={null}>
+                    <ChatTranscriptExportButton turns={currentTurns} pcaState={latestPcaState ?? null} canFetchTrace={Boolean(currentUser?.uid)} />
+                  </Suspense>
+                )}
                 <button type="button" onClick={event => {
                   setIsChatFooterVisible(!isChatFooterVisible);
                   const details = event.currentTarget.closest('details');
@@ -1219,14 +1227,16 @@ function MainWorkspace() {
                 <div id="conversation-turns-container" ref={latestTurnRef} className="space-y-7">
                   {currentTurns.map((turn, idx) => (
                     <div key={turn.id || `turn-${idx}-${turn.timestamp || idx}`} id={`turn-${idx}`}>
-                      <MessageBubble
-                        turn={turn}
-                        turnIndex={idx}
-                        previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
-                        isAdmin={isAdmin}
-                        reviewActorId={currentUser?.uid}
-                        onInvestigate={idx === currentTurns.length - 1 && !isกำลังวิเคราะห์ ? (notes, reference) => handleส่งPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
-                      />
+                      <Suspense fallback={<SuspenseFallback />}>
+                        <MessageBubble
+                          turn={turn}
+                          turnIndex={idx}
+                          previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
+                          isAdmin={isAdmin}
+                          reviewActorId={currentUser?.uid}
+                          onInvestigate={idx === currentTurns.length - 1 && !isกำลังวิเคราะห์ ? (notes, reference) => handleส่งPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
+                        />
+                      </Suspense>
                     </div>
                   ))}
 
@@ -1234,14 +1244,16 @@ function MainWorkspace() {
 
                   {/* Streaming Message Response with Cognitive Stepped Progress */}
                   {showActiveStream && (
-                    <StreamingMessageBubble
-                      streamingStage={streamingStage}
-                      streamingText={streamingResponseText}
-                      streamingTokens={streamingTokens}
-                      isTokenEstimated={isTokenEstimated}
-                      onยกเลิก={handleยกเลิกAnalysis}
-                      modelName={selectedModel}
-                    />
+                    <Suspense fallback={<div><MessageSkeleton streamingStage={streamingStage} /><button type="button" onClick={handleยกเลิกAnalysis} className="min-h-10 px-3 text-sm">หยุด</button></div>}>
+                      <StreamingMessageBubble
+                        streamingStage={streamingStage}
+                        streamingText={streamingResponseText}
+                        streamingTokens={streamingTokens}
+                        isTokenEstimated={isTokenEstimated}
+                        onยกเลิก={handleยกเลิกAnalysis}
+                        modelName={selectedModel}
+                      />
+                    </Suspense>
                   )}
 
                   <div ref={messagesEndRef} />
@@ -1261,7 +1273,7 @@ function MainWorkspace() {
                         </div>
                       </div>
                     )}
-                    <Chatข้อมูลนำเข้า
+                    <ChatInput
                       onส่ง={handleส่งPrompt}
                       isLoading={showActiveStream}
                       blockedByOtherAnalysis={isกำลังวิเคราะห์ && !showActiveStream}
@@ -1305,7 +1317,7 @@ function MainWorkspace() {
         {activeTab === 'memory' && (
           <ErrorBoundary fallbackTitle="เกิดข้อผิดพลาดในการแสดงผล ความจำ Bank Manager">
             <Suspense fallback={<SuspenseFallback text="กำลังโหลด ความจำ Bank Manager..." />}>
-              <ความจำManager
+              <MemoryManager
                 key={currentUser?.uid ?? 'signed-out'}
                 bank={memoryBank}
                 isAuthenticated={Boolean(currentUser)}
@@ -1582,7 +1594,7 @@ function MainWorkspace() {
       {/* Chat ตั้งค่า Modal */}
       <Suspense fallback={null}>
         {isตั้งค่าModalOpen && (
-          <Chatตั้งค่าModal
+          <ChatSettingsModal
             isOpen={isตั้งค่าModalOpen}
             onClose={() => setIsตั้งค่าModalOpen(false)}
             tone={tone}
@@ -1616,10 +1628,10 @@ function MainWorkspace() {
 
       {/* แชร์ Link & Social Preview Modal Dialog */}
       <Suspense fallback={null}>
-        {isแชร์ModalOpen && (
-          <แชร์Modal
-            isOpen={isแชร์ModalOpen}
-            onClose={() => setIsแชร์ModalOpen(false)}
+        {isShareModalOpen && (
+          <ShareModal
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
           />
         )}
       </Suspense>
@@ -1634,7 +1646,7 @@ function MainWorkspace() {
         )}
       </Suspense>
 
-      <การสนทนาDrawer onNavigateToChat={() => navigateToTab('chat')} />
+      <ConversationDrawer onNavigateToChat={() => navigateToTab('chat')} />
 
       {/* Single Global Footer across all views (Hidden on Landing and Mobile Chat) */}
       {activeTab !== 'landing' && !(activeTab === 'chat' && isMobileView) && (
@@ -1648,9 +1660,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <ModelProvider>
-        <การสนทนาProvider>
+        <ConversationProvider>
           <MainWorkspace />
-        </การสนทนาProvider>
+        </ConversationProvider>
       </ModelProvider>
     </ThemeProvider>
   );

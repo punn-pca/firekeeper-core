@@ -13,7 +13,7 @@ assert.equal(selectOwnedConversationId(cache, 'owner', 'removed', 'older'), 'old
 assert.equal(selectOwnedConversationId(cache, 'owner', 'foreign'), 'newest');
 assert.equal(selectOwnedConversationId([foreign], 'owner', 'foreign'), null);
 assert.equal(selectOwnedConversationId([newest, { id: 'guest-old', userId: 'guest' }], null, 'guest-old'), 'guest-old');
-const frontend = readFileSync(new URL('../src/context/การสนทนาContext.tsx', import.meta.url), 'utf8');
+const frontend = readFileSync(new URL('../src/context/ConversationContext.tsx', import.meta.url), 'utf8');
 assert.match(frontend, /selectOwnedConversationId\(orderedCache, nextUid, storedConversationId\)/);
 assert.match(frontend, /selectOwnedConversationId\(finalSessions, nextUid, prevId, storedConversationId\)/);
 console.log('Account hydration restores the same chat after a refresh and never selects a different account’s chat.');

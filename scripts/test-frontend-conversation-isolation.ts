@@ -3,7 +3,7 @@ import {
   loadLocalConversationsForUser,
   getConversationsStorageKey,
   getCurrentConversationKey
-} from '../src/context/การสนทนาContext';
+} from '../src/context/ConversationContext';
 import { safeLocalStorage, safeSessionStorage, purgeLegacyUnscopedStorage } from '../src/utils/safeStorage';
 import { ConversationSession } from '../src/types';
 
