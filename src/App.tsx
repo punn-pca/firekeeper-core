@@ -1154,6 +1154,7 @@ function MainWorkspace() {
                 onOpenSettings={() => setIsตั้งค่าModalOpen(true)}
                 onOpenAuth={() => setIsAuthModalOpen(true)}
                 isAuthenticated={!!currentUser}
+                isAdmin={Boolean(currentUser && !isGuestUser && isAdmin)}
                 tone={tone}
                 deepReasoning={deepReasoning}
                 webSearch={webSearch}

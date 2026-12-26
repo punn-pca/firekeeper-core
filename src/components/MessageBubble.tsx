@@ -924,7 +924,7 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
             className={`ml-auto min-h-11 min-w-11 p-2.5 sm:min-w-0 sm:px-3 rounded-lg border text-sm flex items-center justify-center gap-1.5 transition-all ${isLight ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-emerald-950/40 text-emerald-300 border-emerald-700/60'} disabled:opacity-50`}
           >
             {isPublishingAnswer ? <Loader2 className="w-5 h-5 animate-spin" /> : <Globe2 className="w-5 h-5" />}
-            <span className="hidden sm:inline">{isPublishingAnswer ? 'กำลังเผยแพร่…' : 'โพสต์'}</span>
+            <span>{isPublishingAnswer ? 'กำลังเผยแพร่…' : 'โพสต์'}</span>
           </button>
         )}
         {isUser && (

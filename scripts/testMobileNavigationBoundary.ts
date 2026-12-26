@@ -134,3 +134,12 @@ for (const anchor of ['plans-membership','plans-team-trial','plans-pilot']) {
   assert.ok(plans.includes('id="' + anchor + '" tabIndex={-1}'));
 }
 console.log('Overview brand link, Developer Docs route, mobile plan jumps are present.');
+
+// The website article-publish button is admin-only and must be reachable in
+// both mobile and desktop chat; this is not the disabled X posting API.
+assert.match(app, /<MobileChatLayout[\s\S]*?isAdmin=\{Boolean\(currentUser && !isGuestUser && isAdmin\)\}/);
+assert.match(mobileChat, /<MessageBubble[\s\S]*?isAdmin=\{isAdmin\}/);
+assert.match(bubble, /!isUser && isAdmin && \([\s\S]*?aria-label="เผยแพร่คำตอบเป็นบทความ"/);
+assert.match(bubble, /<span>\{isPublishingAnswer \? 'กำลังเผยแพร่…' : 'โพสต์'\}<\/span>/);
+assert.match(bubble, /fetchWithAuthorization\('\/api\/admin\/articles\/publish'/);
+console.log('Website article publish: admin state forwarded to mobile answer, visible label, separate from X.');
