@@ -67,7 +67,7 @@ export const MinimalHeader: React.FC<MinimalHeaderProps> = ({
   const utilityGroup = isLight ? 'border-slate-200 bg-slate-50' : 'border-white/10 bg-white/[0.04]';
 
   return (
-    <header className={`sticky top-0 z-40 w-full border-b backdrop-blur-2xl transition-colors ${surface}`}>
+    <header data-chat-page-header className={`sticky top-0 z-40 w-full border-b backdrop-blur-2xl transition-colors ${surface}`}>
       <div className="w-full max-w-[1640px] mx-auto px-3 sm:px-6 lg:px-8">
         {/* Top Row: Brand Identity, Quick Utilities & Auth/Guest Status */}
         <div className="h-14 flex items-center justify-between gap-2 sm:gap-4">

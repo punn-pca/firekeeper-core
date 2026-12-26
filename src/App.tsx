@@ -30,6 +30,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ModelProvider, useModel } from './context/ModelContext';
 import { APP_CONFIG, getApiEndpoint } from './config/env';
 import { formatUnfinishedAnswer, readAnalysisStream } from './utils/readAnalysisStream';
+import { useAnswerStartScroll } from './hooks/useAnswerStartScroll';
 import { estimateTokenCount } from './utils/tokenUtils';
 import { getThemeTokens } from './utils/themeTokens';
 import { useMemoryBank } from './services/useMemoryBank';
@@ -300,6 +301,7 @@ function MainWorkspace() {
         abortControllerRef.current = null;
         setIsกำลังวิเคราะห์(false);
         setPendingQuestion(null);
+        setSubmittedPair(null);
         setStreamingStage('');
         setStreamingResponseText('');
         setStreamingTokens(0);
@@ -448,10 +450,17 @@ function MainWorkspace() {
   const [deletingConversation, setDeletingConversation] = useState(false);
 
   const currentTurns = activeการสนทนา?.turns || [];
-  const [pendingQuestion, setPendingQuestion] = useState<{ uid: string; sessionId: string; text: string } | null>(null);
+  const [pendingQuestion, setPendingQuestion] = useState<{ uid: string; sessionId: string; text: string; pairId: string } | null>(null);
+  const [submittedPair, setSubmittedPair] = useState<{ uid: string; sessionId: string; pairId: string } | null>(null);
+  const scopedPair = submittedPair && submittedPair.uid === currentUser?.uid &&
+    submittedPair.uid === auth.currentUser?.uid && submittedPair.sessionId === activeการสนทนา?.id
+    ? submittedPair : null;
+  const submittedAnswerId = scopedPair ? `${scopedPair.pairId}-assistant` : null;
+  const savedSubmittedAnswer = Boolean(submittedAnswerId && currentTurns.some(turn => turn.id === submittedAnswerId));
   const showActiveStream = Boolean(isกำลังวิเคราะห์ && pendingQuestion && auth.currentUser?.uid === pendingQuestion.uid &&
-    pendingQuestion.uid === currentUser?.uid && pendingQuestion.sessionId === activeการสนทนา?.id);
+    pendingQuestion.uid === currentUser?.uid && pendingQuestion.sessionId === activeการสนทนา?.id && !savedSubmittedAnswer);
   const activePendingQuestion = showActiveStream ? pendingQuestion?.text ?? '' : '';
+  const activeAnswerId = (showActiveStream || savedSubmittedAnswer) ? submittedAnswerId : null;
   const activeAnalysisError = analysisError?.uid === currentUser?.uid &&
     analysisError?.sessionId === activeการสนทนา?.id ? analysisError?.text : null;
   const errorMessage = activeAnalysisError || workspaceError;
@@ -459,49 +468,14 @@ function MainWorkspace() {
     if (activeAnalysisError) setAnalysisError(null);
     else setErrorMessage(null);
   };
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const latestTurnRef = useRef<HTMLDivElement>(null);
-  const prevTurnsLengthRef = useRef<number>(currentTurns.length);
-
-  // Scroll to top of answers when a new turn is added (analysis completed)
-  useEffect(() => {
-    // Mobile chat owns its scroll container; never scroll the document from this effect.
-    if (!isMobileView && currentTurns.length > prevTurnsLengthRef.current) {
-      const lastTurn = currentTurns[currentTurns.length - 1];
-      if (lastTurn && lastTurn.role === 'assistant') {
-        const lastTurnElement = document.getElementById(`turn-${currentTurns.length - 1}`);
-        lastTurnElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
-    prevTurnsLengthRef.current = currentTurns.length;
-  }, [currentTurns.length, isMobileView]);
-
-  const isScrolledNearBottomRef = useRef(true);
+  const answerStartRef = useRef<HTMLDivElement>(null);
+  const handledAnswerRef = useRef<string | null>(null);
+  // A response may finish before a token is rendered. Its saved turn has the
+  // same identity, so this also handles a complete-only response.
+  useAnswerStartScroll(!isMobileView && activeTab === 'chat' ? activeAnswerId : null, answerStartRef, handledAnswerRef);
 
   // Export uses only PCA state from the currently selected chat.
   const latestPcaState = [...currentTurns].reverse().find(turn => turn.role === 'assistant' && turn.pcaState)?.pcaState;
-
-  // Track if user is near bottom to avoid interrupting manual scroll up
-  useEffect(() => {
-    if (isMobileView) return;
-    const handleScroll = () => {
-      const threshold = 160;
-      const position = window.innerHeight + window.scrollY;
-      const bottom = document.documentElement.scrollHeight;
-      isScrolledNearBottomRef.current = bottom - position <= threshold;
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [isMobileView]);
-
-  // Smooth scroll for new user turn, instant 'auto' scroll during rapid token streaming
-  useEffect(() => {
-    // MobileChatLayout tracks and scrolls its own element; avoid scrolling ancestor pages.
-    if (!isMobileView && activeTab === 'chat' && isScrolledNearBottomRef.current) {
-      const behavior = isกำลังวิเคราะห์ ? 'auto' : 'smooth';
-      messagesEndRef.current?.scrollIntoView({ behavior });
-    }
-  }, [currentTurns, streamingResponseText, isกำลังวิเคราะห์, activeTab, isMobileView]);
 
   // Handle Prompt Submission with SSE Streaming Real-Time Tokens
   const handleส่งPrompt = async (
@@ -544,7 +518,9 @@ function MainWorkspace() {
     setErrorMessage(null);
     setAnalysisError(null);
     setIsกำลังวิเคราะห์(true);
-    setPendingQuestion({ uid: user.uid, sessionId: targetSessionId, text: promptText });
+    const pairId = `turn-${crypto.randomUUID()}`;
+    setSubmittedPair({ uid: user.uid, sessionId: targetSessionId, pairId });
+    setPendingQuestion({ uid: user.uid, sessionId: targetSessionId, text: promptText, pairId });
     setStreamingStage('กำลังเชื่อมต่อเอนจิน FIRE KEEPER และประมวลผลไฟล์แนบ...');
     setStreamingResponseText('');
 
@@ -899,7 +875,8 @@ function MainWorkspace() {
           durationMs,
           userSentIso,
           assistantReceivedIso,
-          responseModel
+          responseModel,
+          pairId
         );
 
         if (!isAbortedByผู้ใช้ && isStreamComplete && user && attachments.length === 0) {
@@ -1146,6 +1123,9 @@ function MainWorkspace() {
                 showActiveStream={showActiveStream}
                 streamingStage={showActiveStream ? streamingStage : ''}
                 pendingQuestion={activePendingQuestion}
+                activeAnswerId={activeAnswerId}
+                pendingPairId={showActiveStream ? pendingQuestion?.pairId : undefined}
+                handledAnswerRef={handledAnswerRef}
                 streamingResponseText={showActiveStream ? streamingResponseText : ''}
                 streamingTokens={showActiveStream ? streamingTokens : 0}
                 isTokenEstimated={isTokenEstimated}
@@ -1225,9 +1205,11 @@ function MainWorkspace() {
               <div className="min-w-0 flex-1 px-2 pt-3 sm:px-4">
                 {currentTurns.length === 0 && !showActiveStream &&
                   <CleanChatIntro onExample={prompt => { setIsChatFooterVisible(true); prepareExample(prompt); }} />}
-                <div id="conversation-turns-container" ref={latestTurnRef} className="space-y-7">
-                  {currentTurns.map((turn, idx) => (
-                    <div key={turn.id || `turn-${idx}-${turn.timestamp || idx}`} id={`turn-${idx}`}>
+                <div id="conversation-turns-container" className="space-y-7">
+                  {[...currentTurns.map((turn, idx) => (
+                    <div key={turn.id || `turn-${idx}-${turn.timestamp || idx}`} id={`turn-${idx}`}
+                      ref={turn.id === activeAnswerId ? answerStartRef : undefined}
+                      data-answer-start={turn.id === activeAnswerId ? true : undefined}>
                       <Suspense fallback={<SuspenseFallback />}>
                         <MessageBubble
                           turn={turn}
@@ -1239,25 +1221,22 @@ function MainWorkspace() {
                         />
                       </Suspense>
                     </div>
-                  ))}
-
-                  {activePendingQuestion && <PendingChatQuestion text={activePendingQuestion} />}
-
-                  {/* Streaming Message Response with Cognitive Stepped Progress */}
-                  {showActiveStream && (
-                    <Suspense fallback={<div><MessageSkeleton streamingStage={streamingStage} /><button type="button" onClick={handleยกเลิกAnalysis} className="min-h-10 px-3 text-sm">หยุด</button></div>}>
-                      <StreamingMessageBubble
-                        streamingStage={streamingStage}
-                        streamingText={streamingResponseText}
-                        streamingTokens={streamingTokens}
-                        isTokenEstimated={isTokenEstimated}
-                        onยกเลิก={handleยกเลิกAnalysis}
-                        modelName={selectedModel}
-                      />
-                    </Suspense>
-                  )}
-
-                  <div ref={messagesEndRef} />
+                  )),
+                  ...(showActiveStream && activePendingQuestion ? [<div key={`${pendingQuestion?.pairId}-user`}><PendingChatQuestion text={activePendingQuestion} /></div>] : []),
+                  ...(showActiveStream && activeAnswerId ? [
+                    <div key={activeAnswerId} ref={answerStartRef} data-answer-start className="fk-stream-answer-start">
+                      <Suspense fallback={<div><MessageSkeleton streamingStage={streamingStage} /><button type="button" onClick={handleยกเลิกAnalysis} className="min-h-10 px-3 text-sm">หยุด</button></div>}>
+                        <StreamingMessageBubble
+                          streamingStage={streamingStage}
+                          streamingText={streamingResponseText}
+                          streamingTokens={streamingTokens}
+                          isTokenEstimated={isTokenEstimated}
+                          onยกเลิก={handleยกเลิกAnalysis}
+                          modelName={selectedModel}
+                        />
+                      </Suspense>
+                    </div>
+                  ] : [])]}
                 </div>
 
                 {/* Fixed Chat ข้อมูลนำเข้า Footer inside tab (Pinned at Bottom) */}

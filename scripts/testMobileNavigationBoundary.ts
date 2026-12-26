@@ -1,3 +1,4 @@
+import "./testAnswerStartScroll";
 import './testTraceJsonExport';
 import "./testAndroidReportExport";
 import "./testCompactRightDrawer";

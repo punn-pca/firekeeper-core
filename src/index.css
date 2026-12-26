@@ -2522,6 +2522,10 @@ button, input, select, textarea { max-width: 100%; }
 [data-theme="light"] .fk-clean-app{background-color:#fff!important}
 .fk-clean-session summary::-webkit-details-marker{display:none}
 .fk-clean-chat .markdown-body{line-height:1.75}
+/* While an answer is growing, allow its start to be positioned at the top
+   even before enough tokens exist to fill the viewport. Saved turns do not
+   retain the spacer; long answers keep the same keyed outer element. */
+.fk-stream-answer-start{min-height:var(--fk-stream-min-height,var(--app-height,100dvh));display:flow-root}
 @media(max-width:639px){
   .fk-clean-dock{padding-bottom:max(.5rem,env(safe-area-inset-bottom))}
 }
