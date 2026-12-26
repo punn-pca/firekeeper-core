@@ -1,0 +1,84 @@
+name: Publish verified FIRE KEEPER 2 v1.0.3
+on:
+  push:
+    branches: [release/android-v2-1.0.3-publish]
+    paths: ['.github/workflows/publish-android-v2-1.0.3.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-firekeeper-v2-1-0-3
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'punn-pca/firekeeper-core' && github.ref == 'refs/heads/release/android-v2-1.0.3-publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: punn-pca/firekeeper-core
+      APK: FIRE-KEEPER-2-1.0.3.apk
+      APK_SHA: f38a6f7a917e8c76762a35e84080d08232a8a09c425eab3a8005bb4875141d3c
+      ARCHIVE_SHA: 382896ed9b272ca6bc792f23e2e154fb1a081b90ef17d6b944f9633ca3aef291
+      SOURCE: e21ad1990b62f3811601ea9446dc41c2850d0d96
+      CERT: b90af26b797d93f71f30f09e420e2de8be684d9b844c052603b35e1b1c3e82de
+      TAG: v1.0.3-android-v2
+      OLD_TAG: v1.0.2-android-v2
+    steps:
+      - name: Verify prior successful build and exact artifact
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/runs/51899459058 | jq -e --arg source "$SOURCE" '.head_sha == $source and .conclusion == "success"' >/dev/null
+          gh api repos/$GH_REPO/actions/artifacts/17892479432 | jq -e --arg source "$SOURCE" --arg digest "sha256:$ARCHIVE_SHA" '.name == "firekeeper-v2-signed-1.0.3" and .expired == false and .digest == $digest and .workflow_run.id == 51899459058 and .workflow_run.head_sha == $source' >/dev/null
+          gh api repos/$GH_REPO/actions/artifacts/17892479432/zip > artifact.zip
+          printf '%s  artifact.zip\n' "$ARCHIVE_SHA" | sha256sum -c
+          mkdir -p verified
+          unzip -p artifact.zip "$APK" > verified/"$APK"
+          unzip -p artifact.zip SOURCE-COMMIT.txt > verified/SOURCE-COMMIT.txt
+          test "$(cat verified/SOURCE-COMMIT.txt)" = "$SOURCE"
+          (cd verified; printf '%s  %s\n' "$APK_SHA" "$APK" > SHA256SUMS; sha256sum -c SHA256SUMS)
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -printf '%h\n' | sort -V | tail -n1)
+          "$tools/apksigner" verify --verbose --print-certs verified/"$APK" > signature.txt
+          grep -Fx 'Number of signers: 1' signature.txt
+          test "$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' signature.txt | sort -u)" = "$CERT"
+          "$tools/aapt" dump badging verified/"$APK" | grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='4' versionName='1.0.3'"
+          "$tools/zipalign" -c -P 16 4 verified/"$APK"
+          test -s verified/"$APK"
+      - name: Publish the verified signed APK, keeping rollback release
+        run: |
+          set -euo pipefail
+          # Do not overwrite or delete assets or tags; a repeated invocation must stop safely.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing to retarget." >&2
+            exit 1
+          fi
+          cat > notes.md <<'EOF'
+          Supersedes FIRE KEEPER 2 v1.0.2. Fixes overlapping Android system bars and keyboard insets by giving the native content frame sole ownership of the safe viewport.
+
+          - Application ID: com.firekeeper.android.v2
+          - Version: 1.0.3 (versionCode 4)
+          - Signed with the same FIRE KEEPER 2 certificate. Install over v1.0.2 without uninstalling.
+          - The original FIRE KEEPER app has a different package/signature and is not replaced.
+          - GitHub Actions build, native inset contract, package validation, signing and checksum checks passed. Real-device layout and keyboard acceptance still pending.
+          - No server or website deployment change.
+
+          Download the APK directly from Assets. SHA256SUMS is included.
+          EOF
+          gh release create "$TAG" verified/"$APK" verified/SHA256SUMS --target "$SOURCE" --title "FIRE KEEPER 2 v1.0.3 — Android" --draft --prerelease --latest=false --notes-file notes.md
+          gh release view "$TAG" --json isDraft,isPrerelease,targetCommitish,assets | jq -e --arg source "$SOURCE" --arg apk "$APK" '.isDraft and .isPrerelease and .targetCommitish == $source and ([.assets[].name] | sort) == ([$apk,"SHA256SUMS"] | sort)' >/dev/null
+          mkdir -p readback
+          gh release download "$TAG" --pattern "$APK" --pattern SHA256SUMS --dir readback
+          (cd readback; sha256sum -c SHA256SUMS; printf '%s  %s\n' "$APK_SHA" "$APK" | sha256sum -c)
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,url | jq -e --arg tag "$TAG" '.isDraft == false and .isPrerelease == true and .tagName == $tag'
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" | jq -e --arg source "$SOURCE" '.object.sha == $source and .object.type == "commit"' >/dev/null
+          # Keep the prior V2 APK unchanged as rollback; point its release page to the replacement.
+          gh release view "$OLD_TAG" --json isDraft,isPrerelease,body | jq -e '.isDraft == false and .isPrerelease == true' >/dev/null
+          gh release view "$OLD_TAG" --json body --jq .body > previous-notes.md
+          { printf '> Superseded by [FIRE KEEPER 2 v1.0.3](https://github.com/punn-pca/firekeeper-core/releases/tag/%s). The original asset remains available for rollback.\n\n' "$TAG"; cat previous-notes.md; } > updated-notes.md
+          gh release edit "$OLD_TAG" --notes-file updated-notes.md
+          gh release view "$OLD_TAG" --json body --jq .body | grep -F "$TAG" >/dev/null
