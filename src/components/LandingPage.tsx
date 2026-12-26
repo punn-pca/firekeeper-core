@@ -81,7 +81,7 @@ export function LandingPage({
             <h1 id="landing-title" className="mx-auto mt-3 max-w-4xl font-bold">{firekeeperHeroCopy.title}<br className="hidden sm:block" /> <span className="fk-hero-accent">{firekeeperHeroCopy.accent}</span></h1>
             <p className={`mx-auto mt-3 max-w-2xl ${muted}`}>{firekeeperHeroCopy.description}</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <a href="#firekeeper-case" className="fk-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-2.5 font-bold">ดูเดโมจากเคสจริง <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
+              <a href="#firekeeper-case" className="fk-primary inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-2.5 font-bold">ดูคำตอบจริงจาก Guest <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
               <button type="button" onClick={start} className="fk-secondary inline-flex min-h-12 items-center rounded-xl border px-5 py-2.5 font-semibold">ลองโจทย์ของคุณ</button>
             </div>
             <div className={`mt-3 text-sm ${muted}`}>ดูเดโมได้ทันที ไม่ต้องสมัคร ไม่ใช้โควตาวิเคราะห์</div>

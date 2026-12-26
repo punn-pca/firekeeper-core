@@ -1,81 +1,108 @@
-import { ArrowUpRight } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { DemoChatCard, DemoDecisionGate, DemoTag } from './DemoChatCard';
+import { solarGuestDemo as demo } from '../content/solarGuestDemo';
 
-const sources = {
-  workers: { title: 'Cloudflare Docs: Workers', href: 'https://developers.cloudflare.com/workers/platform/limits/' },
-  d1: { title: 'Cloudflare Docs: D1', href: 'https://developers.cloudflare.com/d1/platform/pricing/' },
+const SolarGuestTranscript = lazy(() => import('./SolarGuestTranscript'));
+const clean = (text: string) => text.replace(/\*\*/g, '');
+const rows = demo.answer.split('\n').filter(line => /^\| [ABC] \|/.test(line)).map(line => {
+  const [vendor, price, saving, yearly, payback] = line.split('|').slice(1, -1).map(cell => clean(cell.trim()));
+  return { vendor, price, saving, yearly, payback };
+});
+const highlights = demo.claims.filter((claim) => ['CONTRADICTION', 'HYPOTHESIS', 'DECISION_GAP'].includes(claim.tag));
+const stageLabels: Record<string, string> = {
+  context_hydration: 'เตรียมข้อมูลและบริบท',
+  model_reasoning: 'โมเดลวิเคราะห์',
+  epistemic_standardization: 'จัดหมวดข้ออ้างก่อนเผยแพร่',
 };
-
-type SourceKey = keyof typeof sources;
-type Claim = { tag: string; text: string; source?: SourceKey };
-const answer: readonly Claim[] = [
-  { tag: 'USER_CLAIM', text: 'Analytics ช่วง 1–19 ธ.ค. รวม Production กับ Staging: ยอดสูงสุดต่ำกว่า 1% ของเพดานรายวัน พบข้อผิดพลาดด้านทรัพยากรในวันหนึ่ง แต่ไม่พบซ้ำในช่วงที่ติดตาม' },
-  { tag: 'UNVERIFIED', text: 'Workers Free: 100,000 คำขอต่อวัน ส่วน CPU 10 ms เป็นเพดานต่อคำขอ ไม่ใช่โควตารายวัน', source: 'workers' },
-  { tag: 'UNVERIFIED', text: 'Workers Paid: คำตอบของโมเดลระบุว่าไม่มีเพดานคำขอรายวันแบบ Free และให้เวลา CPU ต่อคำขอสูงขึ้น แต่เพดานหน่วยความจำ 128 MB ต่อ isolate ยังเท่าเดิม', source: 'workers' },
-  { tag: 'UNVERIFIED', text: 'D1 Free: อ่าน 5 ล้านแถวและเขียน 100,000 แถวต่อวัน พื้นที่รวม 5 GB และสร้างได้ 10 ฐานข้อมูล', source: 'd1' },
-  { tag: 'INFERENCE', text: 'ยอดที่ให้ยังห่างจากเพดานรายวัน ข้อผิดพลาดจึงไม่น่ามาจากโควตารายวัน' },
-  { tag: 'HYPOTHESIS', text: 'อาจชนเพดาน CPU ต่อคำขอหรือหน่วยความจำต่อ isolate แต่ยังพิสูจน์ไม่ได้' },
-  { tag: 'UNKNOWN', text: 'ยังไม่ทราบว่าชนเพดานใด หรือคำขอหลังเหตุการณ์ครอบคลุมงานแบบเดียวกันหรือไม่' },
-  { tag: 'CONSTRAINT', text: 'ยอดสูงสุดรายวันรวมสองสภาพแวดล้อม จึงใช้ชี้งานที่ทำให้เกิดปัญหาหรือวัดรายคำขอไม่ได้' },
-  { tag: 'DECISION_GAP', text: 'ต้องดูรายละเอียดข้อผิดพลาด วัด CPU/หน่วยความจำต่อคำขอ และแยก Production ออกจาก Staging' },
-  { tag: 'INFERENCE', text: 'ใช้ Free ต่อก่อน แต่ควรตรวจสาเหตุของข้อผิดพลาดก่อนตัดสินใจเปลี่ยนแพ็กเกจ' },
-  { tag: 'SCENARIO', text: 'ถ้า CPU ชนเพดานบ่อย ให้ประเมิน Paid ใหม่ ถ้าชนหน่วยความจำ ให้แก้การใช้งานด้วย เพราะคำตอบระบุว่าเพดานนี้เท่ากันทั้งสองแพ็กเกจ' },
-  { tag: 'CONSTRAINT', text: 'คำแนะนำนี้ไม่เปลี่ยนแพ็กเกจและไม่ถือเป็นการอนุมัติแทนคน' },
-];
-const linked = answer.filter((claim): claim is Claim & {source: SourceKey} => claim.source !== undefined);
-const sourceCount = new Set(linked.map(claim => claim.source)).size;
-
-function SourceLink({ name }: { name: SourceKey }) {
-  const source = sources[name];
-  return <a href={source.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-words font-semibold text-sky-600 underline underline-offset-2 dark:text-sky-300">{source.title}<ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></a>;
-}
+const seconds = (ms: number) => (ms / 1000).toFixed(3);
+const modelStage = demo.trace.find(stage => stage.stage === 'model_reasoning');
 
 export function LiveDecisionDemo({ muted, surface }: { muted: string; surface: string }) {
+  const [showTranscript, setShowTranscript] = useState(false);
   return (
     <section id="firekeeper-case" aria-labelledby="case-title" className={`scroll-mt-28 rounded-3xl border p-4 sm:p-7 ${surface}`}>
-      <div className="text-xs font-bold tracking-wide text-orange-500">จากแชทจริงบน Production · 19 ธ.ค. 2569</div>
-      <h2 id="case-title" className="mt-2 font-bold">เว็บเราอยู่ Cloudflare Free ต่อได้ไหม?</h2>
-      <p className={`mt-2 ${muted}`}>ใช้ Transcript ของ FIRE KEEPER เป็นตัวอย่าง เรียบเรียงจากคำตอบจริงและปกปิดยอดบัญชีดิบ ผลวิเคราะห์นี้เป็นของวันนั้น ไม่ใช่ข้อมูลแพ็กเกจปัจจุบัน ลองกดได้โดยไม่เรียกโมเดลหรือบันทึกผล</p>
+      <div className="text-xs font-bold tracking-wide text-orange-500">คำตอบจาก Production · Guest Mode · 26 ธ.ค. 2569</div>
+      <h2 id="case-title" className="mt-2 font-bold">ติดโซลาร์เซลล์บ้าน ควรเลือกเจ้าไหน หรือรอก่อน?</h2>
+      <p className={`mt-2 ${muted}`}>จำลองใบเสนอราคา 3 รายและข้อมูลครอบครัว แล้วส่งโจทย์ผ่านหน้าแชท Guest จริงของ FIRE KEEPER ตัวเลขและข้อเสนอเป็นข้อมูลสมมติ ไม่ใช่ราคาในตลาดหรือผลประหยัดที่รับรองได้ เดโมนี้เปิดดูได้โดยไม่เรียกโมเดลเพิ่ม</p>
 
-      <DemoChatCard prefix="case-demo" caption="DeepSeek-V3 · เดโมจากแชทจริง" muted={muted}
+      <DemoChatCard prefix="case-demo" caption="deepseek/deepseek-chat · Guest จริง" muted={muted}
         answer={showEvidence => <>
           <div className="mb-4 rounded-xl border border-current/15 bg-current/[.025] p-3 text-sm">
-            <p className="font-bold">โจทย์จากผู้ใช้</p>
-            <p className="mt-1">FIRE KEEPER ควรใช้ Cloudflare Workers Free ต่อหรืออัปเกรด? ช่วยแยกยอดที่เราให้จากเพดานในเอกสารทางการ ผูกลิงก์กับแต่ละข้อ และบอกอะไรที่ยังไม่รู้ โดยไม่เปลี่ยนแพ็กเกจหรืออนุมัติแทน</p>
+            <p className="font-bold">โจทย์จากผู้ใช้ (สมมติ)</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[['ค่าไฟเฉลี่ย', '4,200 บาท/เดือน'], ['งบสูงสุด', '150,000 บาท'], ['ใช้ไฟกลางวัน', '35% (ประมาณ)'], ['อาจย้ายบ้าน', 'ภายใน 4 ปี']].map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-current/10 p-2"><div className={`text-xs ${muted}`}>{label}</div><div className="mt-1 font-bold">{value}</div></div>
+              ))}
+            </div>
+            <details className="mt-3">
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold underline underline-offset-2">อ่านโจทย์จริงที่ส่งเข้า Guest</summary>
+              <p className="mt-1 whitespace-pre-wrap leading-relaxed">{demo.question}</p>
+            </details>
           </div>
-          <h3 className="mb-3 font-bold">สรุปเพื่อประกอบการตัดสินใจ (Workers Free vs Paid)</h3>
-          <p className="mb-3 text-sm"><strong>ใช้ Free ต่อก่อน</strong> และเก็บข้อมูลรายคำขอถ้าข้อผิดพลาดเกิดซ้ำ</p>
-          <ul className="space-y-2.5 text-sm leading-relaxed">
-            {answer.map((claim, i) => (
-              <li key={i} className="min-w-0 break-words">
-                <DemoTag code={claim.tag} />{claim.text} {claim.source && <><span aria-hidden="true"> · </span><SourceLink name={claim.source} /></>}
-              </li>
+          <h3 className="mb-2 font-bold">ผลคำนวณจากคำตอบจริง: เปรียบเทียบ 3 ใบเสนอราคา</h3>
+          <p className={`mb-3 text-xs ${muted}`}><DemoTag code="INFERENCE" /> คำนวณตามคำอ้างผู้ขายเท่านั้น ไม่ใช่การยืนยันผลประหยัด</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {rows.map(row => (
+              <article key={row.vendor} className="min-w-0 rounded-xl border border-current/15 p-3">
+                <div className="text-xs font-semibold text-orange-500">ผู้ขาย {row.vendor}</div>
+                <p className="mt-1 text-lg font-bold">{row.price} บาท</p>
+                <p className={`mt-2 text-xs ${muted}`}>ประหยัดต่อเดือนตามคำอ้าง</p>
+                <p className="mt-1 break-words text-sm font-semibold">{row.saving} บาท</p>
+                <p className={`mt-2 text-xs ${muted}`}>ระยะคืนทุนอย่างง่าย</p>
+                <p className="mt-1 break-words text-sm font-semibold">{row.payback}</p>
+              </article>
             ))}
-          </ul>
-          <button type="button" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2" onClick={showEvidence} aria-controls="case-demo-evidence">ดูว่าลิงก์ผูกกับข้ออ้างไหน</button>
-          <DemoDecisionGate muted={muted} />
+          </div>
+          <div className="mt-4 space-y-2.5 text-sm leading-relaxed">
+            {highlights.map(claim => (
+              <div key={claim.tag} className={`rounded-xl border p-3 ${claim.tag === 'CONTRADICTION' ? 'border-rose-500/40 bg-rose-500/[.05]' : 'border-current/15'}`}>
+                <DemoTag code={claim.tag} />{clean(claim.text)}
+              </div>
+            ))}
+          </div>
+          <p className={`mt-2 text-xs ${muted}`}>หมายเหตุ: ตัวเลข 3.26 ปี เทียบกับคำอ้าง 3 ปี ขึ้นกับการปัดเศษและสมมติฐาน จึงเป็นเหตุให้ขอวิธีคำนวณเพิ่มเติม ไม่ใช่ข้อพิสูจน์ว่าผู้ขายกล่าวเท็จ</p>
+          <details className="mt-3 rounded-xl border border-current/15 p-3" onToggle={event => setShowTranscript(event.currentTarget.open)}>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">อ่านคำตอบจริงฉบับเต็ม</summary>
+            {showTranscript && <Suspense fallback={<p role="status" className="mt-2 text-sm">กำลังเปิดคำตอบ…</p>}><SolarGuestTranscript /></Suspense>}
+          </details>
+          <button type="button" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2" onClick={showEvidence} aria-controls="case-demo-evidence">ดูว่าข้ออ้างใดมีหลักฐานรองรับ</button>
+          <DemoDecisionGate muted={muted} guestMode />
         </>}
         evidence={<>
-          <h3 className="font-bold">ที่มาและสถานะหลักฐาน</h3>
-          <p className={`mt-2 text-sm ${muted}`}>ในไฟล์มี {answer.length} ข้ออ้าง ผูกลิงก์กับ {linked.length} ข้อจาก {sourceCount} แหล่ง ส่วนอีก {answer.length - linked.length} ข้อไม่มีลิงก์ที่ผูกไว้ ทั้ง {linked.length} ข้อที่มีลิงก์ยังไม่ผ่านการยืนยันในรอบนั้น</p>
+          <h3 className="font-bold">ที่มาและสถานะหลักฐานของคำตอบจริง</h3>
+          <p className={`mt-2 text-sm ${muted}`}>ระบบบันทึก {demo.claimCount} รายการข้ออ้าง/หัวข้อประเมิน ทั้งหมดเป็น UNTESTED ({demo.claimStatuses.UNTESTED} รายการ) มีแหล่งที่ดึงมา {demo.sourceCount} แหล่ง ผูกลิงก์ {demo.linkedClaims} ข้อ โจทย์นี้ใช้เฉพาะข้อมูลที่ผู้ใช้ให้และไม่ได้ค้นเว็บ จึงไม่มีหลักฐานภายนอกที่ยืนยันคำอ้างผู้ขาย</p>
+          <div className="mt-3 rounded-xl border border-current/15 p-3 text-sm">
+            <div className="font-bold">แหล่งข้อมูลที่มี: โจทย์สมมติ</div>
+            <p className="mt-1">ค่าไฟ งบประมาณ สัดส่วนไฟกลางวัน และข้อเสนอ A/B/C มาจากโจทย์ที่พิมพ์ใน Guest ไม่ใช่เอกสารจริงที่ตรวจแล้ว</p>
+          </div>
           <ul className="mt-3 grid gap-2">
-            {linked.map(claim => (
-              <li key={claim.text} className="rounded-xl border border-current/15 p-3 text-sm">
-                <p><DemoTag code={claim.tag} />{claim.text}</p>
-                <p className="mt-2"><SourceLink name={claim.source} /> <span className={muted}>· ยังไม่ได้ยืนยัน (UNTESTED)</span></p>
+            {demo.claims.filter(claim=> ['USER_CLAIM','CONTRADICTION','DECISION_GAP'].includes(claim.tag)).map(claim => (
+              <li key={claim.tag} className="rounded-xl border border-current/15 p-3 text-sm">
+                <p><DemoTag code={claim.tag} />{clean(claim.text)}</p>
+                <p className={`mt-2 text-xs ${muted}`}>สถานะจากรอบจริง: {claim.status} · ไม่มีลิงก์หลักฐานภายนอก</p>
               </li>
             ))}
           </ul>
-          <p className={`mt-3 text-sm ${muted}`}>ลิงก์เอกสารใช้ชี้ที่มาของเพดาน ไม่ได้ยืนยันยอด Analytics ที่ผู้ใช้ให้</p>
+          <p className={`mt-3 text-sm ${muted}`}>ต้องขอบิล/ข้อมูลมิเตอร์รายชั่วโมง ผลสำรวจหน้างาน ใบเสนอราคาแยกค่าใช้จ่าย เอกสารประกัน และวิธีคำนวณของผู้ขายก่อนนำคำแนะนำไปอนุมัติ</p>
         </>}
         trace={<>
-          <h3 className="font-bold">Execution Trace · ตามที่ไฟล์ส่งออกแสดง</h3>
-          <dl className="mt-2 grid grid-cols-3 gap-2 text-xs sm:text-sm">
-            <div className="rounded-lg border border-current/15 p-2"><dt>โมเดล</dt><dd className="font-bold">DeepSeek-V3</dd></div>
-            <div className="rounded-lg border border-current/15 p-2"><dt>เวลาในแชท</dt><dd className="font-bold">7.22 วินาที</dd></div>
-            <div className="rounded-lg border border-current/15 p-2"><dt>เวลารายขั้น</dt><dd className="font-bold">N/A</dd></div>
+          <h3 className="font-bold">Trace ที่บันทึกจริงบน Worker</h3>
+          <p className={`mt-2 text-sm ${muted}`}>PARTIAL_RUNTIME_TRACE · แสดงเฉพาะ {demo.trace.length} ขั้นที่บันทึกจริง ไม่สร้างขั้นหรือเวลาที่ไม่มีในข้อมูล</p>
+          <dl className="mt-3 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:grid-cols-3 text-xs sm:text-sm">
+            {[
+              ['เวลารวมของ Worker', seconds(demo.executionTimeMs) + ' วินาที'],
+              ['เวลาโมเดลวิเคราะห์', modelStage ? seconds(modelStage.duration_ms) + ' วินาที' : 'N/A'],
+              ['เวลาที่บันทึกในแชท', seconds(demo.clientTimeMs) + ' วินาที'],
+            ].map(([label,value])=><div key={label} className="rounded-lg border border-current/15 p-2"><dt>{label}</dt><dd className="mt-1 font-bold">{value}</dd></div>)}
           </dl>
-          <p className={`mt-3 text-sm ${muted}`}>7.22 วินาทีคือเวลาที่แสดงข้างคำตอบ ไฟล์ไม่มีเวลาที่บันทึกแยกตามขั้นใน Trace จึงแสดง N/A ตามต้นฉบับ ระบบให้คำแนะนำ (Advisory) และยังรอคนตัดสินใจ</p>
+          <ol className="mt-3 space-y-2">
+            {demo.trace.map(stage => <li key={stage.stage} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-current/15 p-3 text-sm"><div><div className="font-semibold">{stageLabels[stage.stage] ?? stage.stage}</div><div className={`text-xs ${muted}`}>{stage.stage} · {stage.status}</div></div><span className="font-mono text-xs">{stage.duration_ms} ms</span></li>)}
+          </ol>
+          <p className={`mt-3 text-sm ${muted}`}>ขั้นอื่นที่ไม่มีการวัด: N/A · Human Agency: {demo.approvalStatus} (ให้คำแนะนำ ไม่อนุมัติแทนมนุษย์)</p>
+          <div className="mt-3 rounded-lg border border-current/15 p-3">
+            <p className="text-xs font-semibold">SHA-256 ของคำตอบจริง (ไม่ใช่หลักฐานยืนยันผลประหยัด)</p>
+            <code className="mt-1 block max-w-full whitespace-normal break-all text-xs">{demo.sha256}</code>
+          </div>
         </>}
       />
     </section>
