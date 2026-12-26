@@ -1,0 +1,85 @@
+name: Build unsigned Android APK 1.0.2 candidate
+on:
+  push:
+    branches: [build/android-apk-candidate-20261226]
+    paths: ['mobile/**', '.github/workflows/android-apk-candidate.yml']
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['mobile/**', '.github/workflows/android-apk-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'build/android-apk-candidate-20261226')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: Configure clean runner for unsigned candidate
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = (Path.cwd() / "mobile").as_posix()
+          settings = Path("mobile/android/settings.gradle")
+          text = settings.read_text()
+          assert "C:/firekeeper-core/mobile" in text
+          settings.write_text(text.replace("C:/firekeeper-core/mobile", root))
+          script = Path("mobile/scripts/clean-autolink-config.js")
+          script.write_text("""const { execFileSync } = require('node:child_process');
+          const { resolve } = require('node:path');
+          const root = resolve(__dirname, '..');
+          const cli = require.resolve('@react-native-community/cli/build/bin.js', { paths: [root] });
+          process.stdout.write(execFileSync(process.execPath, [cli, 'config'], {
+            cwd: root, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+          }));
+          """)
+          app = Path("mobile/android/app/build.gradle")
+          text = app.read_text()
+          assert text.count("signingConfig signingConfigs.release") == 1
+          assert text.count("versionCode 1") == 1 and text.count('versionName "1.0.0"') == 1
+          app.write_text(text.replace("signingConfig signingConfigs.release", "")
+            .replace("versionCode 1","versionCode 3").replace('versionName "1.0.0"','versionName "1.0.2"'))
+          PY
+      - name: Assemble unsigned release
+        working-directory: mobile/android
+        run: bash ./gradlew :app:assembleRelease --no-daemon --console=plain
+      - name: Validate candidate and record checksum
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          src=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          dst=out/FIRE-KEEPER-1.0.2-unsigned.apk
+          cp "$src" "$dst"
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -printf '%h\n' | sort -V | tail -n1)
+          "$tools/aapt" dump badging "$dst" > out/apk-metadata.txt
+          grep -m1 -F "package: name='com.firekeeper.android' versionCode='3' versionName='1.0.2'" out/apk-metadata.txt
+          python3 -c 'from zipfile import ZipFile; from sys import argv; z=ZipFile(argv[1]); assert "assets/index.android.bundle" in z.namelist()' "$dst"
+          if "$tools/apksigner" verify "$dst" >/dev/null 2>&1; then
+            echo "Expected unsigned artifact" >&2
+            exit 1
+          fi
+          git rev-parse HEAD > out/SOURCE-COMMIT.txt
+          "$tools/zipalign" -c -P 16 4 "$dst"
+          (cd out && sha256sum FIRE-KEEPER-1.0.2-unsigned.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firekeeper-android-1.0.2-unsigned
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
