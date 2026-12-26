@@ -49,7 +49,8 @@ interface ConversationContextType {
     durationMs?: number,
     userSentTimestamp?: string,
     assistantReceivedTimestamp?: string,
-    model?: string
+    model?: string,
+    submittedPairId?: string
   ) => void;
   addTurnToActiveการสนทนา: (
     userContent: string,
@@ -63,7 +64,8 @@ interface ConversationContextType {
     durationMs?: number,
     userSentTimestamp?: string,
     assistantReceivedTimestamp?: string,
-    model?: string
+    model?: string,
+    submittedPairId?: string
   ) => void;
   updateCompressedContext: (sessionId: string, compressedContext: CompressedContextSummary) => void;
   compressActiveSession: () => Promise<void>;
@@ -566,7 +568,8 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     durationMs?: number,
     userSentTimestamp?: string,
     assistantReceivedTimestamp?: string,
-    model?: string
+    model?: string,
+    submittedPairId?: string
   ) => {
     const targetId = targetSessionId || currentConversationId;
     if (!targetId) return;
@@ -583,7 +586,7 @@ export const ConversationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
     const fallbackStoredModel = safeLocalStorage.getItem('fire_keeper_selected_model');
     const resolvedModel = model || pcaState?.llm_model || fallbackStoredModel || 'deepseek-chat';
-    const pairId = `turn-${crypto.randomUUID()}`;
+    const pairId = submittedPairId || `turn-${crypto.randomUUID()}`;
     const userTurn: ConversationTurn = {
       id: `${pairId}-user`,
       role: 'user',

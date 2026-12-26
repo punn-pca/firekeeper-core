@@ -1,5 +1,5 @@
 import type { HumanDecisionFollowupReference } from '../shared/contracts/humanDecisionFollowup';
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { CleanChatIntro, CleanChatSessionBar, PendingChatQuestion } from './CleanChatChrome';
 import { MessageBubble, StreamingMessageBubble } from './MessageBubble';
@@ -8,6 +8,7 @@ import { ScrollControls } from './ScrollControls';
 import { Turn, ToneMode, ReasoningProfile, AttachedFile } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useConversation } from '../context/ConversationContext';
+import { useAnswerStartScroll } from '../hooks/useAnswerStartScroll';
 
 interface MobileChatLayoutProps {
   currentTurns: Turn[];
@@ -15,6 +16,9 @@ interface MobileChatLayoutProps {
   showActiveStream: boolean;
   streamingStage: string;
   pendingQuestion: string;
+  activeAnswerId: string | null;
+  pendingPairId?: string;
+  handledAnswerRef: React.RefObject<string | null>;
   streamingResponseText: string;
   streamingTokens: number;
   isTokenEstimated: boolean;
@@ -54,6 +58,9 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   showActiveStream,
   streamingStage,
   pendingQuestion,
+  activeAnswerId,
+  pendingPairId,
+  handledAnswerRef,
   streamingResponseText,
   streamingTokens,
   isTokenEstimated,
@@ -83,27 +90,8 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   const { activeConversation, createNewConversation } = useConversation();
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const messagesContentRef = useRef<HTMLDivElement>(null);
-  const shouldFollowOutputRef = useRef(true);
-  const previousTurnCountRef = useRef(currentTurns.length);
-
-  // Keep the mobile scroll inside the chat panel. Do not pull the page back down
-  // when the user has intentionally scrolled up to read earlier messages.
-  useEffect(() => {
-    const addedTurn = currentTurns.length > previousTurnCountRef.current;
-    const latestTurn = currentTurns[currentTurns.length - 1];
-    const submittedNewTurn = addedTurn && latestTurn?.role === 'user';
-    if (submittedNewTurn) {
-      shouldFollowOutputRef.current = true;
-    }
-    previousTurnCountRef.current = currentTurns.length;
-
-    const container = messagesScrollRef.current;
-    if (!container || !shouldFollowOutputRef.current) return;
-    container.scrollTo({
-      top: container.scrollHeight,
-      behavior: isAnalyzing || submittedNewTurn ? 'auto' : 'smooth',
-    });
-  }, [currentTurns.length, streamingResponseText, isAnalyzing]);
+  const answerStartRef = useRef<HTMLDivElement>(null);
+  useAnswerStartScroll(activeAnswerId, answerStartRef, handledAnswerRef, messagesScrollRef);
 
   return (
     <div
@@ -150,11 +138,6 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
           role="region"
           aria-label="ข้อความแชท"
           ref={messagesScrollRef}
-          onScroll={(event) => {
-            const container = event.currentTarget;
-            shouldFollowOutputRef.current =
-              container.scrollHeight - container.scrollTop - container.clientHeight <= 160;
-          }}
           className="firekeeper-chat-scroll min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-3 py-4"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
@@ -164,28 +147,31 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
             ) : (
               /* Conversation History */
               <div className="space-y-4">
-                {currentTurns.map((turn, idx) => (
-                  <MessageBubble
-                    key={turn.id || `turn-${idx}`}
-                    turn={turn}
-                    turnIndex={idx}
-                    isAdmin={isAdmin}
-                    previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
-                    reviewActorId={reviewActorId}
-                    onInvestigate={idx === currentTurns.length - 1 && !isAnalyzing ? (notes, reference) => onSendPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
-                  />
-                ))}
-
-                {pendingQuestion && <PendingChatQuestion text={pendingQuestion} />}
-                {showActiveStream && (
-                  <StreamingMessageBubble
-                    streamingStage={streamingStage}
-                    streamingText={streamingResponseText}
-                    streamingTokens={streamingTokens}
-                    isTokenEstimated={isTokenEstimated}
-                    onยกเลิก={onCancelAnalysis}
-                  />
-                )}
+                {[...currentTurns.map((turn, idx) => (
+                  <div key={turn.id || `turn-${idx}`} ref={turn.id === activeAnswerId ? answerStartRef : undefined}
+                    data-answer-start={turn.id === activeAnswerId ? true : undefined}>
+                    <MessageBubble
+                      turn={turn}
+                      turnIndex={idx}
+                      isAdmin={isAdmin}
+                      previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
+                      reviewActorId={reviewActorId}
+                      onInvestigate={idx === currentTurns.length - 1 && !isAnalyzing ? (notes, reference) => onSendPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
+                    />
+                  </div>
+                )),
+                ...(showActiveStream && pendingQuestion ? [<div key={`${pendingPairId}-user`}><PendingChatQuestion text={pendingQuestion} /></div>] : []),
+                ...(showActiveStream && activeAnswerId ? [
+                  <div key={activeAnswerId} ref={answerStartRef} data-answer-start className="fk-stream-answer-start">
+                    <StreamingMessageBubble
+                      streamingStage={streamingStage}
+                      streamingText={streamingResponseText}
+                      streamingTokens={streamingTokens}
+                      isTokenEstimated={isTokenEstimated}
+                      onยกเลิก={onCancelAnalysis}
+                    />
+                  </div>
+                ] : [])]}
               </div>
             )}
           </div>
