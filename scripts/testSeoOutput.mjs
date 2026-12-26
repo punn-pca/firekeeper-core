@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 
@@ -49,3 +49,19 @@ assert.ok([...startupScripts].every(asset => !/\/(?:markdown|pdf|exportUtils|Mes
   'markdown, PDF, Trace/report rendering must not be initial public preloads');
 assert.doesNotMatch(entryHtml, /<link\b[^>]*\bhref="\/assets\/markdown-[^"]+\.css"/);
 console.log(`Cold public entry: ${startupScripts.size} initial JS assets, ${startupGzipBytes} gzip bytes.`);
+
+// The publication cover URLs in the emitted reader chunk must resolve to image
+// bytes, not the SPA's HTML fallback (which could otherwise return 200).
+const publicationChunk = readdirSync(join(directory, 'assets')).find(name => /^FirekeeperPublicationPage-.*\.js$/.test(name));
+assert.ok(publicationChunk, 'missing publication reader chunk');
+const publicationJs = read('assets/' + publicationChunk);
+for (const name of ['firekeeper_cinematic_bg_1789391548119', 'firekeeper_vibrant_bg_1789396881607']) {
+  const cover = [...publicationJs.matchAll(/"(\/(?:images|assets\/optimized-images)\/[^"]+\.(?:jpg|webp))"/g)]
+    .map(match => match[1]).find(url => url.includes(name));
+  assert.ok(cover, 'missing cover URL: ' + name);
+  const bytes = readFileSync(join(directory, cover.slice(1)));
+  assert.ok(cover.endsWith('.jpg') ? bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
+    : bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP',
+    'publication cover is not a real image: ' + cover);
+}
+console.log('Both built publication cover URLs resolve to image bytes.');

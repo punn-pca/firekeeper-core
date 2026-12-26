@@ -185,6 +185,30 @@ try {
   });
   assert.equal(adminRegister.status, 201);
   const admin = await adminRegister.json();
+  // Actual local D1/Worker public article envelope, no external provider call.
+  const articleSlug = 'public-article-envelope-fixture';
+  const articleTitle = 'Synthetic public article';
+  const articleMarkdown = '# Synthetic article\n\nLocal test only.';
+  const articlePublish = await call('/api/admin/articles/publish', {
+    method: 'POST', token: admin.token, body: { slug: articleSlug, title: articleTitle, markdown: articleMarkdown },
+  });
+  assert.equal(articlePublish.status, 200);
+  assert.equal((await articlePublish.json()).publicUrl, '/publication?article=' + articleSlug);
+  const articleList = await call('/api/public/articles');
+  assert.equal(articleList.status, 200);
+  const { success: listed, articles } = await articleList.json();
+  assert.equal(listed, true);
+  assert.ok(articles.some(article => article.slug === articleSlug));
+  const articleDetail = await call('/api/public/articles/' + articleSlug);
+  assert.equal(articleDetail.status, 200);
+  const { success: found, article } = await articleDetail.json();
+  assert.equal(found, true);
+  assert.equal(article.slug, articleSlug);
+  assert.equal(article.title, articleTitle);
+  assert.equal(article.markdown, articleMarkdown);
+  assert.ok(Number.isFinite(Date.parse(article.publishedAt)));
+  assert.equal((await call('/api/public/articles/nonexistent-article-fixture')).status, 404);
+
   const savedPolicy = await call('/api/admin/policy', {
     method: 'PUT', token: admin.token, body: { allowedProviders: ['deepseek'], restrictedTopics: ['confidential-marker'], approvalRequired: false },
   });
