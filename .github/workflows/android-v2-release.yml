@@ -117,7 +117,8 @@ jobs:
           "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias firekeeper-v2 --ks-pass env:V2_STOREPASS --key-pass env:V2_STOREPASS --out "$apk" unsigned/FIRE-KEEPER-2-1.0.2-unsigned.apk
           unset V2_STOREPASS
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee release/signature.txt
-          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release/signature.txt)
+          grep -Fx 'Number of signers: 1' release/signature.txt
+          actual=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' release/signature.txt | sort -u)
           test "$actual" = "$EXPECTED_CERT"
           "$tools/aapt" dump badging "$apk" > release/apk-metadata.txt
           grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='3' versionName='1.0.2'" release/apk-metadata.txt
