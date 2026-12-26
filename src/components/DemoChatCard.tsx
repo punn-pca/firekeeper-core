@@ -16,7 +16,7 @@ export function DemoTag({ code }: { code: string }) {
   return <span className={`taxonomy-badge taxonomy-badge-${code.toLowerCase().replace(/_/g, '-')}`}>{meta?.label || `[${code}]`}</span>;
 }
 
-export function DemoDecisionGate({ muted, status = 'รอการตัดสินใจ' }: { muted: string; status?: string }) {
+export function DemoDecisionGate({ muted, status = 'รอการตัดสินใจ', guestMode = false }: { muted: string; status?: string; guestMode?: boolean }) {
   const titleId = useId();
   const [decision, setDecision] = useState<Decision | null>(null);
   const decisionHint = decision === 'อนุมัติแบบมีเงื่อนไข'
@@ -35,14 +35,15 @@ export function DemoDecisionGate({ muted, status = 'รอการตัดส�
             </div>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {decisions.map(action => (
-                <button key={action} type="button" aria-pressed={decision === action} onClick={() => setDecision(action)}
-                  className={`flex min-h-11 items-center gap-2 rounded-lg border px-2.5 text-left text-xs font-semibold sm:text-sm ${decision === action ? 'border-amber-500 bg-amber-500/15' : 'border-current/15 hover:bg-current/5'}`}>
+                <button key={action} type="button" aria-pressed={decision === action} disabled={guestMode && (action === decisions[0] || action === decisions[1])} onClick={() => setDecision(action)}
+                  className={`flex min-h-11 items-center gap-2 rounded-lg border px-2.5 text-left text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${decision === action ? 'border-amber-500 bg-amber-500/15' : 'border-current/15 hover:bg-current/5'}`}>
                   {action === 'อนุมัติคำแนะนำ' && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />}{action}
                 </button>
               ))}
             </div>
             <div className={`mt-2 text-xs leading-relaxed ${muted}`} aria-live="polite">
               {decision ? <><strong>ลองเลือก: {decision}</strong><br />{decisionHint} แต่เดโมนี้ไม่บันทึกการอนุมัติจริง</> : 'ทดลองกดได้ ไม่ใช่การอนุมัติจริง'}
+              {guestMode && <p className="mt-1">Guest ขอข้อมูลเพิ่มหรือปฏิเสธได้ หากต้องการอนุมัติในแชทจริงต้องเข้าสู่ระบบสมาชิก</p>}
             </div>
           </section>
   );
