@@ -44,13 +44,28 @@ type PublicationBook = {
 // technical specification and governance documentation have canonical owners
 // elsewhere (/guide, /punn-pca, /whitepaper, /developers).
 const BOOKS: PublicationBook[] = [
-  { id: 'theory', title: 'Firekeeper Theory', subtitle: 'ทฤษฎีผู้เฝ้าไฟ', markdown: '/firekeeper_publication/Firekeeper_Theory.md', html: '/firekeeper_publication/Firekeeper_Theory.html', epub: '/firekeeper_publication/Firekeeper_Theory.epub', cover: '/images/firekeeper_cinematic_bg_1789391548119.webp' },
-  { id: 'sacred-flame', title: 'Sacred Flame', subtitle: 'Firekeeper × Christian Theology', markdown: '/firekeeper_publication/Firekeeper_Sacred_Flame.md', html: '/firekeeper_publication/Firekeeper_Sacred_Flame.html', epub: '/firekeeper_publication/Firekeeper_Sacred_Flame.epub', cover: '/images/firekeeper_vibrant_bg_1789396881607.webp' },
+  { id: 'theory', title: 'Firekeeper Theory', subtitle: 'ทฤษฎีผู้เฝ้าไฟ', markdown: '/firekeeper_publication/Firekeeper_Theory.md', html: '/firekeeper_publication/Firekeeper_Theory.html', epub: '/firekeeper_publication/Firekeeper_Theory.epub', cover: '/images/firekeeper_cinematic_bg_1789391548119.jpg' },
+  { id: 'sacred-flame', title: 'Sacred Flame', subtitle: 'Firekeeper × Christian Theology', markdown: '/firekeeper_publication/Firekeeper_Sacred_Flame.md', html: '/firekeeper_publication/Firekeeper_Sacred_Flame.html', epub: '/firekeeper_publication/Firekeeper_Sacred_Flame.epub', cover: '/images/firekeeper_vibrant_bg_1789396881607.jpg' },
 ];
 
 type ReaderSection = { id: string; title: string; category: string; content: string };
 type PublicArticleSummary = { slug: string; title: string; publishedAt: string; excerpt: string };
 type PublicArticle = PublicArticleSummary & { markdown: string };
+
+// The public detail API returns an envelope, not a bare article.
+export function parsePublicArticleEnvelope(payload: unknown, expectedSlug: string): PublicArticle {
+  if (!payload || typeof payload !== 'object') throw new Error('Invalid article response');
+  const envelope = payload as { success?: unknown; article?: unknown };
+  const article = envelope.article as Partial<PublicArticle> | undefined;
+  if (envelope.success !== true || !article || typeof article !== 'object'
+    || article.slug !== expectedSlug || typeof article.title !== 'string' || !article.title.trim()
+    || typeof article.markdown !== 'string' || typeof article.publishedAt !== 'string'
+    || !Number.isFinite(Date.parse(article.publishedAt))) {
+    throw new Error('Invalid article response');
+  }
+  return { slug: article.slug, title: article.title, markdown: article.markdown,
+    publishedAt: article.publishedAt, excerpt: typeof article.excerpt === 'string' ? article.excerpt : '' };
+}
 
 const publicationMarkdownComponents = {
   p: ({ children }: { children?: React.ReactNode }) => {
@@ -178,6 +193,9 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
   });
   const [selectedArticle, setSelectedArticle] = useState<PublicArticle | null>(null);
   const [articleLoading, setArticleLoading] = useState(false);
+  const [articleError, setArticleError] = useState(false);
+  const [articleListError, setArticleListError] = useState(false);
+  const [articleListLoading, setArticleListLoading] = useState(true);
   const selectedBook = BOOKS.find(book => book.id === selectedBookId) || null;
   const currentSection = sections.find(section => section.id === selectedSectionId) || sections[0];
 
@@ -200,15 +218,17 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
 
   useEffect(() => {
     let mounted = true;
-    fetch('/api/public/articles')
-      .then(res => res.ok ? res.json() : { articles: [] })
+    fetch('/api/public/articles', { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error('Article list unavailable'); return res.json(); })
       .then(data => {
         if (!mounted) return;
-        const remote = Array.isArray(data?.articles) ? data.articles : [];
+        if (data?.success !== true || !Array.isArray(data.articles)) throw new Error('Invalid article list');
+        const remote = data.articles;
         const staticSlugs = new Set(STATIC_PUBLIC_ARTICLES.map(article => article.slug));
         setPublicArticles([...STATIC_PUBLIC_ARTICLES, ...remote.filter((article: PublicArticleSummary) => !staticSlugs.has(article.slug))]);
       })
-      .catch(() => { if (mounted) setPublicArticles(STATIC_PUBLIC_ARTICLES); });
+      .catch(() => { if (mounted) setArticleListError(true); })
+      .finally(() => { if (mounted) setArticleListLoading(false); });
     return () => { mounted = false; };
   }, []);
 
@@ -216,16 +236,22 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
     if (!selectedArticleSlug) { setSelectedArticle(null); return; }
     let mounted = true;
     setArticleLoading(true);
+    setArticleError(false);
+    setSelectedArticle(null);
     const staticArticle = STATIC_PUBLIC_ARTICLES.find(article => article.slug === selectedArticleSlug);
     const request = staticArticle
       ? fetch(staticArticle.markdownPath)
           .then(res => { if (!res.ok) throw new Error('Article not found'); return res.text(); })
           .then(markdown => ({ slug: staticArticle.slug, title: staticArticle.title, publishedAt: staticArticle.publishedAt, excerpt: staticArticle.excerpt, markdown }))
-      : fetch(`/api/public/articles/${encodeURIComponent(selectedArticleSlug)}`)
-          .then(res => { if (!res.ok) throw new Error('Article not found'); return res.json(); });
+      : fetch(`/api/public/articles/${encodeURIComponent(selectedArticleSlug)}`, { cache: 'no-store' })
+          .then(async res => {
+            if (res.status === 404) return null;
+            if (!res.ok) throw new Error('Article unavailable');
+            return parsePublicArticleEnvelope(await res.json(), selectedArticleSlug);
+          });
     request
-      .then(data => { if (mounted) setSelectedArticle({ ...data, excerpt: data.excerpt || '' }); })
-      .catch(() => { if (mounted) setSelectedArticle(null); })
+      .then(data => { if (mounted) setSelectedArticle(data); })
+      .catch(() => { if (mounted) setArticleError(true); })
       .finally(() => { if (mounted) setArticleLoading(false); });
     return () => { mounted = false; };
   }, [selectedArticleSlug]);
@@ -245,7 +271,7 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
     return <div className={`min-h-screen font-sans ${isLight ? 'bg-slate-50 text-slate-900' : 'bg-slate-950 text-slate-100'}`}>
       <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${isLight ? 'border-slate-200 bg-white/90' : 'border-slate-800 bg-slate-950/90'}`}><div className="max-w-4xl mx-auto px-4 h-16 flex items-center gap-3"><button onClick={closePublicArticle} className="min-h-11 flex items-center gap-2 text-sm"><ArrowLeft className="w-4 h-4"/>บทความทั้งหมด</button><span className="ml-auto text-xs font-mono text-amber-500">FIRE KEEPER PUBLICATION</span></div></header>
       <main className="max-w-4xl mx-auto px-4 py-10"><article className={`rounded-2xl border p-6 sm:p-10 ${isLight ? 'border-slate-200 bg-white shadow-sm' : 'border-slate-800 bg-slate-900'}`}>
-        {articleLoading ? <div className="py-24 text-center text-slate-400">กำลังโหลดบทความ…</div> : selectedArticle ? <><div className={`border-b pb-6 mb-7 ${isLight ? 'border-slate-200' : 'border-slate-800'}`}><div className="text-xs font-mono text-amber-500 mb-2">FIRE KEEPER · PUBLIC ARTICLE</div><h1 className="text-3xl sm:text-4xl font-black leading-tight">{selectedArticle.title}</h1><p className="mt-3 text-sm text-slate-500">เผยแพร่ {new Date(selectedArticle.publishedAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><article className={`publication-reader-prose markdown-body leading-8 text-base ${isLight ? 'text-slate-800' : 'text-slate-200'}`}><ReactMarkdown remarkPlugins={[remarkGfm]} components={publicationMarkdownComponents}>{selectedArticle.markdown}</ReactMarkdown></article><p className={`mt-10 rounded-xl border p-4 text-xs leading-6 ${isLight ? 'border-amber-200 bg-amber-50 text-slate-700' : 'border-amber-900 bg-amber-950/20 text-slate-300'}`}>บทความนี้สร้างเป็นร่างด้วย FIREKEEPER และผ่านการตรวจทานก่อนเผยแพร่ เนื้อหาที่เป็นการตีความหรือคำแนะนำไม่ควรถูกอ่านเป็นข้อเท็จจริงโดยอัตโนมัติ</p></> : <div className="py-24 text-center">ไม่พบบทความนี้</div>}
+        {articleLoading ? <div className="py-24 text-center text-slate-400">กำลังโหลดบทความ…</div> : articleError ? <div role="alert" className="py-24 text-center">โหลดบทความไม่สำเร็จ กรุณาลองใหม่</div> : selectedArticle ? <><div className={`border-b pb-6 mb-7 ${isLight ? 'border-slate-200' : 'border-slate-800'}`}><div className="text-xs font-mono text-amber-500 mb-2">FIRE KEEPER · PUBLIC ARTICLE</div><h1 className="text-3xl sm:text-4xl font-black leading-tight">{selectedArticle.title}</h1><p className="mt-3 text-sm text-slate-500">เผยแพร่ {new Date(selectedArticle.publishedAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><article className={`publication-reader-prose markdown-body leading-8 text-base ${isLight ? 'text-slate-800' : 'text-slate-200'}`}><ReactMarkdown remarkPlugins={[remarkGfm]} components={publicationMarkdownComponents}>{selectedArticle.markdown}</ReactMarkdown></article><p className={`mt-10 rounded-xl border p-4 text-xs leading-6 ${isLight ? 'border-amber-200 bg-amber-50 text-slate-700' : 'border-amber-900 bg-amber-950/20 text-slate-300'}`}>บทความนี้สร้างเป็นร่างด้วย FIREKEEPER และผ่านการตรวจทานก่อนเผยแพร่ เนื้อหาที่เป็นการตีความหรือคำแนะนำไม่ควรถูกอ่านเป็นข้อเท็จจริงโดยอัตโนมัติ</p></> : <div className="py-24 text-center">ไม่พบบทความนี้</div>}
       </article></main></div>;
   }
 
@@ -260,6 +286,8 @@ export const FirekeeperPublicationPage: React.FC<FirekeeperPublicationPageProps>
         </header>
         <main className="max-w-7xl mx-auto px-4 py-10">
           <div className="mb-8"><div className="text-amber-500 text-xs font-mono tracking-[.2em] uppercase">Publication Library</div><h1 className="text-3xl sm:text-4xl font-black mt-2">หนังสือ FIRE KEEPER</h1><p className={`mt-2 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>งานเขียนสองเล่มของ FIRE KEEPER คู่มือใช้งานและเอกสารเทคนิคอ่านได้ในหน้าเอกสาร</p></div>
+                    {articleListLoading && <p role="status" className="mb-4 text-sm text-slate-500">กำลังโหลดบทความสาธารณะ…</p>}
+                    {articleListError && <p role="alert" className="mb-4 text-sm text-amber-500">โหลดรายการบทความไม่สำเร็จ กรุณาลองใหม่</p>}
                     {publicArticles.length > 0 && <section className="mb-10"><div className="mb-4 flex items-center gap-2"><Globe className="w-4 h-4 text-amber-500"/><h2 className="text-lg font-bold">บทความสาธารณะ</h2><span className="text-xs text-slate-500">{publicArticles.length} บทความ</span></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{publicArticles.map(article => <button key={article.slug} onClick={() => openPublicArticle(article.slug)} className={`rounded-2xl border p-5 text-left transition-colors ${isLight ? 'border-slate-200 bg-white hover:border-amber-400' : 'border-slate-800 bg-slate-900 hover:border-amber-500/60'}`}><div className="text-[10px] font-mono uppercase tracking-widest text-amber-500">Public article</div><h3 className="mt-2 text-lg font-bold">{article.title}</h3><p className={`mt-2 line-clamp-3 text-sm leading-6 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{article.excerpt}</p><div className="mt-4 flex items-center justify-between text-xs text-slate-500"><span>{new Date(article.publishedAt).toLocaleDateString('th-TH')}</span><span className="inline-flex items-center gap-1 text-amber-500">อ่านบทความ <ChevronRight className="w-3.5 h-3.5"/></span></div></button>)}</div></section>}
           <div className="grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2">
             {BOOKS.map((book, index) => (

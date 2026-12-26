@@ -1,7 +1,7 @@
 import "./testFirekeeperPodcast";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseMarkdownSections } from '../src/components/FirekeeperPublicationPage';
+import { parseMarkdownSections, parsePublicArticleEnvelope } from '../src/components/FirekeeperPublicationPage';
 import { getPlan } from '../src/config/plans';
 
 const caseStudiesMarkdown = readFileSync(new URL('../public/firekeeper_publication/Firekeeper_Case_Studies.md', import.meta.url), 'utf8');
@@ -29,3 +29,11 @@ assert.equal(getPlan('free').features.includes('byok'), false);
 assert.equal(getPlan('byok').features.includes('web_search'), true, 'Starter plan must include Live Web Search entitlement');
 
 console.log('Publication reader and web-search entitlement regression checks passed.');
+
+const fixture = { slug: 'synthetic-article', title: 'บทความทดสอบ', markdown: '# ตัวอย่าง\n\nเนื้อหาจำลอง', publishedAt: '2026-12-26T00:00:00.000Z' };
+assert.deepEqual(parsePublicArticleEnvelope({ success: true, article: fixture }, fixture.slug), { ...fixture, excerpt: '' });
+assert.throws(() => parsePublicArticleEnvelope(fixture, fixture.slug), /Invalid article response/);
+assert.throws(() => parsePublicArticleEnvelope({ success: true, article: { ...fixture, publishedAt: 'not-a-date' } }, fixture.slug), /Invalid article response/);
+assert.throws(() => parsePublicArticleEnvelope({ success: true, article: fixture }, 'another-article'), /Invalid article response/);
+assert.throws(() => parsePublicArticleEnvelope({ success: false, article: fixture }, fixture.slug), /Invalid article response/);
+console.log('Public article detail unwraps the API envelope and rejects malformed/mismatched data.');
