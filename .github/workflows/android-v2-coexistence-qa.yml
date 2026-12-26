@@ -1,0 +1,66 @@
+name: FIRE KEEPER 2 signed artifact coexistence QA
+on:
+  push:
+    branches: [build/android-v2-release-20261226]
+    paths: ['.github/workflows/android-v2-coexistence-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  coexistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firekeeper-v2-signed-1.0.2
+          path: release
+          github-token: ${{ github.token }}
+          run-id: 51895417727
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate source and locate Android emulator tools
+        id: tools
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS && test "$(cat SOURCE-COMMIT.txt)" = ac1df49be611ec181bcc5f246cc5e222d7442c2c)
+          grep -Fx 'Number of signers: 1' release/signature.txt
+          test "$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' release/signature.txt | sort -u)" = b90af26b797d93f71f30f09e420e2de8be684d9b844c052603b35e1b1c3e82de
+          sdk=$(find "$ANDROID_HOME" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1 || true)
+          if [ ! -c /dev/kvm ] || [ -z "$sdk" ] || [ ! -x "$sdk" ] || [ ! -x "$(dirname "$sdk")/avdmanager" ]; then
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::Android emulator prerequisites unavailable; no actual app-install test.'
+          else
+            sudo chmod 666 /dev/kvm
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+            echo "$(dirname "$sdk")" >> "$GITHUB_PATH"
+            echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+            echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          fi
+      - name: Install emulator system image
+        if: steps.tools.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          echo no | avdmanager create avd --force --name fk-v2-qa --package 'system-images;android-35;google_apis;x86_64'
+      - name: Verify original and new app coexist and new app launches
+        if: steps.tools.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 180 https://github.com/punn-pca/firekeeper-core/releases/download/v1.0.0/FIREKE.1.APK -o /tmp/baseline.apk
+          printf '%s  %s\n' 56af037ab82bb65d05a1a02360231f6444c1ba31205422128e452b099a532d63 /tmp/baseline.apk | sha256sum -c
+          "$ANDROID_HOME/emulator/emulator" -avd fk-v2-qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/fk-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb emu kill >/dev/null 2>&1 || true; kill "$pid" 2>/dev/null || true; rm -f /tmp/baseline.apk' EXIT
+          timeout 300 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          adb install /tmp/baseline.apk
+          adb install release/FIRE-KEEPER-2-1.0.2.apk
+          adb shell pm path com.firekeeper.android
+          adb shell pm path com.firekeeper.android.v2
+          adb shell am start -W -n com.firekeeper.android.v2/com.firekeeper.android.MainActivity
+          adb shell pidof com.firekeeper.android.v2
+          echo 'Both packages installed simultaneously; new activity started. No real analysis or native file-save test.'
