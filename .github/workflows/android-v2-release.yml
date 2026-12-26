@@ -1,0 +1,177 @@
+name: Build FIRE KEEPER 2 signed APK
+on:
+  push:
+    branches: [build/android-v2-release-20261226]
+    paths: ['mobile/**', '.github/workflows/android-v2-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unsigned:
+    if: github.ref == 'refs/heads/build/android-v2-release-20261226'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: Configure clean unsigned build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = (Path.cwd() / 'mobile').as_posix()
+          p = Path('mobile/android/settings.gradle')
+          s = p.read_text()
+          assert 'C:/firekeeper-core/mobile' in s
+          p.write_text(s.replace('C:/firekeeper-core/mobile', root))
+          Path('mobile/scripts/clean-autolink-config.js').write_text("""const { execFileSync } = require('node:child_process');
+          const { resolve } = require('node:path');
+          const root = resolve(__dirname, '..');
+          const cli = require.resolve('@react-native-community/cli/build/bin.js', { paths: [root] });
+          process.stdout.write(execFileSync(process.execPath, [cli, 'config'], {
+            cwd: root, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+          }));
+          """)
+          p = Path('mobile/android/app/build.gradle')
+          s = p.read_text()
+          assert s.count('signingConfig signingConfigs.release') == 1
+          assert "applicationId 'com.firekeeper.android.v2'" in s and 'versionCode 3' in s and 'versionName "1.0.2"' in s
+          p.write_text(s.replace('signingConfig signingConfigs.release', ''))
+          PY
+      - name: Assemble unsigned release
+        working-directory: mobile/android
+        run: bash ./gradlew :app:assembleRelease --no-daemon --console=plain
+      - name: Validate unsigned variant
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk out/FIRE-KEEPER-2-1.0.2-unsigned.apk
+          apk=out/FIRE-KEEPER-2-1.0.2-unsigned.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -printf '%h\n' | sort -V | tail -n1)
+          "$tools/aapt" dump badging "$apk" > out/apk-metadata.txt
+          grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='3' versionName='1.0.2'" out/apk-metadata.txt
+          grep -m1 -F "application-label:'FIRE KEEPER 2'" out/apk-metadata.txt
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > out/manifest.txt
+          grep -F 'firekeeperappv2' out/manifest.txt
+          if grep -qF 'com.googleusercontent.apps.272949249192-ghjmo71cq4hgvi1b1pe1mdh22o6lrghn' out/manifest.txt; then
+            echo 'Unexpected legacy OAuth callback' >&2; exit 1
+          fi
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              b = z.read('assets/index.android.bundle')
+              assert b'FIREKEEPER_EXPORT_TRACE_JSON_V1' in b
+              assert b'FIRE_KEEPER_TRACE_EXPORT_V1' in b
+          PY
+          if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then
+            echo 'Expected unsigned artifact' >&2; exit 1
+          fi
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          git rev-parse HEAD > out/SOURCE-COMMIT.txt
+          (cd out && sha256sum FIRE-KEEPER-2-1.0.2-unsigned.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firekeeper-v2-unsigned
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    needs: unsigned
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firekeeper-v2-unsigned
+          path: unsigned
+      - name: Verify and sign isolated Android SKU
+        env:
+          V2_KEYSTORE_B64: ${{ secrets.FIREKEEPER_V2_KEYSTORE_B64 }}
+          V2_STOREPASS: ${{ secrets.FIREKEEPER_V2_KEYSTORE_PASSWORD }}
+          EXPECTED_CERT: b90af26b797d93f71f30f09e420e2de8be684d9b844c052603b35e1b1c3e82de
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$V2_KEYSTORE_B64"
+          test -n "$V2_STOREPASS"
+          (cd unsigned && sha256sum -c SHA256SUMS && test "$(cat SOURCE-COMMIT.txt)" = "$GITHUB_SHA")
+          ks=$(mktemp)
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$V2_KEYSTORE_B64" | base64 -d > "$ks"
+          unset V2_KEYSTORE_B64
+          mkdir -p release
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -printf '%h\n' | sort -V | tail -n1)
+          apk=release/FIRE-KEEPER-2-1.0.2.apk
+          "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias firekeeper-v2 --ks-pass env:V2_STOREPASS --key-pass env:V2_STOREPASS --out "$apk" unsigned/FIRE-KEEPER-2-1.0.2-unsigned.apk
+          unset V2_STOREPASS
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee release/signature.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' release/signature.txt)
+          test "$actual" = "$EXPECTED_CERT"
+          "$tools/aapt" dump badging "$apk" > release/apk-metadata.txt
+          grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='3' versionName='1.0.2'" release/apk-metadata.txt
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          cp unsigned/SOURCE-COMMIT.txt release/
+          (cd release && sha256sum FIRE-KEEPER-2-1.0.2.apk > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firekeeper-v2-signed-1.0.2
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+  coexistence-smoke:
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firekeeper-v2-signed-1.0.2
+          path: release
+      - name: Check isolated emulator availability
+        id: kvm
+        run: |
+          if [ ! -c /dev/kvm ]; then
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::No KVM device; physical coexistence remains untested.'
+          else
+            sudo chmod 666 /dev/kvm
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install emulator system image
+        if: steps.kvm.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          echo no | avdmanager create avd --force --name fk-v2-qa --package 'system-images;android-35;google_apis;x86_64'
+      - name: Verify original and new app coexist and new app launches
+        if: steps.kvm.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS)
+          curl -fsSL --max-time 180 https://github.com/punn-pca/firekeeper-core/releases/download/v1.0.0/FIREKE.1.APK -o /tmp/baseline.apk
+          printf '%s  %s\n' 56af037ab82bb65d05a1a02360231f6444c1ba31205422128e452b099a532d63 /tmp/baseline.apk | sha256sum -c
+          "$ANDROID_HOME/emulator/emulator" -avd fk-v2-qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/fk-emulator.log 2>&1 &
+          pid=$!
+          trap 'adb emu kill >/dev/null 2>&1 || true; kill "$pid" 2>/dev/null || true; rm -f /tmp/baseline.apk' EXIT
+          timeout 300 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done'
+          adb shell input keyevent 82
+          adb install /tmp/baseline.apk
+          adb install release/FIRE-KEEPER-2-1.0.2.apk
+          adb shell pm path com.firekeeper.android
+          adb shell pm path com.firekeeper.android.v2
+          adb shell am start -W -n com.firekeeper.android.v2/com.firekeeper.android.MainActivity
+          adb shell pidof com.firekeeper.android.v2
+          echo 'Both packages installed simultaneously; new activity started. No real analysis or native file-save test.'

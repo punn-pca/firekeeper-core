@@ -1,19 +1,19 @@
 {
   "expo": {
-    "name": "FIRE KEEPER",
+    "name": "FIRE KEEPER 2",
     "slug": "firekeeper-android",
     "owner": "punn.pca",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "firekeeperapp",
+    "scheme": "firekeeperappv2",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.firekeeper.android"
     },
     "android": {
-      "package": "com.firekeeper.android",
+      "package": "com.firekeeper.android.v2",
       "adaptiveIcon": {
         "backgroundColor": "#0f0f0f",
         "foregroundImage": "./assets/android-icon-foreground.png",
