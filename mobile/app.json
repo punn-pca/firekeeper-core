@@ -3,7 +3,7 @@
     "name": "FIRE KEEPER 2",
     "slug": "firekeeper-android",
     "owner": "punn.pca",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

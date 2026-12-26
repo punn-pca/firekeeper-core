@@ -1,7 +1,9 @@
 package com.firekeeper.android
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.ViewCompat
@@ -22,22 +24,33 @@ class MainActivity : ReactActivity() {
     setTheme(R.style.AppTheme)
     super.onCreate(null)
 
-    // Force Soft Input Adjust Resize for keyboard handling
+    // One inset owner: the activity content frame, not the decor view or JS.
+    // Keep the WebView inside the safe rectangle on both legacy and enforced edge-to-edge Android.
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-
-    // Enable IME (Soft Keyboard) Insets recalculation for Android edge-to-edge
-    try {
-      WindowCompat.setDecorFitsSystemWindows(window, true)
-      ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
-        val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
-        val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-        val bottomInset = if (imeInsets.bottom > 0) imeInsets.bottom else systemBars.bottom
-        view.setPadding(0, systemBars.top, 0, bottomInset)
-        insets
-      }
-    } catch (e: Exception) {
-      // Fallback if insets listener fails
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    window.statusBarColor = Color.TRANSPARENT
+    window.navigationBarColor = Color.TRANSPARENT
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      window.isStatusBarContrastEnforced = false
+      window.isNavigationBarContrastEnforced = false
     }
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    controller.isAppearanceLightStatusBars = false
+    controller.isAppearanceLightNavigationBars = false
+
+    val content = findViewById<View>(android.R.id.content)
+    content.setBackgroundColor(Color.rgb(6, 10, 22))
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+      // The union takes the maximum per edge; do not add the IME to the nav bar.
+      val safe = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or
+          WindowInsetsCompat.Type.displayCutout() or
+          WindowInsetsCompat.Type.ime()
+      )
+      view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
+    ViewCompat.requestApplyInsets(content)
   }
 
   /**

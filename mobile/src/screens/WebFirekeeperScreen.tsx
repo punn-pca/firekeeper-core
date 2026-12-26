@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   BackHandler,
   Platform,
-  StatusBar,
   Linking,
   Keyboard,
   KeyboardEvent,
@@ -53,10 +52,11 @@ export default function WebFirekeeperScreen() {
   const [errorMessage, setErrorMessage] = useState('');
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  // Dynamic Keyboard Inset Handling for Android WebView
+  // iOS keyboard handling only; Android activity owns system and IME insets.
   useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    if (Platform.OS !== 'ios') return;
+    const showEvent = 'keyboardWillShow';
+    const hideEvent = 'keyboardWillHide';
 
     const onShow = (e: KeyboardEvent) => {
       const height = e.endCoordinates ? e.endCoordinates.height : 0;
@@ -107,18 +107,11 @@ export default function WebFirekeeperScreen() {
     webViewRef.current?.reload();
   };
 
-  // Status bar handling: iOS uses inset top; Android uses native non-translucent status bar
+  // iOS uses its own safe-area padding; the Android activity owns the entire safe viewport.
   const topInset = Platform.OS === 'ios' ? insets.top : 0;
 
   return (
     <View style={[styles.container, { paddingTop: topInset, paddingBottom: Platform.OS === 'ios' ? keyboardHeight : 0 }]}>
-      {/* Native device status bar: crisp white clock and icons on solid dark background */}
-      <StatusBar
-        barStyle="light-content"
-        translucent={false}
-        backgroundColor="#060a16"
-      />
-
       {/* Main WebView Rendering firekeeper-core */}
       <WebView
         ref={webViewRef}
