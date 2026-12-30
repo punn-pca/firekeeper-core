@@ -16,6 +16,8 @@ import { estimateTokenCount, calculateTokenCostTHB, calculateActualTokenCost } f
 import { getUnfinishedAnswer } from '../utils/readAnalysisStream';
 import { preprocessMarkdown } from '../utils/markdownPreprocessor';
 import { exportToHtmlReport } from '../utils/exportUtils';
+import { CHAT_EXPORT_FORMATS, chatExportBaseName, downloadChatTextExport, type ChatExportFormat } from '../utils/chatFileExport';
+import { AndroidTextReportUnavailable } from '../utils/androidReportExport';
 import { loadRecordedTurnTrace } from '../utils/offlineTurnTrace';
 import { generateการตัดสินใจExecutionTrace, sha256 } from '../utils/executionTraceEngine';
 import { InlineExecutionTrace } from './ExecutionTraceModal';
@@ -592,6 +594,8 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
   );
   const [activePreviewFile, setActivePreviewFile] = useState<AttachedFile | null>(null);
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState<ChatExportFormat | null>(null);
+  const [exportError, setExportError] = useState('');
   const [viewMode, setViewMode] = useState<'clean' | 'audit'>('clean');
   const [showEpistemicTags, setShowEpistemicTags] = useState(true);
   const [isPublishingAnswer, setIsPublishingAnswer] = useState(false);
@@ -1259,42 +1263,47 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto" data-export-ignore="true">
-              <button
-                type="button"
-                data-export-ignore="true"
-                onClick={async () => {
-                  const precedingQuestion = previousTurn?.role === 'user' ? previousTurn : undefined;
-                  const snapshot = precedingQuestion ? [precedingQuestion, turn] : [turn];
-                  await exportToHtmlReport(
-                    snapshot,
-                    turn.pcaState || null,
-                    [],
-                    {
-                      includeConversation: true,
-                      includePcaState: true,
-                      includeMemories: false,
-                      includeTrace: true,
-                      offlineChat: {
-                        startIndex: turnIndex === undefined ? undefined : turnIndex - (precedingQuestion ? 1 : 0),
-                        fetchRecordedTrace: reviewActorId ? fetchWithAuthorization : undefined,
-                      },
-                    },
-                    `FIRE-KEEPER-Turn-${turn.timestamp || Date.now()}`,
-                    analysisSeqNum,
-                  );
-                }}
-                title="ส่งออกข้อความนี้"
-                className={`flex items-center justify-center space-x-1 px-3 py-2 rounded-lg border transition-all text-xs cursor-pointer min-h-[40px] whitespace-nowrap ${
-                  isLight 
-                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300' 
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
-                }`}
-              >
-                <FileText className="w-4 h-4 text-amber-500 shrink-0" />
-                <span className="whitespace-nowrap">Export</span>
-              </button>
-
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto" data-export-ignore="true">
+              {CHAT_EXPORT_FORMATS.map(format => (
+                <button
+                  key={format}
+                  type="button"
+                  data-export-ignore="true"
+                  disabled={exporting !== null}
+                  onClick={async () => {
+                    const precedingQuestion = previousTurn?.role === 'user' ? previousTurn : undefined;
+                    const snapshot = precedingQuestion ? [precedingQuestion, turn] : [turn];
+                    const fetchRecordedTrace = reviewActorId ? fetchWithAuthorization : undefined;
+                    setExporting(format);
+                    setExportError('');
+                    try {
+                      if (format === 'html') {
+                        await exportToHtmlReport(snapshot, turn.pcaState || null, [], {
+                          includeConversation: true, includePcaState: true, includeMemories: false, includeTrace: true,
+                          offlineChat: {
+                            startIndex: turnIndex === undefined ? undefined : turnIndex - (precedingQuestion ? 1 : 0),
+                            fetchRecordedTrace,
+                          },
+                        }, chatExportBaseName(snapshot, 'turn'), analysisSeqNum);
+                      } else {
+                        await downloadChatTextExport(snapshot, 'turn', format, fetchRecordedTrace);
+                      }
+                    } catch (error) {
+                      setExportError(error instanceof AndroidTextReportUnavailable
+                        ? 'แอป Android รุ่นนี้ยังไม่รองรับ MD/TXT กรุณาเปิดเว็บใน Chrome เพื่อส่งออก'
+                        : 'ส่งออกไม่สำเร็จ กรุณาลองใหม่');
+                    } finally { setExporting(null); }
+                  }}
+                  title={'ส่งออกคำถามและคำตอบ ' + format.toUpperCase()}
+                  aria-label={'ส่งออกข้อความนี้ ' + format.toUpperCase()}
+                  className={`flex items-center justify-center gap-1 px-3 py-2 rounded-lg border transition-all text-xs cursor-pointer min-h-[40px] whitespace-nowrap disabled:opacity-50 ${isLight
+                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'}`}
+                >
+                  <FileText className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>{exporting === format ? 'กำลังส่งออก' : format.toUpperCase()}</span>
+                </button>
+              ))}
               <button
                 type="button"
                 data-export-ignore="true"
@@ -1309,6 +1318,7 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
                 {copied ? <Check className="w-4 h-4 text-emerald-400 shrink-0" /> : <Copy className="w-4 h-4 text-slate-400 shrink-0" />}
                 <span className="whitespace-nowrap">{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
               </button>
+              {exportError && <p role="alert" className="col-span-2 w-full text-amber-600 text-xs whitespace-normal">{exportError}</p>}
             </div>
           </div>
         )}
