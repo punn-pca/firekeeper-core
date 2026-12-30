@@ -27,6 +27,9 @@ jobs:
       - name: Install mobile dependencies
         working-directory: mobile
         run: npm ci --no-audit --no-fund
+      - name: Test native export contracts
+        working-directory: mobile
+        run: npx --yes --package=tsx@4.23.15 tsx scripts/test-native-export.mts
       - name: Configure clean unsigned build
         run: |
           python3 - <<'PY'
@@ -47,7 +50,7 @@ jobs:
           p = Path('mobile/android/app/build.gradle')
           s = p.read_text()
           assert s.count('signingConfig signingConfigs.release') == 1
-          assert "applicationId 'com.firekeeper.android.v2'" in s and 'versionCode 4' in s and 'versionName "1.0.3"' in s
+          assert "applicationId 'com.firekeeper.android.v2'" in s and 'versionCode 5' in s and 'versionName "1.0.4"' in s
           p.write_text(s.replace('signingConfig signingConfigs.release', ''))
           PY
       - name: Check the native inset contract
@@ -76,11 +79,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          cp mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk out/FIRE-KEEPER-2-1.0.3-unsigned.apk
-          apk=out/FIRE-KEEPER-2-1.0.3-unsigned.apk
+          cp mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk out/FIRE-KEEPER-2-1.0.4-unsigned.apk
+          apk=out/FIRE-KEEPER-2-1.0.4-unsigned.apk
           tools=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -printf '%h\n' | sort -V | tail -n1)
           "$tools/aapt" dump badging "$apk" > out/apk-metadata.txt
-          grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='4' versionName='1.0.3'" out/apk-metadata.txt
+          grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='5' versionName='1.0.4'" out/apk-metadata.txt
           grep -m1 -F "application-label:'FIRE KEEPER 2'" out/apk-metadata.txt
           "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > out/manifest.txt
           grep -F 'firekeeperappv2' out/manifest.txt
@@ -93,13 +96,15 @@ jobs:
               b = z.read('assets/index.android.bundle')
               assert b'FIREKEEPER_EXPORT_TRACE_JSON_V1' in b
               assert b'FIRE_KEEPER_TRACE_EXPORT_V1' in b
+              assert b'FIREKEEPER_EXPORT_TEXT_V1' in b
+              assert b'__FIREKEEPER_ANDROID_TEXT_EXPORT_V1__' in b
           PY
           if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then
             echo 'Expected unsigned artifact' >&2; exit 1
           fi
           "$tools/zipalign" -c -P 16 4 "$apk"
           git rev-parse HEAD > out/SOURCE-COMMIT.txt
-          (cd out && sha256sum FIRE-KEEPER-2-1.0.3-unsigned.apk > SHA256SUMS)
+          (cd out && sha256sum FIRE-KEEPER-2-1.0.4-unsigned.apk > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: firekeeper-v2-unsigned
@@ -132,21 +137,21 @@ jobs:
           unset V2_KEYSTORE_B64
           mkdir -p release
           tools=$(find "$ANDROID_HOME/build-tools" -type f -name aapt -printf '%h\n' | sort -V | tail -n1)
-          apk=release/FIRE-KEEPER-2-1.0.3.apk
-          "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias firekeeper-v2 --ks-pass env:V2_STOREPASS --key-pass env:V2_STOREPASS --out "$apk" unsigned/FIRE-KEEPER-2-1.0.3-unsigned.apk
+          apk=release/FIRE-KEEPER-2-1.0.4.apk
+          "$tools/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias firekeeper-v2 --ks-pass env:V2_STOREPASS --key-pass env:V2_STOREPASS --out "$apk" unsigned/FIRE-KEEPER-2-1.0.4-unsigned.apk
           unset V2_STOREPASS
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee release/signature.txt
           grep -Fx 'Number of signers: 1' release/signature.txt
           actual=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' release/signature.txt | sort -u)
           test "$actual" = "$EXPECTED_CERT"
           "$tools/aapt" dump badging "$apk" > release/apk-metadata.txt
-          grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='4' versionName='1.0.3'" release/apk-metadata.txt
+          grep -m1 -F "package: name='com.firekeeper.android.v2' versionCode='5' versionName='1.0.4'" release/apk-metadata.txt
           "$tools/zipalign" -c -P 16 4 "$apk"
           cp unsigned/SOURCE-COMMIT.txt release/
-          (cd release && sha256sum FIRE-KEEPER-2-1.0.3.apk > SHA256SUMS && cat SHA256SUMS)
+          (cd release && sha256sum FIRE-KEEPER-2-1.0.4.apk > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: firekeeper-v2-signed-1.0.3
+          name: firekeeper-v2-signed-1.0.4
           path: release/
           if-no-files-found: error
           retention-days: 14
@@ -158,7 +163,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: firekeeper-v2-signed-1.0.3
+          name: firekeeper-v2-signed-1.0.4
           path: release
       - name: Check isolated emulator availability
         id: kvm
@@ -190,7 +195,7 @@ jobs:
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done'
           adb shell input keyevent 82
           adb install /tmp/baseline.apk
-          adb install release/FIRE-KEEPER-2-1.0.3.apk
+          adb install release/FIRE-KEEPER-2-1.0.4.apk
           adb shell pm path com.firekeeper.android
           adb shell pm path com.firekeeper.android.v2
           adb shell am start -W -n com.firekeeper.android.v2/com.firekeeper.android.MainActivity
