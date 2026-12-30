@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict';
-import { generateHtmlChatReport, exportToHtmlReport } from '../src/utils/exportUtils';
+import { generateHtmlChatReport, exportToHtmlReport, offlineDeclarations } from '../src/utils/exportUtils';
 import type { ExportOptions } from '../src/utils/exportUtils';
 import { sha256 } from '../src/utils/executionTraceEngine';
 import type { ConversationTurn, PCAState } from '../src/types';
+
+// CSSOM expands var()-dependent shorthands into pending longhands with
+// empty per-property values. Preserve the browser's actual serialization.
+const portableCss = 'border-radius: var(--radius-2xl); padding-inline: calc(var(--spacing) * 3.5); border: 1px solid var(--border); margin-block: 12px 0;';
+assert.equal(offlineDeclarations({cssText: portableCss}), portableCss);
+const mixedCss = portableCss + ' background-image: url("https://example.test/private;a.png"); content: "a;b"; --example: { a: b; }; color: rgb(226, 232, 240) !important; background: image-set("asset.png" 1x);';
+const cleanedCss = offlineDeclarations({cssText: mixedCss});
+assert.doesNotMatch(cleanedCss, /url\(|image-set\(|example\.test|asset\.png/);
+assert.match(cleanedCss, /border-radius: var\(--radius-2xl\)/);
+assert.match(cleanedCss, /padding-inline: calc\(var\(--spacing\) \* 3\.5\)/);
+assert.match(cleanedCss, /content: "a;b"/);
+assert.match(cleanedCss, /--example: \{ a: b; \}/);
+assert.match(cleanedCss, /color: rgb\(226, 232, 240\) !important/);
 
 const turn = (id: string, content: string): ConversationTurn => ({
   role: 'assistant', content,
