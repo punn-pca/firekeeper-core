@@ -165,3 +165,13 @@ Generated/public JSON Schema:
 - `docs/developers/decision.schema.json`
 
 When the implementation contract changes, update the versioned developer documentation and schema together.
+
+### Team review of an existing chat answer
+
+The chat action **ส่งให้ทีมตรวจสอบ** is available to registered Team/Business/Enterprise users (or authorized Admins) with a recorded, saved answer. It does not create a formal Decision Object from unstructured model text.
+
+- `POST /api/workspaces/:workspaceId/turn-reviews` accepts `schema: FIRE_KEEPER_WORKSPACE_TURN_REVIEW_V1`, `conversationId`, `executionId`, `auditHash`, `responseHash`, `questionHash` and explicit `confirmShare: true`. The requester must be an authorized workspace member (owner/reviewer/analyst) and own the active source. The same-turn audit and the saved prompt/answer hashes must match. Duplicate submissions of the same reference in the same workspace return the existing queue entry.
+- `GET /api/workspaces/:workspaceId/approvals` lists these entries as `kind: TURN_REVIEW`. `GET /api/workspaces/:workspaceId/approvals/:approvalId/turn-review` retrieves only the selected source question/answer and recorded identity/hash, after checking workspace membership, source ownership, source retention and integrity. It returns unavailable when the chat is trashed, deleted, expired, or mismatched, or when the audit is no longer available. No raw chat text, attachment contents or private trace is duplicated into the approval queue.
+- `PATCH /api/workspaces/:workspaceId/approvals/:approvalId` applies the existing owner/reviewer and separation-of-duties checks and refuses review of an unavailable reference. The resulting decision is a team review of the recorded analysis, not evidence verification, not authorized automated execution, and **cannot satisfy the formal Decision Object gate** in `/api/audit/decision`. Existing integrations using the structured Decision Object remain separate.
+
+The UI requires the sender to select a workspace, preview the selected text, and confirm sharing. Workspace members with queue access may read that pair while it remains active. Queue metadata and the review outcome can remain after source deletion; the raw source text is unavailable through this path.

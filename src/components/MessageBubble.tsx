@@ -30,6 +30,8 @@ import { getTaxonomyMeta, normalizeTaxonomyType } from '../utils/taxonomyTokens'
 import { classifyEvidenceValidity, mapHypothesesForDecision } from '../utils/executiveAnalysis';
 import { publicWebUrl } from '../utils/publicWebUrl';
 import { HumanDecisionGate } from './HumanDecisionGate';
+import { TeamTurnReviewButton } from './TeamTurnReviewButton';
+import { WORKSPACE_TURN_REVIEW_SCHEMA } from '../shared/contracts/workspaceTurnReview';
 import { fetchWithAuthorization } from '../config/authFetch';
 
 interface MessageBubbleProps {
@@ -38,6 +40,7 @@ interface MessageBubbleProps {
   previousTurn?: ConversationTurn;
   isAdmin?: boolean;
   reviewActorId?: string;
+  teamReviewConversationId?: string;
   onInvestigate?: (notes: string, reference: HumanDecisionFollowupReference) => void;
 }
 
@@ -543,7 +546,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo((props) =>
   );
 });
 
-const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, previousTurn, isAdmin = false, reviewActorId, onInvestigate }) => {
+const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, previousTurn, isAdmin = false, reviewActorId, teamReviewConversationId, onInvestigate }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const markdownComponents = useMemo(() => createMarkdownComponents(isLight), [isLight]);
@@ -1244,6 +1247,14 @@ const RecordedMessageBubble: React.FC<MessageBubbleProps> = ({ turn, turnIndex, 
           )}
         </div>}
 
+        {!isUser && teamReviewConversationId && reviewActorId && previousTurn?.role === 'user'
+          && executionId && auditHash && publishedHash && publishedMatches && (
+          <TeamTurnReviewButton key={reviewActorId + ':' + teamReviewConversationId + ':' + executionId + ':' + publishedHash}
+            actorId={reviewActorId} reference={{ schema: WORKSPACE_TURN_REVIEW_SCHEMA,
+              conversationId: teamReviewConversationId, executionId, auditHash, responseHash: publishedHash,
+              questionHash: sha256(previousTurn.content) }}
+            question={previousTurn.content} answer={turn.content} />
+        )}
         {/* Assistant Footer & Human Agency ตรวจสอบย้อนหลัง Indicator */}
         {!isUser && (
           <div className={`mt-4 pt-3 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs w-full ${
