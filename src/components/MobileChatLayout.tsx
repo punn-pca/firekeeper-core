@@ -51,6 +51,7 @@ interface MobileChatLayoutProps {
   exampleRevision: number;
   onPickExample: (prompt: string) => void;
   reviewActorId?: string;
+  canSendTeamReview?: boolean;
 }
 
 export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
@@ -85,6 +86,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
   exampleRevision,
   onPickExample,
   reviewActorId,
+  canSendTeamReview = false,
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -159,6 +161,7 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
                       isAdmin={isAdmin}
                       previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
                       reviewActorId={reviewActorId}
+                      teamReviewConversationId={canSendTeamReview ? activeConversation?.id : undefined}
                       onInvestigate={idx === currentTurns.length - 1 && !isAnalyzing ? (notes, reference) => onSendPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
                     />
                   </div>

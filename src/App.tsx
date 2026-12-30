@@ -1149,6 +1149,7 @@ function MainWorkspace() {
                 exampleRevision={exampleRevision}
                 onPickExample={prepareExample}
                 reviewActorId={currentUser?.uid}
+                canSendTeamReview={Boolean(currentUser && !isGuestUser && (isAdmin || accountPlan?.features?.includes('approval_workflow')))}
               />
             </Suspense>
           </ErrorBoundary>
@@ -1217,6 +1218,7 @@ function MainWorkspace() {
                           previousTurn={idx > 0 ? currentTurns[idx - 1] : undefined}
                           isAdmin={isAdmin}
                           reviewActorId={currentUser?.uid}
+                          teamReviewConversationId={currentUser && !isGuestUser && (isAdmin || accountPlan?.features?.includes('approval_workflow')) ? activeการสนทนา?.id : undefined}
                           onInvestigate={idx === currentTurns.length - 1 && !isกำลังวิเคราะห์ ? (notes, reference) => handleส่งPrompt('ขอข้อมูลและหลักฐานเพิ่มเติมสำหรับการวิเคราะห์ก่อนหน้า โดยเฉพาะ: ' + notes, undefined, undefined, undefined, undefined, undefined, reference) : undefined}
                         />
                       </Suspense>
