@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { rehypeTaxonomyBadges } from '../utils/rehypeTaxonomyBadges';
 import { solarGuestDemo } from '../content/solarGuestDemo';
 
 export default function SolarGuestTranscript() {
@@ -8,6 +9,7 @@ export default function SolarGuestTranscript() {
       <ReactMarkdown
         skipHtml
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeTaxonomyBadges]}
         components={{
           table: ({ node: _node, ...props }) => (
             <div className="max-w-full overflow-x-auto"><table {...props} /></div>
