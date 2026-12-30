@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { CleanChatIntro, CleanChatSessionBar, PendingChatQuestion } from './CleanChatChrome';
 import { MessageBubble, StreamingMessageBubble } from './MessageBubble';
+import { ChatTranscriptExportButton } from './ChatTranscriptExportButton';
 import { MobileComposer } from './MobileComposer';
 import { ScrollControls } from './ScrollControls';
 import { Turn, ToneMode, ReasoningProfile, AttachedFile } from '../types';
@@ -99,7 +100,9 @@ export const MobileChatLayout: React.FC<MobileChatLayoutProps> = ({
         isLight ? 'bg-white text-slate-900' : 'bg-[#101216] text-white'
       }`}
     >
-      <CleanChatSessionBar title={activeConversation?.title} isLight={isLight} onNew={createNewConversation} />
+      <CleanChatSessionBar title={activeConversation?.title} isLight={isLight} onNew={createNewConversation}>
+        {currentTurns.length > 0 ? <ChatTranscriptExportButton turns={currentTurns} pcaState={currentTurns.filter(t => t.role === 'assistant').at(-1)?.pcaState ?? null} canFetchTrace={Boolean(reviewActorId)} /> : null}
+      </CleanChatSessionBar>
       {/* Error Alert Banner */}
       {errorMessage && !quotaMessage && (
         <div className="bg-rose-950/90 border-b border-rose-500/60 p-3 flex items-center justify-between text-rose-100 text-xs shrink-0 z-20">

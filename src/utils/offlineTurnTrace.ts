@@ -122,3 +122,29 @@ export function renderOfflineTurnTrace(trace: OfflineTrace): string {
       ? `<dt>Audit hash ที่บันทึก</dt><dd><code>${esc(trace.auditHash)}</code></dd>` : ''}</dl>
     <h4>ขั้นตอนที่บันทึก</h4>${stages}<h4>ที่มาและหลักฐาน</h4>${sources}${claims}</details>`;
 }
+
+/** Same resolved audit and source inventory as the standalone HTML snapshot. */
+export function renderOfflineTurnTraceText(trace: OfflineTrace, markdown: boolean): string {
+  const heading = (title: string) => markdown ? '### ' + title : title;
+  const ms = (value?: number | null) => value == null ? 'N/A' : value + ' ms';
+  if ('unavailable' in trace) return heading('Execution Trace') + '\n' + trace.unavailable;
+  const lines = [
+    heading('Execution Trace · ขั้นตอนที่บันทึกจริง'),
+    'ขอบเขต: แสดงเฉพาะขั้นตอนที่มีบันทึก ไม่ได้ยืนยันว่ารันครบ 12 ขั้น',
+    'Execution ID: ' + (trace.id || 'N/A'),
+    'โมเดล: ' + (trace.model || 'N/A'),
+    'เวลาประมวลผล: ' + ms(trace.duration),
+    'Audit hash ที่บันทึก: ' + (trace.auditHash || 'N/A'),
+    '',
+    heading('ขั้นตอนที่บันทึก'),
+    ...(trace.stages.length ? trace.stages.map(s => '- ' + s.name + ' · ' + (s.status || 'N/A') + ' · ' + ms(s.duration)
+      + (s.systemKnowledge ? '\n  คลังความรู้ FIRE KEEPER · ' + s.systemKnowledge.count + ' ส่วน · ' + s.systemKnowledge.ids.join(', ') + ' · Revision: ' + s.systemKnowledge.revision + ' · เอกสารออกแบบ ไม่ใช่สถานะ Production' : '')) : ['N/A · ไม่มีขั้นตอนที่บันทึกจากการรันจริง']),
+    '',
+    heading('ที่มาและหลักฐาน'),
+    ...(trace.sources.length ? trace.sources.map(s => '- [' + s.id + '] ' + s.source + ': ' + s.sourceUrl) : ['ไม่มีแหล่งข้อมูลที่บันทึกไว้']),
+    ...(trace.claims.map(c => '- [' + c.status + '] ' + c.text + (c.refs.length ? '\n  แหล่งที่เชื่อม: ' + c.refs.join(', ') : ''))),
+    '',
+    'Human Agency: Advisory · ข้อเสนอไม่ใช่การอนุมัติแทนมนุษย์',
+  ];
+  return lines.join('\n');
+}

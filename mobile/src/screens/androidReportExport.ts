@@ -77,3 +77,19 @@ export function saveAndroidReportExport(report: AndroidReportExport, storage: Ex
 export function saveAndroidTraceJsonExport(report: AndroidTraceJsonExport, storage: ExportStorage): Promise<boolean> {
   return saveExport(report.baseName, report.json, TRACE_JSON_MIME, storage);
 }
+
+/** Plain-text report contract: only allow the two fixed formats and matching names. */
+export function parseAndroidTextReportExport(sourceUrl: string, value: unknown) {
+  if (!isAndroidReportExportPage(sourceUrl) || !value || typeof value !== 'object') return null;
+  const { type, filename, content, format } = value as Record<string, unknown>;
+  if (type !== 'FIREKEEPER_EXPORT_TEXT_V1' || (format !== 'md' && format !== 'txt')
+      || typeof filename !== 'string' || !filename.endsWith('.' + format)
+      || typeof content !== 'string' || !content.length || content.length > MAX_HTML_CHARS) return null;
+  const baseName = filename.slice(0, -(format.length + 1));
+  if (!/^FIRE-KEEPER-[\p{L}\p{N}\p{M}_-]+$/u.test(baseName) || baseName.length > 96) return null;
+  return { baseName, content, format, mime: format === 'md' ? 'text/markdown' : 'text/plain' };
+}
+export type AndroidTextReportExport = NonNullable<ReturnType<typeof parseAndroidTextReportExport>>;
+export function saveAndroidTextReportExport(report: AndroidTextReportExport, storage: ExportStorage): Promise<boolean> {
+  return saveExport(report.baseName, report.content, report.mime, storage);
+}
