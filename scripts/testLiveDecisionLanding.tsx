@@ -7,7 +7,7 @@ import { LiveDecisionDemo } from '../src/components/LiveDecisionDemo';
 import { createHash } from 'node:crypto';
 import { solarGuestDemo } from '../src/content/solarGuestDemo';
 
-const html = renderToStaticMarkup(<LiveDecisionDemo surface="" muted="" />);
+const html = renderToStaticMarkup(<LiveDecisionDemo muted="" />);
 const $ = load(html);
 assert.equal($('#firekeeper-case').length, 1);
 assert.match($('#case-title').text(), /โซลาร์เซลล์/);
@@ -17,6 +17,8 @@ assert.equal($('[aria-label="มุมมองผลวิเคราะห์
 assert.equal($('button[aria-controls="case-demo-answer"]').attr('aria-pressed'), 'true');
 assert.ok($('#case-demo-trace').is('[hidden]'));
 assert.equal($('#case-demo-answer .taxonomy-badge').length, 4);
+assert.equal($('#case-demo-answer table[aria-label] tbody tr').length, 3);
+assert.equal($('#case-demo-answer th[scope="col"]').length, 4);
 assert.equal($('#case-demo-answer button[aria-pressed]').length, 4);
 assert.equal($('#case-demo-answer button[aria-pressed][disabled]').length, 2);
 assert.match($('#case-demo-answer button[aria-controls="case-demo-evidence"]').text(), /ข้ออ้างใดมีหลักฐาน/);
@@ -65,6 +67,7 @@ assert.match(finalCta, /<a href="\/home"[^>]*>เริ่มวิเครา�
 assert.doesNotMatch(finalCta, /onClick=\{start\}/);
 
 const overview = readFileSync(new URL('../src/components/Home.tsx', import.meta.url), 'utf8');
+assert.ok(overview.indexOf('คำถามตัวอย่าง</h2>') < overview.indexOf('aria-label="เอกสารแนวคิดและรากฐานทฤษฎี"'));
 for (const page of [source, overview]) {
   assert.match(page, /import \{ firekeeperHeroCopy \} from '\.\.\/content\/firekeeperHeroCopy'/);
   for (const key of ['label', 'title', 'accent', 'description']) {

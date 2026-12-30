@@ -17,51 +17,52 @@ const stageLabels: Record<string, string> = {
 const seconds = (ms: number) => (ms / 1000).toFixed(3);
 const modelStage = demo.trace.find(stage => stage.stage === 'model_reasoning');
 
-export function LiveDecisionDemo({ muted, surface }: { muted: string; surface: string }) {
+export function LiveDecisionDemo({ muted }: { muted: string }) {
   const [showTranscript, setShowTranscript] = useState(false);
   return (
-    <section id="firekeeper-case" aria-labelledby="case-title" className={`scroll-mt-28 rounded-3xl border p-4 sm:p-7 ${surface}`}>
-      <div className="text-xs font-bold tracking-wide text-orange-500">คำตอบจาก Production · Guest Mode · 26 ธ.ค. 2569</div>
+    <section id="firekeeper-case" aria-labelledby="case-title" className={`scroll-mt-28 min-w-0`}>
+      <div className="text-xs font-medium fk-product-muted">คำตอบจาก Production · Guest Mode · 26 ธ.ค. 2569</div>
       <h2 id="case-title" className="mt-2 font-bold">ติดโซลาร์เซลล์บ้าน ควรเลือกเจ้าไหน หรือรอก่อน?</h2>
-      <p className={`mt-2 ${muted}`}>จำลองใบเสนอราคา 3 รายและข้อมูลครอบครัว แล้วส่งโจทย์ผ่านหน้าแชท Guest จริงของ FIRE KEEPER ตัวเลขและข้อเสนอเป็นข้อมูลสมมติ ไม่ใช่ราคาในตลาดหรือผลประหยัดที่รับรองได้ เดโมนี้เปิดดูได้โดยไม่เรียกโมเดลเพิ่ม</p>
+      <p className={`mt-2 ${muted}`}>คำตอบจากการทดสอบ Guest จริง โดยใช้ข้อมูลสมมติของครอบครัวและใบเสนอราคา 3 ราย ไม่ใช่ราคาตลาดหรือผลประหยัดที่รับรองได้</p>
 
       <DemoChatCard prefix="case-demo" caption="deepseek/deepseek-chat · Guest จริง" muted={muted}
         answer={showEvidence => <>
-          <div className="mb-4 rounded-xl border border-current/15 bg-current/[.025] p-3 text-sm">
+          <div className="mb-4 border-b fk-product-rule pb-3 text-sm">
             <p className="font-bold">โจทย์จากผู้ใช้ (สมมติ)</p>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[['ค่าไฟเฉลี่ย', '4,200 บาท/เดือน'], ['งบสูงสุด', '150,000 บาท'], ['ใช้ไฟกลางวัน', '35% (ประมาณ)'], ['อาจย้ายบ้าน', 'ภายใน 4 ปี']].map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-current/10 p-2"><div className={`text-xs ${muted}`}>{label}</div><div className="mt-1 font-bold">{value}</div></div>
+                <div key={label} className="py-1"><div className={`text-xs ${muted}`}>{label}</div><div className="mt-1 font-bold">{value}</div></div>
               ))}
             </div>
             <details className="mt-3">
-              <summary className="min-h-11 cursor-pointer py-2 font-semibold underline underline-offset-2">อ่านโจทย์จริงที่ส่งเข้า Guest</summary>
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold underline underline-offset-2">อ่านโจทย์ฉบับเต็ม</summary>
               <p className="mt-1 whitespace-pre-wrap leading-relaxed">{demo.question}</p>
             </details>
           </div>
           <h3 className="mb-2 font-bold">ผลคำนวณจากคำตอบจริง: เปรียบเทียบ 3 ใบเสนอราคา</h3>
-          <p className={`mb-3 text-xs ${muted}`}><DemoTag code="INFERENCE" /> คำนวณตามคำอ้างผู้ขายเท่านั้น ไม่ใช่การยืนยันผลประหยัด</p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {rows.map(row => (
-              <article key={row.vendor} className="min-w-0 rounded-xl border border-current/15 p-3">
-                <div className="text-xs font-semibold text-orange-500">ผู้ขาย {row.vendor}</div>
-                <p className="mt-1 text-lg font-bold">{row.price} บาท</p>
-                <p className={`mt-2 text-xs ${muted}`}>ประหยัดต่อเดือนตามคำอ้าง</p>
-                <p className="mt-1 break-words text-sm font-semibold">{row.saving} บาท</p>
-                <p className={`mt-2 text-xs ${muted}`}>ระยะคืนทุนอย่างง่าย</p>
-                <p className="mt-1 break-words text-sm font-semibold">{row.payback}</p>
-              </article>
-            ))}
-          </div>
+          <p className={`mb-3 text-xs ${muted}`}><DemoTag code="INFERENCE" /> * คำนวณตามคำอ้างผู้ขายเท่านั้น ไม่ใช่การยืนยันผลประหยัด</p>
+          <table className="fk-compare" aria-label="เปรียบเทียบใบเสนอราคาโซลาร์เซลล์">
+            <thead><tr><th scope="col">ราย</th><th scope="col">ราคา (บาท)</th><th scope="col">ประหยัด/เดือน*</th><th scope="col">คืนทุน*</th></tr></thead>
+            <tbody>
+              {rows.map(row => (
+                <tr key={row.vendor}>
+                  <th scope="row">{row.vendor}</th>
+                  <td className="font-semibold">{row.price}</td>
+                  <td>{row.saving} บาท</td>
+                  <td>{row.payback}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <div className="mt-4 space-y-2.5 text-sm leading-relaxed">
             {highlights.map(claim => (
-              <div key={claim.tag} className={`rounded-xl border p-3 ${claim.tag === 'CONTRADICTION' ? 'border-rose-500/40 bg-rose-500/[.05]' : 'border-current/15'}`}>
+              <div key={claim.tag} className="border-l-2 border-current/20 pl-3 py-1">
                 <DemoTag code={claim.tag} />{clean(claim.text)}
               </div>
             ))}
           </div>
           <p className={`mt-2 text-xs ${muted}`}>หมายเหตุ: ตัวเลข 3.26 ปี เทียบกับคำอ้าง 3 ปี ขึ้นกับการปัดเศษและสมมติฐาน จึงเป็นเหตุให้ขอวิธีคำนวณเพิ่มเติม ไม่ใช่ข้อพิสูจน์ว่าผู้ขายกล่าวเท็จ</p>
-          <details className="mt-3 rounded-xl border border-current/15 p-3" onToggle={event => setShowTranscript(event.currentTarget.open)}>
+          <details className="mt-3 border-y fk-product-rule" onToggle={event => setShowTranscript(event.currentTarget.open)}>
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">อ่านคำตอบจริงฉบับเต็ม</summary>
             {showTranscript && <Suspense fallback={<p role="status" className="mt-2 text-sm">กำลังเปิดคำตอบ…</p>}><SolarGuestTranscript /></Suspense>}
           </details>

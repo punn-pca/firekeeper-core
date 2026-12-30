@@ -5,10 +5,8 @@ import {
   Copy, 
   Check, 
   Download, 
-  Sparkles, 
   ShieldCheck, 
   Globe,
-  Flame,
   ExternalLink
 } from 'lucide-react';
 import { copyToClipboard } from '../utils/fileUtils';
@@ -25,8 +23,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const shareUrl = getSafeOrigin();
-  const shareTitle = 'FIRE KEEPER — Model-Agnostic AI Governance & Decision Intelligence Workspace';
-  const shareDescription = 'FIRE KEEPER is a working AI governance MVP that helps structure AI-assisted analysis around evidence, uncertainty, risks, options, and human decision authority.';
+  const shareTitle = 'FIRE KEEPER — วิเคราะห์ด้วย AI ตัดสินใจด้วยหลักฐาน';
+  const shareDescription = 'เปรียบเทียบทางเลือก ตรวจที่มาของข้อมูล และเห็นสิ่งที่ยังต้องรู้ก่อนตัดสินใจ AI ช่วยวิเคราะห์ คนเป็นผู้ตัดสินใจ';
 
   if (!isOpen) return null;
 
@@ -44,7 +42,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
 
   const handleDownloadCover = async () => {
     try {
-      const response = await fetch('/og-image.jpg');
+      const response = await fetch('/og-product-v1.jpg');
       if (!response.ok) throw new Error('Cover download was unavailable');
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
@@ -57,7 +55,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
       window.URL.revokeObjectURL(url);
     } catch (e) {
       const a = document.createElement('a');
-      a.href = '/og-image.jpg';
+      a.href = '/og-product-v1.jpg';
       a.download = 'firekeeper-og-cover.jpg';
       a.rel = 'noopener noreferrer';
       a.target = '_blank';
@@ -147,51 +145,23 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
 
         {/* Modal Body */}
         <div className="flex-1 min-h-0 p-4 sm:p-5 overflow-y-auto overscroll-contain touch-pan-y space-y-5">
-          {/* Social Share Preview Card (Book Cover Presentation) */}
-          <div className={`fk-share-preview rounded-xl border border-amber-500/30 ${isLight ? 'bg-slate-50' : 'bg-gradient-to-b from-[#13100B] to-[#0A0C10]'} p-4 shadow-xl`}>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400/90 font-bold mb-3 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                Live Link Sharing Preview (Card Representation)
-              </span>
-              <span className="text-slate-400 font-normal">1200 x 630 / 16:9 HD</span>
+          {/* Preview the same versioned image served in public link metadata. */}
+          <div className={`fk-share-preview rounded-xl border p-4 ${isLight ? 'border-stone-200 bg-white' : 'border-white/15 bg-[#19191b]'}`}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold">ตัวอย่างเมื่อแชร์ลิงก์</span>
+              <button type="button" onClick={handleDownloadCover} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-current/20 px-3 text-xs font-medium">
+                <Download className="h-4 w-4" aria-hidden="true" /> ดาวน์โหลด JPG
+              </button>
             </div>
-
-            {/* Visual Cover Display - High Fidelity Rendered Cover */}
-            <div className="relative rounded-xl overflow-hidden border border-slate-700/80 bg-[#040711] group aspect-[1.91/1] sm:aspect-[16/9] flex items-center justify-center shadow-2xl">
-              <img 
-                src="/og-image.jpg"
-                alt="FIRE KEEPER Link Cover" 
-                className="w-full h-full object-cover group-hover:scale-[1.01] transition-transform duration-500 origin-center"
-                onError={(e) => {
-                  // Fallback to svg if png fails
-                  (e.target as HTMLImageElement).src = '/og-image.svg';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60 pointer-events-none" />
-              <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs pointer-events-none">
-                <div className="flex items-center space-x-1.5 text-amber-300 font-mono font-semibold drop-shadow-md text-[11px]">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>FIRE KEEPER V1 // 1200×630 HD Link Cover</span>
-                </div>
-                <button
-                  onClick={handleDownloadCover}
-                  className="min-h-11 px-3 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold font-mono text-sm flex items-center space-x-1.5 shadow-lg pointer-events-auto cursor-pointer transition-all"
-                  title="ดาวน์โหลดภาพหน้าปก JPG สำหรับแชร์"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>ดาวน์โหลดรูปปกลิงก์ JPG</span>
-                </button>
-              </div>
-            </div>
+            <img src="/og-product-v1.jpg" alt="ผลวิเคราะห์ตัวอย่างโซลาร์เซลล์จาก FIRE KEEPER" width={1200} height={630} className="w-full rounded-md border border-current/10 object-contain" />
 
             {/* Metadata Preview Snippet */}
             <div className="mt-3.5 pt-3 border-t border-slate-800/80 space-y-1">
               <div className="text-xs font-mono text-emerald-400 flex items-center gap-1">
                 <Globe className="w-3 h-3" /> firekeeper.site
               </div>
-              <h3 className="text-sm font-bold text-slate-100">{shareTitle}</h3>
-              <p className="text-xs text-slate-400 line-clamp-2">{shareDescription}</p>
+              <h3 className="text-sm font-semibold">{shareTitle}</h3>
+              <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>{shareDescription}</p>
             </div>
           </div>
 

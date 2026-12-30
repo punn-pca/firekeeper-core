@@ -28,10 +28,10 @@ export function DemoDecisionGate({ muted, status = 'รอการตัดส�
         : 'ในแชทจริง ให้เลือกข้อความจากคำตอบแล้วกดยืนยันการตัดสินใจ';
 
   return (
-          <section className="mt-4 rounded-xl border border-amber-500/30 p-3" aria-labelledby={titleId}>
+          <section className="mt-4 border-t border-current/15 pt-4" aria-labelledby={titleId}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id={titleId} className="inline-flex items-center gap-2 font-bold"><ShieldCheck className="h-4 w-4 text-amber-500" aria-hidden="true" />Human Decision Gate</h3>
-              <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-xs font-medium">{status}</span>
+              <h3 id={titleId} className="inline-flex items-center gap-2 font-bold"><ShieldCheck className="h-4 w-4 text-amber-500" aria-hidden="true" />การตัดสินใจของมนุษย์</h3>
+              <span className="border-b border-amber-500/35 px-1 py-1 text-xs font-medium">{status}</span>
             </div>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {decisions.map(action => (
@@ -57,19 +57,19 @@ export function DemoChatCard({ prefix, caption, muted, answer, evidence, trace }
 }) {
   const [view, setView] = useState<Pane>('answer');
   return (
-    <div className="mt-5 min-w-0 overflow-hidden rounded-2xl border border-current/15 bg-current/[.025]">
+    <div className="mt-5 min-w-0 overflow-hidden rounded-xl border border-current/15 fk-product-paper">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-current/10 px-3 py-2.5 sm:px-4">
           <div className="inline-flex items-center gap-2 text-sm font-bold">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10"><Flame className="h-4 w-4 text-amber-500" aria-hidden="true" /></span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-md"><Flame className="h-4 w-4 text-amber-500" aria-hidden="true" /></span>
             FIRE KEEPER
           </div>
           <span className={`text-xs ${muted}`}>{caption}</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 border-b border-current/10 p-2" role="group" aria-label="มุมมองผลวิเคราะห์ตัวอย่าง">
+        <div className="grid grid-cols-3 border-b border-current/10 px-2" role="group" aria-label="มุมมองผลวิเคราะห์ตัวอย่าง">
           {panes.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" aria-pressed={view === id} aria-controls={`${prefix}-${id}`}
-              onClick={() => setView(id)} className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-1 text-xs font-semibold sm:text-sm ${view === id ? 'border-orange-500/45 bg-orange-500/15' : 'border-transparent hover:bg-current/5'}`}>
+              onClick={() => setView(id)} className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 text-xs font-semibold sm:text-sm ${view === id ? 'border-orange-500' : 'border-transparent hover:bg-current/5'}`}>
               <Icon className="hidden h-4 w-4 shrink-0 text-orange-500 sm:block" aria-hidden="true" />{label}
             </button>
           ))}

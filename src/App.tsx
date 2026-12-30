@@ -993,7 +993,7 @@ function MainWorkspace() {
 
       {/* Main Container */}
       <main className={`firekeeper-chat-mobile min-w-0 overflow-x-hidden flex-1 min-h-0 w-full ${
-        activeTab === 'chat' && isMobileView ? 'p-0 m-0 flex flex-col' : 'main-container py-4 flex flex-col space-y-4'
+        (activeTab === 'landing' || (activeTab === 'chat' && isMobileView)) ? 'p-0 m-0 flex flex-col' : 'main-container py-4 flex flex-col space-y-4'
       }`}>
         {activeTab === 'chat' && memoryBank.notice && (
           <div role="status" className="mx-3 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 px-3 py-2 text-sm">
@@ -1571,7 +1571,7 @@ function MainWorkspace() {
       </main>
 
       {/* Global Scroll Controls for all pages */}
-      {!(activeTab === 'chat' && isMobileView) && <ScrollControls isLight={isLight} activeTab={activeTab} />}
+      {activeTab !== 'landing' && !(activeTab === 'chat' && isMobileView) && <ScrollControls isLight={isLight} activeTab={activeTab} />}
 
       {/* Chat ตั้งค่า Modal */}
       <Suspense fallback={null}>

@@ -364,31 +364,29 @@ export const Home: React.FC<HomeProps> = (props) => {
         {/* Primary workspace — navigation is owned by NavigationDrawer */}
         {/* CENTER CONTENT AREA */}
         <div className="flex min-w-0 flex-col gap-5 sm:gap-8">
-          <section className={`relative isolate overflow-hidden rounded-[28px] border px-5 py-7 sm:px-8 sm:py-9 lg:px-11 lg:py-10 fk-glass-panel ${isLight ? 'border-amber-200/80 bg-gradient-to-br from-white via-orange-50/60 to-slate-50' : 'border-white/10 bg-[radial-gradient(ellipse_at_18%_10%,rgba(255,122,0,0.2),transparent_48%),linear-gradient(135deg,#161822_0%,#0F1118_58%,#141720_100%)]'}`}>
-            <div className="pointer-events-none absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.07)_1px,transparent_1px)] [background-size:34px_34px]" />
-            <div className="relative grid items-center gap-5 sm:gap-2 md:grid-cols-[minmax(0,1fr)_150px] lg:grid-cols-[minmax(0,1fr)_180px]">
-              <div className="min-w-0 text-center md:text-left">
-                <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] sm:text-xs font-semibold tracking-[0.12em] ${isLight ? 'border-amber-300/70 bg-white/90 text-amber-800' : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-300'}`}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]" />
+          <section className="border-b border-current/10 pb-5 pt-2 sm:pb-7" aria-label="เริ่มการวิเคราะห์">
+            <div className="min-w-0">
+              <div className="min-w-0 text-center">
+                <div className={`mb-3 text-sm font-medium ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   {firekeeperHeroCopy.label}
                 </div>
-                <h1 className={`text-[clamp(2.15rem,5.2vw,4.15rem)] font-bold leading-[1.12] tracking-[-0.04em] ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                  {firekeeperHeroCopy.title}<br /> <span className="bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 bg-clip-text text-transparent">{firekeeperHeroCopy.accent}</span>
+                <h1 className={`text-[clamp(1.75rem,4vw,3rem)] font-bold leading-[1.35] text-balance border-0 !my-2 !pb-0 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                  {firekeeperHeroCopy.title}<br /> <span className={`inline-block text-balance text-[.9em] ${isLight ? "text-amber-800" : "text-amber-400"}`}>{firekeeperHeroCopy.accent}</span>
                 </h1>
-                <p className={`mx-auto mt-4 max-w-2xl text-sm leading-7 sm:text-base sm:leading-8 md:mx-0 ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                <p className={`mx-auto mt-4 max-w-2xl text-sm leading-7 sm:text-base sm:leading-8 ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                   {firekeeperHeroCopy.description}
                 </p>
-                <div className={`mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm md:justify-start ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                <div className={`mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs sm:text-sm ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-500" />แยกข้อเท็จจริงและความไม่แน่นอน</span>
                   <span className="inline-flex items-center gap-2"><UserCheck className="h-4 w-4 text-amber-500" />มนุษย์เป็นผู้ตัดสินใจ</span>
                 </div>
                 {!isAuthenticated && (onStartGuest || onOpenAuth) && (
-                  <div className="mt-6 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
                     {onStartGuest && (
                       <button
                         type="button"
                         onClick={onStartGuest}
-                        className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-4 py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                           isLight
                             ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900'
                             : 'border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-amber-300'
@@ -401,7 +399,7 @@ export const Home: React.FC<HomeProps> = (props) => {
                     <button
                       type="button"
                       onClick={onOpenAuth}
-                      className="fk-btn-flame inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-md bg-amber-500 text-slate-950 hover:bg-amber-400 px-4 py-2.5 text-xs sm:text-sm font-semibold cursor-pointer"
                     >
                       <LogIn className="h-4 w-4" />
                       <span>สมัครสมาชิกฟรี · 20 ครั้ง/วัน</span>
@@ -417,14 +415,6 @@ export const Home: React.FC<HomeProps> = (props) => {
                     </button>
                   </div>
                 )}
-              </div>
-              <div className="relative mx-auto flex h-[132px] w-[132px] items-center justify-center sm:h-[154px] sm:w-[154px] md:h-[168px] md:w-[168px]">
-                <div className="absolute inset-2 rounded-full bg-amber-500/20 blur-2xl" />
-                <div className={`relative flex h-full w-full items-center justify-center rounded-[34%] border shadow-[0_18px_55px_rgba(0,0,0,0.3)] ${isLight ? 'border-amber-300 bg-gradient-to-br from-white via-orange-50 to-amber-100' : 'border-amber-400/30 bg-gradient-to-br from-[#342313] via-[#1b1712] to-[#111214]'}`}>
-                  <div className="absolute inset-[9px] rounded-[29%] border border-amber-500/20" />
-                  <Flame className="relative h-[68px] w-[68px] text-amber-500 drop-shadow-[0_0_18px_rgba(245,158,11,0.55)] sm:h-[82px] sm:w-[82px]" strokeWidth={1.55} />
-                </div>
-                <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-amber-500/25 bg-[#171311] px-3 py-1 text-[9px] font-bold tracking-[0.24em] text-amber-400 shadow-lg">FIREKEEPER</span>
               </div>
             </div>
           </section>
@@ -548,20 +538,46 @@ export const Home: React.FC<HomeProps> = (props) => {
             </div>
           </section>
 
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-amber-500">เริ่มต้นได้ทันที</p>
+                <h2 className={`mt-1 text-base font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>คำถามตัวอย่าง</h2>
+              </div>
+              <button
+                      type="button" onClick={() => setSampleSetIndex(index => (index + 1) % PCA_FEATURE_SETS.length)} className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-colors ${isLight ? 'border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700' : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-amber-500/40 hover:text-amber-300'}`} aria-label="เปลี่ยนชุดคำถามตัวอย่าง">
+                <RefreshCw className="h-3.5 w-3.5" />
+                เปลี่ยนตัวอย่าง
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {PCA_FEATURES.map((feature) => {
+              const Icon = feature.icon;
+              return <button key={feature.title} type="button" disabled={effectiveIsAnalyzing} onClick={() => onExecute(feature.prompt, [], tone, effectiveDeepReasoning, reasoningProfile)} className={`group flex min-h-[108px] w-full items-start gap-3 rounded-2xl p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${cardInteractive}`} aria-label={`เริ่มประมวลผล: ${feature.title}`}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isLight ? 'bg-amber-500/[0.09]' : 'bg-amber-500/[0.12]'}`}><Icon className="h-[18px] w-[18px] text-amber-500" /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2"><h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>{feature.title}</h3><ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" /></div>
+                  <p className={`mt-1.5 line-clamp-3 text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{feature.desc}</p>
+                </div>
+              </button>;
+            })}
+            </div>
+          </section>
+
           {/* Featured Conceptual Documents Showcase (ชูโรงเอกสารแนวคิด) */}
           <section
             aria-label="เอกสารแนวคิดและรากฐานทฤษฎี"
-            className={`rounded-2xl sm:rounded-[26px] border p-5 sm:p-6 lg:p-7 ${
+            className={`rounded-xl border p-5 sm:p-6 ${
               isLight
-                ? 'border-amber-200/90 bg-gradient-to-br from-amber-50/70 via-white to-orange-50/40 shadow-xs'
-                : 'border-amber-500/25 bg-[radial-gradient(ellipse_at_top_right,rgba(245,158,11,0.14),transparent_55%),linear-gradient(145deg,#171821_0%,#11131a_100%)]'
+                ? 'border-stone-200 bg-white'
+                : 'border-white/10 bg-[#19191b]'
             }`}
           >
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-amber-500">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
                   <BookOpen className="h-3.5 w-3.5" />
-                  FEATURED CONCEPTUAL LIBRARY · เอกสารแนวคิดหลัก
+                  เอกสารแนวคิด
                 </div>
                 <h2 className={`mt-2.5 text-lg sm:text-xl font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
                   เอกสารแนวคิดและรากฐานทฤษฎี FIRE KEEPER
@@ -594,13 +610,13 @@ export const Home: React.FC<HomeProps> = (props) => {
               className={`group mt-4 flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:p-5 transition-all cursor-pointer md:flex-row md:items-center ${
                 isLight
                   ? 'border-amber-300 bg-white hover:border-amber-400 hover:shadow-md'
-                  : 'border-amber-500/40 bg-gradient-to-r from-amber-500/[0.13] via-orange-500/[0.06] to-white/[0.02] hover:border-amber-400/70'
+                  : 'border-white/15 bg-white/[0.03] hover:border-amber-400/70'
               }`}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-mono font-extrabold uppercase tracking-wider text-slate-950">
-                    FLAGSHIP TREATISE · 23 บท
+                    ตำราหลัก · 23 บท
                   </span>
                   <span className={`text-[11px] font-medium ${isLight ? 'text-amber-800' : 'text-amber-300'}`}>
                     อ่านออนไลน์ · ดาวน์โหลด PDF / EPUB
@@ -716,32 +732,6 @@ export const Home: React.FC<HomeProps> = (props) => {
                   <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </button>
-            </div>
-          </section>
-
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3 px-1">
-              <div>
-                <p className="text-[11px] font-semibold tracking-[0.12em] text-amber-500">เริ่มต้นได้ทันที</p>
-                <h2 className={`mt-1 text-base font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>คำถามตัวอย่าง</h2>
-              </div>
-              <button
-                      type="button" onClick={() => setSampleSetIndex(index => (index + 1) % PCA_FEATURE_SETS.length)} className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-colors ${isLight ? 'border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700' : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-amber-500/40 hover:text-amber-300'}`} aria-label="เปลี่ยนชุดคำถามตัวอย่าง">
-                <RefreshCw className="h-3.5 w-3.5" />
-                เปลี่ยนตัวอย่าง
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {PCA_FEATURES.map((feature) => {
-              const Icon = feature.icon;
-              return <button key={feature.title} type="button" disabled={effectiveIsAnalyzing} onClick={() => onExecute(feature.prompt, [], tone, effectiveDeepReasoning, reasoningProfile)} className={`group flex min-h-[108px] w-full items-start gap-3 rounded-2xl p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${cardInteractive}`} aria-label={`เริ่มประมวลผล: ${feature.title}`}>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isLight ? 'bg-amber-500/[0.09]' : 'bg-amber-500/[0.12]'}`}><Icon className="h-[18px] w-[18px] text-amber-500" /></span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2"><h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>{feature.title}</h3><ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" /></div>
-                  <p className={`mt-1.5 line-clamp-3 text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{feature.desc}</p>
-                </div>
-              </button>;
-            })}
             </div>
           </section>
 

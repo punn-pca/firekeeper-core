@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
+import sharp from 'sharp';
 
 const preview = process.argv.includes('--preview');
 const directory = process.argv.find(a => a.startsWith('--dir='))?.slice(6) || 'dist/client';
@@ -37,6 +38,22 @@ console.log(`Verified ${urls.length} canonical output pages and ${preview ? 'pre
 // A renamed or manually split but still eager chunk counts toward the same
 // budget. The browser smoke test separately covers runtime requests.
 const entryHtml = read('index.html');
+const socialTitle = 'FIRE KEEPER — วิเคราะห์ด้วย AI ตัดสินใจด้วยหลักฐาน';
+for (const [attribute, name] of [['property', 'og:title'], ['name', 'twitter:title']]) {
+  assert.deepEqual([...entryHtml.matchAll(new RegExp('<meta '+attribute+'="'+name+'" content="([^"]+)"', 'g'))].map(m=>m[1]), [socialTitle]);
+}
+assert.equal((entryHtml.match(/<meta name="description"/g) || []).length, 1);
+const cover = '/og-product-v1.jpg';
+for (const [attribute, name] of [['property','og:image'], ['property','og:image:secure_url'], ['name','twitter:image']]) {
+  assert.deepEqual([...entryHtml.matchAll(new RegExp('<meta '+attribute+'="'+name+'" content="([^"]+)"', 'g'))].map(m=>m[1]), [origin + cover]);
+}
+assert.match(entryHtml, /<meta property="og:image:type" content="image\/jpeg"/);
+const metadata = await sharp(join(directory, cover.slice(1))).metadata();
+assert.equal(metadata.format, 'jpeg');
+assert.equal(metadata.width, 1200);
+assert.equal(metadata.height, 630);
+console.log('Public social preview: one Thai title and the matching versioned 1200×630 JPEG.');
+
 const startupScripts = new Set([
   ...[...entryHtml.matchAll(/<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"[^>]*>/g)].map(match => match[1]),
   ...[...entryHtml.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="(\/assets\/[^"]+\.js)"[^>]*>/g)].map(match => match[1]),
