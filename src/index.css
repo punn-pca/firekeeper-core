@@ -2573,3 +2573,12 @@ button, input, select, textarea { max-width: 100%; }
   --trace-tabs-bg: #f8fafc;
   --trace-tabs-shadow: rgba(15, 23, 42, .22);
 }
+
+/* Preserve semantic badge colors even inside styled Markdown headings. */
+.markdown-body .fk-taxonomy-markdown-badge {
+  -webkit-text-fill-color: currentColor;
+  user-select: text;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

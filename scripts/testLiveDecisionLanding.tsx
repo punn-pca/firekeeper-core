@@ -71,3 +71,28 @@ for (const page of [source, overview]) {
     assert.ok(page.includes('{firekeeperHeroCopy.' + key + '}'));
   }
 }
+
+// The expanded real-answer transcript must badge actual recorded tokens, not
+// convert them into new tags or rewrite any of the recorded response text.
+import SolarGuestTranscript from '../src/components/SolarGuestTranscript';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { rehypeTaxonomyBadges } from '../src/utils/rehypeTaxonomyBadges';
+import { INFORMATION_TAXONOMY_LIST } from '../src/utils/taxonomyTokens';
+const transcript = load(renderToStaticMarkup(<SolarGuestTranscript />));
+const plainTranscript = load(renderToStaticMarkup(<ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>{solarGuestDemo.answer}</ReactMarkdown>));
+assert.equal(transcript('.markdown-body').text(), plainTranscript('body').text());
+assert.equal(transcript('.fk-taxonomy-markdown-badge').length, [...solarGuestDemo.answer.matchAll(/\[[A-Z_]+\]/g)].length);
+assert.equal(createHash('sha256').update(solarGuestDemo.answer).digest('hex'), solarGuestDemo.sha256);
+const tags = INFORMATION_TAXONOMY_LIST.map(meta => meta.label);
+assert.equal(tags.length, 16);
+const articleMarkdown = tags.map((tag, i) => i % 2 ? '**' + tag + '** example' : tag + ' example').join('\n\n')
+  + '\n\n[NOT_A_TAG] `[FACT]` [link](https://example.invalid/path) [unsafe](javascript:alert(1))';
+const articleFixture = load(renderToStaticMarkup(<ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeTaxonomyBadges]}>{articleMarkdown}</ReactMarkdown>));
+assert.deepEqual(articleFixture('.fk-taxonomy-markdown-badge').map((_i, el) => articleFixture(el).text()).get(), tags);
+assert.equal(articleFixture('code .fk-taxonomy-markdown-badge').length, 0);
+assert.equal(articleFixture('code').text(), '[FACT]');
+assert.equal(articleFixture('a[href="https://example.invalid/path"]').length, 1);
+assert.equal(articleFixture('a[href^="javascript:"]').length, 0);
+assert.match(articleFixture('body').text(), /\[NOT_A_TAG\]/);
+console.log('Recorded demo and public article Markdown: canonical 16 styles, exact text/hash, code and URL safety preserved.');
