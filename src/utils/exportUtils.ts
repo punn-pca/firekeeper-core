@@ -3468,16 +3468,45 @@ export function resolveTranscriptHeaderMetadata(
 }
 
 /**
- * Copy only inline-safe declarations from the CSSOM. External/relative asset
- * references are not part of a standalone snapshot, even if CSP would block them.
+ * Copy only inline-safe declarations from the CSSOM; preserve CSSOM's serialized shorthands. CSSStyleDeclaration enumeration
+ * exposes their longhands, but getPropertyValue(longhand) is empty for a
+ * pending var() substitution (e.g. padding-inline or border-radius). Losing
+ * those values makes an exported chat appear flat even in a modern browser.
+ *
+ * Keep the CSSOM declaration boundaries, including semicolons inside quoted
+ * strings/functions/custom-property blocks, while dropping resource-bearing
+ * declarations. The snapshot CSP independently forbids network/style imports.
  */
-function offlineDeclarations(style: CSSStyleDeclaration): string {
-  return Array.from(style).flatMap(property => {
-    const value = style.getPropertyValue(property);
-    // CSSOM serializes url() references; drop image-set strings as well.
-    if (/url\s*\(|image-set\s*\(|@import/i.test(value)) return [];
-    return [`${property}: ${value}${style.getPropertyPriority(property) ? ' !important' : ''};`];
-  }).join(' ');
+export function offlineDeclarations(style: Pick<CSSStyleDeclaration, 'cssText'>): string {
+  const css = style.cssText;
+  const resource = /url\s*\(|(?:-webkit-)?image-set\s*\(|@import/i;
+  if (!resource.test(css)) return css;
+  const safe: string[] = [];
+  let start = 0, depth = 0, quote = '';
+  function append(end: number) {
+    const declaration = css.slice(start, end).trim();
+    if (declaration && !resource.test(declaration)) safe.push(declaration + ';');
+  }
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === '\\') { i++; continue; }
+    if (quote) {
+      if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      if (end === -1) break;
+      i = end + 1;
+      continue;
+    }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth = Math.max(0, depth - 1);
+    else if (c === ';' && depth === 0) { append(i); start = i + 1; }
+  }
+  append(css.length);
+  return safe.join(' ');
 }
 
 /**
